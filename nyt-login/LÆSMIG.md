@@ -77,3 +77,12 @@ Kunden vælger selv pakke eller køber film og sæsoner. Fangarr regner beløbet
 - Adresser for indloggede kunder: `GET /api/kob` (kundens pakke, købte ønsker og næste betaling), `POST /api/kob/tilbud` (hvad koster det) og `POST /api/kob/vaelg` (gem valget – kun fra guidens egen side). Appen sender **kun** Plex-id og brugernavn fra cookien til Fangarr (`KOB_URL`, standard `http://fangarr:8080/api/kob`) med headeren `X-Nyt-Token`.
 - **Nøglen** står i filen `/opt/nyt/data/fangarr_token` (samme værdi som `NYT_TOKEN` i `/opt/fangarr/fangarr.env`, chmod 600). Uden filen er køb lukket: ingen knap i guiden, og `/api/kob` svarer 404. Filen læses igen, når den ændres – ingen genstart.
 - Knappen "Se dine ønsker" sættes ind i guidens afsnit om Seerr af nyhedsscriptet, når Fangarr siger, at køb er åbent.
+
+## Temaer – Mørk, Varm og Lys (fra 28. nov. 2026)
+- Øverst på forsiden af guiden står "Udseende: Mørk · Varm · Lys". Kunden trykker, og guiden skifter med det samme. Valget gemmes i browseren (`localStorage` `s365tema`) på hver enhed. **Mørk er standard** og ser ud præcis som før.
+- Farver: Mørk (Biograf) #0B0C0E/mint #58D9AE · Varm (Espresso) #24201C/champagne #F0D39A · Lys (Is) #EEF2F5/petrol #0A6E7A.
+- Sådan virker det (`app.py`, afsnittet "temaer"): når guiden sendes, laves nogle få faste farver i guidens stilark om til variabler (`#C9CFCD`, `#D3D8D6`, `#0E1012`, toppens baggrund og mint-tonerne – standardværdien er den gamle farve), og en lille `<style>` + `<script>` sættes ind før `</head>`, så temaet er på plads, før siden tegnes. Knapperne kommer fra `/api/tema.js` (sat ind før `</body>` som driftlinjen). `index.html` på disken røres ikke, så intet skal køres igen ved en ny udgave af guiden.
+- Plakateksemplerne (`.poster`, `.chip`, `.player`) beholder de mørke farver, fordi de viser Plex-plakaterne.
+- Driftlinjen læser variablerne `--d-*` (standard = de gamle farver).
+- Slå fra: `TEMA: "0"` under `environment:` i `/opt/nyt/docker-compose.yml` og `cd /opt/nyt && docker compose up -d`.
+- Bygger guidens byggescript nye faste farver ind i stilarket, kan de mangle i Varm/Lys – tilføj dem i `_TEMA_SWAP`.
