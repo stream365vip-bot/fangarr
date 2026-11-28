@@ -71,7 +71,10 @@ const HJ = {
           indst: "Prøvetilstand, højst antal nye titler pr. døgn, pladsgrænsen og samspillet med autobrr og Seerr."}},
   cust: {navn: "Kunder", gruppe: "Kunder", bruges: "Alle kunder med tjenester, priser og betalingscyklus – og IPTV-linjer og delte logins.",
     saadan: [
-      "Plex-brugere hentes fra Tautulli hver nat og med <b>Synk fra Tautulli</b>. Kunder uden Plex opretter du selv med <b>Ny kunde</b>.",
+      "<b>Ny kunde</b> er en guide i fire trin: oplysninger (pris, hyppighed, henvist af, prøveperiode) → Plex-kontoen (Fangarr foreslår brugernavn, e-mail på eget domæne og et kodeord, der er let at taste på et tv – du opretter kontoen på plex.tv) → Fangarr logger ind på kontoen, sætter indstillingerne, deler alle biblioteker, accepterer invitationen og kobler kontoen til kortet → velkomsten med login lægges i send-køen. Hvert trin kan prøves igen, og det, der fejler, kan gøres i hånden. Kunder uden Plex-konto: <b>Kun kundekort</b>.",
+      "Plex-brugere hentes også fra Tautulli hver nat og med <b>Synk fra Tautulli</b>.",
+      "<b>Stop kunde</b> (på kundekortet) viser først, hvad der sker: Plex-delingen fjernes, status Stoppet (Seerr lukker af sig selv), ikke-anmodede opkrævninger springes over, IPTV fornyes ikke, og farvel-beskeden lægges i send-køen. Med det samme eller på en dato. <b>Genåbn</b> deler igen – alt, kunden har set, er gemt.",
+      "<b>Prøveperiode</b>: kunden står som Prøve og opkræves ikke. På dagen kommer der en besked i Stream365 Drift med Fortsæt som kunde · Stop · +3 dage. Trykker du ikke, fortsætter adgangen.",
       "Tryk på en kunde for at åbne kundekortet: tjenester, pris, cyklus, betalingsmetode, fradrag, IPTV-linjer og Seerr-ønsker.",
       "Én kunde kan betale for flere konti og tjenester. Brug <b>Flet ind i anden kunde</b> på kortet, når en anden betaler for kontoen.",
       "<b>IPTV-linjer</b>: alle linjer med udløbsdato. Tryk <b>Fornyet</b>, når du har fornyet en linje hos leverandøren.",
@@ -80,7 +83,7 @@ const HJ = {
     ],
     sub: {iptv: "Alle linjer med udløbsdato. Den 1. i måneden får du besked på Stream365 Drift om, hvor mange der skal fornyes. Brugernavn og kode vises først, når du trykker Vis kode.",
           logins: "Logins til konti, som flere kunder deler (fx Spotify, YouTube). Koden vises først, når du trykker Vis, og den står aldrig i loggen eller i Telegram.",
-          indst: "Påmindelser om betaling, frister, pris for en ny Plex-konto og hvornår beskeder og synk kører."}},
+          indst: "Påmindelser om betaling, frister, pris for en ny Plex-konto og hvornår beskeder og synk kører. Under Ny kunde: henvisning, domænet til kundernes e-mail, standardhyppighed og hvornår prøveperioder og planlagte stop håndteres."}},
   pay: {navn: "Opkrævning", gruppe: "Kunder", bruges: "Månedens opkrævninger: hvem der skal betale, hvem der er anmodet, og hvem der har betalt.",
     saadan: [
       "Månedens liste laves af sig selv ud fra kundernes cyklus. Du får besked i Telegram om morgenen på dagen.",

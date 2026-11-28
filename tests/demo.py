@@ -40,6 +40,8 @@ main._latest_version = lambda: ""
 main.tg.start = lambda: None   # efterlignet Telegram – læs ikke tryk i baggrunden
 main.beskeder.SEERR_URL = f"http://127.0.0.1:{MOCK}/seerr"   # efterlignet Seerr til Ønsker klar og Søgninger
 main.beskeder.SEERR_APIKEY = "test"
+main.nykunde.PLEX_URL, main.nykunde.PLEX_TOKEN = f"http://127.0.0.1:{MOCK}/pms", "test"   # 2.5: efterlignet Plex og plex.tv
+main.nykunde.PLEX_TV = f"http://127.0.0.1:{MOCK}/plextv"
 STAT = os.path.join(DATA, "guide-stat")
 os.makedirs(STAT, exist_ok=True)
 main.guide.STAT_DIR = STAT
@@ -191,6 +193,20 @@ def seed():
     efterligning.TRACEARR["streams"] = [{"user": {"id": "tu1"}, "show_title": "Fjordmord", "season_number": 1, "episode_number": 4,
                                          "started_at": z(0), "device": "Stuen", "product": "Plex for LG", "is_transcode": False, "video_decision": "directplay"}]
     main.kv_set(main.SH_AUTO_NEW, [{"user_id": "880002", "name": NAVNE[2], "bucket": "bloker", "evenings": 4, "at": main.iso(main.now())}])
+    # 2.5: en prøvekunde, hvis prøveperiode udløber i dag, en kunde med planlagt stop og en stoppet kunde
+    def ny(name, **kw):
+        f = c.post("/api/forloeb/forslag", json={"name": name}).json()
+        return c.post("/api/forloeb/ny", json={"name": name, "method": "MobilePay", "price": 120, "tg": "@opdigtet", **f, **kw}).json(), f
+    t, _ = ny("Ivan Prøvesen", trial_days=7)
+    main.kunder.run("UPDATE k_customers SET trial_end=? WHERE id=?", (main.now().date().isoformat(), t["customer_id"]))
+    s1, f1 = ny("Jonna Fiktiv", referred_by=first)
+    efterligning.ptv_account(880100, f1["username"], f1["email"], f1["password"])
+    c.post(f"/api/forloeb/{s1['customer_id']}/konto", json={})
+    c.post(f"/api/forloeb/{s1['customer_id']}/stop", json={"confirm": True, "reason": "selv", "date": (main.now().date() + datetime.timedelta(days=20)).isoformat(), "farvel": True})
+    s2, f2 = ny("Karl Opdigt")
+    efterligning.ptv_account(880101, f2["username"], f2["email"], f2["password"])
+    c.post(f"/api/forloeb/{s2['customer_id']}/konto", json={})
+    c.post(f"/api/forloeb/{s2['customer_id']}/stop", json={"confirm": True, "reason": "betaling", "note": "opdigtet", "farvel": False})
     print("Testdata lagt ind.", flush=True)
 
 

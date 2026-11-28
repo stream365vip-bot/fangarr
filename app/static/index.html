@@ -330,6 +330,21 @@
         <div class="small">Bruges af <b>Send besked</b> på telefonen. Lad felterne stå tomme, medmindre du bruger en patchet eller uofficiel udgave, og knappen åbner browseren eller Play Butik. Pakkenavnet ligner <code>com.noget.noget</code>. Uden pakkenavn åbner Messenger-knappen den app, der i Android har lov til at åbne m.me-links (telefonens Indstillinger › Apps › appen › Angiv som standard › Åbn understøttede links).</div>
         <div class="row" style="margin:14px 0 0"><button class="b pri" onclick="kSaveSettings()">Gem</button><a class="b" href="/api/kunder/export.csv" title="Hent alle kunder som et regneark (CSV). Koder kommer ikke med.">Hent kundelisten som CSV (uden koder)</a></div>
       </div>
+      <div class="card">
+        <h2 style="margin-top:0">Ny kunde</h2>
+        <div class="grid">
+          <div class="field"><label class="check"><input type="checkbox" id="nks_referral_on"> Henvisning slået til</label>
+            <div class="small">Kun for kunder, der er henvist af en eksisterende kunde: den nye kunde får én gratis måned, og den, der har henvist, får én måneds rabat, når den nye kunde har betalt første gang. <span id="nks_info"></span></div></div>
+          <div class="field"><label for="nks_referral_until">Henvisning gælder til (ikke med)</label><input type="date" id="nks_referral_until"></div>
+          <div class="field"><label for="nks_mail_domain">Domæne til kundernes e-mail</label><input type="text" id="nks_mail_domain" autocomplete="off" spellcheck="false">
+            <div class="small">Alle adresser på domænet sendes til din egen mail (Cloudflare Email Routing, catch-all).</div></div>
+          <div class="field"><label for="nks_freq">Standard: hvor tit betaler en ny kunde?</label><select id="nks_freq"><option value="maaned">Månedlig</option><option value="kvartal">Kvartal</option><option value="halvaar">Halvårlig</option><option value="aar">Årlig</option></select></div>
+          <div class="field"><label for="nks_trial_hour">Besked om udløbet prøveperiode fra kl.</label><input type="number" id="nks_trial_hour" min="0" max="23"></div>
+          <div class="field"><label for="nks_stop_hour">Planlagte stop udføres fra kl.</label><input type="number" id="nks_stop_hour" min="0" max="23">
+            <div class="small">Vælg et stille tidspunkt om natten.</div></div>
+        </div>
+        <div class="row" style="margin:14px 0 0"><button class="b pri" onclick="nkSettingsSave()">Gem</button></div>
+      </div>
     </div>
   </section>
 
@@ -808,6 +823,11 @@
   <div class="dlg-head"><b id="fsTitle">Fejlsøg</b><button class="b" onclick="fsdlg.close()">Luk</button></div>
   <div class="dlg-body" id="fsBody"></div>
 </dialog>
+<dialog id="nkdlg" style="width:min(760px,96vw)">
+  <div class="dlg-head"><b id="nkTitle">Ny kunde</b><button class="b" onclick="nkdlg.close()">Luk</button></div>
+  <div class="dlg-body" id="nkBody"></div>
+  <div class="dlg-foot"><span class="small" id="nkErr" style="color:var(--bad)"></span><div class="btns" id="nkFoot"></div></div>
+</dialog>
 <dialog id="kdlg">
   <div class="dlg-head"><b id="kdTitle">Kunde</b><button class="b" onclick="kdlg.close()">Luk</button></div>
   <div class="dlg-body" id="kdBody"></div>
@@ -843,6 +863,7 @@
 <script src="/static/js/bibliotek.js?v=__V__"></script>
 <script src="/static/js/regler.js?v=__V__"></script>
 <script src="/static/js/kunder.js?v=__V__"></script>
+<script src="/static/js/nykunde.js?v=__V__"></script>
 <script src="/static/js/opkraevning.js?v=__V__"></script>
 <script src="/static/js/beskeder.js?v=__V__"></script>
 <script src="/static/js/oensker.js?v=__V__"></script>

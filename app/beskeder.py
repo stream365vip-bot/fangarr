@@ -35,8 +35,9 @@ SEERR_APIKEY = os.environ.get("SEERR_APIKEY") or ""
 GUIDE_URL = os.environ.get("GUIDE_PUBLIC_URL") or "https://guide.stream365.vip"
 rows, one, run = kunder.rows, kunder.one, kunder.run
 
-FIELDS = ["{fornavn}", "{navn}", "{titel}", "{guide}", "{tjeneste}", "{gammel_pris}", "{ny_pris}", "{dato}"]
-KINDS = {"velkomst": "Velkomst", "klar": "Dit ønske er klar", "pris": "Prisændring", "fri": "Egen besked"}
+FIELDS = ["{fornavn}", "{navn}", "{titel}", "{guide}", "{tjeneste}", "{gammel_pris}", "{ny_pris}", "{dato}", "{brugernavn}", "{kodeord}", "{email}"]
+KINDS = {"velkomst": "Velkomst", "login": "Velkomst med login", "klar": "Dit ønske er klar", "pris": "Prisændring", "farvel": "Farvel",
+         "fri": "Egen besked"}
 DEFAULT_TEMPLATES = [
     ("velkomst", "Velkomst", "Hej {fornavn} 👋\n\nVelkommen til Stream365! Her er guiden med alt, du skal vide – "
      "sådan kommer du i gang, reglerne og hvordan du ønsker film og serier:\n{guide}\n\nSkriv endelig, hvis du har spørgsmål.\n\nMvh Stream365"),
@@ -92,11 +93,26 @@ def first_name(name):
     return n.split()[0] if n else ""
 
 
+def _login(text, c, data):
+    """2.5: {brugernavn}, {kodeord} og {email} fra kundens Plex-tjeneste. Kodeordet hentes først her (gemmes aldrig i køen)."""
+    if not any(f in str(text or "") for f in ("{brugernavn}", "{kodeord}", "{email}")):
+        return {}
+    sv = None
+    if data.get("service_id"):
+        sv = one("SELECT username, email, password FROM k_services WHERE id=?", (data["service_id"],))
+    elif c.get("id"):
+        sv = one("SELECT username, email, password FROM k_services WHERE customer_id=? AND service='plex' ORDER BY active DESC, id LIMIT 1", (c["id"],))
+    sv = sv or {}
+    return {"{brugernavn}": sv.get("username") or "", "{kodeord}": sv.get("password") or "", "{email}": sv.get("email") or ""}
+
+
 def render(text, c, data=None):
     data = data or {}
     vals = {"{fornavn}": first_name(c.get("name")), "{navn}": c.get("name") or "", "{guide}": GUIDE_URL,
             "{titel}": data.get("titel") or "", "{tjeneste}": data.get("tjeneste") or "",
-            "{gammel_pris}": data.get("gammel_pris") or "", "{ny_pris}": data.get("ny_pris") or "", "{dato}": data.get("dato") or ""}
+            "{gammel_pris}": data.get("gammel_pris") or "", "{ny_pris}": data.get("ny_pris") or "", "{dato}": data.get("dato") or "",
+            "{brugernavn}": "", "{kodeord}": "", "{email}": ""}
+    vals.update(_login(text, c, data))
     out = str(text or "")
     for k, v in vals.items():
         out = out.replace(k, str(v))
@@ -109,7 +125,7 @@ def contact(c):
 
 
 def templates():
-    return rows("SELECT * FROM b_templates ORDER BY CASE kind WHEN 'velkomst' THEN 0 WHEN 'klar' THEN 1 WHEN 'pris' THEN 2 ELSE 3 END, name")
+    return rows("SELECT * FROM b_templates ORDER BY CASE kind WHEN 'velkomst' THEN 0 WHEN 'login' THEN 1 WHEN 'klar' THEN 2 WHEN 'pris' THEN 3 WHEN 'farvel' THEN 4 ELSE 5 END, name")
 
 
 def template(tid=None, kind=None):
@@ -193,7 +209,7 @@ def _queue_out(q, with_items=True):
     if with_items:
         out["items"] = []
         for i in items:
-            c = {"name": i["name"] or "(slettet kunde)", "tg": i["tg"], "fb": i["fb"], "contact": i["contact"]}
+            c = {"id": i["customer_id"], "name": i["name"] or "(slettet kunde)", "tg": i["tg"], "fb": i["fb"], "contact": i["contact"]}
             data = json.loads(i["data"] or "{}")
             out["items"].append({"id": i["id"], "customer_id": i["customer_id"], "name": c["name"], "status": i["status"],
                                  "done_at": i["done_at"], "text": render(q["text"], c, data), **contact(c)})

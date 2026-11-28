@@ -11,7 +11,7 @@ const kAgo = ts => { if (!ts) return "aldrig set"; const d = Math.floor((Date.no
 const K_FLAG = {cyklus: ["Mangler cyklus", "warn"], metode: ["Mangler betalingsmetode", "warn"], pris: ["Mangler pris", "warn"],
   plexvaek: ["Plex-brugeren findes ikke længere", "bad"], ulinket: ["Plex-konto ikke fundet i Tautulli", "info"], inaktiv: ["Ikke set længe", ""]};
 const K_ST = {ny: ["Ikke anmodet", ""], anmodet: ["Anmodet", "info"], betalt: ["Betalt", "ok"], "sprunget over": ["Sprunget over", ""], kommer: ["Kommer", ""]};
-const K_STATUS = {aktiv: "Aktiv", pause: "Pause", stoppet: "Stoppet"};
+const K_STATUS = {aktiv: "Aktiv", "prøve": "Prøve", pause: "Pause", stoppet: "Stoppet"};
 const K_MONTH = ["januar", "februar", "marts", "april", "maj", "juni", "juli", "august", "september", "oktober", "november", "december"];
 const kSvc = s => (K.services.find(x => x[0] === s) || [s, s])[1];
 const kFlags = f => f.length ? `<span class="ktags">${f.map(x => `<span class="pill ${K_FLAG[x][1]}">${K_FLAG[x][0]}</span>`).join("")}</span>` : "";
@@ -61,8 +61,8 @@ async function loadCust() {
 function renderCust() {
   const q = $("kq").value.trim().toLowerCase(), setup = c => c.flags.some(f => ["cyklus", "metode", "pris"].includes(f));
   const G = {aktive: c => c.status === "aktiv" && c.kind === "kunde", opsaet: setup, obs: c => c.flags.some(f => ["plexvaek", "ulinket", "inaktiv"].includes(f)),
-    pause: c => c.status === "pause", stoppet: c => c.status === "stoppet", egne: c => c.kind === "egen", alle: () => true};
-  const N = [["aktive", "Aktive"], ["opsaet", "Mangler opsætning"], ["obs", "Tjek Plex"], ["pause", "Pause"], ["stoppet", "Stoppet"], ["egne", "Egne"], ["alle", "Alle"]];
+    proeve: c => c.status === "prøve", pause: c => c.status === "pause", stoppet: c => c.status === "stoppet", egne: c => c.kind === "egen", alle: () => true};
+  const N = [["aktive", "Aktive"], ["opsaet", "Mangler opsætning"], ["obs", "Tjek Plex"], ["proeve", "Prøve"], ["pause", "Pause"], ["stoppet", "Stoppet"], ["egne", "Egne"], ["alle", "Alle"]];
   $("kPills").innerHTML = N.map(([k, l]) => `<button class="${KCF === k ? "on" : ""}" onclick="KCF='${k}';renderCust()">${l}<span>${KC.filter(G[k]).length}</span></button>`).join("");
   const sy = K.sync;
   $("kSyncInfo").innerHTML = !K.tautulli ? '<span style="color:var(--warn)">Tautulli er ikke sat op i fangarr.env, så Plex-brugere kan ikke hentes.</span>'
@@ -92,8 +92,9 @@ function kCycleOpts(freq, cur) {
   for (let s = 1; s <= n; s++) { const m = []; for (let x = s; x <= 12; x += n) m.push(x); o += `<option value="${s}" ${Number(cur) === s ? "selected" : ""}>${n === 12 ? K_MONTH[s - 1] : m.join("/")}</option>`; }
   return o;
 }
-function kNew() {
-  kForm("Ny kunde", [{k: "name", label: "Navn", type: "text"}, {k: "method", label: "Betalingsmetode", type: "select", options: [["", "– vælg –"], ["MobilePay", "MobilePay"], ["Revolut", "Revolut"], ["Andet", "Andet"]]},
+function kNew() { nkStart(); }   // 2.5: guide i fire trin (nykunde.js)
+function kNewSimple() {
+  kForm("Nyt kundekort uden Plex-konto", [{k: "name", label: "Navn", type: "text"}, {k: "method", label: "Betalingsmetode", type: "select", options: [["", "– vælg –"], ["MobilePay", "MobilePay"], ["Revolut", "Revolut"], ["Andet", "Andet"]]},
     {k: "freq", label: "Hvor tit betaler kunden?", type: "select", options: K_FREQ, hint: "Cyklus (hvilke måneder) og tjenester vælger du på kundekortet bagefter."}],
     {}, async v => { const c = await api("/api/kunder/customers", {method: "POST", body: JSON.stringify(v)}); await loadCust(); kOpen(c.id); }, "Opret");
 }
@@ -104,7 +105,7 @@ async function kOpen(id) {
 function renderCard() {
   const c = KCUR, sel = (id, opts, cur) => `<select id="${id}">${opts.map(([v, l]) => `<option value="${v}" ${String(v) === String(cur ?? "") ? "selected" : ""}>${l}</option>`).join("")}</select>`;
   $("kdTitle").textContent = c.name; $("kdErr").textContent = "";
-  $("kdBody").innerHTML = `${c.flags.length ? `<div style="margin-bottom:12px">${kFlags(c.flags)}</div>` : ""}
+  $("kdBody").innerHTML = `${nkCardBanner(c)}${c.flags.length ? `<div style="margin-bottom:12px">${kFlags(c.flags)}</div>` : ""}
     <div class="grid">
       <div class="field"><label>Navn</label><input type="text" id="kc_name" value="${esc(c.name)}"></div>
       <div class="field"><label>Status</label>${sel("kc_status", Object.entries(K_STATUS), c.status)}</div>
@@ -150,7 +151,7 @@ function renderCard() {
       <td><span class="pill ${h.late ? "bad" : K_ST[h.status][1]}">${h.late ? "Mangler betaling" : K_ST[h.status][0]}</span></td><td class="small hs">${h.paid_at ? "betalt " + kDay(h.paid_at) : h.requested_at ? "anmodet " + kDay(h.requested_at) : ""}</td></tr>`).join("")}</tbody></table>` : '<div class="small">Ingen opkrævninger endnu.</div>'}
 
     <div id="kTimeline"></div>`;
-  $("kdFoot").innerHTML = `<button class="b" onclick="fsOpen(${c.id})">Fejlsøg</button><button class="b danger" onclick="kDelete()">Slet</button><button class="b" onclick="kMerge()">Flet ind i anden kunde</button><button class="b pri" onclick="kSaveCard()">Gem</button>`;
+  $("kdFoot").innerHTML = `<button class="b" onclick="fsOpen(${c.id})">Fejlsøg</button>${nkCardButtons(c)}<button class="b danger" onclick="kDelete()">Slet</button><button class="b" onclick="kMerge()">Flet ind i anden kunde</button><button class="b pri" onclick="kSaveCard()">Gem</button>`;
   kSeerrLoad(c.id);
   kTimelineLoad(c.id);   // 2.2: tidslinje og noter (udsendelse.js)
 }

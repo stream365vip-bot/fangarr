@@ -29,7 +29,7 @@ SERVICES = [("plex", "Plex"), ("iptv", "IPTV"), ("spotify", "Spotify"), ("youtub
 SERVICE_DA = dict(SERVICES)
 FREQ = {"maaned": 1, "kvartal": 3, "halvaar": 6, "aar": 12}
 FREQ_DA = {"maaned": "Månedlig", "kvartal": "Kvartal", "halvaar": "Halvårlig", "aar": "Årlig"}
-STATUSES = ("aktiv", "pause", "stoppet")
+STATUSES = ("aktiv", "prøve", "pause", "stoppet")   # prøve: prøveperiode fra Ny kunde (2.5.0) – opkræves ikke
 KINDS = ("kunde", "egen")
 MONTHS_DA = ["januar", "februar", "marts", "april", "maj", "juni", "juli", "august", "september", "oktober", "november", "december"]
 
