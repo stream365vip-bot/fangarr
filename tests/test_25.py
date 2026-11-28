@@ -94,7 +94,9 @@ def test_account_steps_all_ok_and_secrets_stay_out(client):
     assert not any(k in ("user", "user/privacy") for k, _ in efterligning.PLEXTV["calls"]), "sprog og privatliv sættes i hånden (plex.tv afviser)"
     profile = next(q for k, q in efterligning.PLEXTV["calls"] if k == "user/profile")
     assert profile["defaultSubtitleLanguage"] == "da" and profile["autoSelectSubtitle"] == "2"
-    assert sum(1 for k, _ in efterligning.PLEXTV["calls"] if k.endswith("opt_outs")) == len(nykunde.OPT_OUTS), "alle online mediekilder fra"
+    oo = {q["key"]: q["value"] for k, q in efterligning.PLEXTV["calls"] if k.endswith("opt_outs")}
+    assert oo == nykunde.OPT_OUTS and oo["scrobbling"] == "opt_in" and oo["includeSocialProof"] == "opt_out", "mediekilder og Opdag fra, synk til"
+    assert profile["mediaReviewsVisibility"] == "3", "Intet indhold"
     dump = json.dumps(main.kv_get(nykunde.STEPS_KEY, {})) + json.dumps(efterligning.TG["sent"][sent_before:])
     assert f["password"] not in dump and "tok777001" not in dump, "kodeord og kontoens nøgle gemmes og sendes aldrig"
     p = main.kunder.one("SELECT * FROM k_plex WHERE user_id=777001")

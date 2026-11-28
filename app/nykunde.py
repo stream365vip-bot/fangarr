@@ -280,9 +280,14 @@ def unshare(share_id):
 
 # Kontoindstillinger på en ny konto – afprøvet og bekræftet på en ny konto 28. nov. 2026 (GET /api/v2/user viste værdierne).
 PROFILE = {"defaultAudioLanguage": "da", "autoSelectAudio": "1", "defaultSubtitleLanguage": "da", "autoSelectSubtitle": "2",
-           "defaultSubtitleAccessibility": "0", "defaultSubtitleForced": "0", "watchedIndicator": "1", "mediaReviewsVisibility": "0"}
-OPT_OUTS = ("tv.plex.provider.podcasts", "tv.plex.provider.news", "tv.plex.provider.webshows", "tv.plex.provider.music",
-            "tv.plex.provider.vod", "tv.plex.provider.epg", "scrobbling")
+           "defaultSubtitleAccessibility": "0", "defaultSubtitleForced": "0", "watchedIndicator": "1",
+           "mediaReviewsVisibility": "3"}   # 3 = Intet indhold (aflæst på testkontoen 28. nov.; 0 = Plex-brugere og anmeldere)
+# Online mediekilder og Opdag (aflæst på testkontoen, sat i hånden 28. nov.). scrobbling = "Synkronisér min visningsstatus og
+# bedømmelser" – skal være opt_in (aktiv).
+OPT_OUTS = {"tv.plex.provider.podcasts": "opt_out", "tv.plex.provider.news": "opt_out", "tv.plex.provider.webshows": "opt_out",
+            "tv.plex.provider.music": "opt_out", "tv.plex.provider.vod": "opt_out", "tv.plex.provider.epg": "opt_out",
+            "includeAvailabilities": "opt_out", "includeDiscoverSource": "opt_out", "includeMetadataInSearch": "opt_out",
+            "includeSocialProof": "opt_out", "scrobbling": "opt_in"}
 
 
 def signin(login, pw):
@@ -307,12 +312,12 @@ def set_account(acc):
     except RuntimeError as e:
         out.append(("Lyd og undertekster dansk, set-indikatorer, bedømmelser", False, str(e)))
     bad = []
-    for key in OPT_OUTS:
+    for key, value in OPT_OUTS.items():
         try:
-            _ptv("POST", f"/api/v2/user/{acc['uuid']}/settings/opt_outs", acc["token"], params={"key": key, "value": "opt_out"})
+            _ptv("POST", f"/api/v2/user/{acc['uuid']}/settings/opt_outs", acc["token"], params={"key": key, "value": value})
         except RuntimeError as e:
             bad.append(f"{key}: {e}")
-    out.append(("Online mediekilder slået fra", not bad, "; ".join(bad)[:300]))
+    out.append(("Online mediekilder og Opdag slået fra, synkronisering af visningsstatus slået til", not bad, "; ".join(bad)[:300]))
     return out
 
 
@@ -500,7 +505,7 @@ async def flow_run(cid: int, req: Request):
             res = set_account(acc)
             bad = [f"{w}: {t}" for w, ok, t in res if not ok]
             _save_step(cid, "settings", "ok" if not bad else "delvis" if len(bad) < len(res) else "fejl",
-                       "dansk lyd og undertekster, set-indikatorer, bedømmelser og online mediekilder er sat (sprog og privatliv sætter du selv i trin 2)"
+                       "dansk lyd og undertekster, set-indikatorer, bedømmelser (intet indhold), online mediekilder og Opdag fra, synkronisering til (sprog og privatliv sætter du selv i trin 2)"
                        if not bad else "Sæt i hånden på plex.tv: " + " · ".join(bad))
     if "share" in only:
         try:

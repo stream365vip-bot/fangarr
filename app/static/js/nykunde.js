@@ -83,9 +83,10 @@ function nkStep2() {
         <li>Opret kontoen med e-mailen og kodeordet ovenfor.</li>
         <li>Gå til kontoens indstillinger (Konto) og sæt <b>brugernavnet</b> og det <b>fulde navn</b> ovenfor.</li>
         <li>Sæt <b>Sprog: Dansk</b> og under <b>Privatliv</b>: visningshistorik, anmeldelser, Se senere-liste og venner = Privat, kontosynlighed = Kun venner. Det kan Plex kun gøre fra sine egne apps.</li>
+        <li>Spørger Plex om samtykke til reklamer ("Giv dit samtykke"), så tryk <b>I Do Not Agree</b>. Reklamer vises kun ved Plex' egne gratis film, som er slået fra.</li>
         <li>Log ud igen, og tryk <b>Opret kunden og fortsæt</b> her.</li>
       </ol>
-      <div class="small">Plex sender en bekræftelsesmail til adressen – den kommer til din egen mail. Lyd og undertekster, set-indikatorer, bedømmelser og online mediekilder sætter Fangarr i næste trin.</div></div>`;
+      <div class="small">Plex sender en bekræftelsesmail til adressen – den kommer til din egen mail. Lyd og undertekster, set-indikatorer, bedømmelser, online mediekilder, Opdag og synkronisering af visningsstatus sætter Fangarr i næste trin.</div></div>`;
   $("nkFoot").innerHTML = `<button class="b" onclick="NK.step=0;nkRender()">Tilbage</button><button class="b pri" id="nkCreate" onclick="nkCreate()">Opret kunden og fortsæt</button>`;
   nkUserChanged();
 }
