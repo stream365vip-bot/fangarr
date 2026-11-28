@@ -528,27 +528,27 @@ def status_data():
 
 STATUS_JS = r"""(function(){
 var L={up:"Kører",down:"Nede",pending:"Ustabil",maintenance:"Vedligehold",unknown:"Ukendt"};
-var css="#w{background:#0F1C18;border-bottom:2px solid rgba(88,217,174,.55);color:#ECEEF1;font:15px/1.45 system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;position:relative;z-index:50}"+
-"#w.down{background:#3A1C1B;border-bottom-color:#F27D77}#w.pending{background:#33290F;border-bottom-color:#F2C14E}"+
-"#w.maintenance,#w.info{background:#141E33;border-bottom-color:#7AA7FF}#w.na{background:#121418;border-bottom-color:#262A32}"+
+var css="#w{background:var(--d-bg,#0F1C18);border-bottom:2px solid var(--d-line,rgba(88,217,174,.55));color:var(--d-fg,#ECEEF1);font:15px/1.45 system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;position:relative;z-index:50}"+
+"#w.down{background:var(--d-down,#3A1C1B);border-bottom-color:#F27D77}#w.pending{background:var(--d-pend,#33290F);border-bottom-color:#F2C14E}"+
+"#w.maintenance,#w.info{background:var(--d-info,#141E33);border-bottom-color:#7AA7FF}#w.na{background:var(--d-na,#121418);border-bottom-color:var(--d-cardline,#262A32)}"+
 "#w *{box-sizing:border-box}#w summary{list-style:none;cursor:pointer;display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:10px 16px;min-height:48px;max-width:1200px;margin:0 auto}"+
-"#w summary::-webkit-details-marker{display:none}#w summary:focus-visible{outline:2px solid #58D9AE;outline-offset:-2px}"+
-"#w .d{width:10px;height:10px;border-radius:50%;flex:none;background:#6B7280;display:inline-block}#w .up{background:#58D9AE;box-shadow:0 0 0 3px rgba(88,217,174,.18)}"+
+"#w summary::-webkit-details-marker{display:none}#w summary:focus-visible{outline:2px solid var(--d-accent,#58D9AE);outline-offset:-2px}"+
+"#w .d{width:10px;height:10px;border-radius:50%;flex:none;background:#6B7280;display:inline-block}#w .up{background:var(--d-updot,#58D9AE);box-shadow:0 0 0 3px rgba(88,217,174,.18)}"+
 "#w .down{background:#F27D77;box-shadow:0 0 0 3px rgba(242,125,119,.25)}#w .pending{background:#F2C14E}#w .maintenance{background:#7AA7FF}"+
 "#w .hd{display:flex;flex-wrap:wrap;align-items:center;gap:2px 10px;flex:1 1 150px;min-width:0}#w .hd b{font-weight:700;white-space:nowrap}#w .sum{font-weight:600;min-width:0}"+
-"#w.ok .sum{color:#8FE8C8}#w .more{display:inline-flex;align-items:center;gap:6px;border:1px solid rgba(236,238,241,.28);border-radius:999px;padding:5px 12px;font-size:13px;font-weight:600;white-space:nowrap;min-height:32px}"+
-"#w summary:hover .more{border-color:#58D9AE}#w .chev{transition:transform .15s}#w details[open] .chev{transform:rotate(180deg)}"+
+"#w.ok .sum{color:var(--d-ok,#8FE8C8)}#w .more{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--d-edge,rgba(236,238,241,.28));border-radius:999px;padding:5px 12px;font-size:13px;font-weight:600;white-space:nowrap;min-height:32px}"+
+"#w summary:hover .more{border-color:var(--d-accent,#58D9AE)}#w .chev{transition:transform .15s}#w details[open] .chev{transform:rotate(180deg)}"+
 "#w .chips{display:flex;flex-wrap:wrap;gap:6px 8px;flex:1 0 100%}#w details[open] .chips{display:none}"+
-"#w .c{display:inline-flex;align-items:center;gap:7px;background:rgba(11,12,14,.55);border:1px solid rgba(236,238,241,.14);border-radius:999px;padding:4px 11px 4px 9px;font-size:13.5px;font-weight:600;white-space:nowrap}"+
-"#w .c.bad{border-color:currentColor}#w .c small{font-weight:500;color:#C9CFCD;font-size:12.5px}"+
+"#w .c{display:inline-flex;align-items:center;gap:7px;background:var(--d-chip,rgba(11,12,14,.55));border:1px solid var(--d-chipline,rgba(236,238,241,.14));border-radius:999px;padding:4px 11px 4px 9px;font-size:13.5px;font-weight:600;white-space:nowrap}"+
+"#w .c.bad{border-color:currentColor}#w .c small{font-weight:500;color:var(--d-soft,#C9CFCD);font-size:12.5px}"+
 "#w .body{max-width:1200px;margin:0 auto;padding:2px 16px 14px}#w ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:8px;align-items:start}"+
-"#w li{background:#0B0C0E;border:1px solid #262A32;border-radius:12px;padding:10px 12px;display:grid;grid-template-columns:auto 1fr auto;gap:4px 10px;align-items:center}"+
-"#w li .n{font-weight:600}#w li .st{color:#9BA3AE;font-size:13px;text-align:right}#w li .u{grid-column:2/4;color:#9BA3AE;font-size:12.5px}"+
-"#w li .lk{grid-column:2/4;display:flex;gap:8px;align-items:center;min-width:0}#w li code{font:13px ui-monospace,Menlo,Consolas,monospace;color:#C9CFCD;user-select:all;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}"+
-"#w button{background:none;border:1px solid #262A32;color:#58D9AE;border-radius:8px;font:600 12.5px system-ui,sans-serif;padding:4px 9px;min-height:30px;cursor:pointer;flex:none}"+
-"#w button:hover{border-color:#58D9AE}#w .note{background:#1A1F27;border:1px solid #2F3846;border-radius:12px;padding:10px 12px;margin:0 0 10px;color:#D5D9DF}"+
-"#w .note.danger{background:#3A1C1B;border-color:#5A2A28;color:#FFC1BD}#w .note.warning{background:#3A311B;border-color:#5A4A28;color:#FFE3A8}#w .note b{display:block;color:inherit}"+
-"#w .upd{color:#9BA3AE;font-size:12.5px;margin:10px 0 0}#w .more .sm{display:none}"+
+"#w li{background:var(--d-card,#0B0C0E);border:1px solid var(--d-cardline,#262A32);border-radius:12px;padding:10px 12px;display:grid;grid-template-columns:auto 1fr auto;gap:4px 10px;align-items:center}"+
+"#w li .n{font-weight:600}#w li .st{color:var(--d-muted,#9BA3AE);font-size:13px;text-align:right}#w li .u{grid-column:2/4;color:var(--d-muted,#9BA3AE);font-size:12.5px}"+
+"#w li .lk{grid-column:2/4;display:flex;gap:8px;align-items:center;min-width:0}#w li code{font:13px ui-monospace,Menlo,Consolas,monospace;color:var(--d-soft,#C9CFCD);user-select:all;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}"+
+"#w button{background:none;border:1px solid var(--d-cardline,#262A32);color:var(--d-accent,#58D9AE);border-radius:8px;font:600 12.5px system-ui,sans-serif;padding:4px 9px;min-height:30px;cursor:pointer;flex:none}"+
+"#w button:hover{border-color:var(--d-accent,#58D9AE)}#w .note{background:var(--d-note,#1A1F27);border:1px solid var(--d-noteline,#2F3846);border-radius:12px;padding:10px 12px;margin:0 0 10px;color:var(--d-notefg,#D5D9DF)}"+
+"#w .note.danger{background:var(--d-down,#3A1C1B);border-color:var(--d-downline,#5A2A28);color:var(--d-downfg,#FFC1BD)}#w .note.warning{background:var(--d-pend,#3A311B);border-color:var(--d-pendline,#5A4A28);color:var(--d-pendfg,#FFE3A8)}#w .note b{display:block;color:inherit}"+
+"#w .upd{color:var(--d-muted,#9BA3AE);font-size:12.5px;margin:10px 0 0}#w .more .sm{display:none}"+
 "@media(max-width:600px){#w .more .lg{display:none}#w .more .sm{display:inline}}";
 // Linjen ligger i sin egen "skygge" (shadow DOM), så guidens egne stilarter ikke kan ændre dens udseende – og omvendt.
 var host=document.createElement("div");host.id="s365s";host.style.cssText="display:block;position:relative;z-index:50";
@@ -998,6 +998,101 @@ def api_stat_js(req: Request):
     return HTMLResponse(STAT_JS, media_type="application/javascript", headers={"Cache-Control": "private, max-age=300"})
 
 
+# ---------------------------------------------------------------- temaer (Mørk, Varm, Lys – fra 28. nov. 2026)
+# Kunden vælger tema i guiden (knapperne "Udseende" øverst på forsiden). Valget gemmes i browseren
+# (localStorage "s365tema") på hver enhed. Mørk er standard og ser ud præcis som før.
+# Temaet sættes i <head>, før siden tegnes (intet blink). Guidens egne farvevariabler (--bg, --fg, --mint …) skiftes,
+# og nogle få faste farver i guidens stilark laves om til variabler, når siden sendes (index.html på disken røres ikke).
+# Plakateksemplerne (.poster, .chip) beholder de mørke farver, fordi de viser, hvordan plakaterne ser ud i Plex.
+# Driftlinjen og nyhederne ligger i deres egen skygge og læser variablerne --d-* og --n-*.
+TEMA_ON = os.environ.get("TEMA", "1") != "0"
+TEMA_NAVNE = ("mork", "varm", "lys")
+_DARK_VARS = ("--fg:#F4F5F6;--mint:#58D9AE;--mint-ink:#062219;--yellow:#FFD54F;--amber:#F7C35F;--coral:#FF8A80;"
+              "--green:#6FE3BC;--pink:#F4A7D3;--sky:#8CC8FF;--purple:#B9A2FF;--gold:#F2C94C;--line:#262A30;"
+              "--muted:#A3ABA8;--surface:#15171B;--surface-2:#1C1F24;--bg:#0B0C0E;--acc-rgb:88,217,174")
+TEMA_CSS = (
+    "html[data-tema=varm]{color-scheme:dark;--bg:#24201C;--surface:#2E2924;--surface-2:#38322C;--line:#4A4239;"
+    "--fg:#F3EEE7;--muted:#BDB2A4;--mint:#F0D39A;--mint-ink:#2A1E08;--acc-rgb:240,211,154;--soft:#DCD2C5;--soft2:#E6DED3;"
+    "--nav:#1E1A17;--bar:rgba(36,32,28,.94);--pill:rgba(11,12,14,.92);"
+    "--d-bg:#2C251D;--d-line:rgba(240,211,154,.5);--d-fg:#F3EEE7;--d-ok:#F0D39A;--d-accent:#F0D39A;--d-edge:rgba(243,238,231,.28);"
+    "--d-chip:rgba(36,32,28,.6);--d-chipline:rgba(243,238,231,.16);--d-soft:#DCD2C5;--d-card:#24201C;--d-cardline:#4A4239;"
+    "--d-muted:#BDB2A4;--d-na:#24201C;--d-note:#38322C;--d-noteline:#4A4239;--d-notefg:#E6DED3}"
+    "html[data-tema=lys]{color-scheme:light;--bg:#EEF2F5;--surface:#FFFFFF;--surface-2:#F6F8FA;--line:#D6DEE5;"
+    "--fg:#14202B;--muted:#56657A;--mint:#0A6E7A;--mint-ink:#FFFFFF;--acc-rgb:10,110,122;--soft:#33404F;--soft2:#26323F;"
+    "--yellow:#8A6400;--amber:#A06500;--coral:#C9473A;--green:#1E8A5F;--pink:#B0407E;--sky:#1F6FB8;--purple:#6A4FC8;--gold:#8A6A00;"
+    "--nav:#FFFFFF;--bar:rgba(255,255,255,.94);"
+    "--d-bg:#E2F0F1;--d-line:rgba(10,110,122,.45);--d-fg:#14202B;--d-ok:#0A6E7A;--d-accent:#0A6E7A;--d-edge:rgba(20,32,43,.25);"
+    "--d-chip:#FFFFFF;--d-chipline:#D6DEE5;--d-soft:#33404F;--d-card:#FFFFFF;--d-cardline:#D6DEE5;--d-muted:#56657A;"
+    "--d-updot:#1E9E5A;--d-na:#EEF2F5;--d-down:#FCE4E2;--d-downline:#F2B8B3;--d-downfg:#8A1F17;--d-pend:#FBF0D6;"
+    "--d-pendline:#EBD49A;--d-pendfg:#6B4A00;--d-info:#E3ECFA;--d-note:#FFFFFF;--d-noteline:#D6DEE5;--d-notefg:#26323F}"
+    "html[data-tema] :is(.poster,.chip,.player){" + _DARK_VARS + "}"
+    "html[data-tema=lys] .poster{box-shadow:0 14px 30px -16px rgba(20,32,43,.45)}"
+)
+TEMA_HEAD = ("<style id=\"s365-tema\">" + TEMA_CSS + "</style><script>(function(){try{var t=localStorage.getItem(\"s365tema\");"
+             "if(t===\"varm\"||t===\"lys\"){document.documentElement.setAttribute(\"data-tema\",t);"
+             "var m=document.querySelector('meta[name=\"theme-color\"]');if(m)m.content=t===\"lys\"?\"#EEF2F5\":\"#24201C\";}}catch(e){}})();</script>")
+# Faste farver i guidens stilark, der laves om til variabler (standardværdien er den gamle farve, så Mørk er uændret).
+_TEMA_SWAP = [(re.compile(r"#C9CFCD\b", re.I), "var(--soft,#C9CFCD)"), (re.compile(r"#D3D8D6\b", re.I), "var(--soft2,#D3D8D6)"),
+              (re.compile(r"#0E1012\b", re.I), "var(--nav,#0E1012)"), (re.compile(r"rgba\(11,\s*12,\s*14,\s*\.94\)"), "var(--bar,rgba(11,12,14,.94))"),
+              (re.compile(r"rgba\(88,\s*217,\s*174,"), "rgba(var(--acc-rgb,88,217,174),")]
+
+
+def tema_doc(doc):
+    """Sætter temaet ind i guidens side: farver i <style> som variabler + TEMA_HEAD før </head>."""
+    def fix(m):
+        css = m.group(2)
+        for rx, new in _TEMA_SWAP:
+            css = rx.sub(new, css)
+        return m.group(1) + css + m.group(3)
+    doc = re.sub(r"(<style\b[^>]*>)(.*?)(</style>)", fix, doc, flags=re.S | re.I)
+    return doc.replace("</head>", TEMA_HEAD + "</head>", 1) if "</head>" in doc else TEMA_HEAD + doc
+
+
+TEMA_JS = r"""(function(){
+if(window.S365Tema)return;
+var V=[["mork","Mørk","#0B0C0E","#58D9AE"],["varm","Varm","#24201C","#F0D39A"],["lys","Lys","#EEF2F5","#0A6E7A"]];
+var META={mork:"#0B0C0E",varm:"#24201C",lys:"#EEF2F5"};
+function cur(){var t=document.documentElement.getAttribute("data-tema");return t==="varm"||t==="lys"?t:"mork";}
+var css=":host{all:initial;display:block}*{box-sizing:border-box}"+
+".t{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font:600 14px/1.2 'DM Sans','Segoe UI',system-ui,sans-serif;color:var(--muted,#A3ABA8)}"+
+".g{display:inline-flex;gap:4px;padding:4px;border-radius:999px;background:var(--surface,#15171B);border:1px solid var(--line,#262A30)}"+
+"button{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:7px;min-height:36px;padding:0 13px 0 8px;border-radius:999px;color:var(--fg,#F4F5F6);font:600 14px/1 'DM Sans','Segoe UI',system-ui,sans-serif}"+
+"button:hover{background:rgba(var(--acc-rgb,88,217,174),.12)}button:focus-visible{outline:2px solid var(--mint,#58D9AE);outline-offset:2px}"+
+"button[aria-pressed=true]{background:var(--mint,#58D9AE);color:var(--mint-ink,#062219)}"+
+"i{width:18px;height:18px;border-radius:50%;flex:none;box-shadow:inset 0 0 0 1px rgba(127,127,127,.55)}"+
+"";
+var all=[];
+function make(cls,label){
+ var host=document.createElement("div");host.setAttribute("data-s365-tema","");
+ var root=host.attachShadow?host.attachShadow({mode:"open"}):host;
+ var st=document.createElement("style");st.textContent=css;root.appendChild(st);
+ var w=document.createElement("div");w.className=cls;
+ w.innerHTML='<div class="t" role="group" aria-label="Vælg udseende"><span>'+label+'</span><span class="g">'+V.map(function(v){
+  return '<button type="button" data-t="'+v[0]+'"><i style="background:linear-gradient(135deg,'+v[2]+' 0 55%,'+v[3]+' 55%)" aria-hidden="true"></i>'+v[1]+'</button>';}).join("")+'</span></div>';
+ root.appendChild(w);
+ w.querySelectorAll("button").forEach(function(b){b.addEventListener("click",function(){set(b.getAttribute("data-t"));});});
+ all.push(w);return host;}
+function paint(){var t=cur();all.forEach(function(w){w.querySelectorAll("button").forEach(function(b){b.setAttribute("aria-pressed",b.getAttribute("data-t")===t?"true":"false");});});}
+function set(t){
+ if(t==="mork")document.documentElement.removeAttribute("data-tema");else document.documentElement.setAttribute("data-tema",t);
+ try{localStorage.setItem("s365tema",t);}catch(e){}
+ var m=document.querySelector('meta[name="theme-color"]');if(m)m.content=META[t];
+ paint();
+}
+var hero=document.querySelector(".hero")||document.querySelector("main")||document.body;
+if(hero){var h=make("hr","Udseende:");h.style.cssText="display:block;margin:0 0 4px";hero.insertBefore(h,hero.firstChild);}
+paint();
+window.S365Tema={set:set,get:cur};
+})();"""
+
+
+@app.get("/api/tema.js")
+def api_tema_js(req: Request):
+    if not TEMA_ON or not logged_in(req):
+        return HTMLResponse("", status_code=401, media_type="application/javascript")
+    return HTMLResponse(TEMA_JS, media_type="application/javascript", headers={"Cache-Control": "private, max-age=300"})
+
+
 @app.get("/logout")
 def logout():
     resp = RedirectResponse("/login", status_code=303)
@@ -1033,12 +1128,15 @@ def site(path: str, req: Request):
     is_html = full.endswith(".html")
     if is_html:
         stat_visit(s[0], s[1])
-    tags = ('<script src="/api/status.js" defer></script>' if UPTIME_URL else "") + \
+    tags = ('<script src="/api/tema.js" defer></script>' if TEMA_ON else "") + \
+           ('<script src="/api/status.js" defer></script>' if UPTIME_URL else "") + \
            ('<script src="/api/nyheder.js" defer></script>' if NEWS_ON else "") + \
            ('<script src="/api/stat.js" defer></script>' if not stat_excluded(s[0], s[1]) else "")
     if is_html and tags:
         with open(full, encoding="utf-8", errors="replace") as f:
             doc = f.read()
+        if TEMA_ON:
+            doc = tema_doc(doc)
         doc = doc.replace("</body>", tags + "</body>", 1) if "</body>" in doc else doc + tags
         return HTMLResponse(doc, headers={"Cache-Control": "private, no-cache", "X-Robots-Tag": "noindex, nofollow"})
     return FileResponse(full, media_type=mimetypes.guess_type(full)[0] or "application/octet-stream",
