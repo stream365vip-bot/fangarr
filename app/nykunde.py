@@ -278,7 +278,7 @@ def unshare(share_id):
     _ptv("DELETE", f"/api/servers/{machine_id()}/shared_servers/{share_id}", PLEX_TOKEN, json_=False)
 
 
-# Kontoindstillinger på en ny konto. SKAL AFPRØVES med en rigtig ny konto – navne og værdier rettes her.
+# Kontoindstillinger på en ny konto – afprøvet og bekræftet på en ny konto 28. nov. 2026 (GET /api/v2/user viste værdierne).
 PROFILE = {"defaultAudioLanguage": "da", "autoSelectAudio": "1", "defaultSubtitleLanguage": "da", "autoSelectSubtitle": "2",
            "defaultSubtitleAccessibility": "0", "defaultSubtitleForced": "0", "watchedIndicator": "1", "mediaReviewsVisibility": "0"}
 OPT_OUTS = ("tv.plex.provider.podcasts", "tv.plex.provider.news", "tv.plex.provider.webshows", "tv.plex.provider.music",
@@ -294,24 +294,18 @@ def signin(login, pw):
 
 
 def set_account(acc):
-    """Sæt kontoindstillingerne. Returnerer liste af (hvad, ok, tekst) – hvert delskridt for sig."""
+    """Sæt kontoindstillingerne. Returnerer liste af (hvad, ok, tekst) – hvert delskridt for sig.
+
+    Afprøvet på en ny konto 28. nov. 2026: lyd og undertekster, set-indikatorer, bedømmelser og online mediekilder kan sættes.
+    Sprog (PUT /api/v2/user locale) afvises af plex.tv for andre apps end Plex' egne ("not available for this device", 1068),
+    og privatliv (visningshistorik, venner, kontosynlighed) ligger ikke i plex.tv's API (/api/v2/user/privacy er kun
+    Plex' statistik). De to sættes i hånden, mens kontoen oprettes (trin 2 i guiden)."""
     out = []
-    try:
-        _ptv("PUT", "/api/v2/user", acc["token"], data={"locale": "da"})
-        out.append(("Sprog dansk", True, ""))
-    except RuntimeError as e:
-        out.append(("Sprog dansk", False, str(e)))
     try:
         _ptv("PUT", "/api/v2/user/profile", acc["token"], params=PROFILE)
         out.append(("Lyd og undertekster dansk, set-indikatorer, bedømmelser", True, ""))
     except RuntimeError as e:
         out.append(("Lyd og undertekster dansk, set-indikatorer, bedømmelser", False, str(e)))
-    try:
-        _ptv("PUT", "/api/v2/user/privacy", acc["token"], data={"watchHistory": "private", "reviews": "private", "watchlist": "private",
-                                                                 "friends": "private", "visibility": "friends"})
-        out.append(("Privatliv: privat, kun venner", True, ""))
-    except RuntimeError as e:
-        out.append(("Privatliv: privat, kun venner", False, str(e)))
     bad = []
     for key in OPT_OUTS:
         try:
@@ -506,7 +500,8 @@ async def flow_run(cid: int, req: Request):
             res = set_account(acc)
             bad = [f"{w}: {t}" for w, ok, t in res if not ok]
             _save_step(cid, "settings", "ok" if not bad else "delvis" if len(bad) < len(res) else "fejl",
-                       "alle sat" if not bad else "Sæt i hånden på plex.tv: " + " · ".join(bad))
+                       "dansk lyd og undertekster, set-indikatorer, bedømmelser og online mediekilder er sat (sprog og privatliv sætter du selv i trin 2)"
+                       if not bad else "Sæt i hånden på plex.tv: " + " · ".join(bad))
     if "share" in only:
         try:
             have = share_for(acc["id"] if acc else sv["plex_user_id"], (sv["username"], sv["email"]))

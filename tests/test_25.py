@@ -91,6 +91,7 @@ def test_account_steps_all_ok_and_secrets_stay_out(client):
     assert len(sh) == 1 and sh[0]["accepted"] and sh[0]["user_id"] == 777001
     share_call = next(b for k, b in efterligning.PLEXTV["calls"] if k == "share")
     assert share_call["shared_server"]["library_section_ids"] == [900001, 900002, 900003, 900004], "alle fire biblioteker (plex.tv-id)"
+    assert not any(k in ("user", "user/privacy") for k, _ in efterligning.PLEXTV["calls"]), "sprog og privatliv sættes i hånden (plex.tv afviser)"
     profile = next(q for k, q in efterligning.PLEXTV["calls"] if k == "user/profile")
     assert profile["defaultSubtitleLanguage"] == "da" and profile["autoSelectSubtitle"] == "2"
     assert sum(1 for k, _ in efterligning.PLEXTV["calls"] if k.endswith("opt_outs")) == len(nykunde.OPT_OUTS), "alle online mediekilder fra"
@@ -108,11 +109,11 @@ def test_account_step_failures_are_isolated(client):
     assert st["share"]["state"] == "ok", "deling kan laves uden login (med brugernavnet)"
     assert st["accept"]["state"] == "fejl" and "app.plex.tv" in st["accept"]["text"]
     efterligning.ptv_account(777002, f["username"], f["email"], f["password"])
-    efterligning.PLEXTV["fail"].add("privacy")
+    efterligning.PLEXTV["fail"].add("opt_outs")
     fl = client.post(f"/api/forloeb/{fl['customer_id']}/konto", json={"only": ["login", "settings", "accept", "link"]}).json()
     st = {s["key"]: s for s in fl["steps"]}
     assert st["login"]["state"] == "ok" and st["link"]["state"] == "ok"
-    assert st["settings"]["state"] == "delvis" and "Privatliv" in st["settings"]["text"], "kun det delskridt, der fejlede, skal gøres i hånden"
+    assert st["settings"]["state"] == "delvis" and "mediekilder" in st["settings"]["text"], "kun det delskridt, der fejlede, skal gøres i hånden"
 
 
 def test_welcome_queue_fills_login_without_storing_password(client):
