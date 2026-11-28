@@ -251,6 +251,120 @@ def sik_open():
     return {"hej": 1}
 
 
+# ---------------------------------------------------------------- Plex-serveren og plex.tv (2.5) – opdigtede konti
+PLEXTV = {"accounts": [], "shares": [], "next": 50000, "calls": [], "fail": set()}
+
+
+def ptv_reset():
+    PLEXTV.update(accounts=[], shares=[], next=50000, calls=[], fail=set())
+
+
+def ptv_account(uid, username, email, password, friend=False):
+    """Opret en efterlignet Plex-konto. friend=True: en deling accepteres med det samme (som en gammel konto)."""
+    PLEXTV["accounts"].append({"id": uid, "uuid": f"uuid{uid}", "username": username, "email": email, "password": password,
+                               "token": f"tok{uid}", "friend": friend})
+
+
+def ptv_share(uid, username, email="", accepted=True):
+    PLEXTV["next"] += 1
+    PLEXTV["shares"].append({"id": str(PLEXTV["next"]), "user_id": uid, "username": username, "email": email, "accepted": accepted})
+    return str(PLEXTV["next"])
+
+
+def _acc_by_token(req):
+    t = req.headers.get("X-Plex-Token")
+    return next((a for a in PLEXTV["accounts"] if a["token"] == t), None)
+
+
+def _xml(body):
+    from fastapi.responses import Response
+    return Response(content=body, media_type="application/xml")
+
+
+@app.post("/plextv/_test/account")
+async def ptv_test_account(req: Request):
+    """Kun til skærmbillederne: læg en opdigtet konto ind udefra."""
+    b = await req.json()
+    ptv_account(int(b["id"]), b["username"], b["email"], b["password"])
+    return {"ok": True}
+
+
+@app.get("/pms/identity")
+def pms_identity():
+    return {"MediaContainer": {"machineIdentifier": "testmid"}}
+
+
+@app.get("/plextv/api/servers/{mid}")
+def ptv_server(mid: str):
+    secs = "".join(f'<Section id="{i}" key="{k}" title="{t}" type="movie"/>' for i, k, t in
+                   ((900001, 2, "Animation"), (900002, 14, "Film"), (900003, 4, "Serier"), (900004, 6, "TV")))
+    return _xml(f'<MediaContainer><Server machineIdentifier="{mid}">{secs}</Server></MediaContainer>')
+
+
+@app.get("/plextv/api/servers/{mid}/shared_servers")
+def ptv_shares(mid: str):
+    out = "".join(f'<SharedServer id="{s["id"]}" username="{s["username"]}" email="{s["email"]}" userID="{s["user_id"]}" '
+                  f'acceptedAt="{"1700000000" if s["accepted"] else "0"}"><Section id="900001" shared="1"/></SharedServer>' for s in PLEXTV["shares"])
+    return _xml(f"<MediaContainer>{out}</MediaContainer>")
+
+
+@app.post("/plextv/api/servers/{mid}/shared_servers")
+async def ptv_share_post(mid: str, req: Request):
+    b = await req.json()
+    PLEXTV["calls"].append(("share", b))
+    if "share" in PLEXTV["fail"]:
+        from fastapi.responses import JSONResponse
+        return JSONResponse({"error": "nej"}, status_code=400)
+    who = b["shared_server"]["invited_email"]
+    a = next((x for x in PLEXTV["accounts"] if who in (x["username"], x["email"])), None)
+    sid = ptv_share(a["id"] if a else 0, a["username"] if a else who, a["email"] if a else "", accepted=bool(a and a["friend"]))
+    return _xml(f'<MediaContainer><SharedServer id="{sid}"/></MediaContainer>')
+
+
+@app.delete("/plextv/api/servers/{mid}/shared_servers/{sid}")
+def ptv_unshare(mid: str, sid: str):
+    PLEXTV["calls"].append(("unshare", sid))
+    PLEXTV["shares"] = [s for s in PLEXTV["shares"] if s["id"] != sid]
+    return _xml("<MediaContainer/>")
+
+
+@app.post("/plextv/api/v2/users/signin")
+async def ptv_signin(req: Request):
+    from fastapi.responses import JSONResponse
+    f = await req.form()
+    a = next((x for x in PLEXTV["accounts"] if f.get("login") in (x["username"], x["email"]) and f.get("password") == x["password"]), None)
+    if not a or "signin" in PLEXTV["fail"]:
+        return JSONResponse({"errors": [{"code": 1001, "message": "User could not be authenticated"}]}, status_code=401)
+    return {"id": a["id"], "uuid": a["uuid"], "username": a["username"], "email": a["email"], "authToken": a["token"]}
+
+
+@app.api_route("/plextv/api/v2/user{rest:path}", methods=["PUT", "POST"])
+async def ptv_user(rest: str, req: Request):
+    from fastapi.responses import JSONResponse
+    a = _acc_by_token(req)
+    PLEXTV["calls"].append(("user" + rest, dict(req.query_params)))
+    if not a:
+        return JSONResponse({"errors": [{"message": "unauthorized"}]}, status_code=401)
+    if any(f in rest for f in PLEXTV["fail"]):
+        return JSONResponse({"errors": [{"message": "not found"}]}, status_code=404)
+    return {}
+
+
+@app.get("/plextv/api/invites/requests")
+def ptv_invites(req: Request):
+    a = _acc_by_token(req)
+    inv = "".join(f'<Invite id="{s["id"]}" friend="0" server="1" home="0"/>' for s in PLEXTV["shares"] if a and s["user_id"] == a["id"] and not s["accepted"])
+    return _xml(f"<MediaContainer>{inv}</MediaContainer>")
+
+
+@app.put("/plextv/api/invites/requests/{iid}")
+def ptv_accept(iid: str, req: Request):
+    for s in PLEXTV["shares"]:
+        if s["id"] == iid:
+            s["accepted"] = True
+    return _xml("<MediaContainer/>")
+
+
 def env(port):
     """Miljøvariabler, så Fangarr bruger de efterlignede apps."""
     base = f"http://127.0.0.1:{port}"

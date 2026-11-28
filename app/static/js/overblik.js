@@ -88,6 +88,8 @@ function renderHome() {
   const bl = (OV.blokeringer || {}).new || 0;
   if (bl) add(bl, true, bl === 1 ? "Ny overtrædelse i Tracearr" : "Nye overtrædelser i Tracearr", "Tracearr har stoppet eller meldt en afspilning. Se hvem, og markér som set, når du har taget stilling.", "Se blokeringer", "go('share','blokeringer')");
   if (OV.sharing_new) add(OV.sharing_new, true, OV.sharing_new === 1 ? "Ny konto i kontodeling" : "Nye konti i kontodeling", "Mandag nats analyse fandt konti, der er nye under Kan blokeres eller Afgør selv.", "Se analysen", "go('share','analyse')");
+  const nkb = OV.nykunde || {};
+  (nkb.trial || []).forEach(t => add("🧪", false, `Prøveperioden for ${t.name} er udløbet`, "Adgangen fortsætter, indtil du vælger: Fortsæt som kunde, +3 dage eller Stop.", "Åbn kundekortet", `go('cust','liste');kOpen(${t.id})`));
   if (dr.qbit_down) add("!", true, "Fangarr kan ikke læse qBittorrent", "Trackerne kan ikke tjekkes. Se Drift › Trackere.", "Se trackerne", "go('drift','trackere')");
   const bk = OV.beskeder || {};
   if (bk.klar) add(bk.klar, false, bk.klar === 1 ? "Kunde venter på besked om sit ønske" : "Kunder venter på besked om deres ønske", "Ønsket er klar i Plex. Send kunden beskeden fra Fangarr – den åbnes klar i Telegram eller Messenger.", "Ønsker klar", "go('besk','klar')");

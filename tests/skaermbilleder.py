@@ -10,9 +10,12 @@ import os
 import re
 import sys
 
+import httpx
+
 from playwright.sync_api import sync_playwright
 
 BASE = os.environ.get("FANGARR", "http://127.0.0.1:18080")
+MOCK = os.environ.get("MOCK", "http://127.0.0.1:18990")
 OUT = sys.argv[1] if len(sys.argv) > 1 else "skaermbilleder"
 CHROME = os.environ.get("CHROME", "/usr/bin/google-chrome")
 HTML = open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "app", "static", "index.html"), encoding="utf-8").read()
@@ -74,6 +77,27 @@ def main():
                 pg.goto(BASE + "/#besk/aendring"); pg.reload(); pg.wait_for_timeout(900)
                 pg.fill("#bp_price", "79"); pg.fill("#bp_only", "75"); pg.click("text=Vis hvem der rammes"); pg.wait_for_timeout(700)
                 pg.screenshot(path=os.path.join(OUT, f"{name}-besk-aendring-plan.png"), full_page=True)
+            # 2.5: Ny kunde (fire trin), Stop kunde og prøveperiode på kundekortet
+            pg.goto(BASE + "/#cust/liste"); pg.reload(); pg.wait_for_timeout(900)
+            pg.evaluate("nkStart()"); pg.wait_for_timeout(700)
+            pg.fill("#nk_name", "Lise S. Opdigtet"); pg.select_option("#nk_method", "MobilePay"); pg.fill("#nk_iptv", "60")
+            pg.screenshot(path=os.path.join(OUT, f"{name}-ny-kunde-1.png"))
+            pg.evaluate("nkTo2()"); pg.wait_for_timeout(900)
+            pg.screenshot(path=os.path.join(OUT, f"{name}-ny-kunde-2.png"))
+            acc = pg.evaluate("({id: 880200 + Math.floor(Math.random() * 90), username: $('nk_user').value, email: $('nk_mail').value, password: $('nk_pw').value})")
+            httpx.post(MOCK + "/plextv/_test/account", json=acc)
+            pg.evaluate("nkCreate()"); pg.wait_for_timeout(1200)
+            pg.screenshot(path=os.path.join(OUT, f"{name}-ny-kunde-3-foer.png"))
+            pg.evaluate("nkRun()"); pg.wait_for_timeout(2500)
+            pg.screenshot(path=os.path.join(OUT, f"{name}-ny-kunde-3-efter.png"))
+            pg.evaluate("NK.step=3;nkRender()"); pg.wait_for_timeout(500)
+            pg.screenshot(path=os.path.join(OUT, f"{name}-ny-kunde-4.png"))
+            pg.evaluate("nkdlg.close()")
+            pg.evaluate("(async()=>{const c=(await api('/api/kunder/customers')).find(x=>x.name==='Ivan Prøvesen');await kOpen(c.id);})()"); pg.wait_for_timeout(1200)
+            pg.screenshot(path=os.path.join(OUT, f"{name}-kundekort-proeve.png"))
+            pg.evaluate("(async()=>{const c=(await api('/api/kunder/customers')).find(x=>x.name==='Jonna Fiktiv');kdlg.close();await nkStop(c.id);})()"); pg.wait_for_timeout(1200)
+            pg.screenshot(path=os.path.join(OUT, f"{name}-stop-kunde.png"), full_page=True)
+            pg.evaluate("edlg.close()")
             ctx.close()
         br.close()
     errors = [e for e in errors if "favicon" not in e]

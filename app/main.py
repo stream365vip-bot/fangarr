@@ -39,6 +39,7 @@ from . import trackere
 from . import tjekliste
 from . import blokeringer
 from . import fejlsoeg
+from . import nykunde
 
 DATA_DIR = os.environ.get("DATA_DIR", "/config")
 DB_PATH = os.path.join(DATA_DIR, "fangarr.db")
@@ -1445,6 +1446,7 @@ def background_loop():
             tjekliste.tick()    # tjekliste for biblioteket hver søndag kl. 4 (2.3.0)
             blokeringer.tick()  # overtrædelser fra Tracearr hvert 15. minut (2.4.0)
             sharing_auto_tick() # kontodelingsanalysen af sig selv mandag nat (2.4.0)
+            nykunde.tick()      # prøveperioder, planlagte stop og henvisningsrabatter (2.5.0)
         except Exception as e:  # baggrundsjobbet må aldrig stoppe appen
             log.warning("Baggrundsjob fejlede: %s", e)
         time.sleep(LOOP_SECONDS)
@@ -1562,6 +1564,7 @@ app.include_router(trackere.router)    # Drift › Trackere (2.3.0) – se app/t
 app.include_router(tjekliste.router)   # Bibliotek › Tjekliste (2.3.0) – se app/tjekliste.py
 app.include_router(blokeringer.router) # Kontodeling › Blokeringer (2.4.0) – se app/blokeringer.py
 app.include_router(fejlsoeg.router)    # Fejlsøg på kundekortet (2.4.0) – se app/fejlsoeg.py
+app.include_router(nykunde.router)     # Ny kunde og Stop kunde (2.5.0) – se app/nykunde.py
 app.include_router(kob.router)      # Køb i guiden: "Få flere ønsker" – kun for guiden med NYT_TOKEN (1.25.0) – se app/kob.py
 
 
@@ -1576,6 +1579,8 @@ def startup():
     trackere.init()
     blokeringer.init()
     beskeder.init()
+    nykunde.init()
+    nykunde.ensure_templates()   # Velkomst med login og Farvel (2.5.0)
     tg.cleanup()
     tg.start()   # læser dine tryk på knapperne i Stream365 Drift (2.1.0)
     threading.Thread(target=background_loop, daemon=True).start()
@@ -3262,6 +3267,7 @@ def _reveal_week():
 blokeringer.setup(db=db, kv_get=kv_get, kv_set=kv_set, now=now, iso=iso, telegram=telegram_rows, log=log,
                   cases=lambda: sharing_marks()[1])
 fejlsoeg.setup(db=db, now=now, iso=iso, reveal_all=_reveal_week, log=log)
+nykunde.setup(db=db, kv_get=kv_get, kv_set=kv_set, now=now, iso=iso, telegram_rows=telegram_rows, log=log, oensker_kick=oensker.kick)
 tjekliste.setup(arr=arr, instances=lambda: INSTANCES, plex=lambda: (PLEX_URL, PLEX_TOKEN), reveal=_reveal_week,
                 kv_get=kv_get, kv_set=kv_set, now=now, iso=iso, telegram=telegram_rows, log=log)
 hentegraense.setup(arr=arr, sonarr=lambda: _arr_of("sonarr"), db=db, telegram=telegram, write_log=write_log,
@@ -4696,7 +4702,7 @@ def overview():
         "translator": tr, "sharing": kv_get("sharing_summary") if tautulli_enabled() else None,
         "premieres_new": prem_new, "recent": recent, "kunder": _kunder_brief(), "oensker": _oensker_brief(),
         "huske": _huske_brief(), "stille": stille.state(), "beskeder": beskeder.brief(),
-        "drift": _drift_brief(), "blokeringer": blokeringer.brief(),
+        "drift": _drift_brief(), "blokeringer": blokeringer.brief(), "nykunde": nykunde.brief(),
         "sharing_new": len(kv_get(SH_AUTO_NEW, []) or []) if tautulli_enabled() else 0,
     }
 
@@ -4853,3 +4859,6 @@ tg.register("prem_no", tg_prem_no, tg_prem_no_undo)
 tg.register("wl_approve", tg_wl_approve, tg_wl_approve_undo)
 tg.register("wl_remove", tg_wl_remove, tg_wl_remove_undo)
 tg.register("tr_now", tg_tr_now)
+tg.register("trial_go", lambda p: nykunde.trial_go(p["id"]), nykunde.trial_go_undo)
+tg.register("trial_more", lambda p: nykunde.trial_more(p["id"]), nykunde.trial_more_undo)
+tg.register("trial_stop", lambda p: nykunde.trial_stop(p["id"]))

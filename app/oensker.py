@@ -737,7 +737,7 @@ def _want(c, pid, pkg_rows, buyers, seerr_id, pk, usage):
     if not c:
         return 0, None, None, "ingen kunde i Fangarr", False
     if c["status"] != "aktiv":
-        return 0, None, None, f"kunden står som {'Pause' if c['status'] == 'pause' else 'Stoppet'}", False
+        return 0, None, None, f"kunden står som {({'pause': 'Pause', 'prøve': 'Prøve'}).get(c['status'], 'Stoppet')}", False
     if c["kind"] == "egen":
         return REQ, UNLIMITED, UNLIMITED, "familie", True
     row = pkg_rows.get(pid)
