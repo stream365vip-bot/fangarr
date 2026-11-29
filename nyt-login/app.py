@@ -1037,6 +1037,87 @@ _TEMA_SWAP = [(re.compile(r"#C9CFCD\b", re.I), "var(--soft,#C9CFCD)"), (re.compi
               (re.compile(r"rgba\(88,\s*217,\s*174,"), "rgba(var(--acc-rgb,88,217,174),")]
 
 
+
+# ---------------------------------------------------------------- afsnittet "Bedste billede" med 4K (29. nov. 2026)
+# Guiden bygges af et script et andet sted. Indtil afsnittet er rettet dér, skifter appen her afsnittet #kvalitet ud,
+# når siden sendes (index.html på disken røres ikke), og retter speedometer-ikonet, der så halvt/skåret over ud.
+# Slås fra med KVALITET: "0" under environment: i /opt/nyt/docker-compose.yml.
+KVALITET_ON = os.environ.get("KVALITET", "1") != "0"
+_GAUGE_OLD = 'd="M4 18a8 8 0 1 1 16 0M12 18l4-6"'
+_GAUGE_NEW = 'd="M5.6 18.4A9 9 0 1 1 18.4 18.4M12 13l3.5-4M12 13h.01"'
+KVALITET_HTML = """<section id="kvalitet"><div class="wrap">
+  <div class="sec-head read"><div class="eyebrow">Kom i gang</div><h2>Få det billede, filmen er lavet til</h2>
+  <p class="sell">Én indstilling er forskellen på et gråt, grynet billede og skarp 1080p eller 4K med fuld lyd.</p>
+  <p>Plex skruer ofte selv ned for kvaliteten, når du ikke er på samme netværk som serveren. Vælger du den rigtige kvalitet til din skærm, sendes filmen, præcis som den ligger. Det giver det bedste billede, og det belaster serveren mindst, så der er mere kraft til alle.</p></div>
+  <div class="how">
+    <div>
+      <h3><svg class="gi " viewBox="0 0 24 24" aria-hidden="true"><path d="M5.6 18.4A9 9 0 1 1 18.4 18.4M12 13l3.5-4M12 13h.01"/></svg>Sådan vælger du</h3>
+      <ol>
+        <li>Åbn <strong>Indstillinger</strong> i Plex-appen på den enhed, du ser på.</li>
+        <li>Find punktet om video eller kvalitet. Det hedder typisk <strong>Videokvalitet</strong> eller <strong>Kvalitet</strong>.</li>
+        <li>Sæt <strong>Fjernkvalitet</strong> (kvalitet uden for hjemmet):
+          <ul class="kv-valg">
+            <li><strong>4K-tv:</strong> <strong>Maksimum</strong> eller <strong>Original</strong>.</li>
+            <li><strong>Almindeligt tv, telefon eller computer:</strong> <strong>1080p (20 Mbps)</strong>.</li>
+          </ul></li>
+        <li>Slå <strong>Justér automatisk kvalitet</strong> fra, hvis punktet findes.</li>
+      </ol>
+      <p class="tipline">Gør det på hver enhed. Indstillingen gemmes på enheden, ikke på kontoen.</p>
+      <p>Navnene varierer lidt fra app til app. Har du en langsom forbindelse, fx på mobildata, kan du vælge en lavere kvalitet for den enkelte film, mens den spiller.</p>
+    </div>
+    <div class="qsel" role="img" aria-label="Eksempel på kvalitetsvalg: Maksimum til 4K-tv, 1080p 20 Mbps til almindeligt tv">
+      <div class="on"><span>Maksimum (Original)</span><span>4K-tv</span></div>
+      <div class="on2"><span>1080p</span><span>20 Mbps · andre skærme</span></div>
+      <div><span>720p</span><span>4 Mbps</span></div>
+      <div><span>480p</span><span>1,5 Mbps</span></div>
+    </div>
+  </div>
+  <div class="how flip">
+    <div>
+      <h3><svg class="gi " viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v12H3zM8 21h8M7.5 9v3h2.5M10 9v4.5M13.5 9v4.5M16.5 9l-3 2.2 3 2.3"/></svg>Film i 4K</h3>
+      <p>De nyeste film kommer også i 4K, den skarpeste kvalitet. Du kender dem på den <strong>lilla stribe</strong> i venstre side af plakaten og den <strong>lilla 4K-fane</strong>. 4K-udgaven kommer nogle gange lidt senere end den almindelige.</p>
+      <ul class="kv-valg">
+        <li><strong>Har du et 4K-tv</strong> og Fjernkvalitet på Maksimum, vælger Plex selv 4K. Det kræver cirka 25 Mbit/s, så brug helst kabel eller 5 GHz wifi.</li>
+        <li><strong>Har du ikke et 4K-tv</strong>, så hold Fjernkvalitet på 1080p (20 Mbps). Så får du 1080p-udgaven i fuld kvalitet.</li>
+        <li><strong>Hakker det, eller stopper filmen med en besked om 4K?</strong> Tryk på de tre prikker › <strong>Afspil version</strong> › <strong>1080p</strong>.</li>
+        <li><strong>Download</strong> i 1080p. En film i 4K fylder 20–40 GB.</li>
+      </ul>
+    </div>
+    <div class="kv-plakat" role="img" aria-label="Eksempel på en plakat med 4K: lilla stribe i venstre side og en lilla fane med 4K">
+      <div class="kv-p"><i class="kv-s"></i><b class="kv-f"><span>4</span><span>K</span></b><em>Film i 4K</em></div>
+      <div class="kv-p kv-hd"><em>Almindelig film</em></div>
+    </div>
+  </div>
+</div></section>"""
+KVALITET_CSS = """<style>
+#kvalitet .kv-valg { margin: 4px 0 0; padding-left: 18px; display: grid; gap: 6px; }
+#kvalitet .how > div > .kv-valg { padding-left: 20px; color: var(--soft, #C9CFCD); font-size: 16px; gap: 8px; }
+#kvalitet .qsel div.on2 { color: var(--fg); }
+#kvalitet .qsel div.on2 span:last-child { color: var(--muted); }
+#kvalitet .kv-plakat { display: flex; gap: 16px; justify-content: center; align-items: flex-end; }
+#kvalitet .kv-p { position: relative; width: 190px; aspect-ratio: 2 / 3; border-radius: 10px; overflow: hidden; border: 1px solid var(--line);
+  background: linear-gradient(160deg, #3a2f55 0%, #1c2433 45%, #0b0c0e 100%); }
+#kvalitet .kv-p.kv-hd { width: 140px; background: linear-gradient(160deg, #2f3a34 0%, #1a2024 50%, #0b0c0e 100%); }
+#kvalitet .kv-s { position: absolute; left: 0; top: 0; bottom: 0; width: 5px; background: #9B6BFF; }
+#kvalitet .kv-f { position: absolute; left: 0; top: 24.7%; height: 17.3%; width: 30px; box-sizing: border-box; background: #0B0C0E;
+  border: 5px solid #9B6BFF; border-left: 0; border-radius: 0 9px 9px 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  font: 800 21px/.95 var(--cond); color: #B794FF; }
+#kvalitet .kv-p em { position: absolute; left: 0; right: 0; bottom: 10px; text-align: center; font-style: normal; font-size: 12.5px; font-weight: 600; color: #F4F5F6; }
+</style>"""
+
+
+def kvalitet_doc(doc):
+    """Skift afsnittet #kvalitet ud og ret speedometer-ikonet. Findes afsnittet ikke (ny udgave af guiden), ændres intet."""
+    doc = doc.replace(_GAUGE_OLD, _GAUGE_NEW)
+    a = doc.find('<section id="kvalitet">')
+    if a < 0:
+        return doc
+    b = doc.find("</section>", a)
+    if b < 0:
+        return doc
+    doc = doc[:a] + KVALITET_HTML + doc[b + len("</section>"):]
+    return doc.replace("</head>", KVALITET_CSS + "</head>", 1)
+
 def tema_doc(doc):
     """Sætter temaet ind i guidens side: farver i <style> som variabler + TEMA_HEAD før </head>."""
     def fix(m):
@@ -1465,6 +1546,8 @@ def site(path: str, req: Request):
     if is_html and tags:
         with open(full, encoding="utf-8", errors="replace") as f:
             doc = f.read()
+        if KVALITET_ON:
+            doc = kvalitet_doc(doc)
         if TEMA_ON:
             doc = tema_doc(doc)
         doc = doc.replace("</body>", tags + "</body>", 1) if "</body>" in doc else doc + tags
