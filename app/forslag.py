@@ -36,8 +36,11 @@ def setup(**deps):
 
 def init():
     kunder.run("CREATE TABLE IF NOT EXISTS f_rk (rk TEXT PRIMARY KEY, kind TEXT, tmdb INTEGER, title TEXT)")
-    kunder.run("CREATE TABLE IF NOT EXISTS f_sugg (uid INTEGER, kind TEXT, tmdb INTEGER, title TEXT, year TEXT, poster TEXT,"
-               " genres TEXT, seed TEXT, score REAL, PRIMARY KEY (uid, kind, tmdb))")
+    cols = {r["name"] for r in kunder.rows("PRAGMA table_info(f_sugg)")}
+    if cols and "row" not in cols:
+        kunder.run("DROP TABLE f_sugg")      # 2.11.0: ny opbygning (rækker) – tabellen er kun en mellemregning
+    kunder.run("CREATE TABLE IF NOT EXISTS f_sugg (uid INTEGER, row TEXT, kind TEXT, tmdb INTEGER, title TEXT, year TEXT, poster TEXT,"
+               " genres TEXT, seed TEXT, score REAL, sub TEXT, PRIMARY KEY (uid, row, kind, tmdb))")
     kunder.run("CREATE TABLE IF NOT EXISTS f_sugg_run (uid INTEGER PRIMARY KEY, at TEXT, seeds TEXT)")
 
 
@@ -115,12 +118,42 @@ def _ok(kind, r, s, today):
     return not find._is_auto(kind, r, s)
 
 
+ROWS = ("seed", "fs", "serie", "actor", "klassik")   # rækkefølgen i guiden
+SEEN_DETAILS = 15
+_DET = {}
+
+
+def _det(kind, tmdb):
+    """Titlens detaljer fra Seerr (medvirkende, genrer, filmserie) – husket 6 timer."""
+    key = (kind, int(tmdb))
+    hit = _DET.get(key)
+    if hit and time.time() - hit[0] < 6 * 3600:
+        return hit[1]
+    d = find._sx(f"/{kind}/{int(tmdb)}", language="da") or {}
+    _DET[key] = (time.time(), d)
+    return d
+
+
+def _item(k, r):
+    return {"kind": k, "tmdb": int(r["id"]), "title": r.get("title") or r.get("name") or "",
+            "year": (r.get("releaseDate") or r.get("firstAirDate") or "")[:4],
+            "poster": (find.IMG + "w185" + r["posterPath"]) if r.get("posterPath") else "",
+            "genres": r.get("genreIds") or [g.get("id") for g in r.get("genres") or [] if g.get("id")]}
+
+
+def _free(r):
+    return (r.get("mediaInfo") or {}).get("status") in (None, 1, 7)
+
+
 def build(uid):
     """Beregn kundens forslag (gemt i f_sugg). Returnerer antallet."""
     s = find.settings()
     today = datetime.date.today()
     hist, allset = seen(uid)
     seeds = hist[:SEEDS]
+    out = []      # (row, seed, score, item)
+
+    # 1) Fordi du så …
     cand = {}
     for i, (kind, tmdb, title) in enumerate(seeds):
         weight = 1.0 - i * 0.08
@@ -137,21 +170,112 @@ def build(uid):
                 sc = weight * (1.0 - pos * 0.02) + float(r.get("voteAverage") or 0) / 20
                 c = cand.get(key)
                 if c:
-                    c["score"] += sc * 0.6       # foreslået ud fra flere titler, kunden har set
+                    c[1] += sc * 0.6       # foreslået ud fra flere titler, kunden har set
                 else:
-                    cand[key] = {"kind": k, "tmdb": key[1], "title": r.get("title") or r.get("name") or "",
-                                 "year": (r.get("releaseDate") or r.get("firstAirDate") or "")[:4],
-                                 "poster": (find.IMG + "w185" + r["posterPath"]) if r.get("posterPath") else "",
-                                 "genres": r.get("genreIds") or [], "seed": title, "score": sc}
-    best = sorted(cand.values(), key=lambda c: -c["score"])[:KEEP]
+                    cand[key] = [title, sc, _item(k, r)]
+    for key, (seed, sc, it) in sorted(cand.items(), key=lambda t: -t[1][1])[:KEEP]:
+        out.append(("seed", seed, sc, it))
+
+    dets = []
+    for kind, tmdb, title in hist[:SEEN_DETAILS]:
+        try:
+            dets.append((kind, tmdb, title, _det(kind, tmdb)))
+        except Exception:
+            continue
+
+    # 2) Gør din filmserie færdig – de dele af en filmserie, kunden er i gang med, som mangler
+    done_col = set()
+    for kind, tmdb, title, d in dets:
+        cid = (d.get("collection") or {}).get("id")
+        if kind != "movie" or not cid or cid in done_col:
+            continue
+        done_col.add(cid)
+        try:
+            cd = find._sx(f"/collection/{int(cid)}", language="da") or {}
+        except Exception:
+            continue
+        for n, p in enumerate(sorted(cd.get("parts") or [], key=lambda x: x.get("releaseDate") or "9999")):
+            if not p.get("id") or ("movie", p["id"]) in allset or not _free(p):
+                continue
+            rd = find._date(p.get("releaseDate"))
+            if not rd or rd > today or find._is_auto("movie", p, s):
+                continue
+            it = _item("movie", p)
+            it["sub"] = f"Del {n + 1} af {cd.get('name') or 'filmserien'}"
+            out.append(("fs", cd.get("name") or "", 10 - n * 0.1, it))
+
+    # 3) Gør serien færdig – sæsoner af serier, kunden har set, som kan ønskes
+    for kind, tmdb, title, d in dets:
+        if kind != "tv":
+            continue
+        try:
+            full = find.details("tv", tmdb)
+        except Exception:
+            continue
+        kan = [x["n"] for x in full.get("seasons") or [] if x["state"] == "kan"]
+        if not kan:
+            continue
+        it = _item("tv", {"id": tmdb, "name": full.get("title") or title, "firstAirDate": full.get("year") or "",
+                          "posterPath": None, "genres": []})
+        it["poster"] = (full.get("poster") or "").replace("/w342/", "/w185/")
+        it["year"] = full.get("year") or ""
+        it["sub"] = (f"Sæson {kan[0]} kan ønskes" if len(kan) == 1 else f"{len(kan)} sæsoner kan ønskes")
+        out.append(("serie", "", 5 + len(kan) * 0.01, it))
+
+    # 4) Mere med [skuespiller], du har set
+    count, names = {}, {}
+    for kind, tmdb, title, d in dets:
+        for c in ((d.get("credits") or {}).get("cast") or [])[:6]:
+            if c.get("id"):
+                count[c["id"]] = count.get(c["id"], 0) + 1
+                names[c["id"]] = c.get("name") or ""
+    best = sorted([(n, pid) for pid, n in count.items() if n >= 2], reverse=True)[:1]
+    for n, pid in best:
+        try:
+            cr = (find._sx(f"/person/{int(pid)}/combined_credits", language="da") or {}).get("cast") or []
+        except Exception:
+            cr = []
+        for r in sorted(cr, key=lambda x: -int(x.get("voteCount") or 0))[:40]:
+            k = r.get("mediaType")
+            if k not in ("movie", "tv") or not r.get("id") or (k, r["id"]) in allset or not _ok(k, r, s, today):
+                continue
+            out.append(("actor", names[pid], float(r.get("voteAverage") or 0), _item(k, r)))
+
+    # 5) Klassikere i din yndlingsgenre (film, mindst 15 år gamle)
+    gcount = {}
+    for kind, tmdb, title, d in dets:
+        if kind == "movie":
+            for g in d.get("genres") or []:
+                if g.get("id") in GENRES:
+                    gcount[g["id"]] = gcount.get(g["id"], 0) + 1
+    if gcount:
+        g = max(gcount.items(), key=lambda t: t[1])[0]
+        cut = today.replace(year=today.year - 15)
+        for page in (1, 2):
+            try:
+                res = (find._sx("/discover/movies", page=page, language="da", genre=g, sortBy="vote_average.desc",
+                                voteCountGte=2000, primaryReleaseDateLte=cut.isoformat()) or {}).get("results") or []
+            except Exception:
+                break
+            for r in res:
+                rd = find._date(r.get("releaseDate"))
+                if not r.get("id") or ("movie", r["id"]) in allset or not rd or rd > cut or not _ok("movie", r, s, today):
+                    continue
+                out.append(("klassik", GENRES[g], float(r.get("voteAverage") or 0), _item("movie", r)))
+
     kunder.run("DELETE FROM f_sugg WHERE uid=?", (int(uid),))
-    for c in best:
-        kunder.run("INSERT OR REPLACE INTO f_sugg (uid, kind, tmdb, title, year, poster, genres, seed, score) VALUES (?,?,?,?,?,?,?,?,?)",
-                   (int(uid), c["kind"], c["tmdb"], c["title"], c["year"], c["poster"], json.dumps(c["genres"]), c["seed"], c["score"]))
+    per = {}
+    for row, seed, sc, it in out:
+        if per.get(row, 0) >= (KEEP if row == "seed" else 20):
+            continue
+        per[row] = per.get(row, 0) + 1
+        kunder.run("INSERT OR REPLACE INTO f_sugg (uid, row, kind, tmdb, title, year, poster, genres, seed, score, sub) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+                   (int(uid), row, it["kind"], it["tmdb"], it["title"], it["year"], it["poster"], json.dumps(it["genres"]), seed, sc,
+                    it.get("sub") or ""))
     kunder.run("INSERT OR REPLACE INTO f_sugg_run (uid, at, seeds) VALUES (?,?,?)",
                (int(uid), find._iso(find._now()), json.dumps([t for _, _, t in seeds], ensure_ascii=False)))
     _state["last_run"] = find._iso(find._now())
-    return len(best)
+    return sum(per.values())
 
 
 def build_async(uid):
@@ -195,15 +319,19 @@ def rows_for(uid, genre=None):
         if not av or not av.get("found"):
             continue
         gs = json.loads(x["genres"] or "[]")
-        for g in gs:
-            if g in GENRES:
-                gcount[g] = gcount.get(g, 0) + 1
+        if x["row"] == "seed":
+            for g in gs:
+                if g in GENRES:
+                    gcount[g] = gcount.get(g, 0) + 1
         items.append((x, gs, av))
     genres = [{"id": g, "name": GENRES[g]} for g, n in sorted(gcount.items(), key=lambda t: -t[1]) if n >= 2][:8]
 
     def card(x, av):
-        return {"type": x["kind"], "id": x["tmdb"], "title": x["title"], "year": x["year"], "poster": x["poster"],
-                "eta": find.estimate(av.get("best"), s)}
+        c = {"type": x["kind"], "id": x["tmdb"], "title": x["title"], "year": x["year"], "poster": x["poster"],
+             "eta": find.estimate(av.get("best"), s)}
+        if x["sub"]:
+            c["sub"] = x["sub"]
+        return c
     rows = []
     if genre:
         try:
@@ -211,16 +339,46 @@ def rows_for(uid, genre=None):
         except (TypeError, ValueError):
             g = None
         if g in GENRES:
-            pick = [card(x, av) for x, gs, av in items if g in gs][:ROW_MAX * 2]
+            pick, seen_ids = [], set()
+            for x, gs, av in items:
+                if g in gs and (x["kind"], x["tmdb"]) not in seen_ids:
+                    seen_ids.add((x["kind"], x["tmdb"]))
+                    pick.append(card(x, av))
             if pick:
-                rows.append({"title": f"{GENRES[g]} til dig", "items": pick})
-    else:
-        by_seed = {}
-        for x, gs, av in items:
-            by_seed.setdefault(x["seed"], []).append(card(x, av))
-        for seed, lst in sorted(by_seed.items(), key=lambda t: -len(t[1]))[:2]:
-            if len(lst) >= 2:
-                rows.append({"title": f"Fordi du så {seed}", "items": lst[:ROW_MAX]})
+                rows.append({"title": f"{GENRES[g]} til dig", "items": pick[:ROW_MAX * 2]})
+        return {"rows": rows, "genres": genres, "ready": bool(run)}
+    shown = set()
+
+    def take(lst, n=ROW_MAX):
+        res = []
+        for x, av in lst:
+            k = (x["kind"], x["tmdb"])
+            if k in shown:
+                continue
+            res.append((k, card(x, av)))
+            if len(res) >= n:
+                break
+        return res
+    by_seed = {}
+    for x, gs, av in items:
+        if x["row"] == "seed":
+            by_seed.setdefault(x["seed"], []).append((x, av))
+    for seed, lst in sorted(by_seed.items(), key=lambda t: -len(t[1]))[:2]:
+        got = take(lst)
+        if len(got) >= 2:
+            shown.update(k for k, _ in got)
+            rows.append({"title": f"Fordi du så {seed}", "items": [c for _, c in got]})
+    titles = {"fs": "Gør din filmserie færdig", "serie": "Gør serien færdig", "actor": "Mere med {seed}, du har set",
+              "klassik": "Klassikere i din yndlingsgenre · {seed}"}
+    for row in ROWS[1:]:
+        lst = [(x, av) for x, gs, av in items if x["row"] == row]
+        if row == "fs":
+            lst.sort(key=lambda t: (t[0]["seed"], -t[0]["score"]))
+        got = take(lst)
+        if len(got) >= (1 if row in ("fs", "serie") else 2):
+            shown.update(k for k, _ in got)
+            seed = next((x["seed"] for x, _ in lst), "")
+            rows.append({"title": titles[row].format(seed=seed), "items": [c for _, c in got]})
     return {"rows": rows, "genres": genres, "ready": bool(run)}
 
 
