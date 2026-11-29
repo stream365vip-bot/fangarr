@@ -309,7 +309,7 @@ def rows_for(uid, genre=None):
     s = find.settings()
     if not s.get("forslag_on", True):
         return {"rows": [], "genres": [], "ready": True}
-    run = kunder.one("SELECT at FROM f_sugg_run WHERE uid=?", (int(uid),))
+    run = kunder.one("SELECT at, seeds FROM f_sugg_run WHERE uid=?", (int(uid),))
     fresh = run and (find._now() - (find._parse(run["at"]) or find._now())).total_seconds() < 86400
     if not fresh and D.get("tautulli_enabled", lambda: False)():
         build_async(int(uid))
@@ -379,7 +379,29 @@ def rows_for(uid, genre=None):
             shown.update(k for k, _ in got)
             seed = next((x["seed"] for x, _ in lst), "")
             rows.append({"title": titles[row].format(seed=seed), "items": [c for _, c in got]})
-    return {"rows": rows, "genres": genres, "ready": bool(run)}
+    # 2.15.0: forsidens kørende række – blandet fra de 3 titler, kunden senest har set (nyeste først)
+    front = []
+    try:
+        order = json.loads((run or {})["seeds"] or "[]") if run else []
+    except Exception:
+        order = []
+    if not order:
+        r2 = kunder.one("SELECT seeds FROM f_sugg_run WHERE uid=?", (int(uid),))
+        order = json.loads(r2["seeds"] or "[]") if r2 else []
+    lists = [[(x, av) for x, av in by_seed.get(seed, [])] for seed in order[:3]]
+    used = set()
+    for i in range(ROW_MAX * 2):
+        for lst in lists:
+            if i < len(lst):
+                x, av = lst[i]
+                k = (x["kind"], x["tmdb"])
+                if k not in used:
+                    used.add(k)
+                    c = card(x, av)
+                    c["sub"] = f"Fordi du så {x['seed']}"
+                    front.append(c)
+    return {"rows": rows, "genres": genres, "ready": bool(run),
+            "front": {"title": "Til dig – ud fra det, du har set senest", "items": front[:ROW_MAX * 2]} if len(front) >= 3 else None}
 
 
 # ---------------------------------------------------------------- "Ligner – og kan ønskes" på titelkortet (2.12.0)

@@ -41,6 +41,9 @@ def test_build_og_raekker(client, monkeypatch):
     assert [x["title"] for x in r["rows"]] == ["Fordi du så Gamle Gård"]   # serien har kun ét forslag → ingen række
     assert [x["id"] for x in r["rows"][0]["items"]] == [901, 902] and r["rows"][0]["items"][0]["eta"] > 0
     assert r["genres"] == [{"id": 35, "name": "Komedie"}]
+    f = r["front"]      # 2.15.0: blandet fra de senest sete – Gamle Gård (nyeste) først, så Kystbyen
+    assert f["title"] == "Til dig – ud fra det, du har set senest"
+    assert [(x["id"], x["sub"]) for x in f["items"]] == [(901, "Fordi du så Gamle Gård"), (950, "Fordi du så Kystbyen"), (902, "Fordi du så Gamle Gård")]
     g = forslag.rows_for(PID, 35)
     assert g["rows"][0]["title"] == "Komedie til dig" and len(g["rows"][0]["items"]) == 2
     j = post(client, "forslag", {}).json()
