@@ -817,7 +817,12 @@ def _sync():
         name = _uname(u)
         if u["id"] in untouch or perms & (ADMIN | MANAGE_USERS):
             if perms & (REQ_ANY | ADMIN):
-                st["can"].append({"seerr_id": u["id"], "name": name, "basis": "admin" if perms & ADMIN else "rør ikke", "limits": "røres ikke"})
+                try:
+                    apid = int(u.get("plexId"))      # 2.14.3: så administratoren også kan ønske i guiden
+                except (TypeError, ValueError):
+                    apid = None
+                st["can"].append({"seerr_id": u["id"], "name": name, "plex_user_id": apid, "basis": "admin" if perms & ADMIN else "rør ikke",
+                                  "limits": "røres ikke"})
             continue
         try:
             pid = int(u.get("plexId"))
