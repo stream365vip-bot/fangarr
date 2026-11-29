@@ -183,3 +183,13 @@ def test_extra_while_waiting(client):
     assert [t["title"] for t in x["similar"]] == ["Høstfest"]
     assert [p["state"] for p in x["collection"]["parts"]] == ["denne", "plex", "kan"]
     assert "requests" not in str(x) and "requestedBy" not in str(x), "intet om andre brugere"
+
+
+def test_series_without_season_dates(client):
+    """Serie fra 2015, hvor TMDB mangler sæsonernes datoer, må ikke stå som "ikke udkommet"."""
+    efterligning.SEERR["media"][("tv", 802)] = {"name": "Jordegern", "originalLanguage": "en", "firstAirDate": "2015-03-30",
+                                               "lastAirDate": "2018-08-01", "status": "Ended", "numberOfSeasons": 2, "externalIds": {"tvdbId": 556},
+                                               "seasons": [{"seasonNumber": 1, "episodeCount": 52}, {"seasonNumber": 2, "episodeCount": 52}],
+                                               "mediaInfo": {}}
+    d = post(client, "title", {"type": "tv", "id": 802}).json()
+    assert d["state"] == "kan" and [s["state"] for s in d["seasons"]] == ["kan", "kan"]
