@@ -1565,10 +1565,18 @@ def _guid_from_fangarr(kind, tmdb):
 
 
 def _wl_put(h, hexid):
-    a = httpx.put("https://metadata.provider.plex.tv/actions/addToWatchlist", headers=h, timeout=15, params={"ratingKey": hexid})
-    if a.status_code == 401:
-        return 401
-    return 200 if a.status_code in (200, 204) else a.status_code
+    """Plex har flyttet watchlisten fra metadata.provider til discover.provider (det gamle sted svarer 404).
+    Prøv det nye sted først og det gamle bagefter. Et nej her betyder ikke, at titlen er ukendt (derfor 502, ikke 404)."""
+    last = 0
+    for host in ("https://discover.provider.plex.tv", "https://metadata.provider.plex.tv"):
+        a = httpx.put(host + "/actions/addToWatchlist", headers=h, timeout=15, params={"ratingKey": hexid})
+        if a.status_code in (200, 204):
+            return 200
+        if a.status_code == 401:
+            return 401
+        last = a.status_code
+        log.warning("Watchlist: %s svarede %s", host.split("//")[1].split(".")[0], a.status_code)
+    return 502 if last in (0, 404) else last
 
 
 def plex_watchlist(token, kind, tmdb, title, year):
@@ -1588,7 +1596,7 @@ def plex_watchlist(token, kind, tmdb, title, year):
     cands.sort(key=lambda c: 0 if (year and c[2] == str(year)) else 1)
     for guid, _, _ in cands[:6]:
         hexid = guid.rsplit("/", 1)[-1]
-        m = httpx.get(f"https://metadata.provider.plex.tv/library/metadata/{hexid}", headers=h, timeout=15,
+        m = httpx.get(f"https://discover.provider.plex.tv/library/metadata/{hexid}", headers=h, timeout=15,
                       params={"includeGuids": 1})
         md = ((m.json() if m.content else {}).get("MediaContainer") or {}).get("Metadata") or [{}]
         if any(x.get("id") == f"tmdb://{tmdb}" for x in md[0].get("Guid") or []):
