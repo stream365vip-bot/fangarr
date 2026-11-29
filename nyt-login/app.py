@@ -1170,6 +1170,32 @@ async def api_konto_code(req: Request):
     return JSONResponse(data, headers={"Cache-Control": "no-store"})
 
 
+@app.post("/api/konto/fjern")
+async def api_konto_remove(req: Request):
+    """2.7.0: kunden fjerner sit eget Seerr-ønske (Fangarr tjekker selv, at intet er hentet)."""
+    s = konto_allowed(req)
+    if not s:
+        return JSONResponse({"detail": "Log ind først."}, status_code=401)
+    origin = (req.headers.get("origin") or "").rstrip("/")
+    if origin and origin != PUBLIC_URL:
+        return JSONResponse({"detail": "Ugyldig forespørgsel."}, status_code=400)
+    try:
+        raw = await req.body()
+        b = json.loads(raw) if len(raw) <= 200 else None
+    except Exception:
+        b = None
+    if not isinstance(b, dict) or not isinstance(b.get("id"), int):
+        return JSONResponse({"detail": "Ugyldig forespørgsel."}, status_code=400)
+    res = konto_call("/fjern", {"uid": s[0], "name": s[1], "id": b["id"]})
+    if not isinstance(res, tuple):
+        return res
+    data, err = res
+    if err:
+        return err
+    log.info("Min konto: Plex-kontoen %s fjernede et Seerr-ønske", s[1] or s[0])
+    return JSONResponse(data, headers={"Cache-Control": "no-store"})
+
+
 @app.post("/api/konto/send/{kind}")
 async def api_konto_send(kind: str, req: Request):
     """2.7.0: Henvis en ven, Meld en fejl og Ønske til abonnementet fra Min konto – sendes videre til Fangarr."""
@@ -1278,7 +1304,8 @@ if(se.credits.film||se.credits.tv)si+='<div class="mu">Købte ønsker, der aldri
 if(se.pending)si+='<div class="mu">Skifter til '+esc(se.pending.name||"ingen pakke")+' '+esc(se.pending.date)+'.</div>';
 si+='<div class="btns">'+(se.shop&&window.S365News&&window.S365News.shop?'<button type="button" class="bt pri" data-act="shop">Få flere ønsker</button>':'')+'<a class="bt" href="'+esc(se.url)+'" target="_blank" rel="noopener">Åbn Seerr ↗</a></div>';
 o+=card("Seerr-ønsker",si);
-if(d.wishes&&d.wishes.length)o+=card("Mine ønsker",d.wishes.map(function(w){return '<div class="w"><div>'+esc(w.title)+'<small>'+esc(w.what)+' · ønsket '+esc(w.date)+'</small></div><span class="st '+esc(w.kind)+'">'+esc(w.status)+'</span></div>';}).join(""));
+if(d.wishes&&d.wishes.length)o+=card("Mine ønsker",d.wishes.map(function(w){return '<div class="w" data-wish="'+esc(w.id)+'"><div>'+esc(w.title)+'<small>'+esc(w.what)+' · ønsket '+esc(w.date)+'</small></div><span class="st '+esc(w.kind)+'">'+esc(w.status)+'</span>'+(w.can_remove?'<button type="button" class="sm" data-act="rm" aria-label="Fjern ønsket '+esc(w.title)+'">Fjern</button>':'')+'</div>';}).join("")+
+(d.wishes.some(function(w){return w.can_remove;})?'<div class="mu">Du kan fjerne et ønske, indtil vi er begyndt at hente det. Så får du ønsket tilbage.</div>':''));
 var L=d.logins,li="";
 L.plex.forEach(function(x){li+='<div class="sub">Plex</div>'+(x.username?line("Brugernavn",x.username):"")+(x.email?line("E-mail",x.email):"")+(x.has_password?secret("Kodeord","plex",x.id):"");});
 if(L.plex.some(function(x){return x.has_password;}))li+='<div class="mu">Har du selv skiftet kodeord på plex.tv, er det dit nye, der gælder.</div>';
@@ -1358,6 +1385,15 @@ if(a==="shop"){close();setTimeout(function(){window.S365News.shop({});},200);ret
 if(a==="form"){openForm(b.getAttribute("data-f"));return;}
 if(a==="back"){show(render(D));return;}
 if(a==="send"){send(b.getAttribute("data-f"),b);return;}
+if(a==="rm"){var wr=b.closest("[data-wish]"),wid=+wr.getAttribute("data-wish"),wt=wr.querySelector("div").firstChild.textContent;
+var cf=document.createElement("div");cf.className="note";cf.setAttribute("data-cf",wid);cf.innerHTML='<span style="flex:1">Fjern <b>'+esc(wt)+'</b>? Du får ønsket tilbage.</span><button type="button" class="sm" data-act="rmyes">Ja, fjern</button><button type="button" class="sm ic" data-act="rmno">Nej</button>';
+var old=root.querySelector("[data-cf]");if(old)old.remove();wr.parentNode.insertBefore(cf,wr.nextSibling);cf.querySelector("[data-act=rmyes]").focus();return;}
+if(a==="rmno"){b.closest("[data-cf]").remove();return;}
+if(a==="rmyes"){if(sending)return;var cfe=b.closest("[data-cf]"),id=+cfe.getAttribute("data-cf");sending=true;b.textContent="Fjerner …";
+fetch("/api/konto/fjern",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({id:id})})
+.then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error(j.detail||"Det kan ikke lade sig gøre lige nu.");return j;});})
+.then(function(j){sending=false;if(j.wishes)D.wishes=j.wishes;if(j.seerr)D.seerr=j.seerr;var sc=bd.scrollTop;bd.innerHTML='<div class="note" tabindex="-1" id="fok"><b>Fjernet</b><span>Ønsket er fjernet, og du har fået det tilbage.</span></div>'+render(D);bd.scrollTop=0;root.getElementById("fok").focus();})
+.catch(function(e){sending=false;cfe.innerHTML='<span class="err" style="flex:1">'+esc(e.message)+'</span><button type="button" class="sm ic" data-act="rmno">OK</button>';});return;}
 if(b.classList.contains("chip")){var g=b.parentNode;g.querySelectorAll(".chip").forEach(function(x){x.setAttribute("aria-pressed",x===b?"true":"false");});
 var n=g.getAttribute("data-ch"),v=b.getAttribute("data-v");if(n==="method"){venInput();root.getElementById("fv_val").focus();}
 if(n==="what")root.getElementById("ff_tw").classList.toggle("hid",v!=="titel");

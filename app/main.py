@@ -3232,7 +3232,7 @@ oensker.setup(db=db, telegram=telegram, now=now, kv_get=kv_get, kv_set=kv_set, l
 nyheder.setup(db=db, now=now, kv_get=kv_get, kv_set=kv_set, log=log, stat_events=guide.events, stat_enabled=guide.enabled,
               shop_info=kob.info)
 kob.setup(telegram=telegram, log=log)
-konto.setup(kv_get=kv_get, log=log)
+konto.setup(kv_get=kv_get, log=log, instances=INSTANCES)
 henvend.setup(telegram=telegram, log=log)
 oensker.D.update(shop_info=kob.info, sections=lambda: [{"id": k, "title": v} for k, v in nyheder._sections().items()])
 guide.setup(db=db, now=now, log=log)

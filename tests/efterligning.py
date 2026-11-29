@@ -31,9 +31,14 @@ def profiles(inst: str):
     return PROFILES
 
 
+# 2.7.0: Fjern et ønske – film og serier, Seerr har sendt videre (opdigtede id'er), og hvad Fangarr har ændret
+ARR = {"queue": {}, "movies": {}, "series": {}, "episodes": {}, "tags": [{"id": 7, "label": "seerr"}], "calls": []}
+
+
 @app.get("/{inst}/api/v3/queue")
 def queue(inst: str):
-    return {"records": [], "totalRecords": 0}
+    q = ARR["queue"].get(inst, [])
+    return {"records": q, "totalRecords": len(q)}
 
 
 @app.get("/{inst}/api/v3/series")
@@ -50,8 +55,37 @@ def movies(inst: str):
             {"id": 103, "title": "Den Opdigtede Film", "tmdbId": 1, "hasFile": False, "isAvailable": True, "qualityProfileId": 9, "year": 2026}]
 
 
+@app.get("/{inst}/api/v3/movie/{mid}")
+def movie_one(inst: str, mid: int):
+    if mid not in ARR["movies"]:
+        from fastapi import HTTPException
+        raise HTTPException(404)
+    return ARR["movies"][mid]
+
+
+@app.get("/{inst}/api/v3/series/{sid}")
+def series_one(inst: str, sid: int):
+    return ARR["series"].get(sid) or {}
+
+
+@app.get("/{inst}/api/v3/episode")
+def episodes(inst: str, seriesId: int = 0):
+    return ARR["episodes"].get(seriesId, [])
+
+
+@app.get("/{inst}/api/v3/tag")
+def tags(inst: str):
+    return ARR["tags"]
+
+
 @app.api_route("/{inst}/api/v3/{rest:path}", methods=["GET", "POST", "PUT", "DELETE"])
 async def other(inst: str, rest: str, req: Request):
+    if req.method in ("PUT", "DELETE"):
+        try:
+            body = await req.json()
+        except ValueError:
+            body = None
+        ARR["calls"].append((req.method, inst, rest, dict(req.query_params), body))
     if req.method == "POST":
         return {"id": 1}
     return []
@@ -198,10 +232,27 @@ def seerr_user_requests(uid: int, take: int = 20, skip: int = 0):
     return {"pageInfo": {"results": len(rs)}, "results": rs[skip:skip + take]}
 
 
+@app.get("/seerr/api/v1/request/{rid}")
+def seerr_request(rid: int):
+    r = next((x for x in SEERR["requests"] if x.get("id") == rid), None)
+    if not r:
+        from fastapi import HTTPException
+        raise HTTPException(404)
+    return r
+
+
+@app.delete("/seerr/api/v1/request/{rid}")
+def seerr_request_delete(rid: int):
+    SEERR["requests"] = [x for x in SEERR["requests"] if x.get("id") != rid]
+    SEERR.setdefault("deleted", []).append(rid)
+    return None
+
+
 @app.get("/seerr/api/v1/{kind}/{tmdb}")
 def seerr_media(kind: str, tmdb: int):
     t, d = SEERR_TITLES.get((kind, tmdb), (f"Titel {tmdb}", "2024-01-01"))
-    return {"title": t, "name": t, "releaseDate": d, "firstAirDate": d}
+    reqs = [x for x in SEERR["requests"] if (x.get("media") or {}).get("tmdbId") == tmdb and x.get("type") == kind]
+    return {"title": t, "name": t, "releaseDate": d, "firstAirDate": d, "mediaInfo": {"requests": reqs}}
 
 
 # ---------------------------------------------------------------- qBittorrent (2.3.0) – opdigtede torrents
