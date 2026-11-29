@@ -1,0 +1,92 @@
+"""2.8.2: præcis sporing – Oversætteren, Plex, rush og besked ved manglende tekster. Alt er opdigtet."""
+
+import pytest
+
+import efterligning
+from app import find_spor, kunder
+from test_28 import PID, REL, post, setup  # noqa: F401  (fixture)
+
+
+@pytest.fixture
+def spor(monkeypatch):
+    st = {"reveal": {"waiting": [], "shown": [], "interval_seconds": 90}, "status": {}, "posts": [], "tg": [], "plex": None}
+    monkeypatch.setitem(find_spor.D, "ov_enabled", lambda: True)
+    monkeypatch.setitem(find_spor.D, "ov_get", lambda path, params=None: st["reveal"] if path == "/api/reveal" else st["status"])
+    monkeypatch.setitem(find_spor.D, "ov_post", lambda path, body: (st["posts"].append((path, body)) or (200, {})))
+    monkeypatch.setitem(find_spor.D, "telegram", lambda text: st["tg"].append(text))
+    monkeypatch.setattr(find_spor, "plex_find", lambda kind, tmdb, title: st["plex"])
+    monkeypatch.setattr(find_spor, "plex_link", lambda key: f"https://app.plex.tv/x/{key}")
+    monkeypatch.setattr(find_spor, "_seerr_rescan", lambda: None)
+    efterligning.ARR["movies"][333] = {"id": 333, "hasFile": True, "movieFile": {}}
+    yield st
+    efterligning.ARR["movies"].pop(333, None)
+
+
+def wish(client):
+    post(client, "check", {"type": "movie", "id": 701})
+    post(client, "wish", {"type": "movie", "id": 701})
+    r = efterligning.SEERR["requests"][-1]
+    r["media"]["externalServiceId"] = 333
+    return r
+
+
+def mine(client):
+    find_spor.PROG.clear()
+    return post(client, "mine", {}).json()["wishes"][0]
+
+
+def step(w, sid):
+    return next(x for x in w["steps"] if x["id"] == sid)
+
+
+def test_follows_oversaetter_and_rushes(client, spor):
+    r = wish(client)
+    spor["reveal"]["waiting"] = [{"key": "movie:333", "translation": "soeger", "reveal_by": "2026-11-30T15:18:00+00:00"}]
+    w = mine(client)
+    assert w["phase"] == "tekster" and step(w, "tekster")["state"] == "active" and "Søger danske tekster" in step(w, "tekster")["detail"]
+    assert spor["posts"] == [("/api/rush", {"movie_id": 333})], "Oversætteren bedes gå i gang med det samme – én gang"
+    mine(client)
+    assert len(spor["posts"]) == 1
+    spor["reveal"]["waiting"][0]["translation"] = "i_gang"
+    w = mine(client)
+    assert "Vi laver danske tekster" in step(w, "tekster")["detail"] and w["eta"] > 0
+    spor["reveal"] = {"waiting": [], "shown": [{"key": "movie:333", "status": "vist"}], "interval_seconds": 90}
+    w = mine(client)
+    assert w["phase"] == "plex" and step(w, "plex")["detail"] == "Plex scanner mappen"
+    spor["plex"] = {"key": "555", "library": "Film"}
+    w = mine(client)
+    assert w["phase"] == "klar" and w["plex"] == {"url": "https://app.plex.tv/x/555", "library": "Film"}
+    assert step(w, "klar")["detail"] == "I biblioteket Film"
+    row = kunder.one("SELECT * FROM f_wish WHERE request_id=?", (r["id"],))
+    assert row["ready_at"] and row["tr_start_at"] and row["tr_done_at"] and row["plex_lib"] == "Film"
+
+
+def test_no_text_tells_jesper_and_customer(client, spor):
+    wish(client)
+    spor["reveal"]["waiting"] = [{"key": "movie:333", "translation": "sprunget_over",
+                                  "translation_reason": "ingen engelsk tekstkilde (søgning efter engelsk fandt intet)",
+                                  "reveal_by": "2026-11-30T15:18:00+00:00"}]
+    w = mine(client)
+    assert w["delayed"] is True and w["eta"] is None
+    assert "kan ikke lave danske tekster" in step(w, "tekster")["detail"] and "forsinket" in step(w, "tekster")["detail"]
+    assert len(spor["tg"]) == 1 and "uden danske tekster: Gamle Gård" in spor["tg"][0] and "Ida F. Opdigtet" in spor["tg"][0]
+    mine(client)
+    assert len(spor["tg"]) == 1, "kun én besked"
+    spor["reveal"] = {"waiting": [], "shown": [{"key": "movie:333"}], "interval_seconds": 90}
+    spor["plex"] = {"key": "9", "library": "Film"}
+    mine(client)
+    assert mine(client)["phase"] == "klar" and "I orden igen" in spor["tg"][-1]
+
+
+def test_downloading_uses_qbit_speed(client, spor, monkeypatch):
+    wish(client)
+    efterligning.ARR["queue"] = {"radarr": [{"movieId": 333, "timeleft": "01:00:00", "size": 4 * 10**9, "sizeleft": 2 * 10**9,
+                                             "downloadId": "ABC", "title": REL["title"]}]}
+    monkeypatch.setattr(find_spor, "_qbit", lambda hashes: {"abc": {"hash": "abc", "dlspeed": 20 * 10**6}})
+    try:
+        w = mine(client)
+    finally:
+        efterligning.ARR["queue"] = {}
+    assert w["phase"] == "hentes" and w["percent"] == 50
+    assert step(w, "hentes")["detail"] == "50 % · 20,0 MB/s · 1 min tilbage"
+    assert w["eta"] == 100 + 60 + 45 + 60, "rigtig hastighed fra qBittorrent i stedet for radarrs skøn"

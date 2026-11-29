@@ -70,6 +70,8 @@ var CSS=":host{all:initial}*{box-sizing:border-box}"+
 ".cast{display:flex;gap:10px;overflow-x:auto;padding-bottom:6px}.ca{flex:none;width:76px;font-size:11.5px;line-height:1.3}.ca div{width:76px;height:76px;border-radius:50%;background:var(--surface-2,#1C1F24) center/cover;margin-bottom:6px}"+
 ".spin{width:22px;height:22px;border-radius:50%;border:3px solid rgba(88,217,174,.25);border-top-color:#58D9AE;animation:r 1s linear infinite;flex:none}@keyframes r{to{transform:rotate(360deg)}}"+
 ".row{display:flex;gap:10px;align-items:center}.big{font:800 44px/1 "+FT+";font-variant-numeric:tabular-nums;color:#58D9AE;margin:6px 0}"+
+".steps li{align-items:flex-start!important}.steps b{display:block}.steps li i{flex:none;margin-top:1px}.steps li span{line-height:1.35}"+".spin.sm{width:14px;height:14px;border-width:2px}.steps li.act{color:var(--fg,#F4F5F6)}.steps li.act i{background:transparent;border:2px solid #58D9AE}.steps li.late i{background:#FF8A80;color:#2a0b08;border:0}.steps li span .mu{font-weight:500}"+
+".tag.late{background:rgba(255,138,128,.15);color:#FF8A80}"+
 ".steps{list-style:none;margin:12px 0 0;padding:0;display:flex;flex-direction:column;gap:8px;font-size:14px}.steps li{display:flex;gap:10px;align-items:center;color:var(--muted,#A3ABA8)}.steps li.on{color:var(--fg,#F4F5F6);font-weight:700}"+
 ".steps li i{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-size:12px;background:var(--surface-2,#1C1F24)}.steps li.on i{background:#58D9AE;color:#062219}";
 
@@ -77,7 +79,11 @@ var ov=null,root,bd,qi,hist=[],timer=null,poll=null,sid=0;
 function leftText(){if(!LEFT)return "";if(LEFT.family)return "Ubegrænset";var f=LEFT.film||0,t=LEFT.tv||0;
 return f+" film"+(t?" · "+t+" sæson"+(t===1?"":"er"):"")+" tilbage";}
 function updateLeft(l){if(l)LEFT=l;document.querySelectorAll("[data-s365-find-bar]").forEach(function(h){var x=h.shadowRoot&&h.shadowRoot.querySelector(".l");if(x)x.textContent=leftText();});}
-function setMine(w){MINE=w||[];var now=Date.now();MINE.forEach(function(x){if(x.eta!=null)ENDS[x.id]=now+x.eta*1000;});}
+function setMine(w){var old={};MINE.forEach(function(x){old[x.id]=x.phase;});MINE=w||[];var now=Date.now();
+MINE.forEach(function(x){if(x.eta!=null){var e=now+x.eta*1000;if(!ENDS[x.id]||Math.abs(ENDS[x.id]-e)>20000||x.eta<120)ENDS[x.id]=e;}else delete ENDS[x.id];
+if(x.phase==="klar"&&old[x.id]&&old[x.id]!=="klar"&&!seen(x.id))fanfare(x);});}
+function seen(id){try{return (localStorage.getItem("s365fanfare")||"").split(",").indexOf(String(id))>=0;}catch(e){return false;}}
+function markSeen(id){try{var a=(localStorage.getItem("s365fanfare")||"").split(",").filter(Boolean).slice(-40);a.push(String(id));localStorage.setItem("s365fanfare",a.join(","));}catch(e){}}
 function refreshMine(){return api("mine").then(function(j){setMine(j.wishes);updateLeft(j.left);return j;});}
 
 function open(q){if(ov){if(q!=null){qi.value=q;doSearch();}return;}
@@ -92,7 +98,7 @@ var deb=null;qi.addEventListener("input",function(){clearTimeout(deb);deb=setTim
 qi.addEventListener("keydown",function(e){if(e.key==="Enter"){clearTimeout(deb);doSearch();qi.blur();}});
 ov.addEventListener("click",onClick);ov.addEventListener("change",onChange);
 root.addEventListener("keydown",function(e){if(e.key==="Escape"){e.stopPropagation();close();}});
-timer=setInterval(tick,1000);poll=setInterval(function(){refreshMine().then(function(){if(VIEW==="start")startView();});},30000);
+timer=setInterval(tick,1000);poll=setInterval(function(){refreshMine().then(function(){if(VIEW==="start")startView();else if(VIEW==="done")refreshLive();});},10000);
 if(q){qi.value=q;doSearch();}else{startView();refreshMine().then(function(){if(VIEW==="start")startView();}).catch(function(){});}
 setTimeout(function(){qi.focus();},60);}
 function close(){if(!ov)return;clearInterval(timer);clearInterval(poll);var h=ov._host;ov.classList.remove("in");ov=null;hist=[];
@@ -102,11 +108,17 @@ function show(v,html,push){if(push&&VIEW!==v)hist.push({v:VIEW,h:bd.innerHTML,s:
 root.querySelector("[data-a=back]").hidden=!hist.length;}
 function back(){var x=hist.pop();if(!x)return;VIEW=x.v;bd.innerHTML=x.h;bd.scrollTop=x.s;root.querySelector("[data-a=back]").hidden=!hist.length;if(VIEW==="start")startView();}
 
-function phaseText(x){return{klar:"Ligger i Plex nu",hentes:"Hentes nu"+(x.percent!=null?" · "+x.percent+" %":""),importeres:"Hentet – lægges i Plex",tekster:"Får danske tekster",soeger:"Vi finder den bedste udgave"}[x.phase]||"På vej";}
+function phaseText(x){if(x.delayed)return "Forsinket";return{klar:"Ligger i Plex nu",finder:"Vi finder den bedste udgave",server:"Lægges på serveren",plex:"Lægges i Plex",hentes:"Hentes nu"+(x.percent!=null?" · "+x.percent+" %":""),importeres:"Hentet – lægges i Plex",tekster:"Får danske tekster",soeger:"Vi finder den bedste udgave"}[x.phase]||"På vej";}
+function stepsHtml(x){if(!x||!x.steps)return "";var h="<ol class='steps'>";x.steps.forEach(function(st,i){
+var cls=st.state==="done"?"on":st.state==="active"?"act":"";var mark=st.state==="done"?"✓":st.state==="active"?(x.delayed?"!":"<span class='spin sm'></span>"):(i+1);
+h+="<li class='"+cls+(x.delayed&&st.state==="active"?" late":"")+"'><i>"+mark+"</i><span><b>"+esc(st.label)+"</b>"+(st.detail&&st.state!=="todo"?"<span class='mu' style='display:block'>"+esc(st.detail)+"</span>":"")+"</span></li>";});return h+"</ol>";}
+function plexBtn(x){return x.plex&&x.plex.url?"<a class='go' style='margin-top:10px' href='"+esc(x.plex.url)+"' target='_blank' rel='noopener'><b>Se den nu i Plex</b><span>"+(x.plex.library?"Ligger i biblioteket "+esc(x.plex.library):"")+"</span></a>":"";}
+function etaHtml(x,big){if(x.phase==="klar")return "<span class='tag g'>KLAR</span>";if(x.delayed)return "<span class='tag late'>FORSINKET</span>";
+return ENDS[x.id]?"<span class='"+(big?"big":"cl")+"' data-end='"+ENDS[x.id]+"'>"+clock((ENDS[x.id]-Date.now())/1000)+"</span>":"";}
 function wishesHtml(){if(!MINE.length)return "";var h="<h2>Dine ønsker</h2><div class='wl'>";
-MINE.forEach(function(x){h+="<div class='wi'><div><b>"+esc(x.title)+"</b><span class='mu'>"+esc(x.what)+" · "+esc(phaseText(x))+"</span></div>"+
-(x.phase==="klar"?"<span class='tag g'>KLAR</span>":ENDS[x.id]?"<span class='cl' data-end='"+ENDS[x.id]+"'>"+clock((ENDS[x.id]-Date.now())/1000)+"</span>":"")+"</div>";});
-return h+"</div><p class='mu'>Tiden rettes løbende, mens den hentes. Du får besked i Min konto, når den ligger i Plex.</p>";}
+MINE.forEach(function(x){h+="<div class='wi' style='flex-direction:column;align-items:stretch'><div class='row' style='justify-content:space-between'><div><b>"+esc(x.title)+"</b><span class='mu'>"+esc(x.what)+" · "+esc(phaseText(x))+"</span></div>"+etaHtml(x)+"</div>"+
+(x.steps&&x.phase!=="klar"?stepsHtml(x):"")+(x.phase==="klar"?plexBtn(x):"")+"</div>";});
+return h+"</div><p class='mu'>Tiden kommer direkte fra vores servere og rettes løbende. Du får besked her og i Min konto, når den ligger i Plex.</p>";}
 function startView(){var h="<div class='chips' style='margin-top:6px'>"+(LEFT?"<span class='ch g'>"+esc(leftText())+"</span>":"")+"<span class='ch'>Altid danske tekster</span><span class='ch'>Typisk klar samme dag</span></div>"+
 "<h2>Mangler du en film eller serie?</h2><p class='mu'>Søg i alle film og serier – også dem, vi ikke har endnu. Du kan se, om den ligger i Plex, hvornår den udkommer, og hvor hurtigt vi kan have den klar til dig.</p>"+wishesHtml();
 if(VIEW!=="start"&&!hist.length)VIEW="start";if(VIEW==="start"){bd.innerHTML=h;}else show("start",h,false);}
@@ -165,15 +177,20 @@ var sc=VIEW==="t"?bd.scrollTop:0;bd.innerHTML=h;bd.scrollTop=sc;}
 function wish(buy){var d=T,b=root.querySelector("[data-a=wish]"),er=root.getElementById("werr");if(!b||b.disabled)return;b.disabled=true;b.querySelector("b").textContent="Sender ønsket …";
 var w=d.wish||{},L=w.left||{},tv=d.type==="tv",n=tv?(d.sel||[]).length:1,need=L.family?0:Math.max(0,n-(L[tv?"tv":"film"]||0));
 api("wish",{type:d.type,id:d.id,seasons:tv?d.sel:undefined,buy:need>0||!!buy}).then(function(j){updateLeft(j.left);
-if(j.request_id&&j.eta!=null)ENDS[j.request_id]=Date.now()+j.eta*1000;done(j);refreshMine().catch(function(){});})
+if(j.request_id&&j.eta!=null)ENDS[j.request_id]=Date.now()+j.eta*1000;done(j);refreshMine().then(refreshLive).catch(function(){});})
 .catch(function(e){b.disabled=false;renderTitle();var x=root.getElementById("werr");if(x)x.textContent=e.status===402?"Dine ønsker er brugt. Prøv igen – så køber du ønsket samtidig.":e.message;});}
-function done(j){var end=j.request_id&&ENDS[j.request_id];
+var DONE_ID=null;
+function liveHtml(){var x=MINE.filter(function(m){return m.id===DONE_ID;})[0];if(!x)return "";
+return "<div class='mu' style='letter-spacing:.12em;font-weight:700;margin-top:18px;text-align:center'>"+(x.phase==="klar"?"KLAR I PLEX":x.delayed?"FORSINKET":"I PLEX OM CA.")+"</div><div style='text-align:center'>"+(x.phase==="klar"||x.delayed?"":etaHtml(x,true))+"</div>"+stepsHtml(x)+(x.phase==="klar"?plexBtn(x):"");}
+function refreshLive(){var el=root&&root.getElementById("live");if(el&&VIEW==="done")el.innerHTML=liveHtml();}
+function done(j){DONE_ID=j.request_id;var end=j.request_id&&ENDS[j.request_id];
 show("done","<div style='text-align:center;padding-top:24px'><div class='chips' style='justify-content:center'><span class='ch g'>"+ic("ok",14)+" Ønsket er sendt</span></div>"+
 "<h1 style='margin-top:14px'>Den er på vej!</h1><p class='mu'>"+esc(j.title)+" er ønsket"+(j.bought?" – og ønsket er købt og lagt på din næste betaling":"")+".</p>"+
-(end?"<div class='mu' style='letter-spacing:.12em;font-weight:700;margin-top:18px'>I PLEX OM CA.</div><div class='big' data-end='"+end+"'>"+clock((end-Date.now())/1000)+"</div><div class='mu'>Tiden rettes løbende, mens den hentes</div>":"<p><b>Typisk klar samme dag.</b></p>")+
-"</div><ol class='steps'><li class='on'><i>✓</i>Ønsket · lige nu</li><li><i>2</i>Vi finder og henter den bedste udgave</li><li><i>3</i>Danske tekster</li><li><i>4</i>Klar i Plex – du får besked i Min konto</li></ol>"+
+"<div class='mu'>Følg den trin for trin her – tiden kommer direkte fra vores servere.</div>"+
+"</div><div id='live'></div>"+
 "<div class='bts' style='margin-top:18px'><button type='button' class='bt' data-a='again'>"+ic("p",16)+" Ønsk en til</button><button type='button' class='bt' data-a='home'>Dine ønsker</button></div>"+
-"<p class='mu' style='text-align:center'>Du kan fortryde i Min konto, indtil vi begynder at hente.</p>",true);hist=[];root.querySelector("[data-a=back]").hidden=true;}
+"<p class='mu' style='text-align:center'>Du kan fortryde i Min konto, indtil vi begynder at hente.</p>",true);hist=[];root.querySelector("[data-a=back]").hidden=true;
+var el=root.getElementById("live");if(el)el.innerHTML=liveHtml()||(end?"<div style='text-align:center'><span class='big' data-end='"+end+"'>"+clock((end-Date.now())/1000)+"</span></div>":"");}
 
 function tick(){if(!ov)return;var now=Date.now();root.querySelectorAll("[data-end]").forEach(function(el){var s=(+el.getAttribute("data-end")-now)/1000;
 el.textContent=s>0?clock(s):"Snart klar";});}
@@ -200,6 +217,26 @@ var wrap=m.querySelector(".hero .entry")||m.querySelector(".hero");if(wrap&&wrap
 var f=document.createElement("div");var fr=f.attachShadow({mode:"open"});fr.innerHTML="<style>"+FAB_CSS+"</style><button type='button' aria-haspopup='dialog'>"+ic("p",20)+"Ønsk en film</button>";
 fr.querySelector("button").addEventListener("click",function(){open();});document.body.appendChild(f);
 if(window.IntersectionObserver){new IntersectionObserver(function(es){f.style.display=es[0].isIntersecting?"none":"";}).observe(p);}}
+var AC=null;document.addEventListener("pointerdown",function(){try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();if(AC.state==="suspended")AC.resume();}catch(e){}},{passive:true});
+function tone(seq){try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();if(AC.state==="suspended")AC.resume();var t=AC.currentTime;seq.forEach(function(n){var o=AC.createOscillator(),g=AC.createGain();o.type="triangle";o.frequency.value=n[0];
+g.gain.setValueAtTime(0,t+n[1]);g.gain.linearRampToValueAtTime(.18,t+n[1]+.02);g.gain.exponentialRampToValueAtTime(.001,t+n[1]+n[2]);o.connect(g);g.connect(AC.destination);o.start(t+n[1]);o.stop(t+n[1]+n[2]+.05);});}catch(e){}}
+var FAN_CSS=":host{all:initial}.fo{position:fixed;inset:0;z-index:2147483600;display:flex;align-items:center;justify-content:center;background:rgba(4,5,6,.7);font:15px/1.5 "+FB+"}canvas{position:fixed;inset:0;pointer-events:none}"+
+".cd{position:relative;text-align:center;width:min(360px,90vw);padding:26px 22px;border-radius:24px;background:var(--bg,#0B0C0E);color:var(--fg,#F4F5F6);border:1px solid rgba(139,124,255,.5);transform:scale(.6);opacity:0;transition:all .5s cubic-bezier(.2,1.4,.4,1)}.cd.on{transform:none;opacity:1}"+
+".ic{width:64px;height:64px;margin:0 auto 12px;border-radius:18px;display:grid;place-items:center;background:#58D9AE;color:#062219}h2{margin:0;font:800 26px/1.15 "+FT+"}p{margin:6px 0 0;color:var(--muted,#A3ABA8)}"+
+"a,button{all:unset;cursor:pointer;box-sizing:border-box;display:flex;align-items:center;justify-content:center;width:100%;min-height:50px;margin-top:14px;border-radius:999px;font:800 16px/1 "+FT+"}a{background:linear-gradient(90deg,#58D9AE,#8B7CFF);color:#08110e}button{min-height:44px;margin-top:8px;color:var(--muted,#A3ABA8);font-weight:700;font-size:14px}a:focus-visible,button:focus-visible{outline:2px solid #fff;outline-offset:2px}";
+function fanfare(x){markSeen(x.id);var h=document.createElement("div");document.body.appendChild(h);var r=h.attachShadow({mode:"open"});
+r.innerHTML="<style>"+FAN_CSS+"</style><div class='fo' role='dialog' aria-modal='true' aria-label='Klar i Plex'><canvas></canvas><div class='cd'><div class='ic'><svg width='34' height='34' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'><rect x='3' y='5' width='18' height='14' rx='2'/><path d='M10 9l5 3-5 3z'/></svg></div>"+
+"<h2>Klar i Plex</h2><p><b style='color:var(--fg,#F4F5F6)'>"+esc(x.title)+"</b>"+(x.plex&&x.plex.library?"<br>Ligger i biblioteket "+esc(x.plex.library):"")+"</p>"+
+(x.plex&&x.plex.url?"<a href='"+esc(x.plex.url)+"' target='_blank' rel='noopener'>Se den nu i Plex</a>":"")+"<button type='button'>Luk</button></div></div>";
+var fo=r.querySelector(".fo"),cd=r.querySelector(".cd"),c=r.querySelector("canvas"),g=c.getContext("2d");c.width=innerWidth;c.height=innerHeight;
+function shut(){h.remove();}r.querySelector("button").addEventListener("click",shut);fo.addEventListener("click",function(e){if(e.target===fo)shut();});
+r.addEventListener("keydown",function(e){if(e.key==="Escape")shut();});setTimeout(function(){cd.classList.add("on");var f=r.querySelector("a,button");if(f)f.focus();},150);
+tone([[523,0,.18],[659,.16,.18],[784,.32,.18],[1047,.5,.7]]);
+if(window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches)return;
+var cols=["#58D9AE","#8B7CFF","#FF6FB1","#F5C518"],P=[];for(var i=0;i<180;i++)P.push({x:c.width/2,y:c.height*.55,vx:(Math.random()-.5)*14,vy:-Math.random()*14-4,s:Math.random()*8+4,c:cols[i%4],a:Math.random()*6});
+var n=0;(function an(){g.clearRect(0,0,c.width,c.height);P.forEach(function(p){p.x+=p.vx;p.y+=p.vy;p.vy+=.3;p.vx*=.99;p.a+=.12;g.save();g.translate(p.x,p.y);g.rotate(p.a);g.fillStyle=p.c;g.fillRect(-p.s/2,-p.s/4,p.s,p.s/2);g.restore();});if(++n<200)requestAnimationFrame(an);else g.clearRect(0,0,c.width,c.height);})();}
+function bgPoll(){if(document.hidden||ov)return;if(!MINE.some(function(x){return x.phase!=="klar";}))return;refreshMine().catch(function(){});}
+setInterval(bgPoll,30000);document.addEventListener("visibilitychange",function(){if(!document.hidden)bgPoll();});
 api("mine").then(function(j){if(j.open===false)return;setMine(j.wishes);LEFT=j.left;bar();updateLeft();}).catch(function(e){if(e.status!==401&&e.status!==404)bar();});
 window.S365Find={open:open};
 })();"""
