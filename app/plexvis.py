@@ -11,9 +11,12 @@ tjekkes af scriptet. Mediabox' værtsnøgle skal stå i plexvis_known_hosts – 
 Filer i Fangarrs datamappe (/opt/fangarr/data): plexvis_ed25519 (privat nøgle, chmod 600), plexvis_known_hosts.
 fangarr.env: PLEXVIS_HOST=binlarsen@37.27.105.61. Mangler noget, bruges den gamle løsning (ny scanning efter 62 sek.).
 """
+import logging
 import os
 import threading
 import time
+
+logging.getLogger("paramiko").setLevel(logging.WARNING)   # ingen "Connected/Authentication" i Fangarrs log ved hvert kald
 
 D = {}
 HOST = (os.environ.get("PLEXVIS_HOST") or "").strip()
@@ -54,9 +57,14 @@ def show(folder, timeout=30):
         c.set_missing_host_key_policy(paramiko.RejectPolicy())
         c.connect(host, username=user, key_filename=key, timeout=10, allow_agent=False, look_for_keys=False)
         try:
-            _, out, err = c.exec_command(folder, timeout=timeout)
+            inp, out, err = c.exec_command(folder, timeout=timeout)
             text = (out.read().decode("utf-8", "replace") or err.read().decode("utf-8", "replace")).strip()
             ok = out.channel.recv_exit_status() == 0
+            for f in (inp, out, err):      # luk før forbindelsen, så paramiko ikke klager ved oprydning
+                try:
+                    f.close()
+                except Exception:
+                    pass
         finally:
             c.close()
     except Exception as e:
