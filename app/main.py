@@ -30,6 +30,7 @@ from . import kunder
 from . import oensker
 from . import nyheder
 from . import kob
+from . import konto
 from . import tg
 from . import huskeliste
 from . import stille
@@ -1566,6 +1567,7 @@ app.include_router(blokeringer.router) # Kontodeling › Blokeringer (2.4.0) –
 app.include_router(fejlsoeg.router)    # Fejlsøg på kundekortet (2.4.0) – se app/fejlsoeg.py
 app.include_router(nykunde.router)     # Ny kunde og Stop kunde (2.5.0) – se app/nykunde.py
 app.include_router(kob.router)      # Køb i guiden: "Få flere ønsker" – kun for guiden med NYT_TOKEN (1.25.0) – se app/kob.py
+app.include_router(konto.router)    # Min konto i guiden – kun for guiden med NYT_TOKEN (2.6.0) – se app/konto.py
 
 
 @app.on_event("startup")
@@ -3226,6 +3228,7 @@ oensker.setup(db=db, telegram=telegram, now=now, kv_get=kv_get, kv_set=kv_set, l
 nyheder.setup(db=db, now=now, kv_get=kv_get, kv_set=kv_set, log=log, stat_events=guide.events, stat_enabled=guide.enabled,
               shop_info=kob.info)
 kob.setup(telegram=telegram, log=log)
+konto.setup(kv_get=kv_get, log=log)
 oensker.D.update(shop_info=kob.info, sections=lambda: [{"id": k, "title": v} for k, v in nyheder._sections().items()])
 guide.setup(db=db, now=now, log=log)
 apps.setup(kv_get=kv_get, kv_set=kv_set, now=now, log=log)

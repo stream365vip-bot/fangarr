@@ -1093,6 +1093,212 @@ def api_tema_js(req: Request):
     return HTMLResponse(TEMA_JS, media_type="application/javascript", headers={"Cache-Control": "private, max-age=300"})
 
 
+# ---------------------------------------------------------------- Min konto (fra 29. nov. 2026, Fangarr 2.6.0)
+# Knappen "Min konto" i toppen af guiden (telefon) og øverst i menuen (computer) åbner kundens egne oplysninger:
+# abonnement, næste betaling, betalinger, Seerr-ønsker, seneste ønsker, login til Plex og IPTV, henvisninger og hjælp.
+# Appen her sender kun Plex-id og brugernavn på den indloggede kunde til Fangarr (samme nøgle som "Få flere ønsker"),
+# og Fangarr svarer kun med den kundes egne oplysninger. Kodeord og IPTV-koder hentes først, når kunden trykker "Vis".
+KONTO_ON = os.environ.get("KONTO", "1") != "0"
+KONTO_URL = (os.environ.get("KONTO_URL") or KOB_URL.rsplit("/", 1)[0] + "/konto").rstrip("/")
+
+
+def konto_allowed(req: Request):
+    s = session(req)
+    return s if KONTO_ON and s is not None and has_accepted(s[0]) else None
+
+
+def konto_call(path, body):
+    t = kob_token()
+    if not t:
+        return JSONResponse({"detail": "Min konto er ikke sat op."}, status_code=404)
+    try:
+        r = httpx.post(KONTO_URL + path, json=body, headers={"X-Nyt-Token": t}, timeout=15)
+    except Exception as e:
+        log.warning("Min konto: Fangarr svarer ikke (%s)", e.__class__.__name__)
+        return None, JSONResponse({"detail": "Det kan ikke lade sig gøre lige nu. Prøv igen om lidt."}, status_code=503)
+    try:
+        data = r.json()
+    except ValueError:
+        data = {}
+    if r.status_code >= 400:
+        detail = data.get("detail") if isinstance(data.get("detail"), str) else "Det kan ikke lade sig gøre lige nu."
+        return None, JSONResponse({"detail": detail}, status_code=r.status_code if r.status_code in (400, 404, 409, 429) else 502)
+    return data, None
+
+
+@app.get("/api/konto")
+def api_konto(req: Request):
+    s = konto_allowed(req)
+    if not s:
+        return JSONResponse({"detail": "Log ind først."}, status_code=401)
+    res = konto_call("/mig", {"uid": s[0], "name": s[1]})
+    if not isinstance(res, tuple):
+        return res
+    data, err = res
+    if err:
+        return err
+    with _accept_lock:
+        a = _accepted_all().get(str(s[0])) or {}
+    data["rules_at"] = (a.get("at") or "")[:10]
+    data["contact"] = (_news["data"] or {}).get("contact")
+    stat_log(s[0], s[1], "section", s="min-konto")
+    return JSONResponse(data, headers={"Cache-Control": "no-store"})
+
+
+@app.post("/api/konto/kode")
+async def api_konto_code(req: Request):
+    s = konto_allowed(req)
+    if not s:
+        return JSONResponse({"detail": "Log ind først."}, status_code=401)
+    origin = (req.headers.get("origin") or "").rstrip("/")
+    if origin and origin != PUBLIC_URL:
+        return JSONResponse({"detail": "Ugyldig forespørgsel."}, status_code=400)
+    try:
+        raw = await req.body()
+        b = json.loads(raw) if len(raw) <= 500 else None
+    except Exception:
+        b = None
+    if not isinstance(b, dict) or b.get("kind") not in ("plex", "iptv") or not isinstance(b.get("id"), int):
+        return JSONResponse({"detail": "Ugyldig forespørgsel."}, status_code=400)
+    res = konto_call("/kode", {"uid": s[0], "name": s[1], "kind": b["kind"], "id": b["id"]})
+    if not isinstance(res, tuple):
+        return res
+    data, err = res
+    if err:
+        return err
+    log.info("Min konto: Plex-kontoen %s så en kode (%s)", s[1] or s[0], b["kind"])
+    return JSONResponse(data, headers={"Cache-Control": "no-store"})
+
+
+KONTO_JS = r"""(function(){
+if(window.S365Konto)return;
+var FT="Outfit,'DM Sans',system-ui,sans-serif",FB="'DM Sans',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif";
+function esc(v){return String(v==null?"":v).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
+function kr(v){v=Number(v)||0;var s=Math.abs(Math.round(v)).toString().replace(/\B(?=(\d{3})+(?!\d))/g,".");return(v<0?"−":"")+s+" kr.";}
+var I={user:'<path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c0-4 4-6 8-6s8 2 8 6"/>',x:'<path d="M6 6l12 12M18 6L6 18"/>',
+copy:'<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/>',ok:'<path d="M5 12l5 5 9-10"/>'};
+function ic(n,s){return '<svg width="'+(s||18)+'" height="'+(s||18)+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+I[n]+'</svg>';}
+var BTN_CSS=":host{all:initial;display:inline-flex}*{box-sizing:border-box}"+
+"button{all:unset;box-sizing:border-box;cursor:pointer;display:inline-flex;align-items:center;gap:7px;min-height:40px;padding:0 14px;border-radius:999px;"+
+"font:700 14px/1 "+FB+";color:var(--mint,#58D9AE);border:1px solid rgba(var(--acc-rgb,88,217,174),.5);white-space:nowrap}"+
+"button:hover{background:rgba(var(--acc-rgb,88,217,174),.12)}button:focus-visible{outline:2px solid var(--mint,#58D9AE);outline-offset:2px}"+
+".full{width:100%;justify-content:center;min-height:44px;margin:4px 0 12px}.lbl-s{display:none}@media(max-width:420px){.lbl-l,.lbl-l2{display:none}.lbl-s{display:inline}}";
+function button(cls,full){var h=document.createElement("span");h.setAttribute("data-s365-konto","");if(cls)h.style.cssText=cls;
+var r=h.attachShadow?h.attachShadow({mode:"open"}):h;r.innerHTML="<style>"+BTN_CSS+"</style><button type='button' class='"+(full?"full":"")+"' aria-haspopup='dialog'>"+ic("user")+"<span><span class='lbl-l'>Min </span>"+(full?"konto":"<span class='lbl-s'>K</span><span class='lbl-l2'>k</span>onto")+"</span></button>";
+if(full)r.querySelector(".lbl-l").className="";
+r.querySelector("button").addEventListener("click",function(e){open(e.currentTarget);});return h;}
+var CSS=":host{all:initial}*{box-sizing:border-box}"+
+".ov{position:fixed;inset:0;z-index:2147483000;background:rgba(4,5,6,.72);display:flex;align-items:flex-end;justify-content:center;font:15px/1.5 "+FB+";-webkit-font-smoothing:antialiased;opacity:0;transition:opacity .18s}.ov.in{opacity:1}"+
+".sh{width:100%;max-width:600px;max-height:calc(100% - 28px);display:flex;flex-direction:column;background:var(--bg,#0B0C0E);color:var(--fg,#F4F5F6);border-radius:24px 24px 0 0;overflow:hidden;border:1px solid var(--line,#262A30);transform:translateY(30px);transition:transform .22s ease-out}.ov.in .sh{transform:none}"+
+"@media(min-width:760px){.ov{align-items:center}.sh{border-radius:24px;max-height:calc(100% - 64px)}}"+
+".hd{flex:none;display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:18px 18px 10px}"+
+".ey{font-size:12px;letter-spacing:.14em;font-weight:700;color:var(--mint,#58D9AE)}h1{margin:2px 0 0;font:700 26px/1.15 "+FT+"}"+
+".x{all:unset;cursor:pointer;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;color:var(--muted,#A3ABA8);background:var(--surface,#15171B)}"+
+".bd{flex:1;min-height:0;overflow-y:auto;padding:4px 16px 22px;display:flex;flex-direction:column;gap:12px;overscroll-behavior:contain}"+
+".c{background:var(--surface,#15171B);border:1px solid var(--line,#262A30);border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:10px}"+
+"h2{margin:0;font:700 18px/1.25 "+FT+"}.r{display:flex;justify-content:space-between;gap:12px;font-size:14px;line-height:1.4}.r>span:first-child{color:var(--muted,#A3ABA8)}.r>span:last-child{text-align:right}"+
+".hr{height:1px;background:var(--line,#262A30)}.b{font-weight:700}.mu{color:var(--muted,#A3ABA8);font-size:13px;line-height:1.45}"+
+".pills{display:flex;gap:8px;flex-wrap:wrap}.p{font-size:12px;font-weight:700;padding:4px 10px;border-radius:999px;background:var(--surface-2,#1C1F24);color:var(--fg,#F4F5F6)}.p.on{background:var(--mint,#58D9AE);color:var(--mint-ink,#062219)}"+
+".big{display:flex;justify-content:space-between;align-items:baseline;gap:12px}.big b{font:700 30px/1 "+FT+"}"+
+".note{display:flex;gap:10px;padding:10px 12px;border-radius:12px;background:rgba(var(--acc-rgb,88,217,174),.08);border:1px solid rgba(var(--acc-rgb,88,217,174),.35);font-size:13px;line-height:1.4}.note b{color:var(--mint,#58D9AE)}"+
+".g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.tile{background:var(--surface-2,#1C1F24);border-radius:12px;padding:12px}.tile b{display:block;font:700 24px/1.1 "+FT+"}.tile i{font-style:normal;font-size:14px;color:var(--muted,#A3ABA8)}"+
+".btns{display:flex;gap:10px;flex-wrap:wrap}.bt{all:unset;cursor:pointer;flex:1;min-width:130px;text-align:center;min-height:44px;display:flex;align-items:center;justify-content:center;border-radius:999px;font-weight:700;font-size:14px;border:1px solid var(--line,#262A30);color:var(--fg,#F4F5F6);text-decoration:none}"+
+".bt.pri{background:var(--mint,#58D9AE);color:var(--mint-ink,#062219);border-color:transparent}.bt:focus-visible,.x:focus-visible,.sm:focus-visible{outline:2px solid var(--mint,#58D9AE);outline-offset:2px}"+
+".w{display:flex;align-items:center;gap:12px;font-size:14px;line-height:1.35}.w>div{flex:1;min-width:0}.w small{display:block;color:var(--muted,#A3ABA8);font-size:12px}"+
+".st{flex:none;font-size:12px;font-weight:700;padding:4px 10px;border-radius:999px;background:var(--surface-2,#1C1F24)}.st.ok{background:var(--mint,#58D9AE);color:var(--mint-ink,#062219)}.st.busy{background:#F7C35F;color:#2A1E08}.st.no{background:#FF8A80;color:#2A0C09}"+
+".lg{display:flex;align-items:center;gap:8px;font-size:14px;min-height:36px}.lg>span:first-child{flex:none;width:92px;color:var(--muted,#A3ABA8)}.lg code{flex:1;min-width:0;font:14px/1.3 ui-monospace,Menlo,monospace;overflow-wrap:anywhere}"+
+".sm{all:unset;cursor:pointer;color:var(--mint,#58D9AE);font-weight:700;font-size:13px;padding:8px 10px;border-radius:8px;min-height:28px;display:inline-flex;align-items:center}.sm.ic{color:var(--muted,#A3ABA8)}"+
+".sub{font-size:13px;font-weight:700;color:var(--soft,#C9CFCD)}.err{color:#FF8A80;font-size:13px}.ld{padding:40px 0;text-align:center;color:var(--muted,#A3ABA8)}"+
+"a{color:var(--mint,#58D9AE)}";
+function card(t,inner){return '<section class="c"><h2>'+esc(t)+'</h2>'+inner+'</section>';}
+function row(k,v,b){return '<div class="r"><span>'+esc(k)+'</span><span'+(b?' class="b"':'')+'>'+esc(v)+'</span></div>';}
+function contactBtns(c){if(!c)return "";var o="";if(c.messenger)o+='<a class="bt" href="'+esc(c.messenger)+'" target="_blank" rel="noopener">Messenger</a>';
+if(c.telegram)o+='<a class="bt" href="'+esc(c.telegram)+'" target="_blank" rel="noopener">Telegram</a>';return o?'<div class="btns">'+o+'</div>':"";}
+function render(d){
+if(d.status!=="kunde")return card("Vi kan ikke finde din konto",'<p class="mu" style="margin:0;font-size:15px">Din Plex-konto er ikke koblet til et abonnement hos os endnu. Skriv til os, så ordner vi det.</p>'+contactBtns(d.contact));
+var s=d.subscription,p=d.payments,o="";
+var st={"aktiv":"Aktiv","prøve":"Prøveperiode","pause":"På pause","stoppet":"Stoppet"}[d.customer_status]||d.customer_status;
+var sv=s.services.map(function(x){return row(x.name,kr(x.price)+"/md.");}).join("");
+o+=card("Dit abonnement",'<div class="pills"><span class="p on">'+esc(st)+'</span>'+(s.since?'<span class="p">Kunde siden '+esc(s.since)+'</span>':'')+'</div>'+sv+
+'<div class="hr"></div>'+row("I alt",kr(s.monthly)+"/md.",true)+(s.cycle?row("Du betaler",s.cycle):"")+(s.method?row("Betalingsmetode",s.method):""));
+var pi="";
+if(p.open)pi+='<div class="note"><b>Venter</b><span>Opkrævningen for '+esc(p.open.period)+' på '+esc(kr(p.open.amount))+' er sendt '+esc(p.open.requested)+' og venter på betaling.</span></div>';
+if(p.next){pi+='<div class="big"><b>'+esc(kr(p.next.amount))+'</b><span class="mu" style="font-size:14px">'+esc(p.next.text)+'</span></div>'+
+'<div class="mu">'+(p.next.months>1?esc(p.next.months)+' måneder. ':'')+'Du får en besked om betalingen et par dage før.</div>'+
+p.next.adjust.map(function(a){return '<div class="note"><b>'+esc(kr(a.amount))+'</b><span>'+esc(a.text)+'</span></div>';}).join("");}
+else if(!p.open)pi+='<div class="mu">Der er ingen kommende betaling.</div>';
+o+=card("Næste betaling",pi);
+if(p.history.length)o+=card("Betalinger",p.history.map(function(h){return '<div class="r"><span><span style="color:var(--fg,#F4F5F6);text-transform:capitalize">'+esc(h.period)+'</span><small style="display:block;font-size:12px">Betalt '+esc(h.paid)+'</small></span><span class="b">'+esc(kr(h.amount))+'</span></div>';}).join(""));
+var se=d.seerr,si="";
+if(se.package){si+='<div class="mu">Din pakke: <b style="color:inherit">'+esc(se.package.name)+'</b></div><div class="g2"><div class="tile"><span class="mu">Film tilbage</span><b>'+esc(se.package.film_left)+' <i>af '+esc(se.package.film)+'</i></b></div>'+
+'<div class="tile"><span class="mu">Sæsoner tilbage</span><b>'+esc(se.package.tv_left)+' <i>af '+esc(se.package.tv)+'</i></b></div></div><div class="mu">Ønskerne gælder pr. 30 dage.</div>';}
+else si+='<div class="mu">Du har ingen pakke. Med en pakke kan du ønske film og serier i Seerr.</div>';
+if(se.credits.film||se.credits.tv)si+='<div class="mu">Købte ønsker, der aldrig udløber: '+[se.credits.film?se.credits.film+" film":"",se.credits.tv?se.credits.tv+" sæsoner":""].filter(Boolean).join(" og ")+'</div>';
+if(se.pending)si+='<div class="mu">Skifter til '+esc(se.pending.name||"ingen pakke")+' '+esc(se.pending.date)+'.</div>';
+si+='<div class="btns">'+(se.shop&&window.S365News&&window.S365News.shop?'<button type="button" class="bt pri" data-act="shop">Få flere ønsker</button>':'')+'<a class="bt" href="'+esc(se.url)+'" target="_blank" rel="noopener">Åbn Seerr ↗</a></div>';
+o+=card("Seerr-ønsker",si);
+if(d.wishes&&d.wishes.length)o+=card("Mine ønsker",d.wishes.map(function(w){return '<div class="w"><div>'+esc(w.title)+'<small>'+esc(w.what)+' · ønsket '+esc(w.date)+'</small></div><span class="st '+esc(w.kind)+'">'+esc(w.status)+'</span></div>';}).join(""));
+var L=d.logins,li="";
+L.plex.forEach(function(x){li+='<div class="sub">Plex</div>'+(x.username?line("Brugernavn",x.username):"")+(x.email?line("E-mail",x.email):"")+(x.has_password?secret("Kodeord","plex",x.id):"");});
+if(L.plex.some(function(x){return x.has_password;}))li+='<div class="mu">Har du selv skiftet kodeord på plex.tv, er det dit nye, der gælder.</div>';
+L.iptv.forEach(function(x){li+=(li?'<div class="hr"></div>':'')+'<div class="sub">IPTV'+(x.label?' · '+esc(x.label):'')+'</div>'+(x.username?line("Brugernavn",x.username):"")+(x.has_password?secret("Kode","iptv",x.id):"")+(x.expires?row("Gælder til",x.expires):"");});
+if(li)o+=card("Login",li);
+var r=d.referral;
+if(r&&(r.active||r.count))o+=card("Henvis en ven",'<p class="mu" style="margin:0;font-size:14px">Din ven får første måned gratis. Du får en måned gratis, når din ven har betalt første gang. Skriv til os med din vens navn.</p>'+
+(r.count?row("Henvist",r.count+(r.count===1?" ven":" venner"))+row("Rabat optjent",kr(r.earned)):"")+contactBtns(d.contact));
+o+=card("Husets regler",(d.rules_at?'<div class="mu" style="font-size:14px;color:inherit">'+ic("ok",16)+' Forstået '+esc(fmtDate(d.rules_at))+'</div>':'')+'<a href="#konto" data-act="go">Læs reglerne</a>');
+var cb=contactBtns(d.contact);o+=card("Brug for hjælp?",(cb||'')+'<a href="#fejl" data-act="go">Når noget driller</a>');
+return o;}
+var MD=["januar","februar","marts","april","maj","juni","juli","august","september","oktober","november","december"];
+function fmtDate(t){var m=/^(\d{4})-(\d{2})-(\d{2})/.exec(t||"");return m?(+m[3])+". "+MD[+m[2]-1]+" "+m[1]:"";}
+function line(k,v){return '<div class="lg"><span>'+esc(k)+'</span><code>'+esc(v)+'</code><button type="button" class="sm ic" data-copy="'+esc(v)+'" aria-label="Kopiér '+esc(k)+'">'+ic("copy",16)+'</button></div>';}
+function secret(k,kind,id){return '<div class="lg" data-sec="'+kind+':'+id+'"><span>'+esc(k)+'</span><code>••••••••</code><button type="button" class="sm" data-act="show">Vis</button><button type="button" class="sm ic" data-act="copysec" aria-label="Kopiér '+esc(k)+'">'+ic("copy",16)+'</button></div>';}
+var cur=null;
+function open(from){
+if(cur)return;var host=document.createElement("div");host.setAttribute("data-s365-konto-ark","");document.body.appendChild(host);
+var root=host.attachShadow?host.attachShadow({mode:"open"}):host;
+root.innerHTML='<style>'+CSS+'</style><div class="ov"><div class="sh" role="dialog" aria-modal="true" aria-labelledby="kt"><div class="hd"><div><div class="ey">MIN KONTO</div><h1 id="kt">Din konto</h1></div><button type="button" class="x" data-act="close" aria-label="Luk">'+ic("x",20)+'</button></div><div class="bd"><div class="ld">Henter dine oplysninger …</div></div></div></div>';
+var ov=root.querySelector(".ov"),bd=root.querySelector(".bd"),doc=document.documentElement,prev=doc.style.overflow,codes={};
+doc.style.overflow="hidden";cur={close:close};
+function close(){doc.style.overflow=prev;document.removeEventListener("keydown",key,true);ov.classList.remove("in");setTimeout(function(){host.remove();},180);cur=null;if(from&&from.focus)try{from.focus();}catch(e){}}
+function key(e){if(e.key==="Escape"){e.preventDefault();close();}}
+document.addEventListener("keydown",key,true);
+requestAnimationFrame(function(){ov.classList.add("in");root.querySelector(".x").focus();});
+function copy(t,btn){if(navigator.clipboard)navigator.clipboard.writeText(t).then(function(){var o=btn.innerHTML;btn.innerHTML=ic("ok",16);setTimeout(function(){btn.innerHTML=o;},1200);}).catch(function(){});}
+function getCode(el){var k=el.getAttribute("data-sec").split(":");if(codes[k.join(":")])return Promise.resolve(codes[k.join(":")]);
+return fetch("/api/konto/kode",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({kind:k[0],id:+k[1]})})
+.then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error(j.detail||"Det kan ikke lade sig gøre lige nu.");codes[k.join(":")]=j.password;return j.password;});});}
+ov.addEventListener("click",function(e){
+if(e.target===ov){close();return;}
+var b=e.target.closest("[data-act],[data-copy]");if(!b)return;var a=b.getAttribute("data-act");
+if(b.hasAttribute("data-copy")){copy(b.getAttribute("data-copy"),b);return;}
+if(a==="close"){close();return;}
+if(a==="go"){close();return;}
+if(a==="shop"){close();setTimeout(function(){window.S365News.shop({});},200);return;}
+var el=b.closest("[data-sec]");if(!el)return;
+if(a==="show"){var c=el.querySelector("code");if(b.textContent==="Skjul"){c.textContent="••••••••";b.textContent="Vis";return;}
+b.textContent="…";getCode(el).then(function(p){c.textContent=p;b.textContent="Skjul";}).catch(function(err){b.textContent="Vis";c.innerHTML='<span class="err">'+esc(err.message)+'</span>';});}
+if(a==="copysec")getCode(el).then(function(p){copy(p,b);}).catch(function(){});
+});
+fetch("/api/konto",{credentials:"same-origin"}).then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error(j.detail||"Det kan ikke lade sig gøre lige nu.");return j;});})
+.then(function(d){if(d.first_name)root.getElementById("kt").textContent="Hej "+d.first_name;bd.innerHTML=render(d);})
+.catch(function(e){bd.innerHTML='<div class="ld">'+esc(e.message)+'</div>';});
+}
+var bar=document.querySelector(".gbar"),nav=document.querySelector(".gnav .brand");
+if(bar){var h=button("margin-left:auto;flex:none");bar.appendChild(h);}
+if(nav){var n=button("display:block;margin:14px 18px 4px",true);nav.parentNode.insertBefore(n,nav.nextSibling);}
+if(!bar&&!nav){var f=button("position:fixed;top:12px;right:12px;z-index:50");document.body.appendChild(f);}
+window.S365Konto={open:open};
+})();"""
+
+
+@app.get("/api/konto.js")
+def api_konto_js(req: Request):
+    if not konto_allowed(req) or not kob_token():
+        return HTMLResponse("", status_code=401, media_type="application/javascript")
+    return HTMLResponse(KONTO_JS, media_type="application/javascript", headers={"Cache-Control": "private, max-age=300"})
+
+
 @app.get("/logout")
 def logout():
     resp = RedirectResponse("/login", status_code=303)
@@ -1131,6 +1337,7 @@ def site(path: str, req: Request):
     tags = ('<script src="/api/tema.js" defer></script>' if TEMA_ON else "") + \
            ('<script src="/api/status.js" defer></script>' if UPTIME_URL else "") + \
            ('<script src="/api/nyheder.js" defer></script>' if NEWS_ON else "") + \
+           ('<script src="/api/konto.js" defer></script>' if KONTO_ON and has_accepted(s[0]) else "") + \
            ('<script src="/api/stat.js" defer></script>' if not stat_excluded(s[0], s[1]) else "")
     if is_html and tags:
         with open(full, encoding="utf-8", errors="replace") as f:
