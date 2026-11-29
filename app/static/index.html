@@ -574,7 +574,11 @@
   <!-- ==================================================== Guide -->
   <section id="guide">
     <div data-hj="guide"></div>
-    <div class="subs" role="tablist"><button data-sub="besoeg">Besøg</button><button data-sub="nyheder">Nyheder<span id="nwTabN"></span></button><button data-sub="soegninger">Søgninger</button></div>
+    <div class="subs" role="tablist"><button data-sub="besoeg">Besøg</button><button data-sub="nyheder">Nyheder<span id="nwTabN"></span></button><button data-sub="soegninger">Søgninger</button><button data-sub="find">Find og ønsk</button></div>
+    <div data-p="find">
+      <p class="hint" data-hjs="guide/find"></p>
+      <div id="fiBody"><div class="card empty">Henter …</div></div>
+    </div>
     <div data-p="soegninger">
       <div class="row" style="justify-content:space-between"><p class="hint" data-hjs="guide/soegninger" style="margin:0"></p>
         <button class="b sm" onclick="loadSearches(1)">Opdatér</button></div>
@@ -869,6 +873,7 @@
 <script src="/static/js/regler.js?v=__V__"></script>
 <script src="/static/js/kunder.js?v=__V__"></script>
 <script src="/static/js/fraguiden.js?v=__V__"></script>
+<script src="/static/js/find.js?v=__V__"></script>
 <script src="/static/js/nykunde.js?v=__V__"></script>
 <script src="/static/js/opkraevning.js?v=__V__"></script>
 <script src="/static/js/beskeder.js?v=__V__"></script>

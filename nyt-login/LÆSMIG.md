@@ -104,3 +104,8 @@ Kunden vælger selv pakke eller køber film og sæsoner. Fangarr regner beløbet
 - Tilbage til den gamle måde: `GUIDE: "site"` under `environment:` i `/opt/nyt/docker-compose.yml`.
 - Startede som en kopi af guiden pr. 28. nov. (sha256 `e8d9b5d3…`) og blev 29. nov. rettet efter gennemgangen i `claude/guide-gennemgang.md` (Seerr-pakker uden gratis ønsker, plakater med sidestriber og serier, Anbefalet, Min konto, Bedste billede med 4K, Nyt siden sidst m.m.).
 - `window.S365Konto.open()` åbner Min konto (bruges af knapperne "Åbn Min konto" i guiden).
+
+
+## Find og ønsk (Fangarr 2.8.0)
+
+Søgefelt øverst på hver side, et "NYT I GUIDEN"-kort på forsiden og en flydende "Ønsk en film"-knap. Det hele åbner et vindue, hvor kunden søger, ser et kort med alt om titlen og ønsker med ét tryk. Efter ønsket tæller tiden til Plex ned (timer:minutter:sekunder), og den rettes hvert 30. sekund, mens vinduet er åbent. Guiden kalder `/api/find/*`, som sendes videre til Fangarr med `NYT_TOKEN`. Koden ligger i `find_js.py`. Slå fra: `FIND: "off"` under `environment:`.

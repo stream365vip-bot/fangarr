@@ -1,0 +1,45 @@
+// Guide › Find og ønsk (2.8.0): indstillinger for søgning og ønsker direkte i guiden, og de seneste ønsker med skøn og faktisk tid.
+let FI = null;
+const FI_FIELDS = [
+  ["speed_mb_s", "Typisk hentehastighed (MB/s)", "Bruges til skønnet, før hentningen er startet."],
+  ["post_dansk_min", "Import + Plex, når der er danske tekster (min)", "Udgivelser med dansk tale eller danske tekster."],
+  ["post_oversaet_min", "Import + oversættelse af tekster (min)", "Når Oversætteren skal lave de danske tekster."],
+  ["scan_min", "Plex-scanning (min)", ""],
+  ["min_seeders", "Mindst antal seedere", "Udgivelser med færre tæller ikke som \"kan skaffes\"."],
+  ["auto_months", "Kommer automatisk: udkommet inden for (måneder)", "Nyere titler på sprogene herunder kan ikke ønskes – de kommer af sig selv."],
+  ["auto_langs", "Kommer automatisk: sprog", "Sprogkoder adskilt med komma, fx da,en"],
+  ["live_per_hour", "Højst søgninger i Prowlarr pr. time", "Bremse, så trackerne ikke belastes."],
+];
+function fiDur(s) { if (s == null) return "–"; s = Math.round(s / 60); return s < 60 ? `${s} min` : `${Math.floor(s / 60)} t ${s % 60} min`; }
+async function fiLoad() {
+  try { FI = await api("/api/find"); } catch (e) { $("fiBody").innerHTML = `<div class="warn">${esc(e.message)}</div>`; return; }
+  const s = FI.settings;
+  $("fiBody").innerHTML = `
+    ${FI.prowlarr ? "" : `<div class="warn">Prowlarr er ikke sat op (PROWLARR_URL og PROWLARR_APIKEY i fangarr.env). Indtil da kan kunderne søge og se kortene, men intet kan ønskes.</div>`}
+    <div class="kpis">
+      <div class="kpi"><div class="l">Tjekket i Prowlarr</div><div class="v">${FI.checked}</div><div class="s">titler husket</div></div>
+      <div class="kpi"><div class="l">Kan skaffes</div><div class="v">${FI.found}</div><div class="s">af de tjekkede</div></div>
+      <div class="kpi"><div class="l">Faktisk tid til Plex</div><div class="v">${fiDur(FI.avg_real)}</div><div class="s">typisk (midterværdi af ${FI.n_real} ønsker)</div></div>
+    </div>
+    <div class="card"><h2>Indstillinger</h2>
+      <label class="row" style="gap:8px;margin-bottom:10px"><input type="checkbox" id="fi_open" ${s.open ? "checked" : ""}> Vis Find og ønsk i guiden</label>
+      <div class="grid">${FI_FIELDS.map(([k, l, h]) => `<div class="field"><label for="fi_${k}">${esc(l)}</label>
+        <input type="${k === "auto_langs" ? "text" : "number"}" id="fi_${k}" value="${esc(s[k])}" min="0">${h ? `<div class="small">${esc(h)}</div>` : ""}</div>`).join("")}</div>
+      <div class="btns" style="justify-content:flex-start;margin-top:10px"><button class="b pri" onclick="fiSave()">Gem indstillinger</button>
+        <button class="b" onclick="fiForget()">Glem alle Prowlarr-svar</button></div>
+      <p class="small">"Glem alle Prowlarr-svar" får Fangarr til at søge igen næste gang, en kunde åbner en titel. Brug det fx efter en ny tracker.</p></div>
+    <div class="card" style="padding:0;overflow-x:auto"><table>
+      <thead><tr><th>Ønsket</th><th>Kunde</th><th>Titel</th><th class="num">Skøn</th><th class="num">Faktisk</th></tr></thead>
+      <tbody>${FI.wishes.length ? FI.wishes.map(w => `<tr><td>${lt(w.created)}</td><td>${esc(w.customer || "")}</td><td>${esc(w.title || "")}</td>
+        <td class="num">${fiDur(w.est)}</td><td class="num">${w.real != null ? fiDur(w.real) : "<span class='small'>på vej</span>"}</td></tr>`).join("")
+        : `<tr><td colspan="5" class="empty">Ingen ønsker fra guiden endnu.</td></tr>`}</tbody></table></div>`;
+}
+async function fiSave() {
+  const b = {open: $("fi_open").checked};
+  FI_FIELDS.forEach(([k]) => { b[k] = $("fi_" + k).value; });
+  try { await api("/api/find/settings", {method: "PUT", body: JSON.stringify(b)}); toast("Gemt"); fiLoad(); } catch (e) { toast(e.message, true); }
+}
+async function fiForget() {
+  if (!confirm("Glem alle Prowlarr-svar? Titlerne søges igen, når kunderne åbner dem.")) return;
+  try { await api("/api/find/glem", {method: "POST"}); toast("Glemt"); fiLoad(); } catch (e) { toast(e.message, true); }
+}

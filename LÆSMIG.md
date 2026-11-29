@@ -334,3 +334,14 @@ Log: `docker logs --tail 50 fangarr`
 - Nye står under Kræver din handling og giver én besked i Stream365 Drift med kundens navn og emne – aldrig numre, links eller kundens tekst. Alt kommer på kundens tidslinje.
 - Min konto viser ikke længere "Kunde siden" eller IPTV-linjens udløbsdato (datoerne passede ikke).
 - **Fjern et ønske** (`app/konto.py`, `/api/konto/fjern`): kunden kan fjerne sit eget Seerr-ønske under "Mine ønsker", så længe det ikke er afvist eller i Plex, og Radarr/Sonarr hverken har en fil eller noget i køen (for serier: de ønskede sæsoner). Fangarr tjekker igen lige før. Ønsket slettes i Seerr; titlen fjernes fra Radarr/Sonarr (uden at slette filer, uden import-udelukkelse), hvis den har tagget `seerr`, ingen filer og ingen andre ønsker – ellers stoppes kun overvågningen af de ønskede sæsoner uden filer. Et købt ønske gives tilbage (rækken i `s_used` slettes); pakkens ønsker frigives af sig selv. Tidslinje og log, ingen Telegram. Højst 10 pr. konto pr. døgn. Ønsker, der kan fjernes, står som "Venter" (ikke "Hentes").
+
+
+## Find og ønsk i guiden (2.8.0)
+
+Kunderne søger i alle film og serier øverst i guiden (guide.stream365.vip) og ønsker direkte derfra uden at åbne Seerr. Kortet viser handling, datoer, medvirkende, trailer og status (på Plex, på vej, kommer automatisk, ikke udkommet, kan ønskes). Før Ønsk-knappen vises, søger Fangarr i Prowlarr efter en brugbar udgivelse og viser den forventede tid til Plex. Fundne titler huskes i 30 dage, ikke fundne søges igen efter 1, 3, 7, 14 og 30 dage, og der søges højst 60 gange i timen.
+
+Ønsket sendes til Seerr i kundens navn (`POST /request` med `userId`), så pakker, købte ønsker, Mine ønsker og beskederne virker som før. Er ønskerne brugt, kan kunden købe ét i samme tryk (lægges på næste betaling). Kunderne ser aldrig, hvad andre har ønsket.
+
+- Kode: `app/find.py` (Fangarr), `nyt-login/find_js.py` (guiden). Tabeller: `f_avail` (Prowlarr-svar) og `f_wish` (ønsker med skøn og faktisk tid).
+- Kræver `PROWLARR_URL` og `PROWLARR_APIKEY` i `fangarr.env`.
+- Indstillinger: Guide › Find og ønsk i Fangarr. Slå fra i guiden: `FIND: "off"` under `environment:` i `/opt/nyt/docker-compose.yml`.
