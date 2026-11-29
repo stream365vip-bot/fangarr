@@ -37,7 +37,12 @@ var BIG_CSS=":host{all:initial;display:block;margin:4px 0 22px}*{box-sizing:bord
 ".f{all:unset;box-sizing:border-box;cursor:text;display:flex;align-items:center;gap:12px;width:100%;min-height:62px;padding:0 9px 0 20px;border-radius:999px;background:var(--surface,#15171B);font:500 15.5px/1.25 "+FB+";color:var(--muted,#A3ABA8)}"+
 ".f:focus-visible{outline:2px solid #fff;outline-offset:4px}.f svg{color:#58D9AE;flex:none}.t{flex:1;min-width:0}.t b{color:var(--fg,#F4F5F6);font-weight:700}"+
 ".l{flex:none;display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:66px;padding:7px 12px;border-radius:999px;background:#58D9AE;color:#062219;line-height:1}.l:empty{display:none}"+
-".l strong{font:800 18px/1 "+FT+"}.l span{font:700 10.5px/1.2 "+FB+"}.u{display:flex;flex-wrap:wrap;gap:6px 16px;margin:12px 0 0;padding:0;list-style:none;font-size:13px;font-weight:600;color:var(--muted,#A3ABA8)}.u li:before{content:'✓ ';color:#58D9AE}";
+".l strong{font:800 18px/1 "+FT+"}.l span{font:700 10.5px/1.2 "+FB+"}.u{display:flex;flex-wrap:wrap;gap:6px 16px;margin:12px 0 0;padding:0;list-style:none;font-size:13px;font-weight:600;color:var(--muted,#A3ABA8)}.u li:before{content:'✓ ';color:#58D9AE}"+
+".fr h4{margin:20px 0 10px;font:800 17px/1.2 "+FT+"}.fr .mu{color:var(--muted,#A3ABA8)}"+".prow{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding:2px 2px 8px;scrollbar-width:thin}"+
+".sgc{all:unset;cursor:pointer;flex:none;width:118px;scroll-snap-align:start}.sgc:focus-visible{outline:2px solid #58D9AE;outline-offset:3px;border-radius:12px}"+
+".sgp{display:block;position:relative;aspect-ratio:2/3;border-radius:12px;background:var(--surface-2,#1C1F24) center/cover no-repeat;box-shadow:0 6px 18px rgba(0,0,0,.35)}"+
+".sgp i{position:absolute;white-space:nowrap;left:6px;bottom:6px;font:800 9.5px/1 "+FB+";letter-spacing:.05em;padding:5px 7px;border-radius:999px;background:#58D9AE;color:#062219;font-style:normal}"+
+".sgc b{display:block;font:700 13px/1.3 "+FB+";margin-top:7px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--fg,#F4F5F6)}.sgc .mu{font-size:12px}";
 var PROMO_CSS=":host{all:initial;display:block;margin:4px 0 18px}*{box-sizing:border-box}"+
 ".c{position:relative;overflow:hidden;border-radius:20px;padding:18px 18px 16px;color:var(--fg,#F4F5F6);font:15px/1.5 "+FB+";"+
 "background:radial-gradient(120% 140% at 100% 0,rgba(139,124,255,.35),transparent 60%),radial-gradient(90% 120% at 0 100%,rgba(88,217,174,.28),transparent 60%),var(--surface,#15171B);border:1px solid rgba(139,124,255,.45)}"+
@@ -78,6 +83,11 @@ var CSS=":host{all:initial}*{box-sizing:border-box}"+
 ".eps{margin:4px 0 4px 14px;padding:6px 0 6px 12px;border-left:2px solid var(--line,#262A30);display:flex;flex-direction:column;gap:2px;font-size:13.5px}"+
 ".ep{display:flex;align-items:center;gap:10px;padding:5px 8px;border-radius:8px;color:var(--muted,#A3ABA8)}.ep i{font-style:normal;width:16px;display:grid;place-items:center}.ep b{min-width:22px;font-weight:700}.ep span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ep em{font-style:normal;font-size:12px}"+
 ".ep.in{color:var(--fg,#F4F5F6)}.ep.in i,.ep.in em{color:#58D9AE}"+
+".prow{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding:2px 2px 8px;scrollbar-width:thin}"+
+".sgc{all:unset;cursor:pointer;flex:none;width:118px;scroll-snap-align:start}.sgc:focus-visible{outline:2px solid #58D9AE;outline-offset:3px;border-radius:12px}"+
+".sgp{display:block;position:relative;aspect-ratio:2/3;border-radius:12px;background:var(--surface-2,#1C1F24) center/cover no-repeat;box-shadow:0 6px 18px rgba(0,0,0,.35)}"+
+".sgp i{position:absolute;white-space:nowrap;left:6px;bottom:6px;font:800 9.5px/1 "+FB+";letter-spacing:.05em;padding:5px 7px;border-radius:999px;background:#58D9AE;color:#062219;font-style:normal}"+
+".sgc b{display:block;font:700 13px/1.3 "+FB+";margin-top:7px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--fg,#F4F5F6)}.sgc .mu{font-size:12px}"+"button.ch{border:0;cursor:pointer;color:inherit;font-family:inherit}button.ch:focus-visible{outline:2px solid #58D9AE}.gch{margin:18px 0 0}"+
 ".wlok{color:#58D9AE!important;border-color:rgba(88,217,174,.5)!important;opacity:1!important}.bt{all:unset;cursor:pointer;box-sizing:border-box;flex:1;min-height:44px;display:flex;align-items:center;justify-content:center;gap:7px;padding:0 14px;border-radius:999px;font-weight:700;font-size:14px;border:1px solid var(--line,#262A30);text-align:center}"+
 ".bts{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px}.ov p{margin:8px 0}.err{color:#FF8A80;font-weight:600;font-size:14px;margin-top:8px}"+
 ".ss{display:flex;flex-direction:column;gap:6px;margin:10px 0}.se{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;background:var(--surface-2,#1C1F24);font-size:14px}"+
@@ -102,8 +112,8 @@ var CSS=":host{all:initial}*{box-sizing:border-box}"+
 ".wc{margin-top:12px;padding:16px;border-radius:18px;background:var(--surface,#15171B);border:1px solid var(--line,#262A30);display:flex;flex-direction:column;gap:12px}.wc.vd{border-color:rgba(139,124,255,.45);background:radial-gradient(120% 140% at 100% 0,rgba(139,124,255,.18),transparent 60%),var(--surface,#15171B)}"+
 ".wk{font-size:11.5px;letter-spacing:.13em;font-weight:800;color:#58D9AE}.fact{font:700 18px/1.35 "+FT+";min-height:72px;transition:opacity .3s}.dots{display:flex;gap:6px}.dots span{width:6px;height:6px;border-radius:999px;background:#3A3C40;transition:width .3s}.dots span.on{width:18px;background:#8B7CFF}"+
 ".ph{flex:none;width:44px;height:44px;border-radius:50%;background:var(--surface-2,#1C1F24) center/cover}.pr{display:flex;gap:10px;overflow-x:auto;padding-bottom:4px}"+
-".steps li>span{flex:1;min-width:0}.pc{all:unset;cursor:pointer;flex:none;width:100px;font-size:12.5px;line-height:1.25;display:flex;flex-direction:column;justify-content:flex-start;align-self:flex-start}.pr{align-items:flex-start}.pc b{display:block;margin-top:6px}.pc .mu{font-size:11.5px}.pi{display:flex;align-items:flex-end;width:100px;height:150px;border-radius:10px;background:var(--surface-2,#1C1F24) center/cover;padding:6px;box-sizing:border-box}"+
-".pp{font-size:10px;font-weight:800;padding:2px 6px;border-radius:5px;background:#58D9AE;color:#062219}.pc:focus-visible,.cpi:focus-visible{outline:2px solid #58D9AE;outline-offset:2px;border-radius:10px}"+
+".steps li>span{flex:1;min-width:0}.sgc{all:unset;cursor:pointer;flex:none;width:100px;font-size:12.5px;line-height:1.25;display:flex;flex-direction:column;justify-content:flex-start;align-self:flex-start}.pr{align-items:flex-start}.sgc b{display:block;margin-top:6px}.sgc .mu{font-size:11.5px}.pi{display:flex;align-items:flex-end;width:100px;height:150px;border-radius:10px;background:var(--surface-2,#1C1F24) center/cover;padding:6px;box-sizing:border-box}"+
+".pp{font-size:10px;font-weight:800;padding:2px 6px;border-radius:5px;background:#58D9AE;color:#062219}.sgc:focus-visible,.cpi:focus-visible{outline:2px solid #58D9AE;outline-offset:2px;border-radius:10px}"+
 ".cp{display:flex;gap:8px;flex-wrap:wrap}.cpi{all:unset;cursor:pointer;flex:1;min-width:84px;padding:10px;border-radius:12px;background:var(--surface-2,#1C1F24);font-size:13px}.cpi b{display:block}.cpi span{font-size:11.5px;color:#58D9AE}.cpi.kan{border:1px dashed #8B7CFF}.cpi.kan span{color:#B9AEFF}.cpi.denne span{color:#F0D39A}"+
 ".tot{display:flex;align-items:center;gap:6px;margin-top:10px;padding:8px 12px;border-radius:12px;background:rgba(88,217,174,.1);color:#58D9AE;font-size:13.5px}.tot b{color:var(--fg,#F4F5F6)}"+
 ".tag.late{background:rgba(255,138,128,.15);color:#FF8A80}"+
@@ -137,6 +147,7 @@ ov.addEventListener("click",onClick);ov.addEventListener("change",onChange);
 root.addEventListener("keydown",function(e){if(e.key==="Escape"){e.stopPropagation();close();}});
 timer=setInterval(tick,1000);var pollN=0;poll=setInterval(function(){pollN++;var dl=MINE.some(function(x){return x.phase==="hentes";});var soon=MINE.some(function(x){return x.phase!=="klar"&&(x.phase==="plex"||x.phase==="server"||(x.eta!=null&&x.eta<90));});
 if(!dl&&!(soon&&pollN%2===0)&&pollN%5)return;refreshMine().then(function(){if(VIEW==="start")startView();else if(VIEW==="done")refreshLive();});},2000);
+FS_G=null;FS=FSF;loadFs();
 if(q){qi.value=q;doSearch();}else{startView();refreshMine().then(function(){if(VIEW==="start")startView();}).catch(function(){});}
 setTimeout(function(){qi.focus();},60);}
 function close(){if(!ov)return;clearInterval(timer);clearInterval(poll);var h=ov._host;ov.classList.remove("in");ov=null;hist=[];
@@ -190,9 +201,22 @@ function wishesHtml(){if(!MINE.length)return "";var h="<h2>Dine ønsker</h2><div
 MINE.forEach(function(x){h+="<div class='wi' style='flex-direction:column;align-items:stretch'><div class='row' style='justify-content:space-between'><div><b>"+esc(x.title)+"</b><span class='mu'>"+esc(x.what)+" · "+esc(phaseText(x))+"</span></div>"+etaHtml(x)+"</div>"+
 (x.steps&&x.phase!=="klar"?stepsHtml(x)+"<button type='button' class='bt' style='margin-top:8px' data-a='follow' data-id='"+x.id+"'>Følg ønsket og se mens du venter</button>":"")+(x.phase==="klar"?totHtml(x)+plexBtn(x)+wlFor(x):"")+"</div>";});
 return h+"</div><p class='mu'>Tiden kommer direkte fra vores servere og rettes løbende. Du får besked her og i Min konto, når den ligger i Plex.</p>";}
+var FS=null,FS_G=null,FSF=null;
+function shortEta(v){v=Math.max(60,v);if(v<3600)return "CA. "+Math.round(v/60)+" MIN";if(v<86400)return "CA. "+Math.round(v/3600)+" T";return "CA. "+Math.round(v/86400)+" DAGE";}
+function pcard(x){return "<button type='button' class='sgc' data-a='t' data-k='"+x.type+"' data-id='"+x.id+"'><span class='sgp' style=\"background-image:url('"+esc(x.poster)+"')\">"+
+(x.eta!=null?"<i>KLAR "+esc(shortEta(x.eta))+"</i>":"")+"</span><b>"+esc(x.title)+"</b><span class='mu'>"+esc(x.year||"")+"</span></button>";}
+function fsHtml(){if(!FS)return "";var h="";
+if(FS.genres&&FS.genres.length){h+="<div class='chips gch'><button type='button' class='ch"+(FS_G?"":" g")+"' data-a='fg' data-g=''>Til dig</button>";
+FS.genres.forEach(function(g){h+="<button type='button' class='ch"+(String(FS_G)===String(g.id)?" g":"")+"' data-a='fg' data-g='"+g.id+"'>"+esc(g.name)+"</button>";});h+="</div>";}
+(FS.rows||[]).forEach(function(r){h+="<h2>"+esc(r.title)+"</h2><div class='prow'>"+r.items.map(pcard).join("")+"</div>";});
+if(FS_G&&!(FS.rows||[]).length)h+="<p class='mu'>Ingen forslag i den genre lige nu.</p>";return h;}
+function loadFs(){var g=FS_G;api("forslag",g?{genre:+g}:{}).then(function(j){if(g!==FS_G)return;FS=j;if(!g)FSF=j;if(ov&&VIEW==="start")startView();paintFront();}).catch(function(){});}
+function paintFront(){var j=FSF;document.querySelectorAll("[data-s365-find-bar]").forEach(function(hh){var fr=hh.shadowRoot&&hh.shadowRoot.querySelector(".fr");if(!fr)return;
+var r=j&&j.rows&&j.rows[0];fr.innerHTML=r?"<h4>"+esc(r.title)+"</h4><div class='prow'>"+r.items.map(pcard).join("")+"</div>":"";});}
 function startView(){var h="<div class='chips' style='margin-top:6px'>"+(LEFT?"<span class='ch g'>"+esc(leftText())+"</span>":"")+"<span class='ch'>Altid danske tekster</span><span class='ch'>Typisk klar samme dag</span></div>"+
-"<h2>Mangler du en film eller serie?</h2><p class='mu'>Søg i alle film og serier – også dem, vi ikke har endnu. Du kan se, om den ligger i Plex, hvornår den udkommer, og hvor hurtigt vi kan have den klar til dig.</p>"+wishesHtml();
-if(VIEW!=="start"&&!hist.length)VIEW="start";if(VIEW==="start"){bd.innerHTML=h;}else show("start",h,false);}
+"<h2>Mangler du en film eller serie?</h2><p class='mu'>Søg i alle film og serier – også dem, vi ikke har endnu. Du kan se, om den ligger i Plex, hvornår den udkommer, og hvor hurtigt vi kan have den klar til dig.</p>"+wishesHtml()+fsHtml();
+if(VIEW!=="start"&&!hist.length)VIEW="start";if(VIEW==="start"){var sl=[].map.call(bd.querySelectorAll(".prow"),function(x){return x.scrollLeft;});bd.innerHTML=h;
+[].forEach.call(bd.querySelectorAll(".prow"),function(x,i){if(sl[i])x.scrollLeft=sl[i];});}else show("start",h,false);}
 
 function doSearch(){var q=qi.value.trim();if(q.length<2){hist=[];VIEW="start";startView();root.querySelector("[data-a=back]").hidden=true;return;}
 var my=++sid;hist=[];show("res","<div class='ld'>Søger …</div>");
@@ -274,7 +298,7 @@ function refreshLive(){var el=root&&root.getElementById("live");if(el&&VIEW==="d
 function loadExtra(x){if(!x||!x.tmdb)return;var k=x.type+":"+x.tmdb,w=root&&root.getElementById("wait");if(!w||w.getAttribute("data-k")===k)return;w.setAttribute("data-k",k);
 var go=function(d){if(!ov||!root.getElementById("wait"))return;EXTRA[k]=d;w.innerHTML=waitHtml(x,d);var hb=root.getElementById("hero");if(hb&&d.backdrops&&d.backdrops[0])hb.style.backgroundImage="url('"+d.backdrops[0]+"')";};
 if(EXTRA[k])go(EXTRA[k]);else api("extra",{type:x.type,id:x.tmdb}).then(go).catch(function(){});}
-function posters(list){return "<div class='pr'>"+list.map(function(t){return "<button type='button' class='pc' data-a='t' data-k='"+t.type+"' data-id='"+t.id+"'><span class='pi' style=\"background-image:url('"+esc(t.poster)+"')\"><span class='pp'>PÅ PLEX</span></span><b>"+esc(t.title)+"</b><span class='mu'>"+esc(t.year+(t.type==="tv"?" · Serie":""))+"</span></button>";}).join("")+"</div>";}
+function posters(list){return "<div class='pr'>"+list.map(function(t){return "<button type='button' class='sgc' data-a='t' data-k='"+t.type+"' data-id='"+t.id+"'><span class='pi' style=\"background-image:url('"+esc(t.poster)+"')\"><span class='pp'>PÅ PLEX</span></span><b>"+esc(t.title)+"</b><span class='mu'>"+esc(t.year+(t.type==="tv"?" · Serie":""))+"</span></button>";}).join("")+"</div>";}
 function factsList(x,d){var f=(d.facts||[]).slice();if(d.runtime){var rt=d.runtime,t=new Date(Date.now()+((x.eta||0)*1000)),e=new Date(t.getTime()+rt*60000);
 f.push("Varer "+totDur(rt*60)+(x.eta!=null&&x.phase!=="klar"?" – klar kl. "+p2(t.getHours())+":"+p2(t.getMinutes())+", så du er færdig "+p2(e.getHours())+":"+p2(e.getMinutes())+".":"."));}return f;}
 function waitHtml(x,d){var h="<h2 id='waitTop' style='margin-top:22px'>"+(x.phase==="klar"?"Mere om filmen":"Mens du venter")+"</h2>",f=factsList(x,d);
@@ -312,6 +336,7 @@ function onChange(e){var c=e.target;if(c.hasAttribute&&c.hasAttribute("data-sn")
 function onClick(e){if(e.target===ov){close();return;}var b=e.target.closest&&e.target.closest("[data-a]");if(!b)return;var a=b.getAttribute("data-a");
 if(a==="close")close();else if(a==="back")back();else if(a==="t")title(b.getAttribute("data-k"),+b.getAttribute("data-id"));
 else if(a==="wl")addWl(b);
+else if(a==="fg"){FS_G=b.getAttribute("data-g")||null;loadFs();}
 else if(a==="eps"){e.preventDefault();toggleEps(+b.getAttribute("data-sn"));}
 else if(a==="follow")follow(+b.getAttribute("data-id"));
 else if(a==="rul"){var wt=root.getElementById("waitTop")||root.getElementById("wait");if(wt)wt.scrollIntoView({behavior:"smooth",block:"start"});}
@@ -331,8 +356,10 @@ m.insertBefore(h,m.firstChild);
 var p=document.createElement("div");p.setAttribute("data-s365-find-bar","");var pr=p.attachShadow({mode:"open"});
 pr.innerHTML="<style>"+BIG_CSS+"</style><div class='c'><div class='e'>FIND OG ØNSK</div><h3>Hvad vil du se i aften?</h3>"+
 "<span class='rb'><button type='button' class='f' aria-haspopup='dialog'>"+ic("s",22)+"<span class='t'><b>Find enhver film eller serie</b> – ligger den ikke i Plex, ønsker du den her</span><span class='l'></span></button></span>"+
-"<ul class='u'><li>Typisk klar på få minutter</li><li>Altid danske tekster</li><li>Følg den trin for trin</li></ul></div>";
+"<ul class='u'><li>Typisk klar på få minutter</li><li>Altid danske tekster</li><li>Følg den trin for trin</li></ul><div class='fr'></div></div>";
 pr.querySelector("button").addEventListener("click",function(){open();});
+pr.querySelector(".fr").addEventListener("click",function(e){var c=e.target.closest&&e.target.closest("[data-a=t]");if(!c)return;open();title(c.getAttribute("data-k"),+c.getAttribute("data-id"));});
+setTimeout(function(){if(!FSF)api("forslag",{}).then(function(j){FSF=j;if(!FS)FS=j;paintFront();}).catch(function(){});},600);
 var wrap=m.querySelector(".hero .entry")||m.querySelector(".hero");if(wrap&&wrap.parentNode)wrap.parentNode.insertBefore(p,wrap.classList.contains("entry")?wrap:wrap.nextSibling);else h.parentNode.insertBefore(p,h.nextSibling);
 var f=document.createElement("div");var fr=f.attachShadow({mode:"open"});fr.innerHTML="<style>"+FAB_CSS+"</style><button type='button' aria-haspopup='dialog'>"+ic("p",20)+"Ønsk en film</button>";
 fr.querySelector("button").addEventListener("click",function(){open();});document.body.appendChild(f);

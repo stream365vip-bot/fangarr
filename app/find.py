@@ -52,6 +52,13 @@ DEFAULTS = {
     "oversaet_film_min": 15,   # 2.8.2: Oversætteren uden batch – en film (indtil Fangarr har lært den rigtige tid)
     "oversaet_afsnit_min": 4,  # 2.8.2: … pr. afsnit
     "plex_sek": 70,            # fra Oversætteren viser filen, til den ligger i Plex (rclone på Mediabox: 1 min + ny scanning)
+    "forslag_on": True,                # 2.10.0: "Fordi du så …" i guiden
+    "forslag_min_stemmer_film": 500,   # kun kendte titler
+    "forslag_min_stemmer_serie": 200,
+    "forslag_min_bedoemmelse": 6.5,
+    "forslag_per_time": 20,            # Prowlarr-tjek af forslag pr. time (opstart: hele døgnet, derefter 01:00–03:30)
+    "forslag_opstart_dage": 14,
+    "forslag_nat_max": 150,
 }
 BACKOFF_DAYS = [1, 3, 7, 14, 30]
 FOUND_DAYS = 30
@@ -765,7 +772,12 @@ def a_get():
     w = kunder.rows("SELECT * FROM f_wish ORDER BY created DESC LIMIT 15")
     done = [x for x in kunder.rows("SELECT created, ready_at, est_seconds FROM f_wish WHERE ready_at IS NOT NULL ORDER BY created DESC LIMIT 50")]
     real = [(_parse(x["ready_at"]) - _parse(x["created"])).total_seconds() for x in done if _parse(x["ready_at"]) and _parse(x["created"])]
-    return {"settings": settings(), "prowlarr": prowlarr_ok(), "plexvis": find_spor.plexvis.status(), "checked": n["n"], "found": n["f"],
+    from . import forslag
+    try:
+        fs = forslag.status()
+    except Exception:
+        fs = {}
+    return {"settings": settings(), "prowlarr": prowlarr_ok(), "forslag": fs, "plexvis": find_spor.plexvis.status(), "checked": n["n"], "found": n["f"],
             "wishes": [_admin_row(x) for x in w],
             "avg_real": int(sorted(real)[len(real) // 2]) if real else None, "n_real": len(real),
             "post": {"dansk": learned_post(True), "oversat": learned_post(False),
@@ -1044,6 +1056,18 @@ async def r_season(req: Request):
         return season_episodes(tmdb, n)
     except httpx.HTTPError:
         raise HTTPException(503, "Kan ikke hentes lige nu.") from None
+
+
+@router.post("/forslag")
+async def r_forslag(req: Request):
+    kob._check(req)
+    b = await req.json()
+    c, acc = _cust(b)
+    from . import forslag
+    try:
+        return forslag.rows_for(int(b.get("uid")), b.get("genre"))
+    except Exception:
+        return {"rows": [], "genres": [], "ready": False}
 
 
 @router.post("/plexguid")
