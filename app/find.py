@@ -852,6 +852,7 @@ def extra(kind, tmdb):
         facts.append(" · ".join(rating) + ".")
     if d.get("tagline"):
         facts.append(f"Filmens slogan: “{d['tagline']}”" if kind == "movie" else f"Seriens slogan: “{d['tagline']}”")
+    facts += _more_facts(kind, d)
     cast = ((d.get("credits") or {}).get("cast") or [])[:4]
     also = None
     for c in cast:
@@ -885,10 +886,59 @@ def extra(kind, tmdb):
                 for i, p in enumerate(parts[:8])]}
         except Exception:
             coll = None
-    out = {"facts": facts[:6], "runtime": d.get("runtime") or (d.get("episodeRunTime") or [None])[0],
+    out = {"facts": facts[:10], "runtime": d.get("runtime") or (d.get("episodeRunTime") or [None])[0],
            "backdrops": [IMG + "w780" + d["backdropPath"]] if d.get("backdropPath") else [],
            "also": also, "similar": similar[:6], "collection": coll}
     _EXTRA[key] = (time.time(), out)
+    return out
+
+
+LANG = {"da": "dansk", "sv": "svensk", "no": "norsk", "nb": "norsk", "en": "engelsk", "de": "tysk", "fr": "fransk", "es": "spansk",
+        "it": "italiensk", "ja": "japansk", "ko": "koreansk", "zh": "kinesisk", "fi": "finsk", "is": "islandsk", "nl": "hollandsk"}
+COUNTRY = {"DK": "Danmark", "SE": "Sverige", "NO": "Norge", "US": "USA", "GB": "Storbritannien", "DE": "Tyskland", "FR": "Frankrig",
+           "FI": "Finland", "IS": "Island", "ES": "Spanien", "IT": "Italien", "CA": "Canada", "AU": "Australien", "JP": "Japan", "KR": "Sydkorea"}
+
+
+def _names(xs, n=3):
+    xs = [x for x in xs if x][:n]
+    return ", ".join(xs[:-1]) + " og " + xs[-1] if len(xs) > 1 else (xs[0] if xs else "")
+
+
+def _more_facts(kind, d):
+    """Flere "Vidste du?" ud fra det, TMDB (via Seerr) har om titlen – så også mindre, nordiske film får nogle."""
+    out = []
+    crew = (d.get("credits") or {}).get("crew") or []
+    cast = (d.get("credits") or {}).get("cast") or []
+    if cast:
+        out.append("Med " + _names([c.get("name") for c in cast], 3) + " i de store roller.")
+    novel = [c.get("name") for c in crew if c.get("job") in ("Novel", "Book", "Author")]
+    writers = [c.get("name") for c in crew if c.get("job") in ("Screenplay", "Writer")]
+    if novel:
+        out.append("Bygger på en roman af " + _names(novel, 2) + ".")
+    elif writers:
+        out.append("Manuskriptet er skrevet af " + _names(list(dict.fromkeys(writers)), 2) + ".")
+    music = [c.get("name") for c in crew if c.get("job") in ("Original Music Composer", "Music")]
+    if music:
+        out.append("Musikken er komponeret af " + _names(list(dict.fromkeys(music)), 2) + ".")
+    orig, lang = d.get("originalTitle") or d.get("originalName") or "", LANG.get(d.get("originalLanguage") or "")
+    title = d.get("title") or d.get("name") or ""
+    if orig and orig != title:
+        out.append(f"Originaltitlen er “{orig}”" + (f" – den er på {lang}." if lang else "."))
+    countries = [COUNTRY.get(c.get("iso_3166_1"), c.get("name")) for c in d.get("productionCountries") or []]
+    if countries:
+        out.append(("Optaget" if kind == "movie" else "Produceret") + " i " + _names(countries, 3)
+                   + (f" og indspillet på {lang}." if lang and not (orig and orig != title) else "."))
+    comp = [c.get("name") for c in d.get("productionCompanies") or []]
+    if comp:
+        out.append("Produceret af " + _names(comp, 2) + ".")
+    genres = [g.get("name") for g in d.get("genres") or []]
+    if len(genres) >= 2:
+        out.append("Genre: " + _names(genres, 3).lower().capitalize() + ".")
+    kw = [k.get("name") for k in d.get("keywords") or [] if k.get("name")]
+    if kw:
+        out.append("Nøgleord: " + ", ".join(kw[:4]) + ".")
+    if (d.get("collection") or {}).get("name"):
+        out.append(f"Er en del af {d['collection']['name']}.")
     return out
 
 

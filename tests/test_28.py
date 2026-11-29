@@ -177,6 +177,8 @@ def test_extra_while_waiting(client):
     assert "Instrueret af Instruktør X." in x["facts"] and "Havde premiere i biografen 1. marts 1998." in x["facts"]
     assert "Kostede ca. 40 mio. dollars at lave og tjente 120 mio. dollars i biografen." in x["facts"]
     assert "7,4 på IMDb · 85 % på Rotten Tomatoes." in x["facts"]
+    assert "Med Skuespiller A i de store roller." in x["facts"] and "Er en del af Gård-filmene." in x["facts"]
+    assert len(x["facts"]) >= 6
     assert x["also"]["name"] == "Skuespiller A" and [t["title"] for t in x["also"]["titles"]] == ["Fjorden", "Kystvagten"]
     assert [t["title"] for t in x["similar"]] == ["Høstfest"]
     assert [p["state"] for p in x["collection"]["parts"]] == ["denne", "plex", "kan"]
