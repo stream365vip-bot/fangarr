@@ -747,7 +747,7 @@ def a_get():
     w = kunder.rows("SELECT * FROM f_wish ORDER BY created DESC LIMIT 15")
     done = [x for x in kunder.rows("SELECT created, ready_at, est_seconds FROM f_wish WHERE ready_at IS NOT NULL ORDER BY created DESC LIMIT 50")]
     real = [(_parse(x["ready_at"]) - _parse(x["created"])).total_seconds() for x in done if _parse(x["ready_at"]) and _parse(x["created"])]
-    return {"settings": settings(), "prowlarr": prowlarr_ok(), "checked": n["n"], "found": n["f"],
+    return {"settings": settings(), "prowlarr": prowlarr_ok(), "plexvis": find_spor.plexvis.status(), "checked": n["n"], "found": n["f"],
             "wishes": [_admin_row(x) for x in w],
             "avg_real": int(sorted(real)[len(real) // 2]) if real else None, "n_real": len(real),
             "post": {"dansk": learned_post(True), "oversat": learned_post(False),

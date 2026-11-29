@@ -28,7 +28,7 @@ import urllib.parse
 
 import httpx
 
-from . import beskeder, find, kunder, oensker, trackere
+from . import beskeder, find, kunder, oensker, plexvis, trackere
 
 D = {}          # main.py: telegram, ov_get, ov_post, ov_enabled, plex_url, plex_token, log
 PROG = {}       # request_id -> (time.time(), fremdrift) – udfyldes af baggrundsjobbet
@@ -180,6 +180,25 @@ def _paths(kind, ext, want):
 RESCAN_AFTER = 62     # sek. efter Oversætteren viste filen: Mediabox' rclone husker mappelister i 1 min (--dir-cache-time=1m)
 RESCAN_EVERY = 30
 RESCAN_MAX = 6
+
+
+def _plexvis(row, kind, ext, want):
+    """2.9.4: Plex-hjælperen på Mediabox – frisk rclone-mappeliste + Plex-scanning med det samme (få sekunder).
+    Straks, når Oversætteren har vist filen, og igen efter 15 sek., hvis Plex endnu ikke har bekræftet (højst 4 gange)."""
+    if not plexvis.enabled():
+        return
+    info = _info(row)
+    n = int(info.get("pv") or 0)
+    if n >= 4 or (info.get("pv_at") and _since(info["pv_at"]) < 15):
+        return
+    try:
+        folders = sorted({os.path.dirname(x) for x in _paths(kind, ext, want)})
+    except Exception:
+        folders = []
+    if folders:
+        plexvis.show_async(folders)
+    info.update(pv=n + 1, pv_at=_iso())
+    _set(row["request_id"], info=json.dumps(info, ensure_ascii=False))
 
 
 def _rescan(row, kind, ext, want):
@@ -594,6 +613,7 @@ def _track(row, req, ctx=None):
         pf = confirm()
         if pf:
             return _finish(row, pf, title, at, rid)
+        _plexvis(row, kind, ext, want)
         _rescan(row, kind, ext, want)
         at["tekster"] = at["plex"] = row["shown_at"]
         details["tekster"] = "Danske tekster klar"
@@ -714,7 +734,7 @@ def _loop():
             if D.get("log"):
                 D["log"].warning("Find og ønsk: sporingen fejlede (%s)", e)
         act = [p for _, p in list(PROG.values()) if p.get("phase") != "klar"]
-        if any(p.get("phase") == "hentes" for p in act):
+        if any(p.get("phase") == "hentes" or (p.get("phase") == "plex" and plexvis.enabled()) for p in act):
             time.sleep(2)       # jævn bjælke: qBittorrent hvert 2. sekund (Jesper, 29. nov.)
         elif any(p.get("phase") in ("plex", "server") or (p.get("eta") is not None and p["eta"] < 90) for p in act):
             time.sleep(5)

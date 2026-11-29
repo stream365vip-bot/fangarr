@@ -18,6 +18,9 @@ async function fiLoad() {
   try { FI = await api("/api/find"); } catch (e) { $("fiBody").innerHTML = `<div class="warn">${esc(e.message)}</div>`; return; }
   const s = FI.settings;
   $("fiBody").innerHTML = `
+    <div class="card"><h2>Plex-hjælperen på Mediabox</h2><p class="small">Får ønskede film i Plex på få sekunder: frisk mappeliste i rclone + Plex-scanning. Uden den venter Fangarr 62 sek. og scanner igen.</p>
+      <div class="small">${FI.plexvis.enabled ? "✅ Sat op (" + esc(FI.plexvis.host) + ")" : "⚪ Ikke sat op – mangler " + [!FI.plexvis.host && "PLEXVIS_HOST i fangarr.env", !FI.plexvis.key && "nøglen plexvis_ed25519", !FI.plexvis.known_hosts && "plexvis_known_hosts"].filter(Boolean).join(", ")}
+      ${FI.plexvis.at ? `<br>Senest: ${lt(FI.plexvis.at)} – ${FI.plexvis.ok ? "ok" : "fejl"} (${FI.plexvis.secs} sek.) ${esc(FI.plexvis.text || "")}` : ""}</div></div>
     ${FI.prowlarr ? "" : `<div class="warn">Prowlarr er ikke sat op (PROWLARR_URL og PROWLARR_APIKEY i fangarr.env). Indtil da kan kunderne søge og se kortene, men intet kan ønskes.</div>`}
     <div class="kpis">
       <div class="kpi"><div class="l">Tjekket i Prowlarr</div><div class="v">${FI.checked}</div><div class="s">titler husket</div></div>
