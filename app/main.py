@@ -34,6 +34,7 @@ from . import konto
 from . import henvend
 from . import find
 from . import forslag
+from . import foelg
 from . import find_spor
 from . import plexvis
 from . import tg
@@ -1595,6 +1596,7 @@ def startup():
     find.init()
     find_spor.init()
     forslag.init()
+    foelg.init()
     forslag.start()   # 2.10.0: "Fordi du så …" – forslag og Prowlarr-tjek i baggrunden
     nykunde.ensure_templates()   # Velkomst med login og Farvel (2.5.0)
     tg.cleanup()
