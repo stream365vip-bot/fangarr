@@ -168,20 +168,48 @@ def _plex_files(key, typ, size):
     return out
 
 
+def _paths(kind, ext, want):
+    """Filerne (stierne) fra radarr/sonarr2 for ønsket."""
+    if kind == "movie":
+        mv = find._arr_get("movie", f"/movie/{ext}") or {}
+        return [x for x in [(mv.get("movieFile") or {}).get("path")] if x]
+    files = find._arr_get("tv", "/episodefile", seriesId=ext) or []
+    return [f.get("path") for f in files if f.get("seasonNumber") in want and f.get("path")]
+
+
+RESCAN_AFTER = 62     # sek. efter Oversætteren viste filen: Mediabox' rclone husker mappelister i 1 min (--dir-cache-time=1m)
+RESCAN_EVERY = 30
+RESCAN_MAX = 6
+
+
+def _rescan(row, kind, ext, want):
+    """Plex' første scanning ser ofte en gammel mappeliste (rclone på Mediabox husker den i 1 min), og Oversætterens
+    egen kontrol scanner først igen efter ca. 3½ min. Fangarr beder derfor Plex scanne mappen igen 62 sek. efter og
+    derefter hvert 30. sek., til Plex bekræfter filen (højst 6 gange). Målt 29. nov.: 3½ min → ca. 1 min."""
+    if not D.get("plex_refresh") or _since(row["shown_at"]) < RESCAN_AFTER:
+        return
+    info = _info(row)
+    n = int(info.get("rescans") or 0)
+    if n >= RESCAN_MAX or (info.get("rescan_at") and _since(info["rescan_at"]) < RESCAN_EVERY):
+        return
+    try:
+        folders = sorted({os.path.dirname(x) for x in _paths(kind, ext, want)})
+        if folders:
+            D["plex_refresh"](folders)
+    except Exception:
+        pass
+    info.update(rescans=n + 1, rescan_at=_iso())
+    _set(row["request_id"], info=json.dumps(info, ensure_ascii=False))
+
+
 def plex_confirm(kind, ext, want):
     """Bekræftelse fra Plex: ligger netop filen/filerne fra radarr/sonarr2 i Plex? {'key', 'library'} eller None.
     Plex kan ikke søge på en sti, så de senest tilføjede titler i bibliotekets mappe hentes og sammenlignes."""
     if not (D.get("plex_url") and D.get("plex_token") and ext):
         return None
     try:
-        if kind == "movie":
-            mv = find._arr_get("movie", f"/movie/{ext}") or {}
-            paths = [(mv.get("movieFile") or {}).get("path")]
-        else:
-            files = find._arr_get("tv", "/episodefile", seriesId=ext) or []
-            paths = [f.get("path") for f in files if f.get("seasonNumber") in want]
         pm = D.get("plex_map") or (lambda x: x)
-        paths = [pm(x) for x in paths if x]
+        paths = [pm(x) for x in _paths(kind, ext, want)]
         if not paths:
             return None
         sec = _section_for(os.path.dirname(paths[0]))
@@ -566,6 +594,7 @@ def _track(row, req, ctx=None):
         pf = confirm()
         if pf:
             return _finish(row, pf, title, at, rid)
+        _rescan(row, kind, ext, want)
         at["tekster"] = at["plex"] = row["shown_at"]
         details["tekster"] = "Danske tekster klar"
         due = int(s["plex_sek"]) - _since(row["shown_at"])

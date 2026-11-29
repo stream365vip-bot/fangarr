@@ -51,7 +51,7 @@ DEFAULTS = {
     "live_per_hour": 60,       # højst så mange Prowlarr-søgninger i timen fra guiden
     "oversaet_film_min": 15,   # 2.8.2: Oversætteren uden batch – en film (indtil Fangarr har lært den rigtige tid)
     "oversaet_afsnit_min": 4,  # 2.8.2: … pr. afsnit
-    "plex_sek": 60,            # 2.8.2: fra Oversætteren viser filen, til den ligger i Plex
+    "plex_sek": 70,            # fra Oversætteren viser filen, til den ligger i Plex (rclone på Mediabox: 1 min + ny scanning)
 }
 BACKOFF_DAYS = [1, 3, 7, 14, 30]
 FOUND_DAYS = 30
