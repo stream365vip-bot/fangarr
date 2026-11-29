@@ -149,3 +149,35 @@ def test_admin(client):
     client.put("/api/find/settings", json={"speed_mb_s": 20, "auto_langs": "da,en"})
 
 
+
+
+def test_extra_while_waiting(client):
+    """2.9.0: Vidste du?, Også med … på Stream365, Mens du venter kan du se …, filmserien – kun titler i Plex."""
+    from app import find
+    find._EXTRA.clear()
+    m = dict(OLD, budget=4 * 10**7, revenue=12 * 10**7, tagline="Tre søskende. Én gård.", collection={"id": 5, "name": "Gård-filmene"},
+             credits={"cast": [{"id": 9, "name": "Skuespiller A", "character": "Bonde"}], "crew": [{"job": "Director", "name": "Instruktør X"}]},
+             releases={"results": [{"iso_3166_1": "DK", "release_dates": [{"type": 3, "release_date": "1998-03-01T00:00:00.000Z"}]}]})
+    efterligning.SEERR["media"][("movie", 701)] = m
+    on = {"status": 5}
+    efterligning.SEERR["extra"] = {
+        "/movie/701/ratingscombined": {"imdb": {"criticsScore": 7.4}, "rt": {"criticsScore": 85}},
+        "/person/9/combined_credits": {"cast": [{"id": 11, "mediaType": "movie", "title": "Fjorden", "releaseDate": "2015-01-01", "mediaInfo": on},
+                                                {"id": 12, "mediaType": "tv", "name": "Kystvagten", "firstAirDate": "2010-01-01", "mediaInfo": on},
+                                                {"id": 13, "mediaType": "movie", "title": "Ikke på Plex", "mediaInfo": {}}]},
+        "/movie/701/recommendations": {"results": [{"id": 21, "mediaType": "movie", "title": "Høstfest", "mediaInfo": on},
+                                                   {"id": 22, "mediaType": "movie", "title": "Mangler", "mediaInfo": {"status": 1}}]},
+        "/collection/5": {"name": "Gård-filmene", "parts": [{"id": 701, "title": "Gamle Gård", "releaseDate": "1998-03-01"},
+                                                            {"id": 702, "title": "Gamle Gård 2", "releaseDate": "2001-01-01", "mediaInfo": on},
+                                                            {"id": 703, "title": "Gamle Gård 3", "releaseDate": "2004-01-01"}]}}
+    try:
+        x = post(client, "extra", {"type": "movie", "id": 701}).json()
+    finally:
+        efterligning.SEERR["extra"] = {}
+    assert "Instrueret af Instruktør X." in x["facts"] and "Havde premiere i biografen 1. marts 1998." in x["facts"]
+    assert "Kostede ca. 40 mio. dollars at lave og tjente 120 mio. dollars i biografen." in x["facts"]
+    assert "7,4 på IMDb · 85 % på Rotten Tomatoes." in x["facts"]
+    assert x["also"]["name"] == "Skuespiller A" and [t["title"] for t in x["also"]["titles"]] == ["Fjorden", "Kystvagten"]
+    assert [t["title"] for t in x["similar"]] == ["Høstfest"]
+    assert [p["state"] for p in x["collection"]["parts"]] == ["denne", "plex", "kan"]
+    assert "requests" not in str(x) and "requestedBy" not in str(x), "intet om andre brugere"

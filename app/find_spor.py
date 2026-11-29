@@ -46,7 +46,7 @@ def setup(**deps):
 
 def init():
     for col in ("rushed_at TEXT", "tr_start_at TEXT", "tr_done_at TEXT", "notext_at TEXT", "shown_at TEXT",
-                "plex_key TEXT", "plex_lib TEXT"):
+                "plex_key TEXT", "plex_lib TEXT", "info TEXT"):
         try:
             kunder.run(f"ALTER TABLE f_wish ADD COLUMN {col}")
         except Exception:
@@ -309,6 +309,106 @@ def _finish(row, pf, title, at, rid):
 
 
 def track(row, req, ctx=None):
+    """Fremdrift + detaljer på de færdige trin (2.9.0)."""
+    return enrich(row, _track(row, req, ctx))
+
+
+QUALITY = [(r"2160p|\b4k\b|uhd", "4K"), (r"1080p", "FULL HD"), (r"720p", "HD")]
+SOURCE = [(r"blu-?ray|bdremux|remux", "BLU-RAY"), (r"web-?dl|webrip|\bweb\b", "WEB")]
+AUDIO = [(r"atmos", "DOLBY ATMOS"), (r"ddp|dd\+|eac3", "DOLBY DIGITAL+"), (r"dts", "DTS"), (r"\bdd5|ac3", "DOLBY DIGITAL")]
+
+
+def tags(release):
+    """Kvalitet, lyd og sprog ud fra udgivelsens navn – til trin 2 i stedet for filnavnet."""
+    import re as _re
+    t = (release or "").lower().replace(".", " ")
+    out = []
+    for group in (QUALITY, SOURCE, AUDIO):
+        for pat, label in group:
+            if _re.search(pat, t):
+                out.append(label)
+                break
+    if _re.search(r"danish|dansk", t):
+        out.append("DANSK TALE")
+    elif find.DANSK_RE.search(release or ""):
+        out.append("DANSKE TEKSTER")
+    return out
+
+
+def _info(row):
+    try:
+        return json.loads(kunder.one("SELECT info FROM f_wish WHERE request_id=?", (row["request_id"],))["info"] or "{}")
+    except Exception:
+        return {}
+
+
+def _dur(a, b):
+    a, b = _parse(a), _parse(b)
+    return int((b - a).total_seconds()) if a and b and b >= a else None
+
+
+def _clock(v):
+    t = _parse(v)
+    return t.astimezone().strftime("%H:%M") if t else ""
+
+
+def enrich(row, p):
+    """Husk hvad der skete undervejs (f_wish.info), og vis det på de færdige trin: udgaven med titel, år og kvalitet
+    (aldrig filnavnet), "hentet på 2 min", "oversat på 11 min" osv."""
+    if not p.get("steps"):
+        return p
+    info = _info(row)
+    old = dict(info)
+    now = _iso()
+    ph = p["phase"]
+    order = [k for k, _ in STEPS]
+    i = order.index(ph) if ph in order else 0
+    det = {x["id"]: x.get("detail") or "" for x in p["steps"]}
+    if ph == "hentes":
+        info.setdefault("found_at", now)
+        info.setdefault("dl_start", now)
+        if det.get("finder"):
+            info["release"] = det["finder"]
+    if i > order.index("hentes"):
+        info.setdefault("found_at", now)
+        info.setdefault("dl_end", now)
+    if ph == "tekster" and "laver danske tekster" in det.get("tekster", ""):
+        info.setdefault("tr_start", now)
+    if i > order.index("tekster"):
+        info.setdefault("tx_end", now)
+    if info != old:
+        _set(row["request_id"], info=json.dumps(info, ensure_ascii=False))
+    name = p.get("title") or ""
+    year = ""
+    if name.endswith(")") and " (" in name:
+        name, year = name[:-1].rsplit(" (", 1)
+    rich = {"title": name, "year": year, "tags": tags(info.get("release", "")),
+            "found": _dur(row["created"], info.get("found_at"))}
+    for st in p["steps"]:
+        k = st["id"]
+        if k == "finder" and (st["state"] != "todo"):
+            st["rich"] = rich if info.get("release") or st["state"] == "done" else None
+            if st["rich"]:
+                st["detail"] = ""
+        if st["state"] != "done":
+            continue
+        if k == "oensket":
+            st["detail"] = "kl. " + _clock(row["created"])
+        elif k == "hentes":
+            d = _dur(info.get("dl_start"), info.get("dl_end"))
+            st["detail"] = "100 %" + (f" · hentet på {total_text(d)}" if d is not None else "")
+        elif k == "server":
+            st["detail"] = "Lagt på serveren" + (f" kl. {_clock(info.get('dl_end'))}" if info.get("dl_end") else "")
+        elif k == "tekster":
+            d = _dur(info.get("tr_start"), info.get("tx_end"))
+            st["detail"] = f"Oversat på {total_text(d)}" if d is not None and info.get("tr_start") else \
+                "Har dansk tale" if "DANSK TALE" in rich["tags"] else "Danske tekster klar"
+        elif k == "plex":
+            st["detail"] = "Bekræftet af Plex" + (f" kl. {_clock(row['ready_at'])}" if row["ready_at"] else "")
+    return p
+
+
+def _track(row, req, ctx=None):
     """Fremdrift for ét ønske fra guiden: {phase, steps, eta, percent, delayed, plex}. Gemmer tidspunkter i f_wish."""
     ctx = ctx if ctx is not None else context()
     s = find.settings()
@@ -352,15 +452,30 @@ def track(row, req, ctx=None):
         if done:
             details["server"] = "Hentet – lægges ind nu"
             return {"phase": "server", "percent": 100, "eta": after, "steps": _steps("server", details, at), "title": title}
-        size = sum(float(x.get("size") or 0) for x in recs) or 1
-        left_b = sum(float(x.get("sizeleft") or 0) for x in recs)
-        pct = int(100 * (1 - left_b / size))
+        # Procent og resttid direkte fra qBittorrent (radarr/sonarr2 opdaterer kun køen ca. hvert minut)
         tq = ctx["qbit"]
-        speed = sum(int((tq.get(str(x.get("downloadId") or "").lower()) or {}).get("dlspeed") or 0) for x in recs)
-        left = int(left_b / speed) if speed > 0 else max((find._hms(x.get("timeleft")) or 0) for x in recs)
-        details["finder"] = (recs[0].get("title") or "")[:80]
-        details["hentes"] = f"{pct} %" + (f" · {_fmt_mb(speed)}" if speed else "") + f" · {_hm(left)} tilbage"
-        return {"phase": "hentes", "percent": pct, "eta": left + after, "steps": _steps("hentes", details, at), "title": title}
+        ts = {str(x.get("downloadId") or "").lower(): tq.get(str(x.get("downloadId") or "").lower()) for x in recs}
+        ts = {h: t for h, t in ts.items() if t}
+        if ts:
+            size = sum(float(t.get("total_size") or t.get("size") or 0) for t in ts.values()) or 1
+            left_b = sum(float(t.get("amount_left") or 0) for t in ts.values())
+            speed = sum(int(t.get("dlspeed") or 0) for t in ts.values())
+            etas = [int(t.get("eta") or 0) for t in ts.values() if 0 < int(t.get("eta") or 0) < 8640000]
+        else:
+            size = sum(float(x.get("size") or 0) for x in recs) or 1
+            left_b = sum(float(x.get("sizeleft") or 0) for x in recs)
+            speed, etas = 0, []
+        pct = round(100 * (1 - left_b / size), 1)
+        if speed > 0:
+            left = int(left_b / speed)
+        elif etas:
+            left = max(etas)
+        else:
+            left = max((find._hms(x.get("timeleft")) or 0) for x in recs)
+        details["finder"] = (recs[0].get("title") or "")[:120]
+        details["hentes"] = f"{pct:.0f} %"
+        return {"phase": "hentes", "percent": pct, "rate": round(100 * speed / size, 4) if speed else 0,
+                "eta": left + after, "steps": _steps("hentes", details, at), "title": title}
 
     keys = ctx["keys"](kind, ext, want) if ext else []
     waiting = [ctx["waiting"][k] for k in keys if k in ctx["waiting"]]
@@ -512,6 +627,10 @@ def _loop():
         except Exception as e:
             if D.get("log"):
                 D["log"].warning("Find og ønsk: sporingen fejlede (%s)", e)
-        soon = any(p.get("phase") in ("plex", "server") or (p.get("eta") is not None and p["eta"] < 90)
-                   for _, p in list(PROG.values()) if p.get("phase") != "klar")
-        time.sleep(5 if soon else EVERY)
+        act = [p for _, p in list(PROG.values()) if p.get("phase") != "klar"]
+        if any(p.get("phase") == "hentes" for p in act):
+            time.sleep(2)       # jævn bjælke: qBittorrent hvert 2. sekund (Jesper, 29. nov.)
+        elif any(p.get("phase") in ("plex", "server") or (p.get("eta") is not None and p["eta"] < 90) for p in act):
+            time.sleep(5)
+        else:
+            time.sleep(EVERY)

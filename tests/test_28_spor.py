@@ -83,13 +83,16 @@ def test_downloading_uses_qbit_speed(client, spor, monkeypatch):
     wish(client)
     efterligning.ARR["queue"] = {"radarr": [{"movieId": 333, "timeleft": "01:00:00", "size": 4 * 10**9, "sizeleft": 2 * 10**9,
                                              "downloadId": "ABC", "title": REL["title"]}]}
-    monkeypatch.setattr(find_spor, "_qbit", lambda hashes: {"abc": {"hash": "abc", "dlspeed": 20 * 10**6}})
+    monkeypatch.setattr(find_spor, "_qbit", lambda hashes: {"abc": {"hash": "abc", "dlspeed": 20 * 10**6, "total_size": 4 * 10**9, "amount_left": 2 * 10**9, "progress": 0.5}})
     try:
         w = mine(client)
     finally:
         efterligning.ARR["queue"] = {}
-    assert w["phase"] == "hentes" and w["percent"] == 50
-    assert step(w, "hentes")["detail"] == "50 % · 20,0 MB/s · 1 min tilbage"
+    assert w["phase"] == "hentes" and w["percent"] == 50 and w["rate"] == 0.5   # 0,5 % pr. sek. til den jævne bjælke
+    assert step(w, "hentes")["detail"] == "50 %", "ingen størrelse eller hastighed (Jesper)"
+    r2 = step(w, "finder")["rich"]
+    assert r2["title"] == "Gamle Gård" and r2["year"] == "1998" and r2["tags"] == ["FULL HD", "WEB", "DANSK TALE"]
+    assert step(w, "finder")["detail"] == "", "aldrig filnavnet"
     assert w["eta"] == 100 + 60 + 45 + 60, "rigtig hastighed fra qBittorrent i stedet for radarrs skøn"
 
 
