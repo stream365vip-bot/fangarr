@@ -12,6 +12,12 @@ const FI_FIELDS = [
   ["oversaet_film_min", "Oversættelse af en film (min)", "Oversætteren uden batch. Bruges, indtil Fangarr har målt 3 rigtige."],
   ["oversaet_afsnit_min", "Oversættelse pr. afsnit (min)", "Som ovenfor, for serier."],
   ["plex_sek", "Fra vist til i Plex (sek.)", "Plex' scanning af mappen."],
+  ["forslag_min_stemmer_film", "Forslag: mindst stemmer på TMDB (film)", "Kun kendte titler foreslås."],
+  ["forslag_min_stemmer_serie", "Forslag: mindst stemmer på TMDB (serier)", ""],
+  ["forslag_min_bedoemmelse", "Forslag: mindst bedømmelse", "TMDB, 0–10."],
+  ["forslag_per_time", "Forslag: Prowlarr-tjek pr. time", "I opstarten hele døgnet, derefter kun kl. 01:00–03:30."],
+  ["forslag_opstart_dage", "Forslag: opstart (dage)", "Så længe tjekkes der hele døgnet."],
+  ["forslag_nat_max", "Forslag: højst tjek pr. nat", "Efter opstarten."],
 ];
 function fiDur(s) { if (s == null) return "–"; s = Math.round(s / 60); return s < 60 ? `${s} min` : `${Math.floor(s / 60)} t ${s % 60} min`; }
 async function fiLoad() {
@@ -28,7 +34,14 @@ async function fiLoad() {
       <div class="kpi"><div class="l">Fra hentet til klar</div><div class="v">${fiDur(FI.post.dansk)} / ${fiDur(FI.post.oversat)}</div><div class="s">med danske tekster / skal oversættes · ${FI.post.n_dansk >= 3 ? "lært af " + FI.post.n_dansk : "fra indstillingerne"} / ${FI.post.n_oversat >= 3 ? "lært af " + FI.post.n_oversat : "fra indstillingerne"}</div></div>
       <div class="kpi"><div class="l">Faktisk tid til Plex</div><div class="v">${fiDur(FI.avg_real)}</div><div class="s">typisk (midterværdi af ${FI.n_real} ønsker)</div></div>
     </div>
+    ${FI.forslag && FI.forslag.customers != null ? `<div class="card"><h2>"Fordi du så …" – forslag</h2><p class="small">Ud fra det, kunden selv har set (Tautulli). Kun kendte titler, der hverken ligger i Plex eller kommer af sig selv – og kun dem, Prowlarr har fundet, vises i guiden.</p>
+      <div class="kpis"><div class="kpi"><div class="l">Kunder med forslag</div><div class="v">${FI.forslag.customers}</div></div>
+      <div class="kpi"><div class="l">Forskellige forslag</div><div class="v">${FI.forslag.suggestions}</div></div>
+      <div class="kpi"><div class="l">Tjekket / kan skaffes</div><div class="v">${FI.forslag.checked} / ${FI.forslag.found}</div></div>
+      <div class="kpi"><div class="l">Tjek seneste time</div><div class="v">${FI.forslag.checks_last_hour}</div><div class="s">må lave ${FI.forslag.budget_now} mere nu</div></div></div>
+      <div class="small">${FI.forslag.last_run ? "Senest beregnet: " + lt(FI.forslag.last_run) : "Ikke beregnet endnu"}${FI.forslag.last_check ? " · senest tjekket: " + lt(FI.forslag.last_check) : ""}${FI.forslag.last_err ? " · fejl: " + esc(FI.forslag.last_err) : ""}</div></div>` : ""}
     <div class="card"><h2>Indstillinger</h2>
+      <label class="row" style="gap:8px;margin-bottom:10px"><input type="checkbox" id="fi_forslag_on" ${s.forslag_on !== false ? "checked" : ""}> Vis "Fordi du så …" i guiden</label>
       <label class="row" style="gap:8px;margin-bottom:10px"><input type="checkbox" id="fi_open" ${s.open ? "checked" : ""}> Vis Find og ønsk i guiden</label>
       <div class="grid">${FI_FIELDS.map(([k, l, h]) => `<div class="field"><label for="fi_${k}">${esc(l)}</label>
         <input type="${k === "auto_langs" ? "text" : "number"}" id="fi_${k}" value="${esc(s[k])}" min="0">${h ? `<div class="small">${esc(h)}</div>` : ""}</div>`).join("")}</div>
@@ -42,7 +55,7 @@ async function fiLoad() {
         : `<tr><td colspan="5" class="empty">Ingen ønsker fra guiden endnu.</td></tr>`}</tbody></table></div>`;
 }
 async function fiSave() {
-  const b = {open: $("fi_open").checked};
+  const b = {open: $("fi_open").checked, forslag_on: $("fi_forslag_on").checked};
   FI_FIELDS.forEach(([k]) => { b[k] = $("fi_" + k).value; });
   try { await api("/api/find/settings", {method: "PUT", body: JSON.stringify(b)}); toast("Gemt"); fiLoad(); } catch (e) { toast(e.message, true); }
 }
