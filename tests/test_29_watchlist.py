@@ -44,7 +44,7 @@ def test_watchlist(monkeypatch):
     r=c.post("/api/watchlist", json=body); assert r.status_code==401 and r.json()["detail"]["need"]=="plex", r.text
     c.cookies.set(A.WL_COOKIE, raw)
     r=c.post("/api/watchlist", json=body); assert r.status_code==200, r.text
-    assert calls[-1]==("PUT","https://metadata.provider.plex.tv/actions/addToWatchlist",{"ratingKey":"bbb"},"TOKEN123"), calls[-1]
+    assert calls[-1]==("PUT","https://discover.provider.plex.tv/actions/addToWatchlist",{"ratingKey":"bbb"},"TOKEN123"), calls[-1]
     assert calls[1][1].endswith("/bbb")  # right year tried first
     r=c.post("/api/watchlist", json=body, headers={"origin":"https://evil.example"}); assert r.status_code==400
     r=c.post("/api/watchlist", json={**body,"id":999}); assert r.status_code==404
@@ -85,3 +85,23 @@ def test_plex_guid_fangarr(monkeypatch):
     monkeypatch.setattr(find_spor, "plex_find", lambda *a: {"key": "77", "guid": ""})
     monkeypatch.setattr(find_spor, "_plex_get", lambda path, **k: {"Metadata": [{"guid": "plex://movie/def"}]})
     assert find.plex_guid("movie", 6477) == "plex://movie/def"
+
+
+def test_watchlist_gammel_adresse_404(monkeypatch):
+    """Svarer begge Plex-adresser nej, er det ikke 'ukendt titel' (404), men 502."""
+    A = _nyt()
+    hosts = []
+
+    class R:
+        def __init__(s, code): s.status_code = code; s.content = b""
+        def json(s): return {}
+    monkeypatch.setattr(A, "kob_token", lambda: "t" * 40)
+    class P:
+        status_code = 200; content = b"x"
+        def json(s): return {"guid": "plex://movie/5d776"}
+    monkeypatch.setattr(A.httpx, "post", lambda url, **k: P())
+    monkeypatch.setattr(A.httpx, "put", lambda url, **k: (hosts.append(url), R(404))[1])
+    assert A.plex_watchlist("TOK", "movie", 6477, "x", "2007") == 502
+    assert hosts[0].startswith("https://discover.provider.plex.tv") and hosts[1].startswith("https://metadata.provider.plex.tv")
+    monkeypatch.setattr(A.httpx, "put", lambda url, **k: R(204 if "discover" in url else 404))
+    assert A.plex_watchlist("TOK", "movie", 6477, "x", "2007") == 200
