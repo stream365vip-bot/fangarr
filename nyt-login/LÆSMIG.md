@@ -93,3 +93,7 @@ Kunden vælger selv pakke eller køber film og sæsoner. Fangarr regner beløbet
 - **Kodeord og IPTV-koder** er ikke med i oversigten. De hentes én ad gangen på `/api/konto/kode`, når kunden trykker **Vis** eller kopiér (højst 10 gange pr. 10 min.). Hver visning kommer på kundens tidslinje i Fangarr (aldrig selve koden).
 - Følger temaerne (Mørk, Varm, Lys). Slå fra: `KONTO: "0"` under `environment:` i `/opt/nyt/docker-compose.yml`.
 - **Fra 2.7.0:** knapperne **Henvis en ven**, **Meld en fejl** og **Ønsk en ændring** åbner en formular i vinduet. Appen her sender kun de udfyldte felter og kundens Plex-id videre til Fangarr (`POST /api/konto/send/<ven|fejl|aendring>`, kun fra samme side). Kunden ser status og Jespers svar i Min konto. "Kunde siden" og IPTV-udløb vises ikke længere. Under "Mine ønsker" kan kunden **fjerne** et ønske, der endnu ikke hentes (`POST /api/konto/fjern`, bekræftes i vinduet først).
+
+## Afsnittet "Bedste billede" med 4K (fra 29. nov. 2026)
+- Appen skifter afsnittet `#kvalitet` ud, når siden sendes (`index.html` på disken røres ikke): Fjernkvalitet **Maksimum** til 4K-tv og **1080p (20 Mbps)** til andre skærme, en ny boks "Film i 4K" (lilla stribe og 4K-fane fra plakattema v17, Afspil version › 1080p, download i 1080p) og et nyt speedometer-ikon i menuen (det gamle så skåret over ud).
+- Findes `<section id="kvalitet">` ikke i en ny udgave af guiden, ændres intet. Når byggescriptet har fået den nye tekst, kan det slås fra med `KVALITET: "0"` under `environment:` i `/opt/nyt/docker-compose.yml`.
