@@ -61,3 +61,43 @@ def test_budget(client, monkeypatch):
     assert forslag._budget() == 0                        # efter opstart: ikke om dagen
     monkeypatch.setattr(forslag, "_now_local", lambda: find.datetime.datetime(2026, 12, 20, 2, 0))
     assert forslag._budget() == 60
+
+
+def test_del2_raekker(client, monkeypatch):
+    """2.11.0: Gør din filmserie færdig, Gør serien færdig, Mere med [skuespiller], Klassikere i din yndlingsgenre."""
+    _mock(monkeypatch)
+    hist = {"data": [{"media_type": "movie", "rating_key": 11, "full_title": "Gamle Gård", "percent_complete": 95},
+                     {"media_type": "episode", "grandparent_rating_key": 21, "grandparent_title": "Kystbyen"},
+                     {"media_type": "movie", "rating_key": 13, "full_title": "Anden film", "percent_complete": 90}]}
+    monkeypatch.setitem(forslag.D, "tautulli", lambda cmd, **p: hist)
+    guids = {"11": "tmdb://701", "21": "tmdb://801", "13": "tmdb://703"}
+    monkeypatch.setattr(find_spor, "_plex_get", lambda path, **k: {"Metadata": [{"Guid": [{"id": guids.get(path.rsplit("/", 1)[-1], "")}]}]})
+    good = dict(voteCount=3000, voteAverage=7.8, originalLanguage="fr", genreIds=[35], posterPath="/p.jpg")
+    cast = {"credits": {"cast": [{"id": 9, "name": "Skuespiller A"}]}}
+    data = {"/movie/701": dict(cast, collection={"id": 5}, genres=[{"id": 35, "name": "Komedie"}]),
+            "/movie/703": dict(cast, genres=[{"id": 35, "name": "Komedie"}]),
+            "/collection/5": {"name": "Gård-filmene", "parts": [{"id": 701, "title": "Gamle Gård", "releaseDate": "1998-03-01"},
+                                                               dict(good, id=702, title="Gamle Gård 2", releaseDate="2001-01-01"),
+                                                               dict(good, id=799, title="Gamle Gård 3", releaseDate="2099-01-01")]},
+            "/person/9/combined_credits": {"cast": [dict(good, id=960, title="Med A", releaseDate="2012-01-01", mediaType="movie"),
+                                                    dict(good, id=961, title="Også med A", releaseDate="2014-01-01", mediaType="movie")]},
+            "/discover/movies": {"results": [dict(good, id=970, title="Klassiker", releaseDate="1990-01-01"),
+                                             dict(good, id=971, title="Klassiker 2", releaseDate="1985-01-01"),
+                                             dict(good, id=972, title="For ny", releaseDate="2020-01-01")]}}
+    monkeypatch.setattr(find, "_sx", lambda path, **k: data.get(path, {"results": []}))
+    real = find.details
+    monkeypatch.setattr(find, "details", lambda kind, tmdb, *a: {"seasons": [{"n": 1, "state": "kan"}, {"n": 2, "state": "plex"}],
+                                                                  "title": "Kystbyen", "year": "2015", "poster": ""} if kind == "tv" else real(kind, tmdb, *a))
+    forslag._DET.clear()
+    forslag.build(PID)
+    rows = {r["row"] for r in kunder.rows("SELECT row FROM f_sugg WHERE uid=?", (PID,))}
+    assert rows == {"fs", "serie", "actor", "klassik"}
+    for r in kunder.rows("SELECT DISTINCT kind, tmdb FROM f_sugg WHERE uid=?", (PID,)):
+        kunder.run("INSERT OR REPLACE INTO f_avail (key, found, data, checked, next_check, tries) VALUES (?,?,?,?,?,0)",
+                   (f"{r['kind']}:{r['tmdb']}", 1, json.dumps({"best": find._summ(REL)}), "2026-11-29T00:00:00Z", "2099-01-01T00:00:00Z"))
+    out = forslag.rows_for(PID)["rows"]
+    t = {r["title"]: [x["id"] for x in r["items"]] for r in out}
+    assert t["Gør din filmserie færdig"] == [702] and out[0]["items"][0]["sub"] == "Del 2 af Gård-filmene"
+    assert t["Gør serien færdig"] == [801] and out[1]["items"][0]["sub"] == "Sæson 1 kan ønskes"
+    assert t["Mere med Skuespiller A, du har set"] == [960, 961]
+    assert t["Klassikere i din yndlingsgenre · Komedie"] == [970, 971]
