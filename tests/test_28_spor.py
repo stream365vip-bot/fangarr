@@ -131,3 +131,20 @@ def test_plex_phase_does_not_loop(client, spor):
     spor["reveal"] = {"waiting": [], "shown": [{"key": "movie:333", "shown_at": "2026-11-29T10:00:00Z"}], "interval_seconds": 90}
     w = mine(client)
     assert w["phase"] == "plex" and w["eta"] == 0 and step(w, "plex")["detail"] == "Venter på bekræftelse fra Plex"
+
+
+def test_qbit_done_moves_on_and_nudges_radarr(client, spor, monkeypatch):
+    """Når qBittorrent er færdig, går ønsket videre til trin 4 med det samme, og radarr bedes importere nu."""
+    wish(client)
+    efterligning.ARR["calls"] = []
+    efterligning.ARR["queue"] = {"radarr": [{"movieId": 333, "timeleft": "00:00:30", "size": 4 * 10**9, "sizeleft": 10**8,
+                                             "downloadId": "ABC", "title": REL["title"], "trackedDownloadState": "downloading"}]}
+    monkeypatch.setattr(find_spor, "_qbit", lambda hashes: {"abc": {"hash": "abc", "dlspeed": 0, "total_size": 4 * 10**9, "amount_left": 0, "progress": 1}})
+    try:
+        w = mine(client)
+        mine(client)
+    finally:
+        efterligning.ARR["queue"] = {}
+    assert w["phase"] == "server" and step(w, "hentes")["state"] == "done"
+    row = kunder.one("SELECT info FROM f_wish ORDER BY created DESC LIMIT 1")
+    assert '"nudged"' in row["info"], "radarr bedt om at tjekke færdige hentninger – kun én gang"

@@ -224,6 +224,24 @@ def plex_link(key):
             + urllib.parse.quote(f"/library/metadata/{key}", safe=""))
 
 
+def _nudge(row, kind):
+    """Bed radarr/sonarr2 tjekke færdige hentninger med det samme (RefreshMonitoredDownloads), så importen starter
+    uden at vente på deres eget tjek hvert minut. Kun én gang pr. ønske."""
+    info = _info(row)
+    if info.get("nudged"):
+        return
+    inst = find._arr_inst(kind)
+    if not inst:
+        return
+    try:
+        httpx.post(inst["url"] + "/api/v3/command", headers={"X-Api-Key": inst["apikey"]},
+                   json={"name": "RefreshMonitoredDownloads"}, timeout=10)
+    except Exception:
+        return
+    info["nudged"] = _iso()
+    _set(row["request_id"], info=json.dumps(info, ensure_ascii=False))
+
+
 def _seerr_rescan():
     """Bed Seerr tjekke Plex med det samme, så Seerrs status og beskeder følger med (højst hvert 2. minut)."""
     if time.time() - _seerr_scan[0] < 120:
@@ -445,11 +463,16 @@ def _track(row, req, ctx=None):
 
     # 2–4: søges, hentes, lægges på serveren
     if recs:
-        done = all(str(x.get("trackedDownloadState") or "").lower() in find.DONE_STATES
-                   or str(x.get("status") or "").lower() == "completed" or float(x.get("sizeleft") or 0) <= 0 for x in recs)
+        tq = ctx["qbit"]
+        qb = [tq.get(str(x.get("downloadId") or "").lower()) for x in recs]
+        # Færdig, så snart qBittorrent er færdig (radarr/sonarr2 ser det først ved næste tjek, op til ca. 1 min senere)
+        q_done = bool(qb) and all(t and float(t.get("progress") or 0) >= 1 for t in qb)
+        done = q_done or all(str(x.get("trackedDownloadState") or "").lower() in find.DONE_STATES
+                             or str(x.get("status") or "").lower() == "completed" or float(x.get("sizeleft") or 0) <= 0 for x in recs)
         dansk = dansk or any(find.DANSK_RE.search(x.get("title") or "") for x in recs)
         after = 60 + (0 if dansk else 60 + tr_est) + reveal_wait
         if done:
+            _nudge(row, kind)
             details["server"] = "Hentet – lægges ind nu"
             return {"phase": "server", "percent": 100, "eta": after, "steps": _steps("server", details, at), "title": title}
         # Procent og resttid direkte fra qBittorrent (radarr/sonarr2 opdaterer kun køen ca. hvert minut)
