@@ -135,6 +135,17 @@ def _release_dates(d):
     return out.get("theatrical"), out.get("digital")
 
 
+def series_out(d, n, today):
+    """Er sæson n udkommet, når TMDB ikke har sæsonens dato? Ja, hvis serien er startet, og sæsonen ikke er den
+    sidste i en serie, der stadig er i gang – eller serien er slut, eller seneste afsnit er vist."""
+    first, last = _date(d.get("firstAirDate")), _date(d.get("lastAirDate"))
+    if not first or first > today:
+        return False
+    if (d.get("status") or "") in ("Ended", "Canceled") or (last and last <= today and n <= int(d.get("numberOfSeasons") or n)):
+        return True
+    return n < int(d.get("numberOfSeasons") or 0)
+
+
 def _arr_inst(kind):
     typ = "sonarr" if kind == "tv" else "radarr"
     return next((i for i in (D.get("instances") or {}).values() if i["type"] == typ and not i.get("extra")), None)
@@ -251,6 +262,8 @@ def details(kind, tmdb, seerr_id=None):
             if not n:
                 continue
             air = _date(x.get("airDate"))
+            if not air and int(x.get("episodeCount") or 0) > 0 and series_out(d, n, today):
+                air = today    # TMDB mangler sæsonens dato, men serien er udkommet (fx Alvinnn!!!, 2015)
             if have.get(n) == 5:
                 s_st = "plex"
             elif n in mine:
