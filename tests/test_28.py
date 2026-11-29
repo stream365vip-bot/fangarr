@@ -138,8 +138,8 @@ def test_mine_progress(client):
     m = post(client, "mine", {}).json()
     efterligning.ARR["queue"] = {}
     w = m["wishes"][0]
-    # 2.8.2: resttid + 1 min import + (dansk: ingen oversættelse) + halv Oversætter-runde (45 s) + Plex (60 s)
-    assert w["phase"] == "hentes" and w["percent"] == 60 and w["eta"] == 20 * 60 + 60 + 45 + 60
+    # 2.8.2: resttid + 1 min import + (dansk: ingen oversættelse) + halv Oversætter-runde (45 s) + Plex (70 s)
+    assert w["phase"] == "hentes" and w["percent"] == 60 and w["eta"] == 20 * 60 + 60 + 45 + 70
     assert [x["state"] for x in w["steps"]][:4] == ["done", "done", "active", "todo"]
 
 

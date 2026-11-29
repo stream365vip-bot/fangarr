@@ -93,7 +93,7 @@ def test_downloading_uses_qbit_speed(client, spor, monkeypatch):
     r2 = step(w, "finder")["rich"]
     assert r2["title"] == "Gamle Gård" and r2["year"] == "1998" and r2["tags"] == ["FULL HD", "WEB", "DANSK TALE"]
     assert step(w, "finder")["detail"] == "", "aldrig filnavnet"
-    assert w["eta"] == 100 + 60 + 45 + 60, "rigtig hastighed fra qBittorrent i stedet for radarrs skøn"
+    assert w["eta"] == 100 + 60 + 45 + 70, "rigtig hastighed fra qBittorrent i stedet for radarrs skøn"
 
 
 def test_total_text():
