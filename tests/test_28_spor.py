@@ -148,3 +148,20 @@ def test_qbit_done_moves_on_and_nudges_radarr(client, spor, monkeypatch):
     assert w["phase"] == "server" and step(w, "hentes")["state"] == "done"
     row = kunder.one("SELECT info FROM f_wish ORDER BY created DESC LIMIT 1")
     assert '"nudged"' in row["info"], "radarr bedt om at tjekke færdige hentninger – kun én gang"
+
+
+def test_plex_rescan_after_dir_cache(client, spor, monkeypatch):
+    """Plex bedes scanne igen 62 sek. efter visningen (rclone på Mediabox husker mappelister i 1 min) og så hvert 30. sek."""
+    r = wish(client)
+    efterligning.ARR["movies"][333] = {"id": 333, "hasFile": True, "movieFile": {"path": "/data/Film/X (1998)/x.mkv"}}
+    calls = []
+    monkeypatch.setitem(find_spor.D, "plex_refresh", lambda folders: calls.append(folders) or 1)
+    shown = (find_spor._now() - find_spor.datetime.timedelta(seconds=30)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    spor["reveal"] = {"waiting": [], "shown": [{"key": "movie:333", "shown_at": shown}], "interval_seconds": 90}
+    mine(client)
+    assert calls == [], "ikke før 62 sek."
+    kunder.run("UPDATE f_wish SET shown_at=? WHERE request_id=?",
+               ((find_spor._now() - find_spor.datetime.timedelta(seconds=70)).strftime("%Y-%m-%dT%H:%M:%SZ"), r["id"]))
+    mine(client)
+    mine(client)
+    assert calls == [["/data/Film/X (1998)"]], "én ny scanning – og ikke igen før 30 sek."
