@@ -29,7 +29,7 @@ import urllib.parse
 import httpx
 from fastapi import APIRouter, HTTPException, Request
 
-from . import beskeder, kob, konto, kunder, oensker
+from . import beskeder, find_spor, kob, konto, kunder, oensker
 
 router = APIRouter(prefix="/api/konto/find")   # til guiden (med nøglen)
 admin = APIRouter(prefix="/api/find")          # til Fangarr (bag Authelia)
@@ -49,6 +49,9 @@ DEFAULTS = {
     "auto_months": 12,         # nye titler (udkommet inden for så mange måneder) på disse sprog kommer af sig selv
     "auto_langs": "da,en",
     "live_per_hour": 60,       # højst så mange Prowlarr-søgninger i timen fra guiden
+    "oversaet_film_min": 15,   # 2.8.2: Oversætteren uden batch – en film (indtil Fangarr har lært den rigtige tid)
+    "oversaet_afsnit_min": 4,  # 2.8.2: … pr. afsnit
+    "plex_sek": 60,            # 2.8.2: fra Oversætteren viser filen, til den ligger i Plex
 }
 BACKOFF_DAYS = [1, 3, 7, 14, 30]
 FOUND_DAYS = 30
@@ -399,6 +402,12 @@ def _hms(v):
         return None
 
 
+def _best_for(kind, tmdb):
+    """Den bedste udgivelse, Prowlarr fandt for titlen ({} hvis ukendt)."""
+    av = kunder.one("SELECT data FROM f_avail WHERE key=?", (f"{kind}:{tmdb}",))
+    return (json.loads(av["data"] or "{}").get("best") if av else None) or {}
+
+
 DONE_STATES = {"importpending", "importing", "importblocked", "imported", "failedpending"}
 
 
@@ -698,7 +707,18 @@ async def r_mine(req: Request):
             ready = beskeder._ready(r)
             if ready and (_now() - (_parse(r.get("updatedAt")) or _now())).days > 3:
                 continue
-            p = progress(r, s)
+            fw = kunder.one("SELECT * FROM f_wish WHERE request_id=?", (r.get("id"),)) if r.get("id") else None
+            cached = find_spor.PROG.get(r.get("id"))
+            if cached and time.time() - cached[0] < 45:
+                p = cached[1]
+            elif fw:
+                try:
+                    p = find_spor.track(fw, r)
+                    find_spor.PROG[r["id"]] = (time.time(), p)
+                except Exception:
+                    p = progress(r, s)
+            else:
+                p = progress(r, s)
             out.append({"id": r.get("id"), "title": beskeder._title(r.get("type"), m.get("tmdbId")) or "Ukendt titel",
                         "what": "Serie" + beskeder._season_text(r) if r.get("type") == "tv" else "Film", **p})
     return {"wishes": out, "left": _left(c, acc), "open": bool(settings()["open"])}

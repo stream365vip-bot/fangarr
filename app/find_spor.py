@@ -1,0 +1,410 @@
+"""Find og ønsk – præcis sporing af ønsker fra guiden (Fangarr 2.8.2).
+
+Kunden følger sit ønske trin for trin i guiden, og tiden til Plex skal være så præcis som muligt (Jesper, 29. nov.):
+
+  1. Ønsket                       – Seerr
+  2. Vi finder den bedste udgave  – radarr/sonarr2 (ingen i køen endnu)
+  3. Hentes · 63 % · 16,6 MB/s    – radarr/sonarr2-køen + qBittorrent (rigtig hastighed og resttid)
+  4. Lægges på serveren           – radarr/sonarr2 (hentet, venter på import)
+  5. Danske tekster               – Oversætteren: søger dansk / venter på dansk / oversætter fra engelsk / klar
+  6. Lægges i Plex                – Oversætteren har vist filen, Plex scanner mappen
+  7. Klar i Plex                  – Plex selv (ikke Seerr, som kun tjekker hvert 5. minut)
+
+Et baggrundsjob følger alle aktive ønsker fra guiden hvert 20. sekund – også når kunden ikke har guiden åben – så
+tidspunkterne gemmes til at lære af (tabel f_wish), og så Oversætteren bedes gå i gang med det samme ("rush": forrest i
+køen og uden batch), så snart filen er lagt på serveren.
+
+Kan Oversætteren hverken finde danske eller engelske tekster, vises titlen IKKE i Plex før tid (Jespers regel: intet på
+Plex uden danske tekster). Jesper får én besked i Stream365 Drift (kun titel og kundens navn) og "i orden igen", når den
+ligger i Plex; kunden får at vide, at der ikke kan laves tekster, og at filmen er forsinket.
+"""
+import datetime
+import json
+import sys
+import threading
+import time
+import urllib.parse
+
+import httpx
+
+from . import beskeder, find, kunder, oensker, trackere
+
+D = {}          # main.py: telegram, ov_get, ov_post, ov_enabled, plex_url, plex_token, log
+PROG = {}       # request_id -> (time.time(), fremdrift) – udfyldes af baggrundsjobbet
+EVERY = 20
+NO_TEXT = ("ingen engelsk tekstkilde",)
+_plex = {"machine": None, "at": 0.0}
+_seerr_scan = [0.0]
+STEPS = [("oensket", "Ønsket"), ("finder", "Vi finder den bedste udgave"), ("hentes", "Hentes"),
+         ("server", "Lægges på serveren"), ("tekster", "Danske tekster"), ("plex", "Lægges i Plex"), ("klar", "Klar i Plex")]
+
+
+def setup(**deps):
+    D.update(deps)
+
+
+def init():
+    for col in ("rushed_at TEXT", "tr_start_at TEXT", "tr_done_at TEXT", "notext_at TEXT", "shown_at TEXT",
+                "plex_key TEXT", "plex_lib TEXT"):
+        try:
+            kunder.run(f"ALTER TABLE f_wish ADD COLUMN {col}")
+        except Exception:
+            pass
+    if "pytest" not in sys.modules:
+        threading.Thread(target=_loop, name="find-spor", daemon=True).start()
+
+
+def _now():
+    return datetime.datetime.now(datetime.timezone.utc)
+
+
+def _iso(dt=None):
+    return (dt or _now()).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def _parse(v):
+    return find._parse(v)
+
+
+def _since(v):
+    t = _parse(v)
+    return max(0, int((_now() - t).total_seconds())) if t else 0
+
+
+def _set(rid, **cols):
+    if cols:
+        kunder.run("UPDATE f_wish SET " + ", ".join(f"{k}=?" for k in cols) + " WHERE request_id=?", (*cols.values(), rid))
+
+
+# ---------------------------------------------------------------- kilder
+
+def _ov(path, **params):
+    if not (D.get("ov_enabled") and D["ov_enabled"]()):
+        return None
+    try:
+        return D["ov_get"](path, params or None)
+    except Exception:
+        return None
+
+
+def _qbit(hashes):
+    """{hash: torrent} fra qBittorrent for de givne hashes (tom, hvis qBittorrent ikke er sat op)."""
+    if not hashes or not trackere.enabled():
+        return {}
+    try:
+        with httpx.Client(timeout=10) as c:
+            if trackere._s.get("cookie"):
+                c.cookies.set(*trackere._s["cookie"])
+            url = trackere.QBIT_URL + "/api/v2/torrents/info"
+            p = {"hashes": "|".join(h.lower() for h in hashes)}
+            r = c.get(url, params=p, headers={"Referer": trackere.QBIT_URL})
+            if r.status_code in (401, 403):
+                trackere._login(c)
+                c.cookies.set(*trackere._s["cookie"])
+                r = c.get(url, params=p, headers={"Referer": trackere.QBIT_URL})
+            r.raise_for_status()
+            return {t["hash"].lower(): t for t in r.json()}
+    except Exception:
+        return {}
+
+
+def _plex_get(path, **params):
+    url, tok = D.get("plex_url"), D.get("plex_token")
+    if not (url and tok):
+        return None
+    r = httpx.get(url + path, params=params, headers={"X-Plex-Token": tok, "Accept": "application/json"}, timeout=10)
+    r.raise_for_status()
+    return r.json().get("MediaContainer") or {}
+
+
+def plex_find(kind, tmdb, title):
+    """Find titlen i Plex ud fra TMDB-id'et: {'key', 'library'} eller None."""
+    if not title:
+        return None
+    try:
+        mc = _plex_get("/hubs/search", query=title, includeGuids=1, limit=10) or {}
+    except Exception:
+        return None
+    want = "show" if kind == "tv" else "movie"
+    for hub in mc.get("Hub") or []:
+        for m in hub.get("Metadata") or []:
+            if m.get("type") == want and any(g.get("id") == f"tmdb://{tmdb}" for g in m.get("Guid") or []):
+                return {"key": str(m.get("ratingKey")), "library": m.get("librarySectionTitle") or ""}
+    return None
+
+
+def plex_seasons(key):
+    """{sæsonnummer: antal afsnit} i Plex for en serie."""
+    try:
+        mc = _plex_get(f"/library/metadata/{key}/children") or {}
+    except Exception:
+        return {}
+    return {int(m.get("index") or 0): int(m.get("leafCount") or 0) for m in mc.get("Metadata") or []}
+
+
+def plex_link(key):
+    if not key:
+        return ""
+    if not _plex["machine"] or time.time() - _plex["at"] > 3600:
+        try:
+            _plex["machine"] = (_plex_get("/identity") or {}).get("machineIdentifier")
+            _plex["at"] = time.time()
+        except Exception:
+            pass
+    if not _plex["machine"]:
+        return ""
+    return (f"https://app.plex.tv/desktop/#!/server/{_plex['machine']}/details?key="
+            + urllib.parse.quote(f"/library/metadata/{key}", safe=""))
+
+
+def _seerr_rescan():
+    """Bed Seerr tjekke Plex med det samme, så Seerrs status og beskeder følger med (højst hvert 2. minut)."""
+    if time.time() - _seerr_scan[0] < 120:
+        return
+    _seerr_scan[0] = time.time()
+    try:
+        oensker._sx("POST", "/settings/jobs/plex-recently-added-scan/run")
+    except Exception:
+        pass
+
+
+# ---------------------------------------------------------------- læring
+
+def learned_translate(kind, s=None):
+    """Sekunder fra Oversætteren går i gang, til teksten er klar: midterværdien af de seneste 20 (mindst 3)."""
+    rows = kunder.rows("SELECT tr_start_at, tr_done_at FROM f_wish WHERE kind=? AND tr_start_at IS NOT NULL AND tr_done_at IS NOT NULL"
+                       " ORDER BY tr_done_at DESC LIMIT 20", (kind,))
+    vals = sorted(d for d in ((_parse(r["tr_done_at"]) - _parse(r["tr_start_at"])).total_seconds() for r in rows
+                              if _parse(r["tr_done_at"]) and _parse(r["tr_start_at"])) if d >= 0)
+    if len(vals) >= 3:
+        return int(vals[len(vals) // 2])
+    s = s or find.settings()
+    return int(s["oversaet_film_min"] if kind == "movie" else s["oversaet_afsnit_min"]) * 60
+
+
+# ---------------------------------------------------------------- én titel
+
+def _steps(cur, details, done_at=None):
+    ids = [k for k, _ in STEPS]
+    i = ids.index(cur)
+    return [{"id": k, "label": lbl, "state": "done" if n < i or cur == "klar" else "active" if n == i else "todo",
+             "detail": details.get(k, ""), "at": (done_at or {}).get(k)} for n, (k, lbl) in enumerate(STEPS)]
+
+
+def _no_text(w):
+    return w.get("translation") == "mangler_engelsk" or (
+        w.get("translation") in ("sprunget_over", "ikke_muligt", "fejlet")
+        and any(x in (w.get("translation_reason") or "") for x in NO_TEXT))
+
+
+def _hm(sec):
+    sec = int(max(0, sec))
+    return f"{sec // 60} min" if sec < 3600 else f"{sec // 3600} t {sec % 3600 // 60} min"
+
+
+def _fmt_mb(bps):
+    return f"{bps / 10**6:.1f}".replace(".", ",") + " MB/s"
+
+
+def track(row, req, ctx=None):
+    """Fremdrift for ét ønske fra guiden: {phase, steps, eta, percent, delayed, plex}. Gemmer tidspunkter i f_wish."""
+    ctx = ctx if ctx is not None else context()
+    s = find.settings()
+    rid = row["request_id"]
+    m = req.get("media") or {}
+    kind = "tv" if req.get("type") == "tv" else "movie"
+    title = beskeder._title(req.get("type"), m.get("tmdbId")) or ""
+    details, at = {}, {"oensket": row["created"]}
+    want = sorted({x.get("seasonNumber") for x in req.get("seasons") or []}) if kind == "tv" else []
+    reveal_wait = int(ctx["reveal_interval"] / 2) + int(s["plex_sek"])
+
+    # 7: klar i Plex? (Plex selv – eller Seerr, hvis Plex ikke kan spørges)
+    pf = plex_find(kind, m.get("tmdbId"), title) if (row["shown_at"] or beskeder._ready(req)) else None
+    ready = beskeder._ready(req)
+    if pf and not ready:
+        if kind == "movie":
+            ready = True
+        else:
+            have = plex_seasons(pf["key"])
+            ready = bool(want) and all(have.get(n, 0) > 0 for n in want)
+    if ready:
+        if not row["ready_at"]:
+            _set(rid, ready_at=_iso(), **({"plex_key": pf["key"], "plex_lib": pf["library"]} if pf else {}))
+            if row["notext_at"] and D.get("telegram"):
+                D["telegram"](f"✅ I orden igen: {title} ligger nu i Plex (ønsket i guiden).")
+            _seerr_rescan()
+        key = (pf or {}).get("key") or row["plex_key"]
+        lib = (pf or {}).get("library") or row["plex_lib"] or ""
+        return {"phase": "klar", "eta": 0, "steps": _steps("klar", {"klar": f"I biblioteket {lib}" if lib else ""}, at),
+                "plex": {"url": plex_link(key), "library": lib}, "title": title}
+
+    ext = m.get("externalServiceId")
+    recs = [x for x in ctx["queue"][kind] if ext and x.get("movieId" if kind == "movie" else "seriesId") == ext]
+    best = find._best_for(kind, m.get("tmdbId"))
+    dansk = bool(best.get("dansk"))
+    tr_est = learned_translate(kind, s)
+
+    # 2–4: søges, hentes, lægges på serveren
+    if recs:
+        done = all(str(x.get("trackedDownloadState") or "").lower() in find.DONE_STATES
+                   or str(x.get("status") or "").lower() == "completed" or float(x.get("sizeleft") or 0) <= 0 for x in recs)
+        dansk = dansk or any(find.DANSK_RE.search(x.get("title") or "") for x in recs)
+        after = 60 + (0 if dansk else 60 + tr_est) + reveal_wait
+        if done:
+            details["server"] = "Hentet – lægges ind nu"
+            return {"phase": "server", "percent": 100, "eta": after, "steps": _steps("server", details, at), "title": title}
+        size = sum(float(x.get("size") or 0) for x in recs) or 1
+        left_b = sum(float(x.get("sizeleft") or 0) for x in recs)
+        pct = int(100 * (1 - left_b / size))
+        tq = ctx["qbit"]
+        speed = sum(int((tq.get(str(x.get("downloadId") or "").lower()) or {}).get("dlspeed") or 0) for x in recs)
+        left = int(left_b / speed) if speed > 0 else max((find._hms(x.get("timeleft")) or 0) for x in recs)
+        details["finder"] = (recs[0].get("title") or "")[:80]
+        details["hentes"] = f"{pct} %" + (f" · {_fmt_mb(speed)}" if speed else "") + f" · {_hm(left)} tilbage"
+        return {"phase": "hentes", "percent": pct, "eta": left + after, "steps": _steps("hentes", details, at), "title": title}
+
+    keys = ctx["keys"](kind, ext, want) if ext else []
+    waiting = [ctx["waiting"][k] for k in keys if k in ctx["waiting"]]
+    shown = [ctx["shown"][k] for k in keys if k in ctx["shown"]]
+    if not keys or (not waiting and not shown):
+        if keys:   # filen findes, men Oversætteren har ikke set importen endnu (højst ca. 90 sek.)
+            details["server"] = "Lagt på serveren"
+            return {"phase": "server", "eta": 60 + (0 if dansk else 60 + tr_est) + reveal_wait,
+                    "steps": _steps("server", details, at), "title": title}
+        est = find.estimate(best, s) if best else None
+        details["finder"] = "Vi leder efter den bedste udgave"
+        return {"phase": "finder", "eta": est, "steps": _steps("finder", details, at), "title": title}
+
+    # Filen er på serveren: bed Oversætteren gå i gang med det samme (forrest i køen, uden batch)
+    if not row["rushed_at"] and waiting and D.get("ov_post"):
+        body = {"movie_id": int(ext)} if kind == "movie" else {"episode_ids": [int(k.split(":")[1]) for k in keys]}
+        try:
+            code, _ = D["ov_post"]("/api/rush", body)
+            if code == 200:
+                _set(rid, rushed_at=_iso())
+        except Exception:
+            pass
+
+    # 6: vist af Oversætteren – Plex scanner mappen
+    if shown and not waiting:
+        if not row["shown_at"]:
+            _set(rid, shown_at=_iso(), tr_done_at=row["tr_done_at"] or (_iso() if row["tr_start_at"] else None))
+        at["tekster"] = at["plex"] = row["shown_at"] or _iso()
+        details["tekster"] = "Danske tekster klar"
+        details["plex"] = "Plex scanner mappen"
+        return {"phase": "plex", "eta": max(10, int(s["plex_sek"]) - _since(row["shown_at"])), "steps": _steps("plex", details, at),
+                "title": title}
+
+    # 5: danske tekster
+    n_tot, n_ok = len(keys), len(shown)
+    states = [w.get("translation") for w in waiting]
+    if any(_no_text(w) for w in waiting):
+        if not row["notext_at"]:
+            _set(rid, notext_at=_iso())
+            if D.get("telegram"):
+                c = kunder.one("SELECT name FROM k_customers WHERE id=?", (row["customer_id"],))
+                when = min((w.get("reveal_by") or "" for w in waiting), default="")
+                t = _parse(when)
+                D["telegram"](f"⚠️ Ønske fra guiden uden danske tekster: {title}" + (f" (ønsket af {c['name']})" if c else "")
+                              + ".\nOversætteren kan hverken finde danske eller engelske tekster, så den er skjult i Plex."
+                              + (f"\nSikkerhedsnettet viser den {t.astimezone().strftime('%d.%m. kl. %H:%M')}." if t else "")
+                              + "\nFind evt. en tekst i Bazarr eller en anden udgivelse – se Oversættelser › Venter i Fangarr.")
+        details["tekster"] = "Vi kan ikke lave danske tekster til den lige nu, så den er forsinket. Vi har fået besked og kigger på den."
+        return {"phase": "tekster", "eta": None, "delayed": True, "steps": _steps("tekster", details, at), "title": title}
+    cur = ctx["current"]
+    if any(st == "i_gang" for st in states) or (cur and cur in keys):
+        if not row["tr_start_at"]:
+            _set(rid, tr_start_at=min((w.get("translation_started") for w in waiting if w.get("translation_started")), default=None) or _iso())
+            row = dict(row, tr_start_at=_iso())
+        done_part = f" · {n_ok} af {n_tot} afsnit klar" if kind == "tv" else ""
+        left = max(30, tr_est - _since(row["tr_start_at"])) if kind == "movie" else max(30, tr_est * (n_tot - n_ok) - _since(row["tr_start_at"]))
+        details["tekster"] = "Vi laver danske tekster til den" + done_part + f" – ca. {_hm(left)}"
+        return {"phase": "tekster", "eta": left + reveal_wait, "steps": _steps("tekster", details, at), "title": title}
+    if all(st == "faerdig" for st in states if st):
+        if states and all(states):
+            details["tekster"] = "Danske tekster klar"
+            if not row["tr_done_at"] and row["tr_start_at"]:
+                _set(rid, tr_done_at=_iso())
+            return {"phase": "tekster", "eta": reveal_wait, "steps": _steps("tekster", details, at), "title": title}
+    if any(st == "venter_paa_dansk" for st in states):
+        details["tekster"] = "Venter kort på officielle danske tekster"
+    else:
+        details["tekster"] = "Søger danske tekster" + (f" · {n_ok} af {n_tot} afsnit klar" if kind == "tv" and n_ok else "")
+    rest = (n_tot - n_ok) if kind == "tv" else 1
+    return {"phase": "tekster", "eta": 60 + tr_est * rest + reveal_wait, "steps": _steps("tekster", details, at), "title": title}
+
+
+# ---------------------------------------------------------------- fælles data for én runde
+
+def context():
+    """Hentes én gang pr. runde: køerne i radarr/sonarr2, qBittorrent, Oversætterens venteliste og status."""
+    q = {"movie": [], "tv": []}
+    for kind in ("movie", "tv"):
+        try:
+            d = find._arr_get(kind, "/queue", pageSize=500) or {}
+            q[kind] = (d.get("records") if isinstance(d, dict) else d) or []
+        except Exception:
+            pass
+    hashes = [str(x.get("downloadId")) for k in q for x in q[k] if x.get("downloadId")]
+    rv = _ov("/api/reveal", days=3) or {}
+    st = _ov("/api/status") or {}
+    waiting = {w["key"]: w for w in rv.get("waiting") or [] if w.get("key")}
+    shown = {w["key"]: w for w in rv.get("shown") or [] if w.get("key")}
+    cache = {}
+
+    def keys(kind, ext, want):
+        k = (kind, ext, tuple(want))
+        if k not in cache:
+            try:
+                if kind == "movie":
+                    mv = find._arr_get("movie", f"/movie/{ext}") or {}
+                    cache[k] = [f"movie:{ext}"] if mv.get("hasFile") else []
+                else:
+                    eps = find._arr_get("tv", "/episode", seriesId=ext) or []
+                    cache[k] = [f"episode:{e['id']}" for e in eps if e.get("seasonNumber") in want and e.get("hasFile")]
+            except Exception:
+                cache[k] = []
+        return cache[k]
+
+    return {"queue": q, "qbit": _qbit(hashes), "waiting": waiting, "shown": shown, "keys": keys,
+            "current": st.get("key"), "reveal_interval": int(rv.get("interval_seconds") or 90)}
+
+
+def tick():
+    rows = kunder.rows("SELECT * FROM f_wish WHERE ready_at IS NULL AND created > ?", (_iso(_now() - datetime.timedelta(days=7)),))
+    if not rows:
+        return 0
+    ctx = context()
+    for row in rows:
+        try:
+            req = oensker._sx("GET", f"/request/{row['request_id']}") or {}
+        except Exception:
+            continue
+        if not req or req.get("status") == 3:
+            continue
+        try:
+            p = track(row, req, ctx)
+        except Exception as e:
+            if D.get("log"):
+                D["log"].warning("Find og ønsk: kunne ikke følge ønske %s (%s)", row["request_id"], e)
+            continue
+        PROG[row["request_id"]] = (time.time(), p)
+        mark = {"server": "importeres", "tekster": "tekster", "plex": "tekster", "klar": "klar"}.get(p["phase"])
+        if mark:
+            find._mark(row["request_id"], mark, best_dansk(row))
+    return len(rows)
+
+
+def best_dansk(row):
+    return find._best_for(row["kind"], row["tmdb"]).get("dansk", False)
+
+
+def _loop():
+    time.sleep(15)
+    while True:
+        try:
+            tick()
+        except Exception as e:
+            if D.get("log"):
+                D["log"].warning("Find og ønsk: sporingen fejlede (%s)", e)
+        time.sleep(EVERY)

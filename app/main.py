@@ -33,6 +33,7 @@ from . import kob
 from . import konto
 from . import henvend
 from . import find
+from . import find_spor
 from . import tg
 from . import huskeliste
 from . import stille
@@ -1590,6 +1591,7 @@ def startup():
     nykunde.init()
     henvend.init()
     find.init()
+    find_spor.init()
     nykunde.ensure_templates()   # Velkomst med login og Farvel (2.5.0)
     tg.cleanup()
     tg.start()   # læser dine tryk på knapperne i Stream365 Drift (2.1.0)
@@ -3239,6 +3241,7 @@ kob.setup(telegram=telegram, log=log)
 konto.setup(kv_get=kv_get, log=log, instances=INSTANCES)
 henvend.setup(telegram=telegram, log=log)
 find.setup(kv_get=kv_get, kv_set=kv_set, log=log, instances=INSTANCES)
+find_spor.setup(telegram=telegram, ov_get=ov_get, ov_post=ov_post, ov_enabled=ov_enabled, plex_url=PLEX_URL, plex_token=PLEX_TOKEN, log=log)
 oensker.D.update(shop_info=kob.info, sections=lambda: [{"id": k, "title": v} for k, v in nyheder._sections().items()])
 guide.setup(db=db, now=now, log=log)
 apps.setup(kv_get=kv_get, kv_set=kv_set, now=now, log=log)

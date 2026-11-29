@@ -9,6 +9,9 @@ const FI_FIELDS = [
   ["auto_months", "Kommer automatisk: udkommet inden for (måneder)", "Nyere titler på sprogene herunder kan ikke ønskes – de kommer af sig selv."],
   ["auto_langs", "Kommer automatisk: sprog", "Sprogkoder adskilt med komma, fx da,en"],
   ["live_per_hour", "Højst søgninger i Prowlarr pr. time", "Bremse, så trackerne ikke belastes."],
+  ["oversaet_film_min", "Oversættelse af en film (min)", "Oversætteren uden batch. Bruges, indtil Fangarr har målt 3 rigtige."],
+  ["oversaet_afsnit_min", "Oversættelse pr. afsnit (min)", "Som ovenfor, for serier."],
+  ["plex_sek", "Fra vist til i Plex (sek.)", "Plex' scanning af mappen."],
 ];
 function fiDur(s) { if (s == null) return "–"; s = Math.round(s / 60); return s < 60 ? `${s} min` : `${Math.floor(s / 60)} t ${s % 60} min`; }
 async function fiLoad() {
