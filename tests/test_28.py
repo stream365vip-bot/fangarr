@@ -200,8 +200,9 @@ def test_person_soeg(client):
     from app import find
     find._PERSON.clear()
     efterligning.SEERR["extra"] = {
-        "/search": {"results": [{"mediaType": "person", "id": 9, "name": "Skuespiller A", "knownForDepartment": "Acting",
+        "/search": {"results": [{"mediaType": "person", "id": 9, "name": "Skuespiller A",       # som Seerr: uden knownForDepartment
                                  "knownFor": [{"title": "Gamle Gård"}]},
+                                {"mediaType": "person", "id": 10, "name": "Ukendt person"},
                                 {"mediaType": "movie", "id": 701, "title": "Gamle Gård", "releaseDate": "1998-03-01"}]},
         "/person/9": {"name": "Skuespiller A", "biography": "Dansk skuespiller.", "knownForDepartment": "Acting", "birthday": "1970-01-02"},
         "/person/9/combined_credits": {"cast": [

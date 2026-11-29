@@ -217,7 +217,10 @@ def search(q, page=1):
     res = [_brief(r) for r in d.get("results") or [] if r.get("mediaType") in ("movie", "tv")]
     people = []     # 2.13.0: personsøgning – skuespillere og instruktører blandt de første resultater
     for r in (d.get("results") or [])[:6]:
-        if r.get("mediaType") == "person" and r.get("id") and (r.get("knownForDepartment") in ("Acting", "Directing")) and len(people) < 2:
+        # Seerr giver ikke knownForDepartment i søgningen – kun personer, der er kendt fra film/serier (knownFor), tages med
+        dep = r.get("knownForDepartment")
+        if r.get("mediaType") == "person" and r.get("id") and (r.get("knownFor") or dep in ("Acting", "Directing")) \
+                and dep in (None, "", "Acting", "Directing") and len(people) < 2:
             kf = [x.get("title") or x.get("name") for x in r.get("knownFor") or [] if x.get("title") or x.get("name")][:2]
             people.append({"id": r["id"], "name": r.get("name") or "", "photo": (IMG + "w185" + r["profilePath"]) if r.get("profilePath") else "",
                            "job": "Instruktør" if r.get("knownForDepartment") == "Directing" else "Skuespiller", "known": kf})
