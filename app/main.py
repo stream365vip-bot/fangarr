@@ -34,6 +34,7 @@ from . import konto
 from . import henvend
 from . import find
 from . import find_spor
+from . import plexvis
 from . import tg
 from . import huskeliste
 from . import stille
@@ -3241,6 +3242,7 @@ kob.setup(telegram=telegram, log=log)
 konto.setup(kv_get=kv_get, log=log, instances=INSTANCES)
 henvend.setup(telegram=telegram, log=log)
 find.setup(kv_get=kv_get, kv_set=kv_set, log=log, instances=INSTANCES)
+plexvis.setup(data_dir=DATA_DIR, log=log)
 find_spor.setup(telegram=telegram, ov_get=ov_get, ov_post=ov_post, ov_enabled=ov_enabled, plex_url=PLEX_URL, plex_token=PLEX_TOKEN, plex_map=plex_map, plex_refresh=plex_refresh, log=log)
 oensker.D.update(shop_info=kob.info, sections=lambda: [{"id": k, "title": v} for k, v in nyheder._sections().items()])
 guide.setup(db=db, now=now, log=log)
