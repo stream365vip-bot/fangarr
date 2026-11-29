@@ -709,7 +709,8 @@ async def r_mine(req: Request):
                 continue
             fw = kunder.one("SELECT * FROM f_wish WHERE request_id=?", (r.get("id"),)) if r.get("id") else None
             cached = find_spor.PROG.get(r.get("id"))
-            if cached and time.time() - cached[0] < 45:
+            fresh = 5 if cached and (cached[1].get("phase") in ("plex", "server") or (cached[1].get("eta") or 999) < 90) else 45
+            if cached and time.time() - cached[0] < fresh:
                 p = cached[1]
             elif fw:
                 try:

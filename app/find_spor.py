@@ -20,6 +20,7 @@ ligger i Plex; kunden får at vide, at der ikke kan laves tekster, og at filmen 
 """
 import datetime
 import json
+import os
 import sys
 import threading
 import time
@@ -133,6 +134,72 @@ def plex_find(kind, tmdb, title):
     return None
 
 
+_sec = {"list": None, "at": 0.0}
+
+
+def _sections():
+    if not _sec["list"] or time.time() - _sec["at"] > 600:
+        _sec["list"] = (_plex_get("/library/sections") or {}).get("Directory") or []
+        _sec["at"] = time.time()
+    return _sec["list"]
+
+
+def _section_for(folder):
+    """Biblioteket, hvis mappe indeholder filen (den længste sti vinder) – samme regel som Oversætteren."""
+    best, best_len = None, -1
+    for sec in _sections():
+        for loc in sec.get("Location") or []:
+            root = (loc.get("path") or "").rstrip("/")
+            if root and (folder == root or folder.startswith(root + "/")) and len(root) > best_len:
+                best, best_len = sec, len(root)
+    return best
+
+
+def _plex_files(key, typ, size):
+    """{fil: titel} for de senest tilføjede film (type 1) eller afsnit (type 4) i et bibliotek."""
+    mc = _plex_get(f"/library/sections/{key}/all", type=typ, sort="addedAt:desc",
+                   **{"X-Plex-Container-Start": 0, "X-Plex-Container-Size": size}) or {}
+    out = {}
+    for m in mc.get("Metadata") or []:
+        for med in m.get("Media") or []:
+            for part in med.get("Part") or []:
+                if part.get("file"):
+                    out[part["file"]] = m
+    return out
+
+
+def plex_confirm(kind, ext, want):
+    """Bekræftelse fra Plex: ligger netop filen/filerne fra radarr/sonarr2 i Plex? {'key', 'library'} eller None.
+    Plex kan ikke søge på en sti, så de senest tilføjede titler i bibliotekets mappe hentes og sammenlignes."""
+    if not (D.get("plex_url") and D.get("plex_token") and ext):
+        return None
+    try:
+        if kind == "movie":
+            mv = find._arr_get("movie", f"/movie/{ext}") or {}
+            paths = [(mv.get("movieFile") or {}).get("path")]
+        else:
+            files = find._arr_get("tv", "/episodefile", seriesId=ext) or []
+            paths = [f.get("path") for f in files if f.get("seasonNumber") in want]
+        pm = D.get("plex_map") or (lambda x: x)
+        paths = [pm(x) for x in paths if x]
+        if not paths:
+            return None
+        sec = _section_for(os.path.dirname(paths[0]))
+        if not sec:
+            return None
+        got = _plex_files(sec.get("key"), 4 if kind == "tv" else 1, 300 if kind == "tv" else 100)
+        hits = [got.get(x) for x in paths]
+        if not all(hits):
+            return None
+        m = hits[0]
+        key = m.get("grandparentRatingKey") if kind == "tv" else m.get("ratingKey")
+        added = max(int(h.get("addedAt") or 0) for h in hits)   # hvornår Plex fik den sidste af filerne
+        return {"key": str(key), "library": sec.get("title") or m.get("librarySectionTitle") or "",
+                "added": datetime.datetime.fromtimestamp(added, datetime.timezone.utc) if added else None}
+    except Exception:
+        return None
+
+
 def plex_seasons(key):
     """{sæsonnummer: antal afsnit} i Plex for en serie."""
     try:
@@ -220,6 +287,27 @@ def _fmt_mb(bps):
     return f"{bps / 10**6:.1f}".replace(".", ",") + " MB/s"
 
 
+def _finish(row, pf, title, at, rid):
+    """Klar i Plex: gem tidspunktet, giv besked hvis den var forsinket, og byg færdig-kortet."""
+    if not row["ready_at"]:
+        # Tidspunktet, hvor Plex fik filen (addedAt), så den samlede tid er præcis – ikke hvornår Fangarr opdagede det
+        when = (pf or {}).get("added")
+        when = when if when and when <= _now() and (not _parse(row["created"]) or when >= _parse(row["created"])) else _now()
+        _set(rid, ready_at=_iso(when), **({"plex_key": pf["key"], "plex_lib": pf["library"]} if pf else {}))
+        row = dict(row, ready_at=_iso(when))
+        if row["notext_at"] and D.get("telegram"):
+            D["telegram"](f"✅ I orden igen: {title} ligger nu i Plex (ønsket i guiden).")
+        _seerr_rescan()
+    key = (pf or {}).get("key") or row["plex_key"]
+    lib = (pf or {}).get("library") or row["plex_lib"] or ""
+    start, end = _parse(row["created"]), _parse(row["ready_at"]) or _now()
+    total = max(0, int((end - start).total_seconds())) if start else None
+    klar = " · ".join(x for x in ((f"Fra ønske til Plex: {total_text(total)}" if total is not None else ""),
+                                  (f"I biblioteket {lib}" if lib else "")) if x)
+    return {"phase": "klar", "eta": 0, "total": total, "steps": _steps("klar", {"klar": klar}, at),
+            "plex": {"url": plex_link(key), "library": lib}, "title": title}
+
+
 def track(row, req, ctx=None):
     """Fremdrift for ét ønske fra guiden: {phase, steps, eta, percent, delayed, plex}. Gemmer tidspunkter i f_wish."""
     ctx = ctx if ctx is not None else context()
@@ -232,31 +320,24 @@ def track(row, req, ctx=None):
     want = sorted({x.get("seasonNumber") for x in req.get("seasons") or []}) if kind == "tv" else []
     reveal_wait = int(ctx["reveal_interval"] / 2) + int(s["plex_sek"])
 
-    # 7: klar i Plex? (Plex selv – eller Seerr, hvis Plex ikke kan spørges)
-    pf = plex_find(kind, m.get("tmdbId"), title) if (row["shown_at"] or beskeder._ready(req)) else None
-    ready = beskeder._ready(req)
-    if pf and not ready:
-        if kind == "movie":
-            ready = True
-        else:
-            have = plex_seasons(pf["key"])
-            ready = bool(want) and all(have.get(n, 0) > 0 for n in want)
-    if ready:
-        if not row["ready_at"]:
-            _set(rid, ready_at=_iso(), **({"plex_key": pf["key"], "plex_lib": pf["library"]} if pf else {}))
-            if row["notext_at"] and D.get("telegram"):
-                D["telegram"](f"✅ I orden igen: {title} ligger nu i Plex (ønsket i guiden).")
-            _seerr_rescan()
-        key = (pf or {}).get("key") or row["plex_key"]
-        lib = (pf or {}).get("library") or row["plex_lib"] or ""
-        start, end = _parse(row["created"]), _parse(row["ready_at"]) or _now()
-        total = max(0, int((end - start).total_seconds())) if start else None
-        klar = " · ".join(x for x in ((f"Fra ønske til Plex: {total_text(total)}" if total is not None else ""),
-                                      (f"I biblioteket {lib}" if lib else "")) if x)
-        return {"phase": "klar", "eta": 0, "total": total, "steps": _steps("klar", {"klar": klar}, at),
-                "plex": {"url": plex_link(key), "library": lib}, "title": title}
-
     ext = m.get("externalServiceId")
+
+    def confirm():
+        """Bekræftelse fra Plex: først på selve filen, ellers på TMDB-id (serier: alle ønskede sæsoner)."""
+        hit = plex_confirm(kind, ext, want)
+        if hit:
+            return hit
+        hit = plex_find(kind, m.get("tmdbId"), title)
+        if hit and kind == "tv":
+            have = plex_seasons(hit["key"])
+            return hit if want and all(have.get(n, 0) > 0 for n in want) else None
+        return hit
+
+    # 7: klar i Plex? (bekræftet af Plex selv – eller af Seerr)
+    pf = confirm() if (row["shown_at"] or beskeder._ready(req)) else None
+    if pf or beskeder._ready(req):
+        return _finish(row, pf, title, at, rid)
+
     recs = [x for x in ctx["queue"][kind] if ext and x.get("movieId" if kind == "movie" else "seriesId") == ext]
     best = find._best_for(kind, m.get("tmdbId"))
     dansk = bool(best.get("dansk"))
@@ -306,12 +387,18 @@ def track(row, req, ctx=None):
     # 6: vist af Oversætteren – Plex scanner mappen
     if shown and not waiting:
         if not row["shown_at"]:
-            _set(rid, shown_at=_iso(), tr_done_at=row["tr_done_at"] or (_iso() if row["tr_start_at"] else None))
-        at["tekster"] = at["plex"] = row["shown_at"] or _iso()
+            ov_at = max((_parse(x.get("shown_at")) for x in shown if _parse(x.get("shown_at"))), default=None)
+            stamp = _iso(ov_at) if ov_at and ov_at <= _now() else _iso()
+            _set(rid, shown_at=stamp, tr_done_at=row["tr_done_at"] or (stamp if row["tr_start_at"] else None))
+            row = dict(row, shown_at=stamp)
+        pf = confirm()
+        if pf:
+            return _finish(row, pf, title, at, rid)
+        at["tekster"] = at["plex"] = row["shown_at"]
         details["tekster"] = "Danske tekster klar"
-        details["plex"] = "Plex scanner mappen"
-        return {"phase": "plex", "eta": max(10, int(s["plex_sek"]) - _since(row["shown_at"])), "steps": _steps("plex", details, at),
-                "title": title}
+        due = int(s["plex_sek"]) - _since(row["shown_at"])
+        details["plex"] = "Plex scanner mappen" if due > 0 else "Venter på bekræftelse fra Plex"
+        return {"phase": "plex", "eta": max(0, due), "steps": _steps("plex", details, at), "title": title}
 
     # 5: danske tekster
     n_tot, n_ok = len(keys), len(shown)
@@ -425,4 +512,6 @@ def _loop():
         except Exception as e:
             if D.get("log"):
                 D["log"].warning("Find og ønsk: sporingen fejlede (%s)", e)
-        time.sleep(EVERY)
+        soon = any(p.get("phase") in ("plex", "server") or (p.get("eta") is not None and p["eta"] < 90)
+                   for _, p in list(PROG.values()) if p.get("phase") != "klar")
+        time.sleep(5 if soon else EVERY)
