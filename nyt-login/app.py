@@ -439,6 +439,7 @@ def auth_done(req: Request):
         token = str(r.json().get("authToken") or "")
     except Exception as e:
         log.warning("Kunne ikke hente svaret fra plex.tv: %s", e.__class__.__name__)
+    keep_tok = token   # 2.9.7: lægges KRYPTERET i kundens egen cookie (til watchlist) – aldrig på serveren
     if not token:
         return login_page(next_path, "Du blev ikke logget ind hos Plex. Prøv igen.")
     mid = machine_id()
@@ -471,6 +472,8 @@ def auth_done(req: Request):
     val = uid + ":" + base64.urlsafe_b64encode(user.encode()).decode()
     resp.set_cookie(COOKIE, make_cookie(val, SESSION_DAYS * 86400), max_age=SESSION_DAYS * 86400,
                     httponly=True, secure=SECURE, samesite="lax")
+    set_wl_cookie(resp, uid, keep_tok)
+    keep_tok = ""
     resp.delete_cookie(PIN_COOKIE)
     return resp
 
@@ -1497,7 +1500,135 @@ def api_konto_js(req: Request):
 def logout():
     resp = RedirectResponse("/login", status_code=303)
     resp.delete_cookie(COOKIE)
+    resp.delete_cookie(WL_COOKIE)
     return resp
+
+
+# ---------------------------------------------------------------- watchlist (Fangarr 2.9.7)
+# Kundens Plex-nøgle ligger KRYPTERET i kundens egen cookie (HttpOnly, Secure) – aldrig i en database eller log.
+# Den låses op til det ene kald til plex.tv, når kunden trykker "Tilføj til min watchlist". Logger kunden ud, er den væk.
+WL_COOKIE = "s365_wl"
+
+
+def _fernet():
+    from cryptography.fernet import Fernet
+    return Fernet(base64.urlsafe_b64encode(hashlib.sha256(SECRET + b"|watchlist").digest()))
+
+
+def set_wl_cookie(resp, uid, token):
+    if not token or not uid:
+        return
+    try:
+        val = _fernet().encrypt(f"{uid}|{token}".encode()).decode()
+    except Exception as e:
+        log.warning("Watchlist: kunne ikke kryptere (%s)", e.__class__.__name__)
+        return
+    resp.set_cookie(WL_COOKIE, val, max_age=SESSION_DAYS * 86400, httponly=True, secure=SECURE, samesite="lax")
+
+
+def wl_token(req: Request, uid):
+    raw = req.cookies.get(WL_COOKIE)
+    if not raw:
+        return ""
+    try:
+        cuid, _, tok = _fernet().decrypt(raw.encode()).decode().partition("|")
+    except Exception:
+        return ""
+    return tok if cuid == str(uid) else ""
+
+
+def _plex_guids(obj, out):
+    """Saml alle plex://-guids i et svar fra Plex Discover (strukturen varierer)."""
+    if isinstance(obj, dict):
+        g = obj.get("guid")
+        if isinstance(g, str) and g.startswith("plex://"):
+            out.append((g, obj.get("type"), str(obj.get("year") or "")))
+        for v in obj.values():
+            _plex_guids(v, out)
+    elif isinstance(obj, list):
+        for v in obj:
+            _plex_guids(v, out)
+    return out
+
+
+def plex_watchlist(token, kind, tmdb, title, year):
+    """Find titlen hos Plex (søgning på titel, bekræftet på TMDB-id) og læg den i kundens watchlist."""
+    h = plex_headers(token)
+    want = "show" if kind == "tv" else "movie"
+    r = httpx.get("https://discover.provider.plex.tv/library/search", headers=h, timeout=15,
+                  params={"query": title, "limit": 15, "searchTypes": "tv" if kind == "tv" else "movies",
+                          "searchProviders": "discover", "includeMetadata": 1})
+    if r.status_code == 401:
+        return 401
+    cands = [c for c in _plex_guids(r.json() if r.content else {}, []) if (c[1] or want) == want]
+    cands.sort(key=lambda c: 0 if (year and c[2] == str(year)) else 1)
+    for guid, _, _ in cands[:6]:
+        hexid = guid.rsplit("/", 1)[-1]
+        m = httpx.get(f"https://metadata.provider.plex.tv/library/metadata/{hexid}", headers=h, timeout=15,
+                      params={"includeGuids": 1})
+        md = ((m.json() if m.content else {}).get("MediaContainer") or {}).get("Metadata") or [{}]
+        if any(x.get("id") == f"tmdb://{tmdb}" for x in md[0].get("Guid") or []):
+            a = httpx.put("https://metadata.provider.plex.tv/actions/addToWatchlist", headers=h, timeout=15,
+                          params={"ratingKey": hexid})
+            return 200 if a.status_code in (200, 204) else a.status_code
+    return 404
+
+
+@app.post("/api/watchlist")
+async def api_watchlist(req: Request):
+    s = konto_allowed(req)
+    if not s:
+        return JSONResponse({"detail": "Log ind først."}, status_code=401)
+    origin = (req.headers.get("origin") or "").rstrip("/")
+    if origin and origin != PUBLIC_URL:
+        return JSONResponse({"detail": "Ugyldig forespørgsel."}, status_code=400)
+    try:
+        b = json.loads(await req.body() or b"{}")
+        kind, tmdb = b["type"], int(b["id"])
+        title, year = str(b.get("title") or "")[:120], str(b.get("year") or "")[:4]
+        if kind not in ("movie", "tv") or not title:
+            raise ValueError
+    except Exception:
+        return JSONResponse({"detail": "Ugyldig forespørgsel."}, status_code=400)
+    tok = wl_token(req, s[0])
+    if not tok:
+        return JSONResponse({"detail": {"need": "plex"}}, status_code=401)
+    try:
+        code = plex_watchlist(tok, kind, tmdb, title, year)
+    except Exception as e:
+        log.warning("Watchlist: plex.tv svarer ikke (%s)", e.__class__.__name__)
+        return JSONResponse({"detail": "Plex svarer ikke lige nu. Prøv igen om lidt."}, status_code=503)
+    finally:
+        tok = ""
+    if code == 401:
+        resp = JSONResponse({"detail": {"need": "plex"}}, status_code=401)
+        resp.delete_cookie(WL_COOKIE)
+        return resp
+    if code == 404:
+        return JSONResponse({"detail": "Plex kender ikke titlen endnu, så den kan ikke lægges i din watchlist."}, status_code=404)
+    if code != 200:
+        return JSONResponse({"detail": "Plex tog ikke imod det lige nu. Prøv igen om lidt."}, status_code=502)
+    log.info("Watchlist: Plex-kontoen %s tilføjede en titel", s[1] or s[0])
+    return JSONResponse({"ok": True}, headers={"Cache-Control": "no-store"})
+
+
+@app.get("/wl-login")
+def wl_login(req: Request):
+    """Lille vindue: godkend hos Plex én gang, så watchlist-knappen virker (kunder, der loggede ind før 2.9.7)."""
+    if not logged_in(req):
+        return RedirectResponse("/login", status_code=303)
+    return HTMLResponse("""<!doctype html><html lang="da"><meta charset="utf-8"><title>Godkend hos Plex</title>
+<body style="background:#0B0C0E;color:#F4F5F6;font-family:system-ui;display:grid;place-items:center;height:100vh;margin:0">
+<form method="post" action="/auth/start?next=/wl-ok"><p>Sender dig til Plex …</p><button>Fortsæt</button></form>
+<script>document.forms[0].submit();</script></body></html>""")
+
+
+@app.get("/wl-ok")
+def wl_ok():
+    return HTMLResponse("""<!doctype html><html lang="da"><meta charset="utf-8"><title>Godkendt</title>
+<body style="background:#0B0C0E;color:#F4F5F6;font-family:system-ui;display:grid;place-items:center;height:100vh;margin:0">
+<p>Godkendt – du kan lukke vinduet.</p>
+<script>try{window.opener&&window.opener.postMessage("s365-wl-ok",location.origin);}catch(e){}setTimeout(function(){window.close();},400);</script></body></html>""")
 
 
 @app.get("/robots.txt")
