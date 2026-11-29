@@ -215,7 +215,66 @@ def search(q, page=1):
         return {"results": []}
     d = _sx("/search", query=q, page=max(1, min(int(page or 1), 5)), language="da") or {}
     res = [_brief(r) for r in d.get("results") or [] if r.get("mediaType") in ("movie", "tv")]
-    return {"results": res[:20], "page": d.get("page") or 1, "pages": d.get("totalPages") or 1}
+    people = []     # 2.13.0: personsøgning – skuespillere og instruktører blandt de første resultater
+    for r in (d.get("results") or [])[:6]:
+        if r.get("mediaType") == "person" and r.get("id") and (r.get("knownForDepartment") in ("Acting", "Directing")) and len(people) < 2:
+            kf = [x.get("title") or x.get("name") for x in r.get("knownFor") or [] if x.get("title") or x.get("name")][:2]
+            people.append({"id": r["id"], "name": r.get("name") or "", "photo": (IMG + "w185" + r["profilePath"]) if r.get("profilePath") else "",
+                           "job": "Instruktør" if r.get("knownForDepartment") == "Directing" else "Skuespiller", "known": kf})
+    return {"results": res[:20], "people": people if (page or 1) in (1, "1") else [], "page": d.get("page") or 1,
+            "pages": d.get("totalPages") or 1}
+
+
+_PERSON = {}
+
+
+def person(pid):
+    """2.13.0: en skuespiller/instruktør med sine film og serier – hvad der ligger på Stream365, og hvad der kan ønskes."""
+    pid = int(pid)
+    hit = _PERSON.get(pid)
+    if hit and time.time() - hit[0] < 6 * 3600:
+        p, cr = hit[1]
+    else:
+        p = _sx(f"/person/{pid}", language="da") or {}
+        cr = _sx(f"/person/{pid}/combined_credits", language="da") or {}
+        _PERSON[pid] = (time.time(), (p, cr))
+    s = settings()
+    today = datetime.date.today()
+    seen, rows = set(), {"plex": [], "kan": [], "auto": []}
+    lst = (cr.get("cast") or []) + [c for c in cr.get("crew") or [] if c.get("job") == "Director"]
+    lst.sort(key=lambda r: -int(r.get("voteCount") or 0))
+    for r in lst:
+        k = r.get("mediaType")
+        if k not in ("movie", "tv") or not r.get("id") or (k, r["id"]) in seen:
+            continue
+        if k == "tv" and r.get("character") and re.search(r"\b(self|himself|herself|host|vært|sig selv)\b", r.get("character") or "", re.I):
+            continue    # talkshows og gæsteoptrædener som sig selv
+        seen.add((k, r["id"]))
+        st = (r.get("mediaInfo") or {}).get("status")
+        start = _date(r.get("releaseDate") if k == "movie" else r.get("firstAirDate"))
+        item = {"type": k, "id": r["id"], "title": r.get("title") or r.get("name") or "",
+                "year": (r.get("releaseDate") or r.get("firstAirDate") or "")[:4],
+                "poster": (IMG + "w185" + r["posterPath"]) if r.get("posterPath") else ""}
+        if st in (4, 5):
+            item["sub"] = "Delvist i Plex" if st == 4 else "I Plex"
+            rows["plex"].append(item)
+        elif st in (2, 3) or (start and start <= today and _is_auto(k, r, s)) or (start and start > today):
+            item["sub"] = "På vej" if st in (2, 3) else ("Udkommer " + start.strftime("%-d/%-m %Y") if start and start > today else "Kommer af sig selv")
+            rows["auto"].append(item)
+        elif start and int(r.get("voteCount") or 0) >= 30:
+            b = _best_for(k, r["id"])
+            if b:
+                item["eta"] = estimate(b, s)
+            rows["kan"].append(item)
+    out = [{"title": "På Stream365", "items": rows["plex"][:30]},
+           {"title": "Ikke på Stream365 endnu – tryk for at se, om den kan ønskes", "items": rows["kan"][:30]},
+           {"title": "Kommer af sig selv eller er på vej", "items": rows["auto"][:20]}]
+    bio = re.sub(r"\s+", " ", p.get("biography") or "").strip()
+    return {"id": pid, "name": p.get("name") or "", "photo": (IMG + "w342" + p["profilePath"]) if p.get("profilePath") else "",
+            "job": "Instruktør" if p.get("knownForDepartment") == "Directing" else "Skuespiller",
+            "bio": (bio[:420].rsplit(" ", 1)[0] + " …") if len(bio) > 420 else bio,
+            "born": p.get("birthday") or "", "place": p.get("placeOfBirth") or "",
+            "rows": [r for r in out if r["items"]]}
 
 
 def details(kind, tmdb, seerr_id=None):
@@ -1084,6 +1143,19 @@ async def r_ligner(req: Request):
         raise HTTPException(400, "Ugyldig forespørgsel.") from None
     except Exception:
         return {"items": []}
+
+
+@router.post("/person")
+async def r_person(req: Request):
+    kob._check(req)
+    b = await req.json()
+    _cust(b)
+    try:
+        return person(int(b.get("id")))
+    except (TypeError, ValueError):
+        raise HTTPException(400, "Ugyldig forespørgsel.") from None
+    except httpx.HTTPError:
+        raise HTTPException(503, "Kan ikke hentes lige nu.") from None
 
 
 @router.post("/plexguid")

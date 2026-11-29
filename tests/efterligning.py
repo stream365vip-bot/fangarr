@@ -256,6 +256,8 @@ PROWLARR = {"results": {}, "queries": []}
 
 @app.get("/seerr/api/v1/search")
 def seerr_search(query: str = "", page: int = 1, language: str = ""):
+    if "/search" in SEERR.get("extra", {}):
+        return SEERR["extra"]["/search"]
     res = [dict(v, mediaType=k[0], id=k[1]) for k, v in SEERR["media"].items() if query.lower() in (v.get("title") or v.get("name") or "").lower()]
     return {"page": 1, "totalPages": 1, "results": res}
 
@@ -297,6 +299,8 @@ def seerr_media_sub(kind: str, tmdb: int, sub: str):
 
 @app.get("/seerr/api/v1/{kind}/{tmdb}")
 def seerr_media(kind: str, tmdb: int):
+    if f"/{kind}/{tmdb}" in SEERR.get("extra", {}):
+        return SEERR["extra"][f"/{kind}/{tmdb}"]
     if (kind, tmdb) in SEERR["media"]:
         d = dict(SEERR["media"][(kind, tmdb)], id=tmdb)
         reqs = [x for x in SEERR["requests"] if (x.get("media") or {}).get("tmdbId") == tmdb and x.get("type") == kind]
