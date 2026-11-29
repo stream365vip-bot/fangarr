@@ -68,7 +68,8 @@ def test_overview_has_own_data_but_no_secrets(client, setup):
     assert d["seerr"]["package"]["film_left"] == d["seerr"]["package"]["film"] - 2
     titles = [w["title"] for w in d["wishes"]]
     assert len(titles) == 2, "kun kundens egne ønsker"
-    assert d["wishes"][0]["status"] == "Hentes" and d["wishes"][1]["status"] == "Klar i Plex"
+    assert d["wishes"][0]["status"] == "Venter" and d["wishes"][0]["can_remove"], "2.7.0: ikke sendt til Sonarr endnu"
+    assert d["wishes"][1]["status"] == "Klar i Plex" and not d["wishes"][1]["can_remove"]
     assert d["logins"]["plex"][0]["username"] == "s365mko0304" and d["logins"]["plex"][0]["has_password"]
     assert d["logins"]["iptv"][0]["username"] == "mette365"
     raw = str(d)

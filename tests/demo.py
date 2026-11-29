@@ -207,6 +207,13 @@ def seed():
     efterligning.ptv_account(880101, f2["username"], f2["email"], f2["password"])
     c.post(f"/api/forloeb/{s2['customer_id']}/konto", json={})
     c.post(f"/api/forloeb/{s2['customer_id']}/stop", json={"confirm": True, "reason": "betaling", "note": "opdigtet", "farvel": False})
+    # 2.7: tre beskeder fra Min konto i guiden (Kunder › Fra guiden)
+    import json as _j
+    for kind, data in (("ven", {"name": "Per Opdigtsen", "method": "sms", "link": "sms:+4511223344", "show": "11 22 33 44", "note": "Han vil gerne have IPTV"}),
+                       ("fejl", {"what": "titel", "device": "tv", "title": "Fjordmord", "text": "Der er ingen danske tekster på afsnit 4"}),
+                       ("aendring", {"choice": "freq", "freq": "maaned", "text": "Fra januar", "label": "Skift hvor tit jeg betaler: månedlig"})):
+        main.kunder.run("INSERT INTO g_msg (created, kind, customer_id, data, status) VALUES (?,?,?,?, 'ny')",
+                        (main.iso(main.now()), kind, first, _j.dumps(data, ensure_ascii=False)))
     print("Testdata lagt ind.", flush=True)
 
 

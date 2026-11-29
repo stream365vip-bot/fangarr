@@ -31,6 +31,7 @@ from . import oensker
 from . import nyheder
 from . import kob
 from . import konto
+from . import henvend
 from . import tg
 from . import huskeliste
 from . import stille
@@ -1568,6 +1569,8 @@ app.include_router(fejlsoeg.router)    # Fejlsøg på kundekortet (2.4.0) – se
 app.include_router(nykunde.router)     # Ny kunde og Stop kunde (2.5.0) – se app/nykunde.py
 app.include_router(kob.router)      # Køb i guiden: "Få flere ønsker" – kun for guiden med NYT_TOKEN (1.25.0) – se app/kob.py
 app.include_router(konto.router)    # Min konto i guiden – kun for guiden med NYT_TOKEN (2.6.0) – se app/konto.py
+app.include_router(henvend.router)  # Fra guiden: henvisninger, fejl og ønsker fra Min konto – kun med NYT_TOKEN (2.7.0) – se app/henvend.py
+app.include_router(henvend.admin)   # Kunder › Fra guiden i Fangarr (2.7.0)
 
 
 @app.on_event("startup")
@@ -1582,6 +1585,7 @@ def startup():
     blokeringer.init()
     beskeder.init()
     nykunde.init()
+    henvend.init()
     nykunde.ensure_templates()   # Velkomst med login og Farvel (2.5.0)
     tg.cleanup()
     tg.start()   # læser dine tryk på knapperne i Stream365 Drift (2.1.0)
@@ -3228,7 +3232,8 @@ oensker.setup(db=db, telegram=telegram, now=now, kv_get=kv_get, kv_set=kv_set, l
 nyheder.setup(db=db, now=now, kv_get=kv_get, kv_set=kv_set, log=log, stat_events=guide.events, stat_enabled=guide.enabled,
               shop_info=kob.info)
 kob.setup(telegram=telegram, log=log)
-konto.setup(kv_get=kv_get, log=log)
+konto.setup(kv_get=kv_get, log=log, instances=INSTANCES)
+henvend.setup(telegram=telegram, log=log)
 oensker.D.update(shop_info=kob.info, sections=lambda: [{"id": k, "title": v} for k, v in nyheder._sections().items()])
 guide.setup(db=db, now=now, log=log)
 apps.setup(kv_get=kv_get, kv_set=kv_set, now=now, log=log)
@@ -4705,7 +4710,7 @@ def overview():
         "translator": tr, "sharing": kv_get("sharing_summary") if tautulli_enabled() else None,
         "premieres_new": prem_new, "recent": recent, "kunder": _kunder_brief(), "oensker": _oensker_brief(),
         "huske": _huske_brief(), "stille": stille.state(), "beskeder": beskeder.brief(),
-        "drift": _drift_brief(), "blokeringer": blokeringer.brief(), "nykunde": nykunde.brief(),
+        "drift": _drift_brief(), "blokeringer": blokeringer.brief(), "nykunde": nykunde.brief(), "fraguiden": henvend.brief(),
         "sharing_new": len(kv_get(SH_AUTO_NEW, []) or []) if tautulli_enabled() else 0,
     }
 

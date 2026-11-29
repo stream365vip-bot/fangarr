@@ -6,9 +6,9 @@ const NK_ICON = {ok: "✓", fejl: "✗", delvis: "!", sprunget: "–", venter: "
 async function nkState() { NKS = await api("/api/forloeb/state"); return NKS; }
 const nkCopy = (id) => { const v = $(id).value; sCopyNow(v); toast("Kopieret"); };
 
-async function nkStart() {
+async function nkStart(pre) {     // pre (2.7.0): udfyldt fra en henvisning under Kunder › Fra guiden
   try { await kNeed(); await nkState(); } catch (e) { toast(e.message, true); return; }
-  NK = {step: 0, d: {freq: NKS.settings.freq, price: K.settings.plex_price, trial_days: 0, contact: ""}, flow: null};
+  NK = {step: 0, d: {freq: NKS.settings.freq, price: K.settings.plex_price, trial_days: 0, contact: "", ...(pre || {})}, flow: null};
   nkRender(); nkdlg.showModal();
 }
 async function nkResume(cid) {       // fra kundekortet: fortsæt med Plex-kontoen eller velkomsten
@@ -107,6 +107,7 @@ async function nkCreate() {
   $("nkCreate").disabled = true;
   try {
     NK.flow = await api("/api/forloeb/ny", {method: "POST", body: JSON.stringify({...d, extra, referred_by: d.referred_by ? Number(d.referred_by) : null})});
+    if (d.fg_id) { try { await api(`/api/fraguiden/${d.fg_id}`, {method: "POST", body: JSON.stringify({status: "kunde", new_cid: NK.flow.customer_id})}); } catch (e) {} }
     NK.step = 2; nkRender(); if (TAB === "cust") loadCust(); loadHome();
   } catch (e) { $("nkErr").textContent = e.message; $("nkCreate").disabled = false; }
 }

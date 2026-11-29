@@ -1,9 +1,9 @@
 // Fejlsøg pr. kunde (2.4.0): knappen Fejlsøg på kundekortet og under Kontodeling › Blokeringer.
 let FS_ID = null;
-function fsOpen(cid) {
+function fsOpen(cid, q) {
   FS_ID = cid; $("fsTitle").textContent = "Fejlsøg";
   $("fsBody").innerHTML = `<p class="hint" style="margin-top:0">Alt, hvad Fangarr kan se om kunden lige nu. Fangarr sender intet – kopiér forslaget til svar, hvis det passer.</p>
-    <div class="row" style="margin:0 0 12px"><input type="text" id="fsQ" placeholder="Titel, kunden spørger om (valgfri)" style="flex:1;min-width:180px" onkeydown="if(event.key==='Enter')fsRun()">
+    <div class="row" style="margin:0 0 12px"><input type="text" id="fsQ" value="${esc(q || "")}" placeholder="Titel, kunden spørger om (valgfri)" style="flex:1;min-width:180px" onkeydown="if(event.key==='Enter')fsRun()">
       <button class="b pri" onclick="fsRun()">Fejlsøg</button></div><div id="fsOut"><div class="empty">Henter …</div></div>`;
   if (!fsdlg.open) fsdlg.showModal();
   fsRun();
