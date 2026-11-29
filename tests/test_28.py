@@ -193,3 +193,28 @@ def test_series_without_season_dates(client):
                                                "mediaInfo": {}}
     d = post(client, "title", {"type": "tv", "id": 802}).json()
     assert d["state"] == "kan" and [s["state"] for s in d["seasons"]] == ["kan", "kan"]
+
+
+def test_person_soeg(client):
+    """2.13.0: personsøgning – skuespilleren øverst i søgningen og en side med det, der ligger på Stream365, og det, der kan ønskes."""
+    from app import find
+    find._PERSON.clear()
+    efterligning.SEERR["extra"] = {
+        "/search": {"results": [{"mediaType": "person", "id": 9, "name": "Skuespiller A", "knownForDepartment": "Acting",
+                                 "knownFor": [{"title": "Gamle Gård"}]},
+                                {"mediaType": "movie", "id": 701, "title": "Gamle Gård", "releaseDate": "1998-03-01"}]},
+        "/person/9": {"name": "Skuespiller A", "biography": "Dansk skuespiller.", "knownForDepartment": "Acting", "birthday": "1970-01-02"},
+        "/person/9/combined_credits": {"cast": [
+            {"mediaType": "movie", "id": 701, "title": "Gamle Gård", "releaseDate": "1998-03-01", "voteCount": 900, "mediaInfo": {"status": 5}},
+            {"mediaType": "movie", "id": 710, "title": "Fjorden", "releaseDate": "2005-01-01", "voteCount": 400, "originalLanguage": "sv"},
+            {"mediaType": "movie", "id": 711, "title": "Kommer snart", "releaseDate": "2099-01-01", "voteCount": 0},
+            {"mediaType": "tv", "id": 712, "name": "Aftenshowet", "firstAirDate": "2010-01-01", "voteCount": 50, "character": "Self"}]}}
+    try:
+        j = post(client, "search", {"q": "skuespiller"}).json()
+        assert j["people"] == [{"id": 9, "name": "Skuespiller A", "photo": "", "job": "Skuespiller", "known": ["Gamle Gård"]}]
+        p = post(client, "person", {"id": 9}).json()
+    finally:
+        efterligning.SEERR["extra"] = {}
+    rows = {r["title"].split(" –")[0]: [x["id"] for x in r["items"]] for r in p["rows"]}
+    assert rows == {"På Stream365": [701], "Ikke på Stream365 endnu": [710], "Kommer af sig selv eller er på vej": [711]}
+    assert p["name"] == "Skuespiller A" and p["born"] == "1970-01-02"

@@ -89,6 +89,9 @@ var CSS=":host{all:initial}*{box-sizing:border-box}"+
 ".sgp i{position:absolute;white-space:nowrap;left:6px;bottom:6px;font:800 9.5px/1 "+FB+";letter-spacing:.05em;padding:5px 7px;border-radius:999px;background:#58D9AE;color:#062219;font-style:normal}"+
 ".sgc b{display:block;font:700 13px/1.3 "+FB+";margin-top:7px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--fg,#F4F5F6)}.sgc .mu{font-size:12px;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}"+"button.ch{border:0;cursor:pointer;color:inherit;font-family:inherit}button.ch:focus-visible{outline:2px solid #58D9AE}.gch{margin:18px 0 0}"+
 ".fejl{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:6px;margin-top:12px;font-size:13px;color:var(--muted,#A3ABA8);text-decoration:underline;text-underline-offset:3px}.fejl:hover{color:var(--fg,#F4F5F6)}.fejl:focus-visible{outline:2px solid #58D9AE;outline-offset:3px}"+
+".pers{all:unset;cursor:pointer;box-sizing:border-box;display:flex;gap:14px;align-items:center;width:100%;padding:12px;margin:0 0 10px;border-radius:16px;background:linear-gradient(90deg,rgba(88,217,174,.12),rgba(139,124,255,.12));border:1px solid rgba(139,124,255,.35)}.pers:focus-visible{outline:2px solid #58D9AE}"+
+".pav{flex:none;width:64px;height:64px;border-radius:50%;background:var(--surface-2,#1C1F24) center/cover no-repeat}.pers b{display:block;font-size:16px;margin-bottom:2px}"+
+".phd{display:flex;gap:16px;align-items:center;margin:4px 0 12px}.pph{flex:none;width:96px;height:96px;border-radius:50%;background:var(--surface-2,#1C1F24) center/cover no-repeat;box-shadow:0 8px 24px rgba(0,0,0,.4)}.phd h1{margin:2px 0 4px;font:800 24px/1.15 "+FT+"}"+
 ".wlok{color:#58D9AE!important;border-color:rgba(88,217,174,.5)!important;opacity:1!important}.bt{all:unset;cursor:pointer;box-sizing:border-box;flex:1;min-height:44px;display:flex;align-items:center;justify-content:center;gap:7px;padding:0 14px;border-radius:999px;font-weight:700;font-size:14px;border:1px solid var(--line,#262A30);text-align:center}"+
 ".bts{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px}.ov p{margin:8px 0}.err{color:#FF8A80;font-weight:600;font-size:14px;margin-top:8px}"+
 ".ss{display:flex;flex-direction:column;gap:6px;margin:10px 0}.se{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;background:var(--surface-2,#1C1F24);font-size:14px}"+
@@ -202,6 +205,12 @@ function wishesHtml(){if(!MINE.length)return "";var h="<h2>Dine ønsker</h2><div
 MINE.forEach(function(x){h+="<div class='wi' style='flex-direction:column;align-items:stretch'><div class='row' style='justify-content:space-between'><div><b>"+esc(x.title)+"</b><span class='mu'>"+esc(x.what)+" · "+esc(phaseText(x))+"</span></div>"+etaHtml(x)+"</div>"+
 (x.steps&&x.phase!=="klar"?stepsHtml(x)+"<button type='button' class='bt' style='margin-top:8px' data-a='follow' data-id='"+x.id+"'>Følg ønsket og se mens du venter</button>":"")+(x.phase==="klar"?totHtml(x)+plexBtn(x)+wlFor(x):"")+"</div>";});
 return h+"</div><p class='mu'>Tiden kommer direkte fra vores servere og rettes løbende. Du får besked her og i Min konto, når den ligger i Plex.</p>";}
+function personView(id){show("p","<div class='ld'>Henter …</div>",true);
+api("person",{id:id}).then(function(d){if(!ov||VIEW!=="p")return;var h="<div class='phd'><span class='pph' style=\"background-image:url('"+esc(d.photo)+"')\"></span><div><div class='mu'>"+esc(d.job.toUpperCase())+"</div><h1>"+esc(d.name)+"</h1>"+
+(d.born?"<div class='mu'>Født "+esc(dkDate(d.born))+(d.place?" · "+esc(d.place):"")+"</div>":"")+"</div></div>"+(d.bio?"<p class='mu' style='font-size:14px'>"+esc(d.bio)+"</p>":"");
+(d.rows||[]).forEach(function(r){h+="<h2>"+esc(r.title)+"</h2><div class='prow'>"+r.items.map(pcard).join("")+"</div>";});
+if(!(d.rows||[]).length)h+="<p class='mu'>Vi fandt ingen film eller serier.</p>";bd.innerHTML=h;}).catch(function(e){if(ov&&VIEW==="p")bd.innerHTML="<div class='ld'>"+esc(e.message)+"</div>";});}
+function dkDate(t){var m=/^(\d{4})-(\d{2})-(\d{2})/.exec(t||"");return m?(+m[3])+". "+["januar","februar","marts","april","maj","juni","juli","august","september","oktober","november","december"][+m[2]-1]+" "+m[1]:t;}
 var FS=null,FS_G=null,FSF=null;
 function shortEta(v){v=Math.max(60,v);if(v<3600)return "CA. "+Math.round(v/60)+" MIN";if(v<86400)return "CA. "+Math.round(v/3600)+" T";return "CA. "+Math.round(v/86400)+" DAGE";}
 function pcard(x){return "<button type='button' class='sgc' data-a='t' data-k='"+x.type+"' data-id='"+x.id+"'><span class='sgp' style=\"background-image:url('"+esc(x.poster)+"')\">"+
@@ -222,8 +231,9 @@ if(VIEW!=="start"&&!hist.length)VIEW="start";if(VIEW==="start"){var sl=[].map.ca
 function doSearch(){var q=qi.value.trim();if(q.length<2){hist=[];VIEW="start";startView();root.querySelector("[data-a=back]").hidden=true;return;}
 var my=++sid;hist=[];show("res","<div class='ld'>Søger …</div>");
 api("search",{q:q}).then(function(j){if(my!==sid||!ov)return;var r=j.results||[];
-if(!r.length){show("res","<div class='ld'>Vi fandt ikke noget med “"+esc(q)+"”.<br>Prøv titlen på engelsk eller uden årstal.</div>");return;}
-var h="<div class='lst'>";r.forEach(function(x){h+="<button type='button' class='it' data-a='t' data-k='"+x.type+"' data-id='"+x.id+"'><span class='po' style=\"background-image:url('"+esc(x.poster)+"')\"></span><span><b>"+esc(x.title)+"</b>"+
+if(!r.length&&!(j.people||[]).length){show("res","<div class='ld'>Vi fandt ikke noget med “"+esc(q)+"”.<br>Prøv titlen på engelsk eller uden årstal.</div>");return;}
+var h="";(j.people||[]).forEach(function(p){h+="<button type='button' class='pers' data-a='person' data-id='"+p.id+"'><span class='pav' style=\"background-image:url('"+esc(p.photo)+"')\"></span><span><b>"+esc(p.name)+"</b><span class='mu'>"+esc(p.job)+(p.known&&p.known.length?" · kendt fra "+esc(p.known.join(", ")):"")+"</span><br><span class='tag'>SE FILM OG SERIER</span></span></button>";});
+h+="<div class='lst'>";r.forEach(function(x){h+="<button type='button' class='it' data-a='t' data-k='"+x.type+"' data-id='"+x.id+"'><span class='po' style=\"background-image:url('"+esc(x.poster)+"')\"></span><span><b>"+esc(x.title)+"</b>"+
 "<span class='mu'>"+(x.type==="tv"?"Serie":"Film")+(x.year?" · "+esc(x.year):"")+"</span><br>"+(x.label?"<span class='tag"+(x.label==="På Plex"?" g":"")+"'>"+esc(x.label.toUpperCase())+"</span>":"<span class='tag'>SE MERE</span>")+"</span></button>";});
 show("res",h+"</div>");}).catch(function(e){if(my===sid&&ov)show("res","<div class='ld'>"+esc(e.message)+"</div>");});}
 
@@ -340,6 +350,7 @@ function onChange(e){var c=e.target;if(c.hasAttribute&&c.hasAttribute("data-sn")
 function onClick(e){if(e.target===ov){close();return;}var b=e.target.closest&&e.target.closest("[data-a]");if(!b)return;var a=b.getAttribute("data-a");
 if(a==="close")close();else if(a==="back")back();else if(a==="t")title(b.getAttribute("data-k"),+b.getAttribute("data-id"));
 else if(a==="wl")addWl(b);
+else if(a==="person")personView(+b.getAttribute("data-id"));
 else if(a==="fejl"){var tt=T?T.title+(T.year?" ("+T.year+")":""):"";close();if(window.S365Konto)window.S365Konto.open(null,{form:"fejl",title:tt});}
 else if(a==="fg"){FS_G=b.getAttribute("data-g")||null;loadFs();}
 else if(a==="eps"){e.preventDefault();toggleEps(+b.getAttribute("data-sn"));}
