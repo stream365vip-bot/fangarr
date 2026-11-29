@@ -192,6 +192,12 @@ def seerr_requests(take: int = 20, skip: int = 0, filter: str = "all", sort: str
     return {"pageInfo": {"results": len(rs)}, "results": rs[skip:skip + take]}
 
 
+@app.get("/seerr/api/v1/user/{uid}/requests")
+def seerr_user_requests(uid: int, take: int = 20, skip: int = 0):
+    rs = [r for r in SEERR["requests"] if (r.get("requestedBy") or {}).get("id") == uid]
+    return {"pageInfo": {"results": len(rs)}, "results": rs[skip:skip + take]}
+
+
 @app.get("/seerr/api/v1/{kind}/{tmdb}")
 def seerr_media(kind: str, tmdb: int):
     t, d = SEERR_TITLES.get((kind, tmdb), (f"Titel {tmdb}", "2024-01-01"))

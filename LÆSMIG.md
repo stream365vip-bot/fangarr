@@ -320,3 +320,8 @@ Til en widget på telefonens hjemmeskærm (KWGT). Svarer med en flad liste: `.ap
 cd /opt/fangarr && ./opdater.sh
 ```
 Log: `docker logs --tail 50 fangarr`
+
+## Min konto i guiden (2.6.0)
+- `app/konto.py`: `/api/konto/mig` (kundens egne oplysninger) og `/api/konto/kode` (ét kodeord / én IPTV-kode, når kunden trykker Vis). Kun for guiden med `NYT_TOKEN` (samme kontrol som `app/kob.py`) – uden nøgle 404. Udefra ligger `/api/` bag Authelia.
+- Sender aldrig telefon, kundens egen e-mail, noter eller betalingslinks. Koder sendes kun én ad gangen og skrives på kundens tidslinje ("Så sit Plex-kodeord i guiden").
+- Guidens del: `nyt-login/app.py` (afsnittet "Min konto", `/api/konto.js`).

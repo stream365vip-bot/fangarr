@@ -86,3 +86,9 @@ Kunden vælger selv pakke eller køber film og sæsoner. Fangarr regner beløbet
 - Driftlinjen læser variablerne `--d-*` (standard = de gamle farver).
 - Slå fra: `TEMA: "0"` under `environment:` i `/opt/nyt/docker-compose.yml` og `cd /opt/nyt && docker compose up -d`.
 - Bygger guidens byggescript nye faste farver ind i stilarket, kan de mangle i Varm/Lys – tilføj dem i `_TEMA_SWAP`.
+
+## Min konto (fra 29. nov. 2026, Fangarr 2.6.0)
+- Knappen **Min konto** står i toppen af guiden på telefon og øverst i menuen på computer. Den åbner kundens egne oplysninger: abonnement, næste betaling (med tillæg/fradrag), en opkrævning der venter, de seneste betalinger, Seerr-pakke og ønsker tilbage, de seneste ønsker fra Seerr med status, login til Plex og IPTV, henvisninger, dato for "Forstået" til reglerne og hjælp (Messenger/Telegram fra Fangarr › Guide › Nyheder › Indstillinger).
+- Appen her spørger Fangarr internt på `/api/konto/mig` med samme nøgle som "Få flere ønsker" (`fangarr_token` = `NYT_TOKEN`) og sender kun den indloggede kundes Plex-id. Fangarr svarer kun med den kundes egne oplysninger.
+- **Kodeord og IPTV-koder** er ikke med i oversigten. De hentes én ad gangen på `/api/konto/kode`, når kunden trykker **Vis** eller kopiér (højst 10 gange pr. 10 min.). Hver visning kommer på kundens tidslinje i Fangarr (aldrig selve koden).
+- Følger temaerne (Mørk, Varm, Lys). Slå fra: `KONTO: "0"` under `environment:` i `/opt/nyt/docker-compose.yml`.
