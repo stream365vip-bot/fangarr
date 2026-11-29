@@ -74,6 +74,10 @@ var CSS=":host{all:initial}*{box-sizing:border-box}"+
 ".go{all:unset;cursor:pointer;box-sizing:border-box;width:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:58px;padding:8px 16px;border-radius:16px;"+
 "background:linear-gradient(90deg,#58D9AE,#8B7CFF);color:#08110e;text-align:center}.go b{font:800 17px/1.1 "+FT+"}.go span{font-size:12.5px;font-weight:700;opacity:.85}"+
 ".go[disabled]{opacity:.45;cursor:default}.go:focus-visible,.bt:focus-visible,.it:focus-visible,.ib:focus-visible{outline:2px solid #58D9AE;outline-offset:2px}"+
+".sx{all:unset;cursor:pointer;flex:none;display:grid;place-items:center;width:30px;height:30px;margin:-4px -4px -4px 0;border-radius:999px;color:var(--muted,#A3ABA8)}.sx svg{transform:rotate(-90deg);transition:transform .2s}.sx.op svg{transform:rotate(90deg)}.sx:hover{background:rgba(255,255,255,.06)}.sx:focus-visible{outline:2px solid #58D9AE}"+
+".eps{margin:4px 0 4px 14px;padding:6px 0 6px 12px;border-left:2px solid var(--line,#262A30);display:flex;flex-direction:column;gap:2px;font-size:13.5px}"+
+".ep{display:flex;align-items:center;gap:10px;padding:5px 8px;border-radius:8px;color:var(--muted,#A3ABA8)}.ep i{font-style:normal;width:16px;display:grid;place-items:center}.ep b{min-width:22px;font-weight:700}.ep span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ep em{font-style:normal;font-size:12px}"+
+".ep.in{color:var(--fg,#F4F5F6)}.ep.in i,.ep.in em{color:#58D9AE}"+
 ".wlok{color:#58D9AE!important;border-color:rgba(88,217,174,.5)!important;opacity:1!important}.bt{all:unset;cursor:pointer;box-sizing:border-box;flex:1;min-height:44px;display:flex;align-items:center;justify-content:center;gap:7px;padding:0 14px;border-radius:999px;font-weight:700;font-size:14px;border:1px solid var(--line,#262A30);text-align:center}"+
 ".bts{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px}.ov p{margin:8px 0}.err{color:#FF8A80;font-weight:600;font-size:14px;margin-top:8px}"+
 ".ss{display:flex;flex-direction:column;gap:6px;margin:10px 0}.se{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;background:var(--surface-2,#1C1F24);font-size:14px}"+
@@ -204,14 +208,25 @@ api("title",{type:k,id:id}).then(function(d){if(!ov)return;T=d;if(d.wish&&d.wish
 if(d.state==="kan"&&(!d.avail||d.avail.found==null||(d.avail.found&&!d.wish.eta&&d.type==="movie")))check();}).catch(function(e){show("t","<div class='ld'>"+esc(e.message)+"</div>");});}
 function check(){T.checking=true;renderTitle();api("check",{type:T.type,id:T.id}).then(function(j){if(!ov||!T)return;T.checking=false;T.avail={found:j.found,busy:j.busy};
 if(j.wish)T.wish=j.wish;if(j.seasons)T.seasons=j.seasons;renderTitle();}).catch(function(){T.checking=false;T.avail={found:null,busy:true};renderTitle();});}
+var ST_TXT={plex:"Ligger i Plex",mine:"Ønsket",auto:"Kommer automatisk",ikke_udkommet:"Ikke udkommet"};
+function epsHtml(x){if(x==="loading")return "<div class='eps'><span class='mu'>Henter afsnit …</span></div>";if(x==="fejl")return "<div class='eps'><span class='mu'>Afsnittene kan ikke hentes lige nu.</span></div>";
+var h="<div class='eps'>";(x.episodes||[]).forEach(function(e){h+="<div class='ep"+(e.plex?" in":"")+"'><i>"+(e.plex?ic("ok",14):"–")+"</i><b>"+e.n+"</b><span>"+esc(e.title||("Afsnit "+e.n))+"</span><em>"+(e.plex?"I Plex":"Mangler")+"</em></div>";});return h+"</div>";}
+function seasonRow(s,o){var st=ST_TXT[s.state]||(o.on?"Klar "+about(s.eta):"Kan ikke skaffes");
+if(s.state!=="plex"&&s.inplex)st=s.inplex+" af "+s.episodes+" i Plex · "+st;
+var op=T&&T.open&&T.open[s.n],can=s.inplex>0;
+return "<div class='sw'><label class='se'>"+(o.box?"<input type='checkbox' data-sn='"+s.n+"'"+(o.on?"":" disabled")+(o.checked?" checked":"")+">":"")+"<span>Sæson "+s.n+(s.episodes?" · "+s.episodes+" afsnit":"")+"</span><span class='mu'>"+esc(st)+"</span>"+
+(can?"<button type='button' class='sx"+(op?" op":"")+"' data-a='eps' data-sn='"+s.n+"' aria-expanded='"+(op?"true":"false")+"' aria-label='Vis afsnit i sæson "+s.n+"'>"+ic("b",16)+"</button>":"")+"</label>"+(op?epsHtml(op):"")+"</div>";}
+function seasonsRO(d){if(d.type!=="tv"||!(d.seasons||[]).some(function(s){return s.inplex>0;}))return "";var h="<div class='ss'>";(d.seasons||[]).forEach(function(s){h+=seasonRow(s,{});});return h+"</div>";}
+function toggleEps(n){if(!T)return;T.open=T.open||{};if(T.open[n]){delete T.open[n];renderTitle();return;}T.open[n]="loading";renderTitle();var id=T.id;
+api("season",{type:"tv",id:id,n:n}).then(function(j){if(T&&T.id===id&&T.open&&T.open[n]){T.open[n]=j;renderTitle();}}).catch(function(){if(T&&T.id===id&&T.open&&T.open[n]){T.open[n]="fejl";renderTitle();}});}
 function stateBox(d){var w=d.wish||{},L=w.left||{};
-if(d.state==="plex")return "<div class='bx'><h3>"+ic("ok")+" Ligger på Stream365</h3><p class='mu'>Åbn Plex og søg efter "+esc(d.title)+". God fornøjelse!</p>"+wlBtn(d.type,d.id,d.title,d.year)+"</div>";
+if(d.state==="plex")return "<div class='bx'><h3>"+ic("ok")+" Ligger på Stream365</h3><p class='mu'>Åbn Plex og søg efter "+esc(d.title)+". God fornøjelse!</p>"+wlBtn(d.type,d.id,d.title,d.year)+seasonsRO(d)+"</div>";
 if(d.state==="mine")return "<div class='bx k'><h3>Du har ønsket den</h3><p class='mu'>Den er på vej. Se nedtællingen under Dine ønsker.</p><div class='bts'><button type='button' class='bt' data-a='home'>Se dine ønsker</button></div></div>";
 if(d.state==="paavej")return "<div class='bx'><h3>På vej til Stream365</h3><p class='mu'>Den bliver hentet allerede – du skal ikke gøre noget. Den ligger i Plex inden længe.</p></div>";
 if(d.state==="auto")return "<div class='bx'><h3>Kommer automatisk</h3><p class='mu'>Nye film og serier som denne henter vi selv"+(d.dates&&d.dates.digital?", når den udkommer digitalt "+dk(d.dates.digital):"")+". Du skal ikke bruge et ønske på den.</p></div>";
 if(d.state==="ikke_udkommet"){var dd=d.dates||{};return "<div class='bx'><h3>Ikke udkommet endnu</h3><p class='mu'>"+(dd.theatrical?"Biografpremiere: <b>"+dk(dd.theatrical)+"</b><br>":"")+(dd.digital?"Udkommer digitalt: <b>"+dk(dd.digital)+"</b><br>":"")+
 (d.next?"Næste afsnit: <b>"+dk(d.next.date)+"</b><br>":"")+"Den kan ønskes, når den er udkommet digitalt.</p></div>";}
-if(d.state==="delvist")return "<div class='bx'><h3>Delvist på Stream365</h3><p class='mu'>Nogle sæsoner ligger i Plex. De øvrige er ikke udkommet endnu eller kommer automatisk.</p></div>";
+if(d.state==="delvist")return "<div class='bx'><h3>Delvist på Stream365</h3><p class='mu'>Nogle sæsoner ligger i Plex. De øvrige er ikke udkommet endnu eller kommer automatisk.</p>"+seasonsRO(d)+"</div>";
 if(d.checking)return "<div class='bx k'><div class='row'><span class='spin'></span><div><h3>Tjekker om vi kan skaffe den …</h3><span class='mu'>Vi kigger hos vores kilder. Det tager typisk 5–30 sekunder.</span></div></div></div>";
 var av=d.avail||{};
 if(av.found===false)return "<div class='bx'><h3>Kan ikke skaffes lige nu</h3><p class='mu'>Vi har ikke fundet en god udgave hos vores kilder. Vi leder igen af os selv, så prøv at kigge forbi senere.</p></div>";
@@ -219,14 +234,14 @@ if(av.found==null)return "<div class='bx'><h3>Kan ikke tjekkes lige nu</h3><p cl
 var tv=d.type==="tv",kind=tv?"tv":"film",price=tv?w.price_tv:w.price_film,n=1,eta=w.eta,ss="";
 var anyOn=false;if(tv){var sel=d.sel||[];n=sel.length;eta=null;ss="<div class='ss'>";(d.seasons||[]).forEach(function(s){var on=s.state==="kan"&&s.found;if(on)anyOn=true;
 if(on&&sel.indexOf(s.n)>=0&&s.eta!=null)eta=Math.max(eta||0,s.eta);
-ss+="<label class='se'><input type='checkbox' data-sn='"+s.n+"'"+(on?"":" disabled")+(sel.indexOf(s.n)>=0?" checked":"")+"><span>Sæson "+s.n+(s.episodes?" · "+s.episodes+" afsnit":"")+"</span><span class='mu'>"+
-({plex:"Ligger i Plex",mine:"Ønsket",auto:"Kommer automatisk",ikke_udkommet:"Ikke udkommet"}[s.state]||(on?"Klar "+about(s.eta):"Kan ikke skaffes"))+"</span></label>";});ss+="</div>";}
+ss+=seasonRow(s,{box:true,on:on,checked:sel.indexOf(s.n)>=0});});ss+="</div>";}
 if(tv&&!anyOn)return "<div class='bx'><h3>Kan ikke skaffes lige nu</h3><p class='mu'>Vi har ikke fundet en god udgave af "+((d.seasons||[]).length>1?"de manglende sæsoner":"serien")+" hos vores kilder. Vi leder igen af os selv, så prøv at kigge forbi senere.</p>"+ss.replace(/<input /g,"<input disabled ")+"</div>";
 var have=L.family?999:(L[kind]||0),need=Math.max(0,n-have),lbl=tv?(n?"Ønsk "+n+" sæson"+(n===1?"":"er"):"Vælg sæsoner"):"Ønsk filmen";
 var sub=eta!=null?"Klar i Plex "+about(eta):"Klar i Plex typisk samme dag";
 var foot=L.family?"Du kan fortryde, indtil vi begynder at hente.":need?(w.shop?"Dine ønsker er brugt – du køber "+need+" ønske"+(need===1?"":"r")+" for "+kr(need*price)+" i samme tryk":"Dine ønsker er brugt op denne måned"):
 "Bruger "+n+" af dine "+have+" "+(tv?"sæsonønsker":"filmønsker")+" · kan fortrydes";
-var h="<div class='bx k'><h3>Ligger ikke på Stream365 – endnu</h3><p class='mu'>Vi har fundet en god udgave"+(w.dansk?" med danske tekster":"")+" hos vores kilder. Ønsker du den nu, er den i Plex "+(eta!=null?"om "+about(eta):"typisk samme dag")+".</p>";
+var part=tv&&(d.seasons||[]).some(function(s){return s.inplex>0;});
+var h="<div class='bx k'><h3>"+(part?"Delvist på Stream365 – resten kan ønskes":"Ligger ikke på Stream365 – endnu")+"</h3><p class='mu'>Vi har fundet en god udgave"+(part?" af det, der mangler,":"")+(w.dansk?" med danske tekster":"")+" hos vores kilder. Ønsker du den nu, er den i Plex "+(eta!=null?"om "+about(eta):"typisk samme dag")+".</p>";
 if(!tv)h+="<div class='g3'><div><i>KVALITET</i><b>"+esc(w.quality||"HD")+"</b></div><div><i>TEKSTER</i><b>Dansk</b></div><div><i>I PLEX</i><b>"+esc(eta!=null?about(eta).replace("ca. ",""):"i dag")+"</b></div></div>";
 h+=ss;
 if(need&&!w.shop&&!L.family)h+="<button type='button' class='go' data-a='shop'><b>Få flere ønsker</b><span>Se pakkerne</span></button>";
@@ -297,6 +312,7 @@ function onChange(e){var c=e.target;if(c.hasAttribute&&c.hasAttribute("data-sn")
 function onClick(e){if(e.target===ov){close();return;}var b=e.target.closest&&e.target.closest("[data-a]");if(!b)return;var a=b.getAttribute("data-a");
 if(a==="close")close();else if(a==="back")back();else if(a==="t")title(b.getAttribute("data-k"),+b.getAttribute("data-id"));
 else if(a==="wl")addWl(b);
+else if(a==="eps"){e.preventDefault();toggleEps(+b.getAttribute("data-sn"));}
 else if(a==="follow")follow(+b.getAttribute("data-id"));
 else if(a==="rul"){var wt=root.getElementById("waitTop")||root.getElementById("wait");if(wt)wt.scrollIntoView({behavior:"smooth",block:"start"});}
 else if(a==="check")check();else if(a==="wish")wish();

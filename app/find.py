@@ -256,6 +256,7 @@ def details(kind, tmdb, seerr_id=None):
         have = {x.get("seasonNumber"): x.get("status") for x in mi.get("seasons") or []}
         mine = {x.get("seasonNumber") for r in own for x in r.get("seasons") or []}
         followed = {x.get("seasonNumber") for x in (sonarr or {}).get("seasons") or [] if x.get("monitored")}
+        peps = plex_episodes(tmdb, _title_names(d)) or {}
         seasons = []
         for x in d.get("seasons") or []:
             n = x.get("seasonNumber")
@@ -264,8 +265,9 @@ def details(kind, tmdb, seerr_id=None):
             air = _date(x.get("airDate"))
             if not air and int(x.get("episodeCount") or 0) > 0 and series_out(d, n, today):
                 air = today    # TMDB mangler sæsonens dato, men serien er udkommet (fx Alvinnn!!!, 2015)
-            if have.get(n) == 5:
-                s_st = "plex"
+            cnt, total = len(peps.get(n, {})), int(x.get("episodeCount") or 0)
+            if have.get(n) == 5 or (total and cnt >= total):
+                s_st = "plex"   # 2.9.10: tælles også i Plex selv (Seerr/Sonarr kan halte bagefter, fx Toppen af poppen s14)
             elif n in mine:
                 s_st = "mine"
             elif have.get(n) in (2, 3, 4) or (sonarr and n in followed):
@@ -276,15 +278,18 @@ def details(kind, tmdb, seerr_id=None):
                 s_st = "auto"
             else:
                 s_st = "kan"
-            seasons.append({"n": n, "episodes": x.get("episodeCount") or 0, "year": str(air.year) if air else "", "state": s_st})
+            seasons.append({"n": n, "episodes": x.get("episodeCount") or 0, "year": str(air.year) if air else "", "state": s_st,
+                            "inplex": cnt})
         out["seasons"] = seasons
         nxt = d.get("nextEpisodeToAir") or {}
         out["next"] = {"date": nxt.get("airDate"), "season": nxt.get("seasonNumber"), "episode": nxt.get("episodeNumber")} if nxt.get("airDate") else None
         out["status_tv"] = d.get("status") or ""
-        out["state"] = "plex" if st == 5 else ("kan" if any(x["state"] == "kan" for x in seasons) else
+        all_plex = bool(seasons) and all(x["state"] == "plex" for x in seasons if x["state"] != "ikke_udkommet") and \
+            any(x["state"] == "plex" for x in seasons)
+        out["state"] = "plex" if st == 5 or all_plex else ("kan" if any(x["state"] == "kan" for x in seasons) else
                                                "mine" if any(x["state"] == "mine" for x in seasons) else
                                                "auto" if any(x["state"] == "auto" for x in seasons) else
-                                               "delvist" if st == 4 else "ikke_udkommet")
+                                               "delvist" if st == 4 or any(x["state"] == "plex" for x in seasons) else "ikke_udkommet")
     out["_ids"] = _ids(kind, d)
     out["_title_year"] = (out["original"] or out["title"], out["year"])
     return out
@@ -958,20 +963,87 @@ def _more_facts(kind, d):
 MONTHS = ["januar", "februar", "marts", "april", "maj", "juni", "juli", "august", "september", "oktober", "november", "december"]
 
 
+_PEPS = {}
+PEPS_SEK = 300
+
+
+def plex_episodes(tmdb, names):
+    """Afsnittene, der ligger i vores Plex: {sæson: {afsnit: titel}}. None, hvis Plex ikke svarer (så vises det gamle)."""
+    key = int(tmdb)
+    hit = _PEPS.get(key)
+    if hit and time.time() - hit[0] < PEPS_SEK:
+        return hit[1]
+    out = {}
+    try:
+        for n in names:
+            h = find_spor.plex_find("tv", key, n)
+            if not h:
+                continue
+            mc = find_spor._plex_get(f"/library/metadata/{h['key']}/allLeaves") or {}
+            for e in mc.get("Metadata") or []:
+                sn, en = e.get("parentIndex"), e.get("index")
+                if sn is not None and en is not None:
+                    out.setdefault(int(sn), {})[int(en)] = e.get("title") or ""
+            break
+    except Exception:
+        return None
+    _PEPS[key] = (time.time(), out)
+    return out
+
+
+def _title_names(d):
+    out = []
+    for n in (d.get("title"), d.get("name"), d.get("originalTitle"), d.get("originalName")):
+        if n and n not in out:
+            out.append(n)
+    return out
+
+
+def season_episodes(tmdb, n):
+    """Afsnittene i én sæson med "ligger i Plex" – til guidens "Vis afsnit"."""
+    d = _sx(f"/tv/{int(tmdb)}", language="da") or {}
+    peps = (plex_episodes(tmdb, _title_names(d)) or {}).get(int(n), {})
+    sd = _sx(f"/tv/{int(tmdb)}/season/{int(n)}", language="da") or {}
+    eps, seen = [], set()
+    for e in sd.get("episodes") or []:
+        en = e.get("episodeNumber")
+        if en is None:
+            continue
+        seen.add(int(en))
+        eps.append({"n": int(en), "title": peps.get(int(en)) or e.get("name") or "", "plex": int(en) in peps,
+                    "date": e.get("airDate") or ""})
+    for en, t in peps.items():
+        if en not in seen:
+            eps.append({"n": en, "title": t, "plex": True, "date": ""})
+    eps.sort(key=lambda x: x["n"])
+    return {"season": int(n), "episodes": eps, "inplex": len(peps)}
+
+
 def plex_guid(kind, tmdb):
     """Titlens plex://-id (til kundens watchlist) – fundet i vores eget Plex på TMDB-id'et (dansk og original titel)."""
     d = _sx(f"/{kind}/{int(tmdb)}", language="da") or {}
-    names = []
-    for n in (d.get("title"), d.get("name"), d.get("originalTitle"), d.get("originalName")):
-        if n and n not in names:
-            names.append(n)
-    for n in names:
+    for n in _title_names(d):
         hit = find_spor.plex_find(kind, int(tmdb), n)
         if hit:
             g = hit.get("guid") or ((find_spor._plex_get(f"/library/metadata/{hit['key']}") or {}).get("Metadata") or [{}])[0].get("guid") or ""
             if g.startswith("plex://"):
                 return g
     return ""
+
+
+@router.post("/season")
+async def r_season(req: Request):
+    kob._check(req)
+    b = await req.json()
+    _cust(b)
+    try:
+        tmdb, n = int(b.get("id")), int(b.get("n"))
+    except (TypeError, ValueError):
+        raise HTTPException(400, "Ugyldig forespørgsel.") from None
+    try:
+        return season_episodes(tmdb, n)
+    except httpx.HTTPError:
+        raise HTTPException(503, "Kan ikke hentes lige nu.") from None
 
 
 @router.post("/plexguid")
