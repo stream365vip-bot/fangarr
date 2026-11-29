@@ -96,3 +96,35 @@ def test_downloading_uses_qbit_speed(client, spor, monkeypatch):
 def test_total_text():
     assert [find_spor.total_text(x) for x in (30, 47 * 60, 3600 + 12 * 60, 7200, 86400 + 3 * 3600)] == \
         ["under 1 min", "47 min", "1 t 12 min", "2 t", "1 døgn 3 t"]
+
+
+def test_plex_confirm_on_file_and_added_time(client, spor, monkeypatch):
+    """Bekræftelse fra Plex på selve filen, og den samlede tid regnes til det øjeblik, Plex fik filen."""
+    r = wish(client)
+    efterligning.ARR["movies"][333] = {"id": 333, "hasFile": True, "movieFile": {"path": "/data/Film/Gamle Gaard (1998)/gg.mkv"}}
+    created = (find_spor._now() - find_spor.datetime.timedelta(minutes=20)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    kunder.run("UPDATE f_wish SET created=? WHERE request_id=?", (created, r["id"]))
+    added = int(find_spor._parse(created).timestamp()) + 600   # 10 min efter ønsket
+
+    def plex_get(path, **params):
+        if path == "/library/sections":
+            return {"Directory": [{"key": "14", "title": "Film", "Location": [{"path": "/data/Film"}]}]}
+        assert path == "/library/sections/14/all" and params["type"] == 1
+        return {"Metadata": [{"ratingKey": "777", "addedAt": added, "Media": [{"Part": [{"file": "/data/Film/Gamle Gaard (1998)/gg.mkv"}]}]}]}
+    monkeypatch.setattr(find_spor, "_plex_get", plex_get)
+    monkeypatch.setitem(find_spor.D, "plex_url", "http://plex")
+    monkeypatch.setitem(find_spor.D, "plex_token", "x")
+    find_spor._sec["list"] = None
+    spor["reveal"] = {"waiting": [], "shown": [{"key": "movie:333", "shown_at": created}], "interval_seconds": 90}
+    w = mine(client)
+    find_spor._sec["list"] = None
+    assert w["phase"] == "klar" and w["plex"]["library"] == "Film" and w["total"] == 600
+    assert step(w, "klar")["detail"] == "Fra ønske til Plex: 10 min · I biblioteket Film"
+
+
+def test_plex_phase_does_not_loop(client, spor):
+    """Når Plex-tiden er gået uden bekræftelse, står nedtællingen på 0 og venter – den lægger ikke tid til."""
+    r = wish(client)
+    spor["reveal"] = {"waiting": [], "shown": [{"key": "movie:333", "shown_at": "2026-11-29T10:00:00Z"}], "interval_seconds": 90}
+    w = mine(client)
+    assert w["phase"] == "plex" and w["eta"] == 0 and step(w, "plex")["detail"] == "Venter på bekræftelse fra Plex"
