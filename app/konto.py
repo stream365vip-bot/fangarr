@@ -60,7 +60,7 @@ def _date_text(iso_txt):
 
 def _service_name(s):
     if s["service"] == "seerr":
-        return "Seerr-pakke" + (f" · {s['label'].split(' (')[0]}" if s["label"] else "")
+        return "Ønskepakke" + (f" · {s['label'].split(' (')[0]}" if s["label"] else "")
     n = kunder.SERVICE_DA.get(s["service"], s["service"])
     return n
 

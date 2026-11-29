@@ -39,7 +39,7 @@ STATUS = {   # status: (tekst i Fangarr, tekst til kunden)
     "aendring": {"ny": ("Ny", "Modtaget"), "udfoert": ("Udført", "Udført ✓"), "afvist": ("Afvist", "Ikke muligt")},
 }
 METHODS = {"fb": "Facebook", "sms": "SMS", "tg": "Telegram"}
-FEJL_WHAT = {"plex": "Plex", "iptv": "IPTV", "seerr": "Seerr", "titel": "En bestemt film eller serie", "andet": "Andet"}
+FEJL_WHAT = {"plex": "Plex", "iptv": "IPTV", "seerr": "Ønsker i guiden", "titel": "En bestemt film eller serie", "andet": "Andet"}
 FEJL_DEVICE = {"tv": "Tv", "mobil": "Mobil eller tablet", "computer": "Computer", "andet": "Andet"}
 AENDR = {"stop_iptv": "Stop IPTV", "add_iptv": "Tilføj IPTV", "pause": "Sæt abonnementet på pause",
          "freq": "Skift hvor tit jeg betaler", "andet": "Andet"}
