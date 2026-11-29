@@ -1551,9 +1551,33 @@ def _plex_guids(obj, out):
     return out
 
 
+def _guid_from_fangarr(kind, tmdb):
+    """Titlens plex://-id fra vores eget Plex (via Fangarr). Virker også for danske titler, som Plex' søgning ikke kender."""
+    t = kob_token()
+    if not t:
+        return ""
+    try:
+        r = httpx.post(KONTO_URL + "/find/plexguid", json={"type": kind, "id": int(tmdb)}, headers={"X-Nyt-Token": t}, timeout=15)
+        g = str((r.json() if r.status_code == 200 else {}).get("guid") or "")
+        return g if g.startswith("plex://") else ""
+    except Exception:
+        return ""
+
+
+def _wl_put(h, hexid):
+    a = httpx.put("https://metadata.provider.plex.tv/actions/addToWatchlist", headers=h, timeout=15, params={"ratingKey": hexid})
+    if a.status_code == 401:
+        return 401
+    return 200 if a.status_code in (200, 204) else a.status_code
+
+
 def plex_watchlist(token, kind, tmdb, title, year):
-    """Find titlen hos Plex (søgning på titel, bekræftet på TMDB-id) og læg den i kundens watchlist."""
+    """Find titlens plex://-id (først i vores eget Plex, ellers Plex' søgning bekræftet på TMDB-id) og læg den i
+    kundens watchlist."""
     h = plex_headers(token)
+    g = _guid_from_fangarr(kind, tmdb)
+    if g:
+        return _wl_put(h, g.rsplit("/", 1)[-1])
     want = "show" if kind == "tv" else "movie"
     r = httpx.get("https://discover.provider.plex.tv/library/search", headers=h, timeout=15,
                   params={"query": title, "limit": 15, "searchTypes": "tv" if kind == "tv" else "movies",
@@ -1568,9 +1592,7 @@ def plex_watchlist(token, kind, tmdb, title, year):
                       params={"includeGuids": 1})
         md = ((m.json() if m.content else {}).get("MediaContainer") or {}).get("Metadata") or [{}]
         if any(x.get("id") == f"tmdb://{tmdb}" for x in md[0].get("Guid") or []):
-            a = httpx.put("https://metadata.provider.plex.tv/actions/addToWatchlist", headers=h, timeout=15,
-                          params={"ratingKey": hexid})
-            return 200 if a.status_code in (200, 204) else a.status_code
+            return _wl_put(h, hexid)
     return 404
 
 

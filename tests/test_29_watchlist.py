@@ -52,3 +52,36 @@ def test_watchlist(monkeypatch):
     r=c.post("/api/watchlist", json=body); assert r.status_code==401 and "s365_wl" in r.headers.get("set-cookie","")
     assert c.get("/wl-ok").status_code==200
 
+
+
+def test_watchlist_guid_fra_fangarr(monkeypatch):
+    """Danske titler (fx "Alvin og de frække jordegern") findes ikke i Plex' søgning – plex://-id'et hentes i vores eget Plex."""
+    A = _nyt()
+    calls = []
+
+    class R:
+        def __init__(s, code, j): s.status_code = code; s._j = j; s.content = b"x"
+        def json(s): return s._j
+    monkeypatch.setattr(A, "kob_token", lambda: "t" * 40)
+    monkeypatch.setattr(A.httpx, "post", lambda url, **k: (calls.append(("POST", url, k["json"])), R(200, {"guid": "plex://movie/5d776" }))[1])
+    monkeypatch.setattr(A.httpx, "get", lambda url, **k: (_ for _ in ()).throw(AssertionError("ingen søgning")))
+    monkeypatch.setattr(A.httpx, "put", lambda url, **k: (calls.append(("PUT", k["params"]["ratingKey"], k["headers"]["X-Plex-Token"])), R(200, {}))[1])
+    assert A.plex_watchlist("TOK", "movie", 6477, "Alvin og de frække jordegern", "2007") == 200
+    assert calls[0][1].endswith("/find/plexguid") and calls[0][2] == {"type": "movie", "id": 6477}
+    assert calls[1] == ("PUT", "5d776", "TOK")
+
+
+def test_plex_guid_fangarr(monkeypatch):
+    from app import find, find_spor
+    monkeypatch.setattr(find, "_sx", lambda path, **k: {"title": "Alvin og de frække jordegern", "originalTitle": "Alvin and the Chipmunks"})
+    seen = []
+
+    def pf(kind, tmdb, title):
+        seen.append(title)
+        return {"key": "77", "library": "Film", "guid": "plex://movie/abc"} if title == "Alvin and the Chipmunks" else None
+    monkeypatch.setattr(find_spor, "plex_find", pf)
+    assert find.plex_guid("movie", 6477) == "plex://movie/abc"
+    assert seen == ["Alvin og de frække jordegern", "Alvin and the Chipmunks"]
+    monkeypatch.setattr(find_spor, "plex_find", lambda *a: {"key": "77", "guid": ""})
+    monkeypatch.setattr(find_spor, "_plex_get", lambda path, **k: {"Metadata": [{"guid": "plex://movie/def"}]})
+    assert find.plex_guid("movie", 6477) == "plex://movie/def"

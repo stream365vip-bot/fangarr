@@ -217,10 +217,11 @@ var av=d.avail||{};
 if(av.found===false)return "<div class='bx'><h3>Kan ikke skaffes lige nu</h3><p class='mu'>Vi har ikke fundet en god udgave hos vores kilder. Vi leder igen af os selv, så prøv at kigge forbi senere.</p></div>";
 if(av.found==null)return "<div class='bx'><h3>Kan ikke tjekkes lige nu</h3><p class='mu'>Prøv igen om lidt.</p><div class='bts'><button type='button' class='bt' data-a='check'>Prøv igen</button></div></div>";
 var tv=d.type==="tv",kind=tv?"tv":"film",price=tv?w.price_tv:w.price_film,n=1,eta=w.eta,ss="";
-if(tv){var sel=d.sel||[];n=sel.length;eta=null;ss="<div class='ss'>";(d.seasons||[]).forEach(function(s){var on=s.state==="kan"&&s.found;
+var anyOn=false;if(tv){var sel=d.sel||[];n=sel.length;eta=null;ss="<div class='ss'>";(d.seasons||[]).forEach(function(s){var on=s.state==="kan"&&s.found;if(on)anyOn=true;
 if(on&&sel.indexOf(s.n)>=0&&s.eta!=null)eta=Math.max(eta||0,s.eta);
 ss+="<label class='se'><input type='checkbox' data-sn='"+s.n+"'"+(on?"":" disabled")+(sel.indexOf(s.n)>=0?" checked":"")+"><span>Sæson "+s.n+(s.episodes?" · "+s.episodes+" afsnit":"")+"</span><span class='mu'>"+
 ({plex:"Ligger i Plex",mine:"Ønsket",auto:"Kommer automatisk",ikke_udkommet:"Ikke udkommet"}[s.state]||(on?"Klar "+about(s.eta):"Kan ikke skaffes"))+"</span></label>";});ss+="</div>";}
+if(tv&&!anyOn)return "<div class='bx'><h3>Kan ikke skaffes lige nu</h3><p class='mu'>Vi har ikke fundet en god udgave af "+((d.seasons||[]).length>1?"de manglende sæsoner":"serien")+" hos vores kilder. Vi leder igen af os selv, så prøv at kigge forbi senere.</p>"+ss.replace(/<input /g,"<input disabled ")+"</div>";
 var have=L.family?999:(L[kind]||0),need=Math.max(0,n-have),lbl=tv?(n?"Ønsk "+n+" sæson"+(n===1?"":"er"):"Vælg sæsoner"):"Ønsk filmen";
 var sub=eta!=null?"Klar i Plex "+about(eta):"Klar i Plex typisk samme dag";
 var foot=L.family?"Du kan fortryde, indtil vi begynder at hente.":need?(w.shop?"Dine ønsker er brugt – du køber "+need+" ønske"+(need===1?"":"r")+" for "+kr(need*price)+" i samme tryk":"Dine ønsker er brugt op denne måned"):

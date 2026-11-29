@@ -130,7 +130,8 @@ def plex_find(kind, tmdb, title):
     for hub in mc.get("Hub") or []:
         for m in hub.get("Metadata") or []:
             if m.get("type") == want and any(g.get("id") == f"tmdb://{tmdb}" for g in m.get("Guid") or []):
-                return {"key": str(m.get("ratingKey")), "library": m.get("librarySectionTitle") or ""}
+                return {"key": str(m.get("ratingKey")), "library": m.get("librarySectionTitle") or "",
+                        "guid": m.get("guid") or ""}
     return None
 
 

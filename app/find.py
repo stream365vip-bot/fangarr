@@ -958,6 +958,39 @@ def _more_facts(kind, d):
 MONTHS = ["januar", "februar", "marts", "april", "maj", "juni", "juli", "august", "september", "oktober", "november", "december"]
 
 
+def plex_guid(kind, tmdb):
+    """Titlens plex://-id (til kundens watchlist) – fundet i vores eget Plex på TMDB-id'et (dansk og original titel)."""
+    d = _sx(f"/{kind}/{int(tmdb)}", language="da") or {}
+    names = []
+    for n in (d.get("title"), d.get("name"), d.get("originalTitle"), d.get("originalName")):
+        if n and n not in names:
+            names.append(n)
+    for n in names:
+        hit = find_spor.plex_find(kind, int(tmdb), n)
+        if hit:
+            g = hit.get("guid") or ((find_spor._plex_get(f"/library/metadata/{hit['key']}") or {}).get("Metadata") or [{}])[0].get("guid") or ""
+            if g.startswith("plex://"):
+                return g
+    return ""
+
+
+@router.post("/plexguid")
+async def r_plexguid(req: Request):
+    kob._check(req)
+    b = await req.json()
+    if b.get("type") not in ("movie", "tv"):
+        raise HTTPException(400, "Ugyldig forespørgsel.")
+    try:
+        g = plex_guid(b["type"], int(b.get("id")))
+    except (TypeError, ValueError):
+        raise HTTPException(400, "Ugyldig forespørgsel.") from None
+    except httpx.HTTPError:
+        raise HTTPException(503, "Kan ikke hentes lige nu.") from None
+    if not g:
+        raise HTTPException(404, "Ikke i Plex.")
+    return {"guid": g}
+
+
 @router.post("/extra")
 async def r_extra(req: Request):
     kob._check(req)
