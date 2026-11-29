@@ -242,6 +242,22 @@ def _nudge(row, kind):
     _set(row["request_id"], info=json.dumps(info, ensure_ascii=False))
 
 
+def _wake_ov(row):
+    """POST /api/wake: Oversætteren kigger efter nye importer med det samme (i stedet for op til 90 sek.). Igen efter
+    45 sek., hvis den stadig ikke har set filen."""
+    info = _info(row)
+    if info.get("woke") and _since(info["woke"]) < 45:
+        return
+    if not D.get("ov_post"):
+        return
+    try:
+        D["ov_post"]("/api/wake", {})
+    except Exception:
+        return
+    info["woke"] = _iso()
+    _set(row["request_id"], info=json.dumps(info, ensure_ascii=False))
+
+
 def _seerr_rescan():
     """Bed Seerr tjekke Plex med det samme, så Seerrs status og beskeder følger med (højst hvert 2. minut)."""
     if time.time() - _seerr_scan[0] < 120:
@@ -394,6 +410,8 @@ def enrich(row, p):
         info.setdefault("tr_start", now)
     if i > order.index("tekster"):
         info.setdefault("tx_end", now)
+    if ph == "tekster":
+        info.setdefault("tx_start", now)
     if info != old:
         _set(row["request_id"], info=json.dumps(info, ensure_ascii=False))
     name = p.get("title") or ""
@@ -402,8 +420,23 @@ def enrich(row, p):
         name, year = name[:-1].rsplit(" (", 1)
     rich = {"title": name, "year": year, "tags": tags(info.get("release", "")),
             "found": _dur(row["created"], info.get("found_at"))}
+    sub = p.get("sub")
+    dansk_rel = any(t in ("DANSKE TEKSTER", "DANSK TALE") for t in rich["tags"])
+    SUBS = {
+        "server": [("Hentet", "done"), ("Flyttes ind i filmbiblioteket", "active" if sub == "flyt" else "done"),
+                   ("Tjekker lyd og tekster", "active" if sub == "tjek" else "todo" if sub == "flyt" else "done")],
+        "tekster": ([("Danske tekster fundet i filen", "done")] if dansk_rel and sub in ("soeg", "klar") else
+                    [("Søger danske tekster", "active" if sub == "soeg" else "done")]
+                    + ([("Oversætter fra engelsk", "active" if sub == "oversaet" else "done")] if sub == "oversaet" or info.get("tr_start") else [])
+                    + [("Danske tekster klar", "done" if sub == "klar" else "todo")]),
+        "plex": [("Vist i Plex", "done"), ("Plex scanner mappen", "active"), ("Bekræftet af Plex", "todo")],
+    }
+    since = {"server": info.get("dl_end"), "tekster": info.get("tx_start"), "plex": row["shown_at"]}
     for st in p["steps"]:
         k = st["id"]
+        if st["state"] == "active" and k in SUBS and not p.get("delayed"):
+            st["subs"] = [{"label": a_, "state": b_} for a_, b_ in SUBS[k]]
+            st["since"] = since.get(k)
         if k == "finder" and (st["state"] != "todo"):
             st["rich"] = rich if info.get("release") or st["state"] == "done" else None
             if st["rich"]:
@@ -474,7 +507,7 @@ def _track(row, req, ctx=None):
         if done:
             _nudge(row, kind)
             details["server"] = "Hentet – lægges ind nu"
-            return {"phase": "server", "percent": 100, "eta": after, "steps": _steps("server", details, at), "title": title}
+            return {"sub": "flyt", "phase": "server", "percent": 100, "eta": after, "steps": _steps("server", details, at), "title": title}
         # Procent og resttid direkte fra qBittorrent (radarr/sonarr2 opdaterer kun køen ca. hvert minut)
         tq = ctx["qbit"]
         ts = {str(x.get("downloadId") or "").lower(): tq.get(str(x.get("downloadId") or "").lower()) for x in recs}
@@ -504,9 +537,10 @@ def _track(row, req, ctx=None):
     waiting = [ctx["waiting"][k] for k in keys if k in ctx["waiting"]]
     shown = [ctx["shown"][k] for k in keys if k in ctx["shown"]]
     if not keys or (not waiting and not shown):
-        if keys:   # filen findes, men Oversætteren har ikke set importen endnu (højst ca. 90 sek.)
+        if keys:   # filen findes, men Oversætteren har ikke set importen endnu – bed den kigge nu (2.9.1)
+            _wake_ov(row)
             details["server"] = "Lagt på serveren"
-            return {"phase": "server", "eta": 60 + (0 if dansk else 60 + tr_est) + reveal_wait,
+            return {"sub": "tjek", "phase": "server", "eta": 60 + (0 if dansk else 60 + tr_est) + reveal_wait,
                     "steps": _steps("server", details, at), "title": title}
         est = find.estimate(best, s) if best else None
         details["finder"] = "Vi leder efter den bedste udgave"
@@ -536,7 +570,7 @@ def _track(row, req, ctx=None):
         details["tekster"] = "Danske tekster klar"
         due = int(s["plex_sek"]) - _since(row["shown_at"])
         details["plex"] = "Plex scanner mappen" if due > 0 else "Venter på bekræftelse fra Plex"
-        return {"phase": "plex", "eta": max(0, due), "steps": _steps("plex", details, at), "title": title}
+        return {"sub": "scan", "phase": "plex", "eta": max(0, due), "steps": _steps("plex", details, at), "title": title}
 
     # 5: danske tekster
     n_tot, n_ok = len(keys), len(shown)
@@ -553,7 +587,7 @@ def _track(row, req, ctx=None):
                               + (f"\nSikkerhedsnettet viser den {t.astimezone().strftime('%d.%m. kl. %H:%M')}." if t else "")
                               + "\nFind evt. en tekst i Bazarr eller en anden udgivelse – se Oversættelser › Venter i Fangarr.")
         details["tekster"] = "Vi kan ikke lave danske tekster til den lige nu, så den er forsinket. Vi har fået besked og kigger på den."
-        return {"phase": "tekster", "eta": None, "delayed": True, "steps": _steps("tekster", details, at), "title": title}
+        return {"sub": "ingen", "phase": "tekster", "eta": None, "delayed": True, "steps": _steps("tekster", details, at), "title": title}
     cur = ctx["current"]
     if any(st == "i_gang" for st in states) or (cur and cur in keys):
         if not row["tr_start_at"]:
@@ -562,19 +596,19 @@ def _track(row, req, ctx=None):
         done_part = f" · {n_ok} af {n_tot} afsnit klar" if kind == "tv" else ""
         left = max(30, tr_est - _since(row["tr_start_at"])) if kind == "movie" else max(30, tr_est * (n_tot - n_ok) - _since(row["tr_start_at"]))
         details["tekster"] = "Vi laver danske tekster til den" + done_part + f" – ca. {_hm(left)}"
-        return {"phase": "tekster", "eta": left + reveal_wait, "steps": _steps("tekster", details, at), "title": title}
+        return {"sub": "oversaet", "phase": "tekster", "eta": left + reveal_wait, "steps": _steps("tekster", details, at), "title": title}
     if all(st == "faerdig" for st in states if st):
         if states and all(states):
             details["tekster"] = "Danske tekster klar"
             if not row["tr_done_at"] and row["tr_start_at"]:
                 _set(rid, tr_done_at=_iso())
-            return {"phase": "tekster", "eta": reveal_wait, "steps": _steps("tekster", details, at), "title": title}
+            return {"sub": "klar", "phase": "tekster", "eta": reveal_wait, "steps": _steps("tekster", details, at), "title": title}
     if any(st == "venter_paa_dansk" for st in states):
         details["tekster"] = "Venter kort på officielle danske tekster"
     else:
         details["tekster"] = "Søger danske tekster" + (f" · {n_ok} af {n_tot} afsnit klar" if kind == "tv" and n_ok else "")
     rest = (n_tot - n_ok) if kind == "tv" else 1
-    return {"phase": "tekster", "eta": 60 + tr_est * rest + reveal_wait, "steps": _steps("tekster", details, at), "title": title}
+    return {"sub": "soeg", "phase": "tekster", "eta": 60 + tr_est * rest + reveal_wait, "steps": _steps("tekster", details, at), "title": title}
 
 
 # ---------------------------------------------------------------- fælles data for én runde
