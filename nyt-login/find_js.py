@@ -167,13 +167,17 @@ function wlFor(x){return wlBtn(x.type,x.tmdb,(x.title||"").replace(/ \(\d{4}\)$/
 var WL_IDLE=ic("p",16)+" Tilføj til min watchlist";
 function wlSet(key,st,html){WL[key]=st;var q="[data-a=wl][data-k='"+key.split(":")[0]+"'][data-id='"+key.split(":")[1]+"']";
 [document].concat([].slice.call(document.querySelectorAll("div")).filter(function(d){return d.shadowRoot;}).map(function(d){return d.shadowRoot;})).forEach(function(r){r.querySelectorAll(q).forEach(function(x){x.disabled=st!=="idle";x.innerHTML=html;if(st==="ok")x.classList.add("wlok");});});}
+var WL_NEED=false;
+function wlPopup(b,key,set){var w=window.open("/wl-login","s365wl","width=520,height=720");if(!w){WL_NEED=true;set("err",ic("p",16)+" Tryk igen for at godkende hos Plex");return;}
+WL_NEED=false;set("busy","Godkend hos Plex i det lille vindue …");
+var on=function(e){if(e.origin!==location.origin||e.data!=="s365-wl-ok")return;window.removeEventListener("message",on);addWl(b,true);};window.addEventListener("message",on);
+var chk=setInterval(function(){if(w.closed){clearInterval(chk);setTimeout(function(){if(WL[key]==="busy"&&!WL[key+"#again"])set("err",WL_IDLE);},1500);}},700);}
 function addWl(b,again){var body={type:b.getAttribute("data-k"),id:+b.getAttribute("data-id"),title:b.getAttribute("data-t"),year:b.getAttribute("data-y")};var key=body.type+":"+body.id;
-var set=function(st,html){if(st==="err"){delete WL[key];}else WL[key]=st;wlSet(key,st==="err"?"idle":st,html);};if(again)WL[key+"#again"]=1;set("busy","Lægger i din watchlist …");
+var set=function(st,html){if(st==="err"){delete WL[key];}else WL[key]=st;wlSet(key,st==="err"?"idle":st,html);};
+if(WL_NEED&&!again){wlPopup(b,key,set);return;}if(again)WL[key+"#again"]=1;set("busy","Lægger i din watchlist …");
 fetch("/api/watchlist",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)}).then(function(r){return r.json().catch(function(){return{};}).then(function(j){return{r:r,j:j};});}).then(function(o){
 if(o.r.ok){set("ok",ic("ok",16)+" I din watchlist i Plex");return;}
-if(o.r.status===401&&o.j.detail&&o.j.detail.need==="plex"&&!again){set("busy","Godkend hos Plex i det lille vindue …");var w=window.open("/wl-login","s365wl","width=520,height=720");
-var on=function(e){if(e.origin!==location.origin||e.data!=="s365-wl-ok")return;window.removeEventListener("message",on);addWl(b,true);};window.addEventListener("message",on);
-var chk=setInterval(function(){if(!w||w.closed){clearInterval(chk);setTimeout(function(){if(WL[key]==="busy"&&!WL[key+"#again"])set("err",WL_IDLE);},1500);}},700);return;}
+if(o.r.status===401&&o.j.detail&&o.j.detail.need==="plex"&&!again){wlPopup(b,key,set);return;}
 set("err",ic("p",16)+" Prøv igen – "+esc(typeof o.j.detail==="string"?o.j.detail:"det lykkedes ikke"));}).catch(function(){set("err",WL_IDLE);});}
 function plexBtn(x){return x.plex&&x.plex.url?"<a class='go' style='margin-top:10px' href='"+esc(x.plex.url)+"' target='_blank' rel='noopener'><b>Se den nu i Plex</b><span>"+(x.plex.library?"Ligger i biblioteket "+esc(x.plex.library):"")+"</span></a>":"";}
 function etaHtml(x,big){if(x.phase==="klar")return "<span class='tag g'>KLAR</span>";if(x.delayed)return "<span class='tag late'>FORSINKET</span>";
