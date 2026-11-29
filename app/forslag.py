@@ -382,6 +382,45 @@ def rows_for(uid, genre=None):
     return {"rows": rows, "genres": genres, "ready": bool(run)}
 
 
+# ---------------------------------------------------------------- "Ligner – og kan ønskes" på titelkortet (2.12.0)
+_LIGNER = {}
+
+
+def ligner(kind, tmdb):
+    """Lignende titler, der kan ønskes (samme regler som forslagene). Kun fundne vises; resten køres i Prowlarr-køen
+    (gemt under kunde 0, rækken "ligner")."""
+    key = (kind, int(tmdb))
+    hit = _LIGNER.get(key)
+    if not hit or time.time() - hit[0] > 6 * 3600:
+        s = find.settings()
+        today = datetime.date.today()
+        cand = {}
+        for path in (f"/{kind}/{int(tmdb)}/recommendations", f"/{kind}/{int(tmdb)}/similar"):
+            try:
+                res = (find._sx(path, language="da") or {}).get("results") or []
+            except Exception:
+                continue
+            for pos, r in enumerate(res[:20]):
+                k = r.get("mediaType") or kind
+                if k not in ("movie", "tv") or not r.get("id") or (k, r["id"]) in cand or (k, r["id"]) == key or not _ok(k, r, s, today):
+                    continue
+                it = _item(k, r)
+                cand[(k, int(r["id"]))] = (len(cand), it)
+        for (k, t), (n, it) in cand.items():
+            kunder.run("INSERT OR REPLACE INTO f_sugg (uid, row, kind, tmdb, title, year, poster, genres, seed, score, sub) VALUES (0,'ligner',?,?,?,?,?,?,?,?,'')",
+                       (k, t, it["title"], it["year"], it["poster"], json.dumps(it["genres"]), f"{kind}:{tmdb}", 3 - n * 0.05))
+        hit = (time.time(), [it for _, it in sorted(cand.values(), key=lambda t: t[0])])
+        _LIGNER[key] = hit
+    s = find.settings()
+    out = []
+    for it in hit[1]:
+        av = _avail(it["kind"], it["tmdb"])
+        if av and av.get("found"):
+            out.append({"type": it["kind"], "id": it["tmdb"], "title": it["title"], "year": it["year"], "poster": it["poster"],
+                        "eta": find.estimate(av.get("best"), s)})
+    return {"items": out[:ROW_MAX]}
+
+
 # ---------------------------------------------------------------- Prowlarr-tjek i baggrunden
 
 def _budget():
@@ -469,7 +508,7 @@ def start():
 
 
 def status():
-    n = kunder.one("SELECT COUNT(DISTINCT uid) k, COUNT(*) n FROM f_sugg")
+    n = kunder.one("SELECT COUNT(DISTINCT uid) k, COUNT(*) n FROM f_sugg WHERE uid > 0")
     t = kunder.one("SELECT COUNT(*) n, COALESCE(SUM(a.found),0) f FROM (SELECT DISTINCT kind, tmdb FROM f_sugg) s"
                    " JOIN f_avail a ON a.key = s.kind || ':' || s.tmdb")
     u = kunder.one("SELECT COUNT(*) n FROM (SELECT DISTINCT kind, tmdb FROM f_sugg)")

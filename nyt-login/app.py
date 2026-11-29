@@ -240,7 +240,7 @@ def safe_next(path):
 
 PAGE = """<!doctype html>
 <html lang="da"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="robots" content="noindex, nofollow"><meta name="theme-color" content="#0B0C0E">
+<meta name="robots" content="noindex, nofollow"><meta name="theme-color" content="#0B0C0E">__ICON_TAGS__
 <title>Nyt på Stream365 – log ind</title>
 <style>
 *{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0B0C0E;color:#ECEEF1;
@@ -1315,11 +1315,11 @@ if(p.history.length)o+=card("Betalinger",p.history.map(function(h){return '<div 
 var se=d.seerr,si="";
 if(se.package){si+='<div class="mu">Din pakke: <b style="color:inherit">'+esc(se.package.name)+'</b></div><div class="g2"><div class="tile"><span class="mu">Film tilbage</span><b>'+esc(se.package.film_left)+' <i>af '+esc(se.package.film)+'</i></b></div>'+
 '<div class="tile"><span class="mu">Sæsoner tilbage</span><b>'+esc(se.package.tv_left)+' <i>af '+esc(se.package.tv)+'</i></b></div></div><div class="mu">Ønskerne gælder pr. 30 dage.</div>';}
-else si+='<div class="mu">Du har ingen pakke. Med en pakke kan du ønske film og serier i Seerr.</div>';
+else si+='<div class="mu">Du har ingen pakke. Med en pakke kan du ønske film og serier her i guiden.</div>';
 if(se.credits.film||se.credits.tv)si+='<div class="mu">Købte ønsker, der aldrig udløber: '+[se.credits.film?se.credits.film+" film":"",se.credits.tv?se.credits.tv+" sæsoner":""].filter(Boolean).join(" og ")+'</div>';
 if(se.pending)si+='<div class="mu">Skifter til '+esc(se.pending.name||"ingen pakke")+' '+esc(se.pending.date)+'.</div>';
-si+='<div class="btns">'+(se.shop&&window.S365News&&window.S365News.shop?'<button type="button" class="bt pri" data-act="shop">Få flere ønsker</button>':'')+'<a class="bt" href="'+esc(se.url)+'" target="_blank" rel="noopener">Åbn Seerr ↗</a></div>';
-o+=card("Seerr-ønsker",si);
+si+='<div class="btns">'+(se.shop&&window.S365News&&window.S365News.shop?'<button type="button" class="bt pri" data-act="shop">Få flere ønsker</button>':'')+(window.S365Find?'<button type="button" class="bt" data-act="find">Find og ønsk</button>':'')+'</div>';
+o+=card("Dine ønsker",si);
 if(d.wishes&&d.wishes.length)o+=card("Mine ønsker",d.wishes.map(function(w){return '<div class="w" data-wish="'+esc(w.id)+'"><div>'+esc(w.title)+'<small>'+esc(w.what)+' · ønsket '+esc(w.date)+'</small></div><span class="st '+esc(w.kind)+'">'+esc(w.status)+'</span>'+(w.can_remove?'<button type="button" class="sm" data-act="rm" aria-label="Fjern ønsket '+esc(w.title)+'">Fjern</button>':'')+'</div>';}).join("")+
 (d.wishes.some(function(w){return w.can_remove;})?'<div class="mu">Du kan fjerne et ønske, indtil vi er begyndt at hente det. Så får du ønsket tilbage.</div>':''));
 var L=d.logins,li="";
@@ -1363,9 +1363,9 @@ function fmtDate(t){var m=/^(\d{4})-(\d{2})-(\d{2})/.exec(t||"");return m?(+m[3]
 function line(k,v){return '<div class="lg"><span>'+esc(k)+'</span><code>'+esc(v)+'</code><button type="button" class="sm ic" data-copy="'+esc(v)+'" aria-label="Kopiér '+esc(k)+'">'+ic("copy",16)+'</button></div>';}
 function secret(k,kind,id){return '<div class="lg" data-sec="'+kind+':'+id+'"><span>'+esc(k)+'</span><code>••••••••</code><button type="button" class="sm" data-act="show">Vis</button><button type="button" class="sm ic" data-act="copysec" aria-label="Kopiér '+esc(k)+'">'+ic("copy",16)+'</button></div>';}
 var cur=null;
-window.S365Konto={open:function(from){open(from||null);}};
-function open(from){
-if(cur)return;var host=document.createElement("div");host.setAttribute("data-s365-konto-ark","");document.body.appendChild(host);
+window.S365Konto={open:function(from,opt){open(from||null,opt);}};
+function open(from,opt){
+if(cur)return;opt=opt||{};var host=document.createElement("div");host.setAttribute("data-s365-konto-ark","");document.body.appendChild(host);
 var root=host.attachShadow?host.attachShadow({mode:"open"}):host;
 root.innerHTML='<style>'+CSS+'</style><div class="ov"><div class="sh" role="dialog" aria-modal="true" aria-labelledby="kt"><div class="hd"><div><div class="ey">MIN KONTO</div><h1 id="kt">Din konto</h1></div><button type="button" class="x" data-act="close" aria-label="Luk">'+ic("x",20)+'</button></div><div class="bd"><div class="ld">Henter dine oplysninger …</div></div></div></div>';
 var ov=root.querySelector(".ov"),bd=root.querySelector(".bd"),doc=document.documentElement,prev=doc.style.overflow,codes={},D=null,sending=false;
@@ -1400,6 +1400,7 @@ if(a==="close"){close();return;}
 if(a==="go"){close();return;}
 if(a==="shop"){close();setTimeout(function(){window.S365News.shop({});},200);return;}
 if(a==="form"){openForm(b.getAttribute("data-f"));return;}
+if(a==="find"){close();if(window.S365Find)window.S365Find.open();return;}
 if(a==="back"){show(render(D));return;}
 if(a==="send"){send(b.getAttribute("data-f"),b);return;}
 if(a==="rm"){var wr=b.closest("[data-wish]"),wid=+wr.getAttribute("data-wish"),wt=wr.querySelector("div").firstChild.textContent;
@@ -1421,7 +1422,8 @@ b.textContent="…";getCode(el).then(function(p){c.textContent=p;b.textContent="
 if(a==="copysec")getCode(el).then(function(p){copy(p,b);}).catch(function(){});
 });
 fetch("/api/konto",{credentials:"same-origin"}).then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error(j.detail||"Det kan ikke lade sig gøre lige nu.");return j;});})
-.then(function(d){D=d;if(d.first_name)root.getElementById("kt").textContent="Hej "+d.first_name;bd.innerHTML=render(d);})
+.then(function(d){D=d;if(d.first_name)root.getElementById("kt").textContent="Hej "+d.first_name;bd.innerHTML=render(d);
+if(opt.form==="fejl"&&d.options){openForm("fejl");var tb=root.querySelector('[data-ch="what"] [data-v="titel"]');if(tb)tb.click();var ti=root.getElementById("ff_title");if(ti&&opt.title)ti.value=String(opt.title).slice(0,100);var tx=root.getElementById("ff_text");if(tx)tx.focus();}})
 .catch(function(e){bd.innerHTML='<div class="ld">'+esc(e.message)+'</div>';});
 }
 var bar=document.querySelector(".gbar"),nav=document.querySelector(".gnav .brand");
@@ -1434,7 +1436,7 @@ window.S365Konto={open:open};
 
 # ---------------------------------------------------------------- Find og ønsk (Fangarr 2.8.0)
 FIND_ON = (os.environ.get("FIND") or "on").strip().lower() not in ("off", "0", "nej", "no")
-FIND_SIZE = {"search": 300, "title": 200, "check": 200, "wish": 400, "mine": 50, "extra": 200, "season": 200, "forslag": 100}
+FIND_SIZE = {"search": 300, "title": 200, "check": 200, "wish": 400, "mine": 50, "extra": 200, "season": 200, "forslag": 100, "ligner": 200}
 
 
 @app.post("/api/find/{what}")
@@ -1661,6 +1663,35 @@ def wl_ok():
 <script>try{window.opener&&window.opener.postMessage("s365-wl-ok",location.origin);}catch(e){}setTimeout(function(){window.close();},400);</script></body></html>""")
 
 
+# ---------------------------------------------------------------- bogmærke- og app-ikon (Fangarr 2.12.0)
+# Ligger i billedet (ikoner/), så de kan hentes uden login – browsere og telefoner henter ikonet uden cookie.
+ICON_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "ikoner")
+ICON_TAGS = ('<link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="icon" href="/favicon.ico" sizes="32x32">'
+             '<link rel="apple-touch-icon" href="/apple-touch-icon.png"><link rel="manifest" href="/site.webmanifest">'
+             '<meta name="apple-mobile-web-app-title" content="Stream365"><meta name="application-name" content="Stream365">')
+ICONS = {"favicon.svg": "image/svg+xml", "favicon.ico": "image/x-icon", "apple-touch-icon.png": "image/png",
+         "apple-touch-icon-precomposed.png": "image/png", "icon-192.png": "image/png", "icon-512.png": "image/png"}
+PAGE = PAGE.replace("__ICON_TAGS__", ICON_TAGS)
+MANIFEST = {"name": "Stream365-guiden", "short_name": "Stream365", "start_url": "/", "scope": "/", "display": "minimal-ui",
+            "background_color": "#0B0C0E", "theme_color": "#0B0C0E", "lang": "da",
+            "icons": [{"src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+                      {"src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"}]}
+
+
+@app.get("/site.webmanifest")
+def manifest():
+    return JSONResponse(MANIFEST, media_type="application/manifest+json", headers={"Cache-Control": "public, max-age=86400"})
+
+
+def _icon(name):
+    f = "apple-touch-icon.png" if name == "apple-touch-icon-precomposed.png" else name
+    return FileResponse(os.path.join(ICON_DIR, f), media_type=ICONS[name], headers={"Cache-Control": "public, max-age=604800"})
+
+
+for _n in ICONS:
+    app.add_api_route("/" + _n, (lambda n: (lambda: _icon(n)))(_n), methods=["GET"], include_in_schema=False)
+
+
 @app.get("/robots.txt")
 def robots():
     return HTMLResponse("User-agent: *\nDisallow: /\n", media_type="text/plain")
@@ -1703,6 +1734,8 @@ def site(path: str, req: Request):
         if TEMA_ON:
             doc = tema_doc(doc)
         doc = doc.replace("</body>", tags + "</body>", 1) if "</body>" in doc else doc + tags
+        if "/site.webmanifest" not in doc:
+            doc = doc.replace("</head>", ICON_TAGS + "</head>", 1)
         return HTMLResponse(doc, headers={"Cache-Control": "private, no-cache", "X-Robots-Tag": "noindex, nofollow"})
     return FileResponse(full, media_type=mimetypes.guess_type(full)[0] or "application/octet-stream",
                         headers={"Cache-Control": "private, no-cache" if is_html else "private, max-age=86400",

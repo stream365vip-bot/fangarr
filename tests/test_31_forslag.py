@@ -101,3 +101,17 @@ def test_del2_raekker(client, monkeypatch):
     assert t["Gør serien færdig"] == [801] and out[1]["items"][0]["sub"] == "Sæson 1 kan ønskes"
     assert t["Mere med Skuespiller A, du har set"] == [960, 961]
     assert t["Klassikere i din yndlingsgenre · Komedie"] == [970, 971]
+
+
+def test_ligner(client, monkeypatch):
+    """2.12.0: "Ligner – og kan ønskes" – kun fundne vises; resten kommer i Prowlarr-køen (kunde 0)."""
+    _mock(monkeypatch)
+    forslag._LIGNER.clear()
+    assert forslag.ligner("movie", 701) == {"items": []}
+    q = {(x["kind"], x["tmdb"]) for x in forslag._queue(20)}
+    assert {("movie", 901), ("movie", 902)} <= q and ("movie", 903) not in q
+    kunder.run("INSERT OR REPLACE INTO f_avail (key, found, data, checked, next_check, tries) VALUES (?,?,?,?,?,0)",
+               ("movie:902", 1, json.dumps({"best": find._summ(REL)}), "2026-11-29T00:00:00Z", "2099-01-01T00:00:00Z"))
+    assert [x["id"] for x in forslag.ligner("movie", 701)["items"]] == [902]
+    assert [x["id"] for x in post(client, "ligner", {"type": "movie", "id": 701}).json()["items"]] == [902]
+    assert forslag.status()["customers"] == 0

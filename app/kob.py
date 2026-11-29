@@ -154,7 +154,7 @@ def _quote(c, acc, b):
         q = oensker.quote_buy(c["id"], pid, film, tv)
         lines = [{"text": oensker._units(film, tv) + " – betales én gang", "amount": q["amount"]}]
         return {"kind": "buy", "lines": lines, "next_text": q["next_text"], "next_amount": q["next_amount"], "film": film, "tv": tv,
-                "summary": f"Du kan ønske {oensker._units(film, tv)} mere i Seerr. Ønskerne udløber aldrig.",
+                "summary": f"Du kan ønske {oensker._units(film, tv)} mere her i guiden. Ønskerne udløber aldrig.",
                 "button": f"Køb for {oensker._kr(q['amount'])}", "amount": q["amount"]}
     target = str(b.get("package") or "")
     if target and target not in pk:

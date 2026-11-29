@@ -648,7 +648,7 @@ async def r_wish(req: Request):
         raise HTTPException(429, "Du har ønsket mange på kort tid. Prøv igen om lidt.")
     sid = konto._seerr_id(pid)
     if not sid:
-        raise HTTPException(409, "Din konto er ikke klar i Seerr endnu. Skriv til os.")
+        raise HTTPException(409, "Din konto er ikke klar til ønsker endnu. Skriv til os.")
     d = details(b.get("type"), int(b.get("id")), sid)
     if d["state"] != "kan":
         raise HTTPException(409, {"plex": "Den ligger allerede på Stream365.", "mine": "Du har allerede ønsket den.",
@@ -688,7 +688,7 @@ async def r_wish(req: Request):
         txt = e.response.text[:200]
         if D.get("log"):
             D["log"].warning("Find og ønsk: Seerr afviste ønsket fra %s (%s %s)", acc["name"], e.response.status_code, txt)
-        raise HTTPException(409, "Seerr tog ikke imod ønsket – måske er dine ønsker brugt op. Prøv igen om lidt.") from None
+        raise HTTPException(409, "Ønsket blev ikke modtaget – måske er dine ønsker brugt op. Prøv igen om lidt.") from None
     rid = r.get("id")
     s = settings()
     if d["type"] == "movie":
@@ -1068,6 +1068,22 @@ async def r_forslag(req: Request):
         return forslag.rows_for(int(b.get("uid")), b.get("genre"))
     except Exception:
         return {"rows": [], "genres": [], "ready": False}
+
+
+@router.post("/ligner")
+async def r_ligner(req: Request):
+    kob._check(req)
+    b = await req.json()
+    _cust(b)
+    if b.get("type") not in ("movie", "tv"):
+        raise HTTPException(400, "Ugyldig forespørgsel.")
+    from . import forslag
+    try:
+        return forslag.ligner(b["type"], int(b.get("id")))
+    except (TypeError, ValueError):
+        raise HTTPException(400, "Ugyldig forespørgsel.") from None
+    except Exception:
+        return {"items": []}
 
 
 @router.post("/plexguid")
