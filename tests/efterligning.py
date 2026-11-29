@@ -248,8 +248,44 @@ def seerr_request_delete(rid: int):
     return None
 
 
+# 2.8.0: Find og ønsk – søgning, detaljer pr. titel (SEERR["media"]), ønske i kundens navn, Prowlarr
+SEERR["media"] = {}
+SEERR["posted"] = []
+PROWLARR = {"results": {}, "queries": []}
+
+
+@app.get("/seerr/api/v1/search")
+def seerr_search(query: str = "", page: int = 1, language: str = ""):
+    res = [dict(v, mediaType=k[0], id=k[1]) for k, v in SEERR["media"].items() if query.lower() in (v.get("title") or v.get("name") or "").lower()]
+    return {"page": 1, "totalPages": 1, "results": res}
+
+
+@app.post("/seerr/api/v1/request")
+async def seerr_request_post(req: Request):
+    b = await req.json()
+    SEERR["posted"].append(b)
+    rid = 900 + len(SEERR["posted"])
+    SEERR["requests"].append({"id": rid, "type": b["mediaType"], "status": 2, "createdAt": "2026-11-29T10:00:00.000Z",
+                              "requestedBy": {"id": b.get("userId")}, "seasons": [{"seasonNumber": n} for n in b.get("seasons") or []],
+                              "media": {"tmdbId": b["mediaId"], "status": 3}})
+    return {"id": rid}
+
+
+@app.get("/prowlarr/api/v1/search")
+def prowlarr_search(query: str = "", type: str = "", limit: int = 100):
+    PROWLARR["queries"].append((query, type))
+    return PROWLARR["results"].get(query, [])
+
+
 @app.get("/seerr/api/v1/{kind}/{tmdb}")
 def seerr_media(kind: str, tmdb: int):
+    if (kind, tmdb) in SEERR["media"]:
+        d = dict(SEERR["media"][(kind, tmdb)], id=tmdb)
+        reqs = [x for x in SEERR["requests"] if (x.get("media") or {}).get("tmdbId") == tmdb and x.get("type") == kind]
+        mi = dict(d.get("mediaInfo") or {})
+        mi["requests"] = reqs
+        d["mediaInfo"] = mi
+        return d
     t, d = SEERR_TITLES.get((kind, tmdb), (f"Titel {tmdb}", "2024-01-01"))
     reqs = [x for x in SEERR["requests"] if (x.get("media") or {}).get("tmdbId") == tmdb and x.get("type") == kind]
     return {"title": t, "name": t, "releaseDate": d, "firstAirDate": d, "mediaInfo": {"requests": reqs}}

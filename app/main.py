@@ -32,6 +32,7 @@ from . import nyheder
 from . import kob
 from . import konto
 from . import henvend
+from . import find
 from . import tg
 from . import huskeliste
 from . import stille
@@ -1571,6 +1572,8 @@ app.include_router(kob.router)      # Køb i guiden: "Få flere ønsker" – kun
 app.include_router(konto.router)    # Min konto i guiden – kun for guiden med NYT_TOKEN (2.6.0) – se app/konto.py
 app.include_router(henvend.router)  # Fra guiden: henvisninger, fejl og ønsker fra Min konto – kun med NYT_TOKEN (2.7.0) – se app/henvend.py
 app.include_router(henvend.admin)   # Kunder › Fra guiden i Fangarr (2.7.0)
+app.include_router(find.router)     # Find og ønsk i guiden – kun med NYT_TOKEN (2.8.0) – se app/find.py
+app.include_router(find.admin)      # Guide › Find og ønsk i Fangarr (2.8.0)
 
 
 @app.on_event("startup")
@@ -1586,6 +1589,7 @@ def startup():
     beskeder.init()
     nykunde.init()
     henvend.init()
+    find.init()
     nykunde.ensure_templates()   # Velkomst med login og Farvel (2.5.0)
     tg.cleanup()
     tg.start()   # læser dine tryk på knapperne i Stream365 Drift (2.1.0)
@@ -3234,6 +3238,7 @@ nyheder.setup(db=db, now=now, kv_get=kv_get, kv_set=kv_set, log=log, stat_events
 kob.setup(telegram=telegram, log=log)
 konto.setup(kv_get=kv_get, log=log, instances=INSTANCES)
 henvend.setup(telegram=telegram, log=log)
+find.setup(kv_get=kv_get, kv_set=kv_set, log=log, instances=INSTANCES)
 oensker.D.update(shop_info=kob.info, sections=lambda: [{"id": k, "title": v} for k, v in nyheder._sections().items()])
 guide.setup(db=db, now=now, log=log)
 apps.setup(kv_get=kv_get, kv_set=kv_set, now=now, log=log)

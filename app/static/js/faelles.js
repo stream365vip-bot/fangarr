@@ -106,7 +106,7 @@ function go(tab, sub) {
     else kState().then(() => { renderKSet(); renderNews(); if (s === "skabeloner") loadTemplates(); }).catch(e => toast(e.message, true)); }
   if (tab === "oensker") loadOensker();
   if (tab === "share") { if (s === "blokeringer") loadBlk(); else if (s === "indst") loadShareCfg(); else { loadShare(); shAutoShow(); } }
-  if (tab === "guide") { if (s === "nyheder") nwLoad(); else if (s === "soegninger") loadSearches(); else loadGuide(); }
+  if (tab === "guide") { if (s === "nyheder") nwLoad(); else if (s === "soegninger") loadSearches(); else if (s === "find") fiLoad(); else loadGuide(); }
   if (tab === "drift") { loadConn(0); if (s === "trackere") { loadGrab(); loadTrk(0); } if (s === "sikkerhed") loadSik(); if (s === "huskeliste") loadHuske(); }
   if (tab === "settings") { loadBackups(); loadAppsCfg(); renderTelegram(); loadTgStatus(); }
   if (tab === "hjaelp") renderHelp();

@@ -1,0 +1,692 @@
+"""Find og ønsk – søg og ønsk film og serier direkte i guiden (Fangarr 2.8.0, første omgang).
+
+Kunden søger i guiden (guide.stream365.vip) og får et kort med alt om titlen: handling, datoer, medvirkende, trailer og
+status på Stream365. Kan titlen ønskes, sendes ønsket til Seerr i kundens navn, så pakker, købte ønsker, "Mine ønsker"
+og Seerrs egne beskeder virker som før. Kunden kan købe et enkelt ønske i samme tryk, hvis pakken er brugt op.
+
+Faste regler (Jesper, 29. nov. 2026):
+- Vis aldrig, hvad andre har ønsket, og nævn aldrig andre brugere.
+- Tilbyd ikke noget, vi ikke kan skaffe: før Ønsk-knappen vises, søger Fangarr i Prowlarr (NordicBytes og SuperBits) efter
+  en brugbar udgivelse. Fundne titler huskes (søges kun igen efter 30 dage). Ikke fundne søges igen med voksende pause
+  (1, 3, 7, 14, 30 dage). Højst LIVE_PER_HOUR søgninger i timen, én ad gangen.
+- Titler, der kommer af sig selv (nye film og serier på dansk/engelsk, sæsoner af serier, sonarr2 allerede følger), kan ikke
+  ønskes – kortet siger, at de kommer automatisk.
+- Tiden til Plex skal være så præcis som muligt: før hentning et skøn ud fra udgivelsens størrelse og seedere, under
+  hentning den rigtige resttid fra Radarr/Sonarr, derefter tid til danske tekster og Plex-scanning. De faktiske tider gemmes
+  (tabel f_wish), så skønnet kan forbedres.
+
+Guiden kalder /api/konto/find/... med NYT_TOKEN (som Min konto). Fangarrs egen side: Guide › Find og ønsk (/api/find).
+Kræver PROWLARR_URL og PROWLARR_APIKEY i fangarr.env – uden dem kan intet ønskes (kortet siger "kan ikke tjekkes lige nu").
+"""
+import datetime
+import json
+import os
+import re
+import threading
+import time
+import urllib.parse
+
+import httpx
+from fastapi import APIRouter, HTTPException, Request
+
+from . import beskeder, kob, konto, kunder, oensker
+
+router = APIRouter(prefix="/api/konto/find")   # til guiden (med nøglen)
+admin = APIRouter(prefix="/api/find")          # til Fangarr (bag Authelia)
+D = {}   # udfyldes af main.py: kv_get, kv_set, log, instances
+
+PROWLARR_URL = (os.environ.get("PROWLARR_URL") or "").rstrip("/")
+PROWLARR_APIKEY = os.environ.get("PROWLARR_APIKEY") or ""
+IMG = "https://image.tmdb.org/t/p/"
+SETTINGS_KEY = "find_settings"
+DEFAULTS = {
+    "open": True,              # Find og ønsk vises i guiden
+    "speed_mb_s": 20,          # typisk hentehastighed (MB/s) til skønnet før hentning
+    "post_dansk_min": 10,      # import + Plex, når udgivelsen har danske tekster eller tale
+    "post_oversaet_min": 90,   # import + oversættelse af danske tekster
+    "scan_min": 3,             # Plex-scanning
+    "min_seeders": 3,
+    "auto_months": 12,         # nye titler (udkommet inden for så mange måneder) på disse sprog kommer af sig selv
+    "auto_langs": "da,en",
+    "live_per_hour": 60,       # højst så mange Prowlarr-søgninger i timen fra guiden
+}
+BACKOFF_DAYS = [1, 3, 7, 14, 30]
+FOUND_DAYS = 30
+DANSK_RE = re.compile(r"(nordic|dksubs|danish|dansk|\.dk\.|[. -]dk[. -])", re.I)
+BAD_RE = re.compile(r"\b(cam|hdcam|ts|telesync|hdts|tc|telecine|scr|screener|workprint)\b", re.I)
+SEASON_RE = re.compile(r"\bS(\d{1,2})(?:E\d{1,3})?\b", re.I)
+_plock = threading.Lock()
+_plast = [0.0]
+_live = []
+
+
+def setup(**deps):
+    D.update(deps)
+
+
+def init():
+    kunder.run("CREATE TABLE IF NOT EXISTS f_avail (key TEXT PRIMARY KEY, found INTEGER, data TEXT, checked TEXT, next_check TEXT, tries INTEGER DEFAULT 0)")
+    kunder.run("CREATE TABLE IF NOT EXISTS f_wish (request_id INTEGER PRIMARY KEY, plex_user_id INTEGER, customer_id INTEGER, kind TEXT, tmdb INTEGER,"
+               " seasons TEXT, created TEXT, est_seconds INTEGER, ready_at TEXT)")
+
+
+def settings():
+    s = dict(DEFAULTS)
+    s.update(D["kv_get"](SETTINGS_KEY, {}) or {})
+    return s
+
+
+def prowlarr_ok():
+    return bool(PROWLARR_URL and PROWLARR_APIKEY)
+
+
+def _now():
+    return datetime.datetime.now(datetime.timezone.utc)
+
+
+def _iso(dt):
+    return dt.strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def _parse(v):
+    try:
+        return datetime.datetime.fromisoformat(str(v).replace("Z", "+00:00"))
+    except (TypeError, ValueError):
+        return None
+
+
+def _sx(path, **params):
+    q = urllib.parse.urlencode(params, quote_via=urllib.parse.quote)
+    return oensker._sx("GET", path + ("?" + q if q else ""))
+
+
+# ---------------------------------------------------------------- titler og status
+
+def _date(v):
+    try:
+        return datetime.date.fromisoformat(str(v)[:10])
+    except (TypeError, ValueError):
+        return None
+
+
+def _release_dates(d):
+    """(biograf, digital) – Danmark først, ellers USA, ellers det tidligste."""
+    out = {}
+    res = ((d.get("releases") or {}).get("results")) or []
+    for country in ("DK", "US", None):
+        for r in res:
+            if country and r.get("iso_3166_1") != country:
+                continue
+            for x in r.get("release_dates") or []:
+                t = _date(x.get("release_date"))
+                kind = {3: "theatrical", 2: "theatrical", 4: "digital", 5: "digital"}.get(x.get("type"))
+                if t and kind and (kind not in out or t < out[kind]):
+                    out[kind] = t
+        if out:
+            break
+    return out.get("theatrical"), out.get("digital")
+
+
+def _arr_inst(kind):
+    typ = "sonarr" if kind == "tv" else "radarr"
+    return next((i for i in (D.get("instances") or {}).values() if i["type"] == typ and not i.get("extra")), None)
+
+
+def _arr_get(kind, path, **params):
+    inst = _arr_inst(kind)
+    if not inst:
+        return None
+    r = httpx.get(inst["url"] + "/api/v3" + path, headers={"X-Api-Key": inst["apikey"]}, params=params, timeout=15)
+    r.raise_for_status()
+    return r.json()
+
+
+def _in_sonarr(tvdb):
+    if not tvdb:
+        return None
+    try:
+        res = _arr_get("tv", "/series", tvdbId=tvdb) or []
+        return res[0] if res else None
+    except Exception:
+        return None
+
+
+def _is_auto(kind, d, s):
+    """Kommer titlen af sig selv? Nye titler på dansk/engelsk inden for auto_months."""
+    langs = {x.strip() for x in str(s["auto_langs"]).split(",") if x.strip()}
+    if (d.get("originalLanguage") or "") not in langs:
+        return False
+    start = _date(d.get("releaseDate") if kind == "movie" else d.get("firstAirDate"))
+    if not start:
+        return True     # ikke udkommet endnu – kommer, når den udkommer
+    return start >= datetime.date.today() - datetime.timedelta(days=int(s["auto_months"]) * 30)
+
+
+def _own_requests(mi, seerr_id):
+    return [r for r in (mi.get("requests") or []) if (r.get("requestedBy") or {}).get("id") == seerr_id and r.get("status") != 3]
+
+
+def _ids(kind, d):
+    ext = d.get("externalIds") or {}
+    return {"imdb": ext.get("imdbId") or d.get("imdbId"), "tvdb": ext.get("tvdbId"), "tmdb": d.get("id")}
+
+
+def _brief(r):
+    """Et søgeresultat til listen."""
+    kind = r.get("mediaType")
+    mi = r.get("mediaInfo") or {}
+    st = mi.get("status")
+    label = {5: "På Plex", 4: "Delvist på Plex", 3: "På vej", 2: "På vej"}.get(st, "")
+    return {"type": kind, "id": r.get("id"), "title": r.get("title") or r.get("name") or "",
+            "year": (r.get("releaseDate") or r.get("firstAirDate") or "")[:4],
+            "poster": (IMG + "w185" + r["posterPath"]) if r.get("posterPath") else "", "label": label,
+            "votes": int(r.get("voteCount") or 0)}
+
+
+def search(q, page=1):
+    q = re.sub(r"\s+", " ", str(q or "")).strip()[:80]
+    if len(q) < 2:
+        return {"results": []}
+    d = _sx("/search", query=q, page=max(1, min(int(page or 1), 5)), language="da") or {}
+    res = [_brief(r) for r in d.get("results") or [] if r.get("mediaType") in ("movie", "tv")]
+    return {"results": res[:20], "page": d.get("page") or 1, "pages": d.get("totalPages") or 1}
+
+
+def details(kind, tmdb, seerr_id=None):
+    """Kortet: alt om titlen og hvad kunden kan gøre. Ingen oplysninger om andre brugere."""
+    if kind not in ("movie", "tv"):
+        raise HTTPException(400, "Ugyldig forespørgsel.")
+    s = settings()
+    d = _sx(f"/{kind}/{int(tmdb)}", language="da") or {}
+    mi = d.get("mediaInfo") or {}
+    st = mi.get("status")
+    out = {"type": kind, "id": d.get("id"), "title": d.get("title") or d.get("name") or "",
+           "original": d.get("originalTitle") or d.get("originalName") or "",
+           "overview": d.get("overview") or "", "genres": [g.get("name") for g in d.get("genres") or []][:3],
+           "poster": (IMG + "w342" + d["posterPath"]) if d.get("posterPath") else "",
+           "backdrop": (IMG + "w780" + d["backdropPath"]) if d.get("backdropPath") else "",
+           "rating": round(float(d.get("voteAverage") or 0), 1) or None, "runtime": d.get("runtime") or None,
+           "year": (d.get("releaseDate") or d.get("firstAirDate") or "")[:4],
+           "cast": [{"name": c.get("name"), "role": c.get("character") or "", "photo": (IMG + "w185" + c["profilePath"]) if c.get("profilePath") else ""}
+                    for c in ((d.get("credits") or {}).get("cast") or [])[:8]],
+           "trailer": next(("https://www.youtube.com/watch?v=" + v["key"] for v in d.get("relatedVideos") or []
+                            if v.get("site") == "YouTube" and v.get("type") == "Trailer" and v.get("key")), ""),
+           "collection": (d.get("collection") or {}).get("name") or "", "lang": d.get("originalLanguage") or ""}
+    own = _own_requests(mi, seerr_id) if seerr_id else []
+    auto = _is_auto(kind, d, s)
+    today = datetime.date.today()
+    if kind == "movie":
+        theat, digi = _release_dates(d)
+        out["dates"] = {"theatrical": theat.isoformat() if theat else None, "digital": digi.isoformat() if digi else None}
+        released = bool(digi and digi <= today) or bool(theat and theat <= today - datetime.timedelta(days=120)) or \
+            bool(_date(d.get("releaseDate")) and _date(d.get("releaseDate")) <= today - datetime.timedelta(days=120))
+        if st in (4, 5):
+            out["state"] = "plex"
+        elif own:
+            out["state"] = "mine"
+        elif st in (2, 3):
+            out["state"] = "paavej"
+        elif auto:
+            out["state"] = "auto"
+        elif not released:
+            out["state"] = "ikke_udkommet"
+        else:
+            out["state"] = "kan"
+    else:
+        sonarr = _in_sonarr(_ids(kind, d)["tvdb"])
+        have = {x.get("seasonNumber"): x.get("status") for x in mi.get("seasons") or []}
+        mine = {x.get("seasonNumber") for r in own for x in r.get("seasons") or []}
+        followed = {x.get("seasonNumber") for x in (sonarr or {}).get("seasons") or [] if x.get("monitored")}
+        seasons = []
+        for x in d.get("seasons") or []:
+            n = x.get("seasonNumber")
+            if not n:
+                continue
+            air = _date(x.get("airDate"))
+            if have.get(n) == 5:
+                s_st = "plex"
+            elif n in mine:
+                s_st = "mine"
+            elif have.get(n) in (2, 3, 4) or (sonarr and n in followed):
+                s_st = "auto"
+            elif not air or air > today:
+                s_st = "ikke_udkommet"
+            elif auto:
+                s_st = "auto"
+            else:
+                s_st = "kan"
+            seasons.append({"n": n, "episodes": x.get("episodeCount") or 0, "year": str(air.year) if air else "", "state": s_st})
+        out["seasons"] = seasons
+        nxt = d.get("nextEpisodeToAir") or {}
+        out["next"] = {"date": nxt.get("airDate"), "season": nxt.get("seasonNumber"), "episode": nxt.get("episodeNumber")} if nxt.get("airDate") else None
+        out["status_tv"] = d.get("status") or ""
+        out["state"] = "plex" if st == 5 else ("kan" if any(x["state"] == "kan" for x in seasons) else
+                                               "mine" if any(x["state"] == "mine" for x in seasons) else
+                                               "auto" if any(x["state"] == "auto" for x in seasons) else
+                                               "delvist" if st == 4 else "ikke_udkommet")
+    out["_ids"] = _ids(kind, d)
+    out["_title_year"] = (out["original"] or out["title"], out["year"])
+    return out
+
+
+# ---------------------------------------------------------------- Prowlarr: kan vi skaffe den?
+
+def _psearch(query, kind):
+    with _plock:
+        wait = 2.0 - (time.time() - _plast[0])
+        if wait > 0:
+            time.sleep(wait)
+        try:
+            r = httpx.get(PROWLARR_URL + "/api/v1/search", headers={"X-Api-Key": PROWLARR_APIKEY},
+                          params={"query": query, "type": "tvsearch" if kind == "tv" else "movie", "limit": 100}, timeout=40)
+        finally:
+            _plast[0] = time.time()
+    if r.status_code == 429:
+        raise HTTPException(503, "busy")
+    r.raise_for_status()
+    return r.json() or []
+
+
+def _usable(rel, s):
+    t = rel.get("title") or ""
+    if BAD_RE.search(t.replace(".", " ")):
+        return False
+    if int(rel.get("seeders") or 0) < int(s["min_seeders"]):
+        return False
+    return int(rel.get("size") or 0) > 200 * 10**6
+
+
+def _score(rel):
+    t = (rel.get("title") or "").lower()
+    q = 3 if "1080p" in t else 2 if "2160p" in t else 1 if "720p" in t else 0
+    return (1 if DANSK_RE.search(t) else 0, q, int(rel.get("seeders") or 0))
+
+
+def _summ(rel):
+    t = rel.get("title") or ""
+    return {"title": t, "size": int(rel.get("size") or 0), "seeders": int(rel.get("seeders") or 0),
+            "indexer": rel.get("indexer") or "", "dansk": bool(DANSK_RE.search(t))}
+
+
+def _search_title(kind, ids, title_year):
+    """Søg på id først (Prowlarrs {ImdbId:…}/{TvdbId:…}), ellers titel + år."""
+    s = settings()
+    tries = []
+    if kind == "movie" and ids.get("imdb"):
+        tries.append("{ImdbId:%s}" % ids["imdb"])
+    if kind == "tv" and ids.get("tvdb"):
+        tries.append("{TvdbId:%s}" % ids["tvdb"])
+    t, y = title_year
+    tries.append(f"{t} {y}" if kind == "movie" and y else t)
+    for q in tries:
+        rels = [x for x in _psearch(q, kind) if _usable(x, s)]
+        if q == tries[-1] and kind == "movie" and y:
+            rels = [x for x in rels if y in (x.get("title") or "")]
+        if rels:
+            return rels
+    return []
+
+
+def check(kind, tmdb, d=None, live=True):
+    """{'found': bool|None, 'best': …, 'seasons': [...]} – husket i f_avail. None = kan ikke tjekkes lige nu."""
+    key = f"{kind}:{int(tmdb)}"
+    row = kunder.one("SELECT * FROM f_avail WHERE key=?", (key,))
+    now = _now()
+    if row and (_parse(row["next_check"]) or now) > now:
+        return {"found": bool(row["found"]), **(json.loads(row["data"] or "{}")), "cached": True}
+    if not prowlarr_ok() or not live:
+        return {"found": bool(row["found"]) if row else None, **(json.loads(row["data"] or "{}") if row else {}), "cached": bool(row)}
+    s = settings()
+    hour_ago = time.time() - 3600
+    _live[:] = [t for t in _live if t > hour_ago]
+    if len(_live) >= int(s["live_per_hour"]):
+        return {"found": bool(row["found"]) if row else None, "cached": bool(row), "busy": True}
+    _live.append(time.time())
+    d = d or details(kind, tmdb)
+    try:
+        rels = _search_title(kind, d["_ids"], d["_title_year"])
+    except Exception as e:
+        if D.get("log"):
+            D["log"].warning("Find og ønsk: Prowlarr-søgning fejlede (%s)", e.__class__.__name__)
+        return {"found": bool(row["found"]) if row else None, "cached": bool(row), "busy": True}
+    data = {}
+    if rels:
+        best = max(rels, key=_score)
+        data["best"] = _summ(best)
+        if kind == "tv":
+            seas = {}
+            for x in rels:
+                for m in SEASON_RE.finditer(x.get("title") or ""):
+                    n = int(m.group(1))
+                    if n not in seas or _score(x) > _score(seas[n]):
+                        seas[n] = x
+            data["seasons"] = {str(n): _summ(x) for n, x in seas.items()}
+    tries = 0 if rels else (row["tries"] + 1 if row else 1)
+    nxt = now + datetime.timedelta(days=FOUND_DAYS if rels else BACKOFF_DAYS[min(tries, len(BACKOFF_DAYS)) - 1])
+    kunder.run("INSERT OR REPLACE INTO f_avail (key, found, data, checked, next_check, tries) VALUES (?,?,?,?,?,?)",
+               (key, 1 if rels else 0, json.dumps(data, ensure_ascii=False), _iso(now), _iso(nxt), tries))
+    return {"found": bool(rels), **data, "cached": False}
+
+
+# ---------------------------------------------------------------- tiden til Plex
+
+def _post_secs(dansk, s):
+    return int((s["post_dansk_min"] if dansk else s["post_oversaet_min"]) + s["scan_min"]) * 60
+
+
+def estimate(rel, s=None):
+    """Skøn før hentning: størrelse ÷ hastighed (langsommere med få seedere) + import/tekster + scanning."""
+    s = s or settings()
+    if not rel:
+        return None
+    speed = float(s["speed_mb_s"]) * 10**6
+    seeders = max(1, int(rel.get("seeders") or 1))
+    factor = 1.0 if seeders >= 10 else 1.5 if seeders >= 5 else 3.0
+    return int(rel.get("size", 0) / speed * factor) + _post_secs(rel.get("dansk"), s)
+
+
+def _hms(v):
+    try:
+        h, m, sec = [int(float(x)) for x in str(v).split(".")[-1].split(":")]
+        days = int(str(v).split(".")[0]) if "." in str(v) else 0
+        return days * 86400 + h * 3600 + m * 60 + sec
+    except (TypeError, ValueError):
+        return None
+
+
+def progress(req_, s=None):
+    """Hvor langt er et ønske, og hvor længe til Plex? {phase, percent, eta}."""
+    s = s or settings()
+    m = req_.get("media") or {}
+    kind = "tv" if req_.get("type") == "tv" else "movie"
+    if beskeder._ready(req_):
+        return {"phase": "klar", "eta": 0}
+    ext = m.get("externalServiceId")
+    key = f"{kind}:{m.get('tmdbId')}"
+    av = kunder.one("SELECT data FROM f_avail WHERE key=?", (key,))
+    best = (json.loads(av["data"] or "{}").get("best") if av else None) or {}
+    dansk = best.get("dansk", False)
+    if ext:
+        try:
+            q = _arr_get(kind, "/queue", pageSize=500) or {}
+            recs = [x for x in (q.get("records") if isinstance(q, dict) else q) or []
+                    if x.get("movieId" if kind == "movie" else "seriesId") == ext]
+            if recs:
+                left = max((_hms(x.get("timeleft")) or 0) for x in recs)
+                size = sum(float(x.get("size") or 0) for x in recs) or 1
+                sizeleft = sum(float(x.get("sizeleft") or 0) for x in recs)
+                dansk = dansk or any(DANSK_RE.search(x.get("title") or "") for x in recs)
+                return {"phase": "hentes", "percent": int(100 * (1 - sizeleft / size)), "eta": left + _post_secs(dansk, s)}
+            if kind == "movie":
+                mv = _arr_get(kind, f"/movie/{ext}") or {}
+                if mv.get("hasFile"):
+                    added = _parse((mv.get("movieFile") or {}).get("dateAdded"))
+                    gone = (_now() - added).total_seconds() if added else 0
+                    return {"phase": "tekster", "eta": max(120, _post_secs(dansk, s) - int(gone))}
+        except Exception:
+            pass
+    est = estimate(best, s) if best else None
+    return {"phase": "soeger", "eta": est}
+
+
+# ---------------------------------------------------------------- kundens kvote
+
+def _left(c, acc):
+    """Ønsker tilbage nu (som Seerr tæller): pakke + købte – brugt de sidste 30 dage."""
+    pid = acc["plex_user_id"]
+    if c["kind"] == "egen":
+        return {"film": 999, "tv": 999, "family": True}
+    pk = oensker.packages()
+    row = oensker.one("SELECT * FROM s_pkg WHERE plex_user_id=?", (pid,))
+    p = pk.get(row["package"]) if row else None
+    cr = oensker.credits(pid)
+    sid = konto._seerr_id(pid)
+    used = {"film": 0, "tv": 0}
+    if sid:
+        try:
+            start = oensker.utcnow() - datetime.timedelta(days=oensker.WINDOW_DAYS)
+            for r in oensker._requests(sid):
+                if r["t"] > start:
+                    used[r["kind"]] += r["units"]
+        except Exception:
+            pass
+    out = {}
+    for k in ("film", "tv"):
+        q = (int(p[k]) if p else 0) + cr[k]["unused"] + cr[k]["window"]
+        out[k] = max(0, q - used[k])
+    out["package"] = p["name"] if p else None
+    return out
+
+
+# ---------------------------------------------------------------- endepunkter til guiden
+
+def _cust(b):
+    c, acc = kob._who(b.get("uid"))
+    if not c or not acc:
+        raise HTTPException(404, "Vi kan ikke finde din konto. Skriv til os, så hjælper vi.")
+    return c, acc
+
+
+@router.post("/search")
+async def r_search(req: Request):
+    kob._check(req)
+    b = await req.json()
+    if not settings()["open"]:
+        raise HTTPException(409, "Find og ønsk er lukket lige nu.")
+    if not kob._rate_ok(f"fs:{b.get('uid')}", n=60, secs=300):
+        raise HTTPException(429, "Du søger meget hurtigt. Vent et øjeblik.")
+    try:
+        return search(b.get("q"), b.get("page"))
+    except httpx.HTTPError:
+        raise HTTPException(503, "Søgningen virker ikke lige nu. Prøv igen om lidt.") from None
+
+
+def _public(d):
+    return {k: v for k, v in d.items() if not k.startswith("_")}
+
+
+def _wish_info(c, acc, d, av):
+    s = settings()
+    info = {"left": _left(c, acc), "price_film": oensker.settings()["price_film"], "price_tv": oensker.settings()["price_tv"],
+            "shop": kob.is_open()}
+    if av.get("found") and d["type"] == "movie":
+        info["eta"] = estimate(av.get("best"), s)
+        info["dansk"] = (av.get("best") or {}).get("dansk", False)
+        info["quality"] = "4K" if "2160p" in (av.get("best") or {}).get("title", "") else "1080p" if "1080p" in (av.get("best") or {}).get("title", "") else ""
+    if av.get("found") and d["type"] == "tv":
+        avs = av.get("seasons") or {}
+        for x in d.get("seasons") or []:
+            if x["state"] == "kan":
+                rel = avs.get(str(x["n"]))
+                x["found"] = bool(rel)
+                x["eta"] = estimate(rel, s) if rel else None
+    return info
+
+
+@router.post("/title")
+async def r_title(req: Request):
+    kob._check(req)
+    b = await req.json()
+    c, acc = _cust(b)
+    try:
+        d = details(b.get("type"), int(b.get("id")), konto._seerr_id(acc["plex_user_id"]))
+    except (TypeError, ValueError):
+        raise HTTPException(400, "Ugyldig forespørgsel.") from None
+    except httpx.HTTPError:
+        raise HTTPException(503, "Titlen kan ikke hentes lige nu.") from None
+    av = check(d["type"], d["id"], d, live=False) if d["state"] == "kan" else {}
+    out = _public(d)
+    out["avail"] = {"found": av.get("found"), "cached": av.get("cached", False)} if d["state"] == "kan" else None
+    out["wish"] = _wish_info(c, acc, d, av) if d["state"] == "kan" else {"left": _left(c, acc)}
+    return out
+
+
+@router.post("/check")
+async def r_check(req: Request):
+    """Søger i Prowlarr (kan tage op til ca. 30 sek.) – kaldes af kortet, når titlen kan ønskes og ikke er husket."""
+    kob._check(req)
+    b = await req.json()
+    c, acc = _cust(b)
+    d = details(b.get("type"), int(b.get("id")), konto._seerr_id(acc["plex_user_id"]))
+    if d["state"] != "kan":
+        return {"found": None}
+    av = check(d["type"], d["id"], d, live=True)
+    pub = _public(d)
+    return {"found": av.get("found"), "busy": av.get("busy", False), "wish": _wish_info(c, acc, pub, av), "seasons": pub.get("seasons")}
+
+
+@router.post("/wish")
+async def r_wish(req: Request):
+    kob._check(req)
+    b = await req.json()
+    c, acc = _cust(b)
+    pid = acc["plex_user_id"]
+    if not settings()["open"]:
+        raise HTTPException(409, "Find og ønsk er lukket lige nu.")
+    if c["status"] != "aktiv":
+        raise HTTPException(409, "Dit abonnement er ikke aktivt. Skriv til os.")
+    if not kob._rate_ok(f"fw:{pid}", n=20, secs=3600):
+        raise HTTPException(429, "Du har ønsket mange på kort tid. Prøv igen om lidt.")
+    sid = konto._seerr_id(pid)
+    if not sid:
+        raise HTTPException(409, "Din konto er ikke klar i Seerr endnu. Skriv til os.")
+    d = details(b.get("type"), int(b.get("id")), sid)
+    if d["state"] != "kan":
+        raise HTTPException(409, {"plex": "Den ligger allerede på Stream365.", "mine": "Du har allerede ønsket den.",
+                                  "paavej": "Den er allerede på vej til Stream365.", "auto": "Den kommer automatisk – du skal ikke ønske den.",
+                                  "ikke_udkommet": "Den er ikke udkommet endnu."}.get(d["state"], "Den kan ikke ønskes lige nu."))
+    av = check(d["type"], d["id"], d, live=False)
+    if not av.get("found"):
+        raise HTTPException(409, "Vi kan ikke skaffe den lige nu.")
+    seasons = []
+    if d["type"] == "tv":
+        ok = {x["n"] for x in d["seasons"] if x["state"] == "kan" and str(x["n"]) in (av.get("seasons") or {})}
+        try:
+            seasons = sorted({int(x) for x in b.get("seasons") or []})
+        except (TypeError, ValueError):
+            raise HTTPException(400, "Ugyldige sæsoner.") from None
+        if not seasons or not set(seasons) <= ok:
+            raise HTTPException(400, "Vælg de sæsoner, du vil ønske.")
+    kind = "tv" if d["type"] == "tv" else "film"
+    units = len(seasons) if seasons else 1
+    left = _left(c, acc)
+    bought = False
+    if left[kind] < units:
+        need = units - left[kind]
+        if not b.get("buy"):
+            raise HTTPException(402, {"need": need, "kind": kind, "price": oensker.settings()["price_film" if kind == "film" else "price_tv"] * need})
+        if not kob.is_open():
+            raise HTTPException(409, "Køb er lukket lige nu. Skriv til os.")
+        oensker.buy(c["id"], pid, need if kind == "film" else 0, need if kind == "tv" else 0, source="Find og ønsk i guiden")
+        oensker.sync(wait=True)
+        bought = True
+    body = {"mediaType": d["type"], "mediaId": d["id"], "userId": sid}
+    if seasons:
+        body["seasons"] = seasons
+    try:
+        r = oensker._sx("POST", "/request", json=body) or {}
+    except httpx.HTTPStatusError as e:
+        txt = e.response.text[:200]
+        if D.get("log"):
+            D["log"].warning("Find og ønsk: Seerr afviste ønsket fra %s (%s %s)", acc["name"], e.response.status_code, txt)
+        raise HTTPException(409, "Seerr tog ikke imod ønsket – måske er dine ønsker brugt op. Prøv igen om lidt.") from None
+    rid = r.get("id")
+    s = settings()
+    if d["type"] == "movie":
+        eta = estimate(av.get("best"), s)
+    else:
+        etas = [estimate((av.get("seasons") or {}).get(str(n)), s) or 0 for n in seasons]
+        eta = max(etas) if etas else None
+    if rid:
+        kunder.run("INSERT OR REPLACE INTO f_wish (request_id, plex_user_id, customer_id, kind, tmdb, seasons, created, est_seconds) VALUES (?,?,?,?,?,?,?,?)",
+                   (rid, pid, c["id"], d["type"], d["id"], json.dumps(seasons), _iso(_now()), eta))
+    what = d["title"] + (f" ({d['year']})" if d.get("year") else "") + (" – sæson " + ", ".join(map(str, seasons)) if seasons else "")
+    beskeder.event(c["id"], "guide", f"Ønskede {what} i guiden (Find og ønsk)" + (" – købte ønsket samtidig" if bought else ""))
+    if D.get("log"):
+        D["log"].info("Find og ønsk: %s ønskede %s%s", acc["name"], what, " (købt)" if bought else "")
+    oensker.kick()
+    return {"ok": True, "request_id": rid, "title": what, "eta": eta, "bought": bought, "left": _left(c, acc)}
+
+
+@router.post("/mine")
+async def r_mine(req: Request):
+    """Kundens egne ønsker med fremdrift og tid til Plex (guiden spørger ca. hvert 30. sekund, mens vinduet er åbent)."""
+    kob._check(req)
+    b = await req.json()
+    c, acc = _cust(b)
+    pid = acc["plex_user_id"]
+    sid = konto._seerr_id(pid)
+    out = []
+    if sid:
+        try:
+            res = (oensker._sx("GET", f"/user/{sid}/requests", params={"take": 20, "skip": 0}) or {}).get("results") or []
+        except Exception as e:
+            if D.get("log"):
+                D["log"].warning("Find og ønsk: kunne ikke hente ønsker (%s)", e)
+            res = []
+        s = settings()
+        res.sort(key=lambda r: r.get("createdAt") or "", reverse=True)
+        for r in res[:8]:
+            if r.get("status") == 3:
+                continue
+            m = r.get("media") or {}
+            ready = beskeder._ready(r)
+            if ready and (_now() - (_parse(r.get("updatedAt")) or _now())).days > 3:
+                continue
+            p = progress(r, s)
+            if p["phase"] == "klar" and r.get("id"):
+                kunder.run("UPDATE f_wish SET ready_at=COALESCE(ready_at, ?) WHERE request_id=?", (_iso(_now()), r["id"]))
+            out.append({"id": r.get("id"), "title": beskeder._title(r.get("type"), m.get("tmdbId")) or "Ukendt titel",
+                        "what": "Serie" + beskeder._season_text(r) if r.get("type") == "tv" else "Film", **p})
+    return {"wishes": out, "left": _left(c, acc), "open": bool(settings()["open"])}
+
+
+# ---------------------------------------------------------------- Fangarr: Guide › Find og ønsk
+
+def _admin_row(x):
+    c = kunder.one("SELECT name FROM k_customers WHERE id=?", (x["customer_id"],))
+    a, b = _parse(x["created"]), _parse(x["ready_at"])
+    try:
+        t = beskeder._title(x["kind"], x["tmdb"]) or ""
+    except Exception:
+        t = ""
+    se = json.loads(x["seasons"] or "[]")
+    return {"created": x["created"], "customer": c["name"] if c else "", "title": t + (" – sæson " + ", ".join(map(str, se)) if se else ""),
+            "est": x["est_seconds"], "real": int((b - a).total_seconds()) if a and b else None}
+
+
+@admin.get("")
+def a_get():
+    n = kunder.one("SELECT COUNT(*) n, COALESCE(SUM(found),0) f FROM f_avail")
+    w = kunder.rows("SELECT * FROM f_wish ORDER BY created DESC LIMIT 15")
+    done = [x for x in kunder.rows("SELECT created, ready_at, est_seconds FROM f_wish WHERE ready_at IS NOT NULL ORDER BY created DESC LIMIT 50")]
+    real = [(_parse(x["ready_at"]) - _parse(x["created"])).total_seconds() for x in done if _parse(x["ready_at"]) and _parse(x["created"])]
+    return {"settings": settings(), "prowlarr": prowlarr_ok(), "checked": n["n"], "found": n["f"],
+            "wishes": [_admin_row(x) for x in w],
+            "avg_real": int(sorted(real)[len(real) // 2]) if real else None, "n_real": len(real)}
+
+
+@admin.put("/settings")
+async def a_settings(req: Request):
+    b = await req.json()
+    s = settings()
+    for k, v in DEFAULTS.items():
+        if k in b:
+            if isinstance(v, bool):
+                s[k] = bool(b[k])
+            elif isinstance(v, (int, float)):
+                try:
+                    s[k] = max(0, float(b[k]) if isinstance(v, float) else int(b[k]))
+                except (TypeError, ValueError):
+                    raise HTTPException(400, f"{k} skal være et tal") from None
+            else:
+                s[k] = re.sub(r"[^a-z,]", "", str(b[k]).lower())
+    D["kv_set"](SETTINGS_KEY, s)
+    return a_get()
+
+
+@admin.post("/glem")
+def a_forget():
+    """Glem alle Prowlarr-svar, så titlerne søges igen."""
+    kunder.run("DELETE FROM f_avail")
+    return a_get()

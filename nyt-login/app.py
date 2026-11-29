@@ -29,6 +29,8 @@ import httpx
 from fastapi import FastAPI, Request
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
 
+from find_js import FIND_JS   # 2.8.0: Find og ønsk
+
 SITE_DIR = os.path.realpath(os.environ.get("SITE_DIR", "/site"))
 # Fra 29. nov. 2026 ligger guidens tekst (index.html) i repoet som nyt-login/guide.html og bygges med ind i appen.
 # Billeder (img/) og _regler.json ligger stadig i SITE_DIR. GUIDE: "site" bruger index.html i SITE_DIR som før.
@@ -1427,6 +1429,63 @@ window.S365Konto={open:open};
 })();"""
 
 
+# ---------------------------------------------------------------- Find og ønsk (Fangarr 2.8.0)
+FIND_ON = (os.environ.get("FIND") or "on").strip().lower() not in ("off", "0", "nej", "no")
+FIND_SIZE = {"search": 300, "title": 200, "check": 200, "wish": 400, "mine": 50}
+
+
+@app.post("/api/find/{what}")
+async def api_find(what: str, req: Request):
+    """Søg, titelkort, Prowlarr-tjek, ønske og egne ønsker – sendes videre til Fangarr med NYT_TOKEN.
+    Fejl med 402 (ønsker brugt op) sendes videre med detaljer, så guiden kan tilbyde køb i samme tryk."""
+    if what not in FIND_SIZE:
+        return JSONResponse({"detail": "Siden findes ikke."}, status_code=404)
+    s = konto_allowed(req)
+    if not s or not FIND_ON:
+        return JSONResponse({"detail": "Log ind først."}, status_code=401)
+    origin = (req.headers.get("origin") or "").rstrip("/")
+    if origin and origin != PUBLIC_URL:
+        return JSONResponse({"detail": "Ugyldig forespørgsel."}, status_code=400)
+    t = kob_token()
+    if not t:
+        return JSONResponse({"detail": "Find og ønsk er ikke sat op."}, status_code=404)
+    try:
+        raw = await req.body()
+        b = json.loads(raw or b"{}") if len(raw) <= FIND_SIZE[what] else None
+    except Exception:
+        b = None
+    if not isinstance(b, dict):
+        return JSONResponse({"detail": "Ugyldig forespørgsel."}, status_code=400)
+    body = {k: b[k] for k in ("q", "page", "type", "id", "seasons", "buy") if k in b}
+    body.update(uid=s[0], name=s[1])
+    try:
+        async with httpx.AsyncClient(timeout=60 if what == "check" else 25) as cl:
+            r = await cl.post(KONTO_URL + "/find/" + what, json=body, headers={"X-Nyt-Token": t})
+    except Exception as e:
+        log.warning("Find og ønsk: Fangarr svarer ikke (%s)", e.__class__.__name__)
+        return JSONResponse({"detail": "Det kan ikke lade sig gøre lige nu. Prøv igen om lidt."}, status_code=503)
+    try:
+        data = r.json()
+    except ValueError:
+        data = {}
+    if r.status_code >= 400:
+        d = data.get("detail") if isinstance(data, dict) else None
+        if r.status_code == 402 and isinstance(d, dict):
+            return JSONResponse({"detail": d}, status_code=402)
+        return JSONResponse({"detail": d if isinstance(d, str) else "Det kan ikke lade sig gøre lige nu."},
+                            status_code=r.status_code if r.status_code in (400, 404, 409, 429, 503) else 502)
+    if what == "wish":
+        log.info("Find og ønsk: Plex-kontoen %s ønskede en titel", s[1] or s[0])
+    return JSONResponse(data, headers={"Cache-Control": "no-store"})
+
+
+@app.get("/api/find.js")
+def api_find_js(req: Request):
+    if not konto_allowed(req) or not kob_token() or not FIND_ON:
+        return HTMLResponse("", status_code=401, media_type="application/javascript")
+    return HTMLResponse(FIND_JS, media_type="application/javascript", headers={"Cache-Control": "private, max-age=300"})
+
+
 @app.get("/api/konto.js")
 def api_konto_js(req: Request):
     if not konto_allowed(req) or not kob_token():
@@ -1475,6 +1534,7 @@ def site(path: str, req: Request):
            ('<script src="/api/status.js" defer></script>' if UPTIME_URL else "") + \
            ('<script src="/api/nyheder.js" defer></script>' if NEWS_ON else "") + \
            ('<script src="/api/konto.js" defer></script>' if KONTO_ON and has_accepted(s[0]) else "") + \
+           ('<script src="/api/find.js" defer></script>' if KONTO_ON and FIND_ON and has_accepted(s[0]) else "") + \
            ('<script src="/api/stat.js" defer></script>' if not stat_excluded(s[0], s[1]) else "")
     if is_html and tags:
         with open(full, encoding="utf-8", errors="replace") as f:

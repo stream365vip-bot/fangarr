@@ -1,0 +1,145 @@
+"""2.8.0: Find og ønsk – søg, titelkort, Prowlarr-tjek med hukommelse, ønske i kundens navn. Alt er opdigtet."""
+
+import pytest
+
+import efterligning
+from app import beskeder, find, kob, kunder, main, oensker
+
+TOKEN = "t" * 40
+H = {"X-Nyt-Token": TOKEN}
+PID = 7301
+SID = 77
+NAME = "Ida F. Opdigtet"
+OLD = {"title": "Gamle Gård", "originalTitle": "Gamle Gård", "originalLanguage": "da", "releaseDate": "1998-03-01", "runtime": 112,
+       "overview": "Tre søskende arver en gård.", "genres": [{"name": "Komedie"}], "voteAverage": 7.4, "voteCount": 900,
+       "externalIds": {"imdbId": "tt0000001"}, "credits": {"cast": [{"name": "Skuespiller A", "character": "Bonde"}]},
+       "relatedVideos": [{"site": "YouTube", "type": "Trailer", "key": "abc"}], "mediaInfo": {}}
+NEW = {"title": "Fjeldet", "originalLanguage": "en", "releaseDate": "2099-10-15", "voteCount": 50, "mediaInfo": {}}
+SERIE = {"name": "Kystbyen", "originalName": "Kystbyen", "originalLanguage": "sv", "firstAirDate": "2015-01-01", "voteCount": 300,
+         "externalIds": {"tvdbId": 555}, "seasons": [{"seasonNumber": 1, "episodeCount": 8, "airDate": "2015-01-01"},
+                                                     {"seasonNumber": 2, "episodeCount": 8, "airDate": "2016-01-01"},
+                                                     {"seasonNumber": 3, "episodeCount": 8, "airDate": "2099-01-01"}],
+         "mediaInfo": {"status": 4, "seasons": [{"seasonNumber": 1, "status": 5}]}}
+REL = {"title": "Gamle.Gaard.1998.DANiSH.1080p.WEB-DL", "size": 4 * 10**9, "seeders": 25, "indexer": "NordicBytes"}
+
+
+@pytest.fixture(autouse=True)
+def setup(client, monkeypatch):
+    monkeypatch.setattr(kob, "TOKEN", TOKEN)
+    kob._rate.clear()
+    find._live.clear()
+    url = main.os.environ["UPTIME_URL"].replace("/uptime", "/seerr")
+    for m in (beskeder, oensker):
+        monkeypatch.setattr(m, "SEERR_URL", url)
+        monkeypatch.setattr(m, "SEERR_APIKEY", "test")
+    monkeypatch.setattr(find, "PROWLARR_URL", main.os.environ["UPTIME_URL"].replace("/uptime", "/prowlarr"))
+    monkeypatch.setattr(find, "PROWLARR_APIKEY", "test")
+    monkeypatch.setattr(find, "_plast", [0.0])
+    monkeypatch.setattr(find.time, "sleep", lambda s: None)
+    monkeypatch.setattr(oensker, "kick", lambda *a, **k: None)   # ingen rigtig synkronisering med Seerr i testen
+    run = kunder.run
+    for o in kunder.rows("SELECT id FROM k_customers WHERE name=?", (NAME,)):
+        for t in ("k_services", "k_events", "s_pkg", "s_buy"):
+            run(f"DELETE FROM {t} WHERE {'customer_id' if t != 's_pkg' else 'plex_user_id'}=?", (o["id"] if t != "s_pkg" else PID,))
+    run("DELETE FROM k_customers WHERE name=?", (NAME,))
+    run("DELETE FROM s_pkg WHERE plex_user_id=?", (PID,))
+    run("DELETE FROM s_buy WHERE plex_user_id=?", (PID,))
+    run("DELETE FROM f_avail")
+    cid = run("INSERT INTO k_customers (name, status, kind, method, freq, cycle, due_day, created) VALUES (?,'aktiv','kunde','MobilePay','kvartal',2,1,'2026-11-12')", (NAME,))
+    run("INSERT INTO k_services (customer_id, service, price, plex_user_id, username, active) VALUES (?,?,?,?,?,1)", (cid, "plex", 120, PID, "s365ifo"))
+    run("INSERT INTO s_pkg (plex_user_id, customer_id, package, started) VALUES (?,?,?,?)", (PID, cid, "lille", "2026-11-20"))
+    main.kv_set("oensker_state", {"at": "x", "can": [{"seerr_id": SID, "plex_user_id": PID}], "usage": {}})
+    efterligning.SEERR["requests"] = []
+    efterligning.SEERR["posted"] = []
+    efterligning.SEERR["media"] = {("movie", 701): OLD, ("movie", 702): NEW, ("tv", 801): SERIE}
+    efterligning.PROWLARR["results"] = {"{ImdbId:tt0000001}": [REL],
+                                        "{TvdbId:555}": [{"title": "Kystbyen.S02.SWEDiSH.1080p.WEB", "size": 8 * 10**9, "seeders": 12}]}
+    efterligning.PROWLARR["queries"] = []
+    yield cid
+    efterligning.SEERR["media"] = {}
+    efterligning.SEERR["requests"] = []
+
+
+def post(client, path, body):
+    return client.post(f"/api/konto/find/{path}", json={"uid": PID, **body}, headers=H)
+
+
+def test_needs_token(client):
+    assert client.post("/api/konto/find/search", json={"uid": PID, "q": "gård"}).status_code == 404
+
+
+def test_search(client):
+    r = post(client, "search", {"q": "gamle"}).json()
+    assert r["results"][0]["title"] == "Gamle Gård" and r["results"][0]["year"] == "1998"
+
+
+def test_new_film_comes_automatically(client):
+    d = post(client, "title", {"type": "movie", "id": 702}).json()
+    assert d["state"] == "auto" and d["avail"] is None
+    assert post(client, "wish", {"type": "movie", "id": 702}).status_code == 409
+    assert not efterligning.PROWLARR["queries"], "ingen søgning i Prowlarr for titler, der kommer af sig selv"
+
+
+def test_check_is_remembered_and_wish(client, setup):
+    d = post(client, "title", {"type": "movie", "id": 701}).json()
+    assert d["state"] == "kan" and d["avail"]["found"] is None and d["trailer"].endswith("abc")
+    assert "requests" not in str(d.get("mediaInfo", "")), "intet om andres ønsker"
+    c = post(client, "check", {"type": "movie", "id": 701}).json()
+    assert c["found"] is True and c["wish"]["dansk"] is True and c["wish"]["eta"] > 0
+    assert c["wish"]["left"]["film"] == 3
+    n = len(efterligning.PROWLARR["queries"])
+    post(client, "check", {"type": "movie", "id": 701})
+    assert len(efterligning.PROWLARR["queries"]) == n, "fundne titler søges ikke igen"
+    w = post(client, "wish", {"type": "movie", "id": 701})
+    assert w.status_code == 200, w.text
+    assert efterligning.SEERR["posted"][-1] == {"mediaType": "movie", "mediaId": 701, "userId": SID}
+    assert w.json()["eta"] > 0
+    ev = [e["text"] for e in kunder.rows("SELECT text FROM k_events WHERE customer_id=?", (setup,))]
+    assert any("Ønskede Gamle Gård (1998) i guiden" in t for t in ev)
+    assert post(client, "title", {"type": "movie", "id": 701}).json()["state"] == "mine"
+
+
+def test_not_found_backoff(client):
+    efterligning.PROWLARR["results"] = {}
+    c = post(client, "check", {"type": "movie", "id": 701}).json()
+    assert c["found"] is False
+    row = kunder.one("SELECT * FROM f_avail WHERE key='movie:701'")
+    assert row["tries"] == 1 and row["next_check"] > row["checked"]
+    assert post(client, "wish", {"type": "movie", "id": 701}).status_code == 409, "kan ikke ønskes, når vi ikke kan skaffe den"
+
+
+def test_no_quota_needs_buy(client, setup):
+    kunder.run("DELETE FROM s_pkg WHERE plex_user_id=?", (PID,))
+    post(client, "check", {"type": "movie", "id": 701})
+    r = post(client, "wish", {"type": "movie", "id": 701})
+    assert r.status_code == 402 and r.json()["detail"]["need"] == 1
+    assert not efterligning.SEERR["posted"]
+
+
+def test_series_seasons(client):
+    d = post(client, "title", {"type": "tv", "id": 801}).json()
+    st = {s["n"]: s["state"] for s in d["seasons"]}
+    assert st == {1: "plex", 2: "kan", 3: "ikke_udkommet"}
+    c = post(client, "check", {"type": "tv", "id": 801}).json()
+    assert c["found"] and next(s for s in c["seasons"] if s["n"] == 2)["found"] is True
+    assert post(client, "wish", {"type": "tv", "id": 801, "seasons": [3]}).status_code == 400
+    w = post(client, "wish", {"type": "tv", "id": 801, "seasons": [2]})
+    assert w.status_code == 402, "pakken Lille har ingen sæsoner"
+
+
+def test_mine_progress(client):
+    post(client, "check", {"type": "movie", "id": 701})
+    w = post(client, "wish", {"type": "movie", "id": 701})
+    assert w.status_code == 200, w.text
+    efterligning.SEERR["requests"][-1]["media"]["externalServiceId"] = 333
+    efterligning.ARR["queue"] = {"radarr": [{"movieId": 333, "timeleft": "00:20:00", "size": 100, "sizeleft": 40, "title": REL["title"]}]}
+    m = post(client, "mine", {}).json()
+    efterligning.ARR["queue"] = {}
+    w = m["wishes"][0]
+    assert w["phase"] == "hentes" and w["percent"] == 60 and w["eta"] == 20 * 60 + (10 + 3) * 60
+
+
+def test_admin(client):
+    r = client.put("/api/find/settings", json={"speed_mb_s": 30, "auto_langs": "da,en,sv"}).json()
+    assert r["settings"]["speed_mb_s"] == 30 and r["settings"]["auto_langs"] == "da,en,sv" and r["prowlarr"] is True
+    client.put("/api/find/settings", json={"speed_mb_s": 20, "auto_langs": "da,en"})
