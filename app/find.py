@@ -68,6 +68,11 @@ def init():
     kunder.run("CREATE TABLE IF NOT EXISTS f_avail (key TEXT PRIMARY KEY, found INTEGER, data TEXT, checked TEXT, next_check TEXT, tries INTEGER DEFAULT 0)")
     kunder.run("CREATE TABLE IF NOT EXISTS f_wish (request_id INTEGER PRIMARY KEY, plex_user_id INTEGER, customer_id INTEGER, kind TEXT, tmdb INTEGER,"
                " seasons TEXT, created TEXT, est_seconds INTEGER, ready_at TEXT)")
+    for col in ("dl_done_at TEXT", "dansk INTEGER"):        # 2.8.1: til at lære tiden fra hentet til klar
+        try:
+            kunder.run(f"ALTER TABLE f_wish ADD COLUMN {col}")
+        except Exception:
+            pass
 
 
 def settings():
@@ -382,7 +387,7 @@ def estimate(rel, s=None):
     speed = float(s["speed_mb_s"]) * 10**6
     seeders = max(1, int(rel.get("seeders") or 1))
     factor = 1.0 if seeders >= 10 else 1.5 if seeders >= 5 else 3.0
-    return int(rel.get("size", 0) / speed * factor) + _post_secs(rel.get("dansk"), s)
+    return int(rel.get("size", 0) / speed * factor) + learned_post(rel.get("dansk"), s)
 
 
 def _hms(v):
@@ -394,12 +399,54 @@ def _hms(v):
         return None
 
 
+DONE_STATES = {"importpending", "importing", "importblocked", "imported", "failedpending"}
+
+
+def _sub_dansk(f):
+    """Har filen danske tekster eller dansk tale? (Radarr/Sonarr mediaInfo og sprog.)"""
+    mi = (f or {}).get("mediaInfo") or {}
+    txt = " ".join([str(mi.get("subtitles") or ""), str(mi.get("audioLanguages") or "")]).lower()
+    langs = " ".join(str((x or {}).get("name") or "") for x in (f or {}).get("languages") or []).lower()
+    return "danish" in txt or "dan" in txt.replace("/", " ").split() or "dansk" in txt or "danish" in langs
+
+
+def learned_post(dansk, s=None):
+    """Tid fra hentet til klar i Plex: midterværdien af de seneste 20 ønsker med samme slags tekster (mindst 3),
+    ellers indstillingerne."""
+    rows = kunder.rows("SELECT dl_done_at, ready_at FROM f_wish WHERE dl_done_at IS NOT NULL AND ready_at IS NOT NULL AND dansk=?"
+                       " ORDER BY ready_at DESC LIMIT 20", (1 if dansk else 0,))
+    vals = sorted(int((_parse(r["ready_at"]) - _parse(r["dl_done_at"])).total_seconds()) for r in rows
+                  if _parse(r["ready_at"]) and _parse(r["dl_done_at"]) and _parse(r["ready_at"]) >= _parse(r["dl_done_at"]))
+    if len(vals) >= 3:
+        return max(60, vals[len(vals) // 2])
+    return _post_secs(dansk, s or settings())
+
+
+def _mark(rid, phase, dansk):
+    if not rid:
+        return
+    if phase in ("importeres", "tekster", "klar"):
+        kunder.run("UPDATE f_wish SET dl_done_at=COALESCE(dl_done_at, ?), dansk=? WHERE request_id=?", (_iso(_now()), 1 if dansk else 0, rid))
+    if phase == "klar":
+        kunder.run("UPDATE f_wish SET ready_at=COALESCE(ready_at, ?) WHERE request_id=?", (_iso(_now()), rid))
+
+
+def _since_done(rid, fallback=None):
+    r = kunder.one("SELECT dl_done_at FROM f_wish WHERE request_id=?", (rid,)) if rid else None
+    t = _parse(r["dl_done_at"]) if r and r["dl_done_at"] else fallback
+    return max(0, int((_now() - t).total_seconds())) if t else 0
+
+
 def progress(req_, s=None):
-    """Hvor langt er et ønske, og hvor længe til Plex? {phase, percent, eta}."""
+    """Hvor langt er et ønske, og hvor længe til Plex? {phase, percent, eta}.
+    Faser: soeger (finder udgivelse) → hentes (resttid fra radarr/sonarr2) → importeres (hentet, venter på import)
+    → tekster (importeret, skjult indtil danske tekster) → klar. Tiden efter hentning lærer af de faktiske tider."""
     s = s or settings()
     m = req_.get("media") or {}
+    rid = req_.get("id")
     kind = "tv" if req_.get("type") == "tv" else "movie"
     if beskeder._ready(req_):
+        _mark(rid, "klar", False)
         return {"phase": "klar", "eta": 0}
     ext = m.get("externalServiceId")
     key = f"{kind}:{m.get('tmdbId')}"
@@ -412,17 +459,35 @@ def progress(req_, s=None):
             recs = [x for x in (q.get("records") if isinstance(q, dict) else q) or []
                     if x.get("movieId" if kind == "movie" else "seriesId") == ext]
             if recs:
-                left = max((_hms(x.get("timeleft")) or 0) for x in recs)
+                dansk = dansk or any(DANSK_RE.search(x.get("title") or "") for x in recs)
                 size = sum(float(x.get("size") or 0) for x in recs) or 1
                 sizeleft = sum(float(x.get("sizeleft") or 0) for x in recs)
-                dansk = dansk or any(DANSK_RE.search(x.get("title") or "") for x in recs)
-                return {"phase": "hentes", "percent": int(100 * (1 - sizeleft / size)), "eta": left + _post_secs(dansk, s)}
+                done = all(str(x.get("trackedDownloadState") or "").lower() in DONE_STATES or str(x.get("status") or "").lower() == "completed"
+                           or float(x.get("sizeleft") or 0) <= 0 for x in recs)
+                post = learned_post(dansk, s)
+                if done:
+                    _mark(rid, "importeres", dansk)
+                    return {"phase": "importeres", "percent": 100, "eta": max(60, post - _since_done(rid))}
+                left = max((_hms(x.get("timeleft")) or 0) for x in recs)
+                return {"phase": "hentes", "percent": int(100 * (1 - sizeleft / size)), "eta": left + post}
+            files = []
             if kind == "movie":
                 mv = _arr_get(kind, f"/movie/{ext}") or {}
                 if mv.get("hasFile"):
-                    added = _parse((mv.get("movieFile") or {}).get("dateAdded"))
-                    gone = (_now() - added).total_seconds() if added else 0
-                    return {"phase": "tekster", "eta": max(120, _post_secs(dansk, s) - int(gone))}
+                    files = [mv.get("movieFile") or {}]
+            else:
+                want = {x.get("seasonNumber") for x in req_.get("seasons") or []}
+                se = _arr_get(kind, f"/series/{ext}") or {}
+                full = [x for x in se.get("seasons") or [] if x.get("seasonNumber") in want]
+                if full and all((x.get("statistics") or {}).get("episodeFileCount", 0) >= max(1, (x.get("statistics") or {}).get("episodeCount", 0)) for x in full):
+                    files = (_arr_get(kind, "/episodefile", seriesId=ext) or [])[:3] or [{}]
+            if files:
+                dansk = dansk or all(_sub_dansk(f) for f in files if f)
+                added = _parse(files[0].get("dateAdded"))
+                _mark(rid, "tekster", dansk)
+                gone = _since_done(rid, added)
+                post = learned_post(dansk, s)
+                return {"phase": "tekster", "eta": max(60, post - gone)}
         except Exception:
             pass
     est = estimate(best, s) if best else None
@@ -634,8 +699,6 @@ async def r_mine(req: Request):
             if ready and (_now() - (_parse(r.get("updatedAt")) or _now())).days > 3:
                 continue
             p = progress(r, s)
-            if p["phase"] == "klar" and r.get("id"):
-                kunder.run("UPDATE f_wish SET ready_at=COALESCE(ready_at, ?) WHERE request_id=?", (_iso(_now()), r["id"]))
             out.append({"id": r.get("id"), "title": beskeder._title(r.get("type"), m.get("tmdbId")) or "Ukendt titel",
                         "what": "Serie" + beskeder._season_text(r) if r.get("type") == "tv" else "Film", **p})
     return {"wishes": out, "left": _left(c, acc), "open": bool(settings()["open"])}
@@ -663,7 +726,10 @@ def a_get():
     real = [(_parse(x["ready_at"]) - _parse(x["created"])).total_seconds() for x in done if _parse(x["ready_at"]) and _parse(x["created"])]
     return {"settings": settings(), "prowlarr": prowlarr_ok(), "checked": n["n"], "found": n["f"],
             "wishes": [_admin_row(x) for x in w],
-            "avg_real": int(sorted(real)[len(real) // 2]) if real else None, "n_real": len(real)}
+            "avg_real": int(sorted(real)[len(real) // 2]) if real else None, "n_real": len(real),
+            "post": {"dansk": learned_post(True), "oversat": learned_post(False),
+                     "n_dansk": kunder.one("SELECT COUNT(*) n FROM f_wish WHERE dansk=1 AND dl_done_at IS NOT NULL AND ready_at IS NOT NULL")["n"],
+                     "n_oversat": kunder.one("SELECT COUNT(*) n FROM f_wish WHERE dansk=0 AND dl_done_at IS NOT NULL AND ready_at IS NOT NULL")["n"]}}
 
 
 @admin.put("/settings")

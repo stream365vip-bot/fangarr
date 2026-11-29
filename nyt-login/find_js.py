@@ -102,7 +102,7 @@ function show(v,html,push){if(push&&VIEW!==v)hist.push({v:VIEW,h:bd.innerHTML,s:
 root.querySelector("[data-a=back]").hidden=!hist.length;}
 function back(){var x=hist.pop();if(!x)return;VIEW=x.v;bd.innerHTML=x.h;bd.scrollTop=x.s;root.querySelector("[data-a=back]").hidden=!hist.length;if(VIEW==="start")startView();}
 
-function phaseText(x){return{klar:"Ligger i Plex nu",hentes:"Hentes nu"+(x.percent!=null?" · "+x.percent+" %":""),tekster:"Får danske tekster",soeger:"Vi finder den bedste udgave"}[x.phase]||"På vej";}
+function phaseText(x){return{klar:"Ligger i Plex nu",hentes:"Hentes nu"+(x.percent!=null?" · "+x.percent+" %":""),importeres:"Hentet – lægges i Plex",tekster:"Får danske tekster",soeger:"Vi finder den bedste udgave"}[x.phase]||"På vej";}
 function wishesHtml(){if(!MINE.length)return "";var h="<h2>Dine ønsker</h2><div class='wl'>";
 MINE.forEach(function(x){h+="<div class='wi'><div><b>"+esc(x.title)+"</b><span class='mu'>"+esc(x.what)+" · "+esc(phaseText(x))+"</span></div>"+
 (x.phase==="klar"?"<span class='tag g'>KLAR</span>":ENDS[x.id]?"<span class='cl' data-end='"+ENDS[x.id]+"'>"+clock((ENDS[x.id]-Date.now())/1000)+"</span>":"")+"</div>";});

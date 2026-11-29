@@ -19,6 +19,7 @@ async function fiLoad() {
     <div class="kpis">
       <div class="kpi"><div class="l">Tjekket i Prowlarr</div><div class="v">${FI.checked}</div><div class="s">titler husket</div></div>
       <div class="kpi"><div class="l">Kan skaffes</div><div class="v">${FI.found}</div><div class="s">af de tjekkede</div></div>
+      <div class="kpi"><div class="l">Fra hentet til klar</div><div class="v">${fiDur(FI.post.dansk)} / ${fiDur(FI.post.oversat)}</div><div class="s">med danske tekster / skal oversættes · ${FI.post.n_dansk >= 3 ? "lært af " + FI.post.n_dansk : "fra indstillingerne"} / ${FI.post.n_oversat >= 3 ? "lært af " + FI.post.n_oversat : "fra indstillingerne"}</div></div>
       <div class="kpi"><div class="l">Faktisk tid til Plex</div><div class="v">${fiDur(FI.avg_real)}</div><div class="s">typisk (midterværdi af ${FI.n_real} ønsker)</div></div>
     </div>
     <div class="card"><h2>Indstillinger</h2>

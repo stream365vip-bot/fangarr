@@ -143,3 +143,23 @@ def test_admin(client):
     r = client.put("/api/find/settings", json={"speed_mb_s": 30, "auto_langs": "da,en,sv"}).json()
     assert r["settings"]["speed_mb_s"] == 30 and r["settings"]["auto_langs"] == "da,en,sv" and r["prowlarr"] is True
     client.put("/api/find/settings", json={"speed_mb_s": 20, "auto_langs": "da,en"})
+
+
+def test_downloaded_counts_down_and_learns(client):
+    post(client, "check", {"type": "movie", "id": 701})
+    post(client, "wish", {"type": "movie", "id": 701})
+    rid = efterligning.SEERR["requests"][-1]["id"]
+    efterligning.SEERR["requests"][-1]["media"]["externalServiceId"] = 333
+    efterligning.ARR["queue"] = {"radarr": [{"movieId": 333, "timeleft": None, "size": 100, "sizeleft": 0, "status": "completed",
+                                             "trackedDownloadState": "importPending", "title": REL["title"]}]}
+    w = post(client, "mine", {}).json()["wishes"][0]
+    assert w["phase"] == "importeres" and w["eta"] == (10 + 3) * 60
+    kunder.run("UPDATE f_wish SET dl_done_at=? WHERE request_id=?", ((find._now() - find.datetime.timedelta(minutes=5)).strftime("%Y-%m-%dT%H:%M:%SZ"), rid))
+    w = post(client, "mine", {}).json()["wishes"][0]
+    assert abs(w["eta"] - 8 * 60) <= 2, "tiden tæller ned fra det øjeblik, filmen blev hentet"
+    efterligning.ARR["queue"] = {}
+    for i in range(3):
+        kunder.run("INSERT INTO f_wish (request_id, created, dl_done_at, ready_at, dansk) VALUES (?,?,?,?,1)",
+                   (5000 + i, "2026-11-01T10:00:00Z", "2026-11-01T11:00:00Z", "2026-11-01T11:04:00Z"))
+    assert find.learned_post(True) == 240
+    kunder.run("DELETE FROM f_wish WHERE request_id>=5000")
