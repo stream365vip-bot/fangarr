@@ -300,7 +300,17 @@ def overview(uid):
     sv = kunder.rows("SELECT * FROM k_services WHERE customer_id=? ORDER BY id", (c["id"],))
     return {"status": "kunde", "first_name": beskeder.first_name(c["name"]), "customer_status": c["status"], "kind": c["kind"],
             "subscription": _subscription(c, sv), "payments": _payments(c), "seerr": _seerr(c, pid), "wishes": _wishes(pid),
-            "logins": _logins(c), "referral": _referral(c), "inbox": henvend.mine(c["id"]), "options": henvend.options(c)}
+            "logins": _logins(c), "referral": _referral(c), "inbox": henvend.mine(c["id"]), "options": henvend.options(c),
+            "follows": _follows(pid)}
+
+
+def _follows(pid):
+    """2.14.0: titler, kunden følger (Giv mig besked) – med status."""
+    from . import foelg
+    try:
+        return foelg.items(pid)
+    except Exception:
+        return []
 
 
 # ---------------------------------------------------------------- adresser (kun for guiden med nøglen)

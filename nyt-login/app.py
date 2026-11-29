@@ -1320,6 +1320,8 @@ if(se.credits.film||se.credits.tv)si+='<div class="mu">Købte ønsker, der aldri
 if(se.pending)si+='<div class="mu">Skifter til '+esc(se.pending.name||"ingen pakke")+' '+esc(se.pending.date)+'.</div>';
 si+='<div class="btns">'+(se.shop&&window.S365News&&window.S365News.shop?'<button type="button" class="bt pri" data-act="shop">Få flere ønsker</button>':'')+(window.S365Find?'<button type="button" class="bt" data-act="find">Find og ønsk</button>':'')+'</div>';
 o+=card("Dine ønsker",si);
+if(d.follows&&d.follows.length)o+=card("Titler du følger",d.follows.map(function(f){return '<div class="w"><div>'+esc(f.title)+(f.year?' ('+esc(f.year)+')':'')+'<small>'+esc(f.text)+'</small></div>'+(f.ready||f.plex?'<span class="st ok">'+(f.ready?'Kan ønskes':'I Plex')+'</span>':'')+'</div>';}).join("")+
+(window.S365Find?'<div class="btns"><button type="button" class="bt" data-act="find">Åbn Find og ønsk</button></div>':''));
 if(d.wishes&&d.wishes.length)o+=card("Mine ønsker",d.wishes.map(function(w){return '<div class="w" data-wish="'+esc(w.id)+'"><div>'+esc(w.title)+'<small>'+esc(w.what)+' · ønsket '+esc(w.date)+'</small></div><span class="st '+esc(w.kind)+'">'+esc(w.status)+'</span>'+(w.can_remove?'<button type="button" class="sm" data-act="rm" aria-label="Fjern ønsket '+esc(w.title)+'">Fjern</button>':'')+'</div>';}).join("")+
 (d.wishes.some(function(w){return w.can_remove;})?'<div class="mu">Du kan fjerne et ønske, indtil vi er begyndt at hente det. Så får du ønsket tilbage.</div>':''));
 var L=d.logins,li="";
@@ -1436,7 +1438,7 @@ window.S365Konto={open:open};
 
 # ---------------------------------------------------------------- Find og ønsk (Fangarr 2.8.0)
 FIND_ON = (os.environ.get("FIND") or "on").strip().lower() not in ("off", "0", "nej", "no")
-FIND_SIZE = {"search": 300, "title": 200, "check": 200, "wish": 400, "mine": 50, "extra": 200, "season": 200, "forslag": 100, "ligner": 200, "person": 100}
+FIND_SIZE = {"search": 300, "title": 200, "check": 200, "wish": 400, "mine": 50, "extra": 200, "season": 200, "forslag": 100, "ligner": 200, "person": 100, "follow": 300, "kalender": 50}
 
 
 @app.post("/api/find/{what}")
@@ -1461,7 +1463,7 @@ async def api_find(what: str, req: Request):
         b = None
     if not isinstance(b, dict):
         return JSONResponse({"detail": "Ugyldig forespørgsel."}, status_code=400)
-    body = {k: b[k] for k in ("q", "page", "type", "id", "seasons", "buy", "n", "genre") if k in b}
+    body = {k: b[k] for k in ("q", "page", "type", "id", "seasons", "buy", "n", "genre", "on", "title") if k in b}
     body.update(uid=s[0], name=s[1])
     try:
         async with httpx.AsyncClient(timeout=60 if what == "check" else 25) as cl:

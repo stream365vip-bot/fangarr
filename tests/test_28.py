@@ -218,3 +218,31 @@ def test_person_soeg(client):
     rows = {r["title"].split(" –")[0]: [x["id"] for x in r["items"]] for r in p["rows"]}
     assert rows == {"På Stream365": [701], "Ikke på Stream365 endnu": [710], "Kommer af sig selv eller er på vej": [711]}
     assert p["name"] == "Skuespiller A" and p["born"] == "1970-01-02"
+
+
+def test_foelg_og_kalender(client):
+    """2.14.0: Giv mig besked – følg en titel, status i kalenderen og i Min konto."""
+    from app import foelg
+    kunder.run("DELETE FROM f_follow")
+    foelg._ST.clear()
+    assert post(client, "title", {"type": "movie", "id": 702}).json()["following"] is False
+    assert post(client, "follow", {"type": "movie", "id": 702, "title": "Fjeldet", "on": True}).json() == {"following": True}
+    assert post(client, "follow", {"type": "movie", "id": 701, "title": "Gamle Gård", "on": True}).json() == {"following": True}
+    assert post(client, "title", {"type": "movie", "id": 702}).json()["following"] is True
+    k = post(client, "kalender", {}).json()["follows"]
+    by = {x["id"]: x for x in k}
+    assert by[702]["text"].startswith("Kommer af sig selv") and not by[702]["ready"]     # engelsk og ikke udkommet
+    assert by[701]["text"] == "Vi tjekker, om den kan skaffes"
+    assert kunder.one("SELECT 1 FROM f_sugg WHERE uid=0 AND row='foelg' AND tmdb=701")      # lagt i Prowlarr-køen
+    kunder.run("INSERT OR REPLACE INTO f_avail (key, found, data, checked, next_check, tries) VALUES ('movie:701',1,'{}','x','2099-01-01T00:00:00Z',0)")
+    foelg._ST.clear()
+    k = post(client, "kalender", {}).json()["follows"]
+    assert k[0]["id"] == 701 and k[0]["ready"] and k[0]["text"] == "Kan ønskes nu"
+    assert post(client, "follow", {"type": "movie", "id": 702, "on": False}).json() == {"following": False}
+    assert [x["id"] for x in post(client, "kalender", {}).json()["follows"]] == [701]
+    # i Plex i over 14 dage → fjernes af sig selv
+    efterligning.SEERR["media"][("movie", 701)] = dict(OLD, mediaInfo={"status": 5})
+    foelg._ST.clear()
+    assert post(client, "kalender", {}).json()["follows"][0]["plex"]
+    kunder.run("UPDATE f_follow SET plex_since='2026-01-01T00:00:00Z' WHERE tmdb=701")
+    assert post(client, "kalender", {}).json()["follows"] == []

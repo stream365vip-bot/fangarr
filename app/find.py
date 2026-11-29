@@ -676,6 +676,8 @@ async def r_title(req: Request):
     out = _public(d)
     out["avail"] = {"found": av.get("found"), "cached": av.get("cached", False)} if d["state"] == "kan" else None
     out["wish"] = _wish_info(c, acc, d, av) if d["state"] == "kan" else {"left": _left(c, acc)}
+    from . import foelg
+    out["following"] = foelg.following(acc["plex_user_id"], d["type"], d["id"])
     return out
 
 
@@ -1156,6 +1158,31 @@ async def r_person(req: Request):
         raise HTTPException(400, "Ugyldig forespørgsel.") from None
     except httpx.HTTPError:
         raise HTTPException(503, "Kan ikke hentes lige nu.") from None
+
+
+@router.post("/follow")
+async def r_follow(req: Request):
+    """2.14.0: Giv mig besked – følg en titel (eller stop)."""
+    kob._check(req)
+    b = await req.json()
+    c, acc = _cust(b)
+    from . import foelg
+    try:
+        ok = foelg.toggle(acc["plex_user_id"], b.get("type"), int(b.get("id")), b.get("title"), bool(b.get("on")))
+    except (TypeError, ValueError):
+        raise HTTPException(400, "Ugyldig forespørgsel.") from None
+    if not ok:
+        raise HTTPException(409, f"Du følger allerede {foelg.MAX_PER_CUSTOMER} titler. Stop med at følge nogle først.")
+    return {"following": foelg.following(acc["plex_user_id"], b.get("type"), int(b.get("id")))}
+
+
+@router.post("/kalender")
+async def r_kalender(req: Request):
+    kob._check(req)
+    b = await req.json()
+    c, acc = _cust(b)
+    from . import foelg
+    return {"follows": foelg.items(acc["plex_user_id"])}
 
 
 @router.post("/plexguid")

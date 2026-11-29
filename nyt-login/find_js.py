@@ -7,7 +7,7 @@ if(window.S365Find)return;
 var FT="Outfit,'DM Sans',system-ui,sans-serif",FB="'DM Sans',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif";
 function esc(v){return String(v==null?"":v).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
 function kr(v){v=Number(v)||0;return(Math.round(v*100)/100).toFixed(v%1?2:0).replace(".",",")+" kr.";}
-var I={warn:'<path d="M12 4l9 16H3zM12 10v4M12 17h.01"/>',s:'<path d="M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-4-4"/>',x:'<path d="M6 6l12 12M18 6L6 18"/>',b:'<path d="M15 18l-6-6 6-6"/>',
+var I={bell:'<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 20a2 2 0 0 0 4 0"/>',warn:'<path d="M12 4l9 16H3zM12 10v4M12 17h.01"/>',s:'<path d="M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-4-4"/>',x:'<path d="M6 6l12 12M18 6L6 18"/>',b:'<path d="M15 18l-6-6 6-6"/>',
 p:'<path d="M12 5v14M5 12h14"/>',ok:'<path d="M5 12l5 5 9-10"/>',play:'<path d="M8 5l11 7-11 7z"/>',clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'};
 function ic(n,s){return '<svg width="'+(s||18)+'" height="'+(s||18)+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+I[n]+'</svg>';}
 function api(p,b){return fetch("/api/find/"+p,{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify(b||{})})
@@ -92,6 +92,10 @@ var CSS=":host{all:initial}*{box-sizing:border-box}"+
 ".pers{all:unset;cursor:pointer;box-sizing:border-box;display:flex;gap:14px;align-items:center;width:100%;padding:12px;margin:0 0 10px;border-radius:16px;background:linear-gradient(90deg,rgba(88,217,174,.12),rgba(139,124,255,.12));border:1px solid rgba(139,124,255,.35)}.pers:focus-visible{outline:2px solid #58D9AE}"+
 ".pav{flex:none;width:64px;height:64px;border-radius:50%;background:var(--surface-2,#1C1F24) center/cover no-repeat}.pers b{display:block;font-size:16px;margin-bottom:2px}"+
 ".phd{display:flex;gap:16px;align-items:center;margin:4px 0 12px}.pph{flex:none;width:96px;height:96px;border-radius:50%;background:var(--surface-2,#1C1F24) center/cover no-repeat;box-shadow:0 8px 24px rgba(0,0,0,.4)}.phd h1{margin:2px 0 4px;font:800 24px/1.15 "+FT+"}"+
+".flw.on{color:#58D9AE;border-color:rgba(88,217,174,.5)}"+
+".kal{display:flex;flex-direction:column;gap:6px;margin:6px 0 8px}.kr{all:unset;cursor:pointer;box-sizing:border-box;display:flex;gap:12px;align-items:center;padding:10px 12px;border-radius:14px;background:var(--surface,#15171B);border:1px solid var(--line,#262A30)}"+
+".kr:focus-visible{outline:2px solid #58D9AE}.kr b{display:block;font-size:14.5px}.kr .mu{font-size:12.5px}.kc{flex:none;min-width:62px;text-align:center;padding:7px 8px;border-radius:10px;background:var(--surface-2,#1C1F24);font:800 11px/1.1 "+FB+";letter-spacing:.05em}"+
+".kr.hot{border-color:rgba(88,217,174,.55)}.kr.hot .kc{background:#58D9AE;color:#062219}"+
 ".wlok{color:#58D9AE!important;border-color:rgba(88,217,174,.5)!important;opacity:1!important}.bt{all:unset;cursor:pointer;box-sizing:border-box;flex:1;min-height:44px;display:flex;align-items:center;justify-content:center;gap:7px;padding:0 14px;border-radius:999px;font-weight:700;font-size:14px;border:1px solid var(--line,#262A30);text-align:center}"+
 ".bts{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px}.ov p{margin:8px 0}.err{color:#FF8A80;font-weight:600;font-size:14px;margin-top:8px}"+
 ".ss{display:flex;flex-direction:column;gap:6px;margin:10px 0}.se{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;background:var(--surface-2,#1C1F24);font-size:14px}"+
@@ -151,7 +155,7 @@ ov.addEventListener("click",onClick);ov.addEventListener("change",onChange);
 root.addEventListener("keydown",function(e){if(e.key==="Escape"){e.stopPropagation();close();}});
 timer=setInterval(tick,1000);var pollN=0;poll=setInterval(function(){pollN++;var dl=MINE.some(function(x){return x.phase==="hentes";});var soon=MINE.some(function(x){return x.phase!=="klar"&&(x.phase==="plex"||x.phase==="server"||(x.eta!=null&&x.eta<90));});
 if(!dl&&!(soon&&pollN%2===0)&&pollN%5)return;refreshMine().then(function(){if(VIEW==="start")startView();else if(VIEW==="done")refreshLive();});},2000);
-FS_G=null;FS=FSF;loadFs();
+FS_G=null;FS=FSF;loadFs();loadKal();
 if(q){qi.value=q;doSearch();}else{startView();refreshMine().then(function(){if(VIEW==="start")startView();}).catch(function(){});}
 setTimeout(function(){qi.focus();},60);}
 function close(){if(!ov)return;clearInterval(timer);clearInterval(poll);var h=ov._host;ov.classList.remove("in");ov=null;hist=[];
@@ -224,7 +228,7 @@ function loadFs(){var g=FS_G;api("forslag",g?{genre:+g}:{}).then(function(j){if(
 function paintFront(){var j=FSF;document.querySelectorAll("[data-s365-find-bar]").forEach(function(hh){var fr=hh.shadowRoot&&hh.shadowRoot.querySelector(".fr");if(!fr)return;
 var r=j&&j.rows&&j.rows[0];fr.innerHTML=r?"<h4>"+esc(r.title)+"</h4><div class='prow'>"+r.items.map(pcard).join("")+"</div>":"";});}
 function startView(){var h="<div class='chips' style='margin-top:6px'>"+(LEFT?"<span class='ch g'>"+esc(leftText())+"</span>":"")+"<span class='ch'>Altid danske tekster</span><span class='ch'>Typisk klar samme dag</span></div>"+
-"<h2>Mangler du en film eller serie?</h2><p class='mu'>Søg i alle film og serier – også dem, vi ikke har endnu. Du kan se, om den ligger i Plex, hvornår den udkommer, og hvor hurtigt vi kan have den klar til dig.</p>"+wishesHtml()+fsHtml();
+"<h2>Mangler du en film eller serie?</h2><p class='mu'>Søg i alle film og serier – også dem, vi ikke har endnu. Du kan se, om den ligger i Plex, hvornår den udkommer, og hvor hurtigt vi kan have den klar til dig.</p>"+wishesHtml()+kalHtml()+fsHtml();
 if(VIEW!=="start"&&!hist.length)VIEW="start";if(VIEW==="start"){var sl=[].map.call(bd.querySelectorAll(".prow"),function(x){return x.scrollLeft;});bd.innerHTML=h;
 [].forEach.call(bd.querySelectorAll(".prow"),function(x,i){if(sl[i])x.scrollLeft=sl[i];});}else show("start",h,false);}
 
@@ -255,24 +259,33 @@ return "<div class='sw'><label class='se'>"+(o.box?"<input type='checkbox' data-
 function seasonsRO(d){if(d.type!=="tv"||!(d.seasons||[]).some(function(s){return s.inplex>0;}))return "";var h="<div class='ss'>";(d.seasons||[]).forEach(function(s){h+=seasonRow(s,{});});return h+"</div>";}
 function toggleEps(n){if(!T)return;T.open=T.open||{};if(T.open[n]){delete T.open[n];renderTitle();return;}T.open[n]="loading";renderTitle();var id=T.id;
 api("season",{type:"tv",id:id,n:n}).then(function(j){if(T&&T.id===id&&T.open&&T.open[n]){T.open[n]=j;renderTitle();}}).catch(function(){if(T&&T.id===id&&T.open&&T.open[n]){T.open[n]="fejl";renderTitle();}});}
+function followBtn(d){return d.following?"<button type='button' class='bt flw on' style='margin-top:10px;width:100%' data-a='flw'>"+ic("ok",16)+" Du får besked i din kalender · Stop</button>":
+"<button type='button' class='bt flw' style='margin-top:10px;width:100%' data-a='flw'>"+ic("bell",16)+" Giv mig besked</button>";}
+var KAL=null;
+function loadKal(){api("kalender",{}).then(function(j){KAL=j.follows||[];if(ov&&VIEW==="start")startView();}).catch(function(){});}
+function kalHtml(){var rows=[];MINE.forEach(function(x){if(x.phase!=="klar"&&x.eta!=null){var t=new Date(Date.now()+x.eta*1000);rows.push({chip:"I DAG",t:x.title,s:"Dit ønske · klar ca. kl. "+p2(t.getHours())+":"+p2(t.getMinutes()),a:"follow",id:x.id});}});
+(KAL||[]).forEach(function(f){var c=f.ready?"NU":f.plex?"I PLEX":f.date?kalDate(f.date):"SNART";rows.push({chip:c,t:f.title,s:f.text,a:"t",k:f.type,id:f.id,hot:f.ready||f.plex});});
+if(!rows.length)return "";var h="<h2>Din kalender</h2><div class='kal'>";rows.forEach(function(r){h+="<button type='button' class='kr"+(r.hot?" hot":"")+"' data-a='"+r.a+"'"+(r.k?" data-k='"+r.k+"'":"")+" data-id='"+r.id+"'><span class='kc'>"+esc(r.chip)+"</span><span><b>"+esc(r.t)+"</b><span class='mu'>"+esc(r.s)+"</span></span></button>";});
+return h+"</div><p class='mu' style='font-size:12.5px'>Kun dine egne ønsker og de titler, du følger. Tryk Giv mig besked på en titel for at følge den.</p>";}
+function kalDate(t){var m=/^(\d{4})-(\d{2})-(\d{2})/.exec(t||"");return m?(+m[3])+". "+["JAN","FEB","MAR","APR","MAJ","JUN","JUL","AUG","SEP","OKT","NOV","DEC"][+m[2]-1]:"";}
 function fejlBtn(){return window.S365Konto?"<button type='button' class='fejl' data-a='fejl'>"+ic("warn",14)+" Meld en fejl ved titlen</button>":"";}
 function stateBox(d){var w=d.wish||{},L=w.left||{};
 if(d.state==="plex")return "<div class='bx'><h3>"+ic("ok")+" Ligger på Stream365</h3><p class='mu'>Åbn Plex og søg efter "+esc(d.title)+". God fornøjelse!</p>"+wlBtn(d.type,d.id,d.title,d.year)+seasonsRO(d)+fejlBtn()+"</div>";
 if(d.state==="mine")return "<div class='bx k'><h3>Du har ønsket den</h3><p class='mu'>Den er på vej. Se nedtællingen under Dine ønsker.</p><div class='bts'><button type='button' class='bt' data-a='home'>Se dine ønsker</button></div></div>";
-if(d.state==="paavej")return "<div class='bx'><h3>På vej til Stream365</h3><p class='mu'>Den bliver hentet allerede – du skal ikke gøre noget. Den ligger i Plex inden længe.</p></div>";
-if(d.state==="auto")return "<div class='bx'><h3>Kommer automatisk</h3><p class='mu'>Nye film og serier som denne henter vi selv"+(d.dates&&d.dates.digital?", når den udkommer digitalt "+dk(d.dates.digital):"")+". Du skal ikke bruge et ønske på den.</p></div>";
+if(d.state==="paavej")return "<div class='bx'><h3>På vej til Stream365</h3><p class='mu'>Den bliver hentet allerede – du skal ikke gøre noget. Den ligger i Plex inden længe.</p>"+followBtn(d)+"</div>";
+if(d.state==="auto")return "<div class='bx'><h3>Kommer automatisk</h3><p class='mu'>Nye film og serier som denne henter vi selv"+(d.dates&&d.dates.digital?", når den udkommer digitalt "+dk(d.dates.digital):"")+". Du skal ikke bruge et ønske på den.</p>"+followBtn(d)+"</div>";
 if(d.state==="ikke_udkommet"){var dd=d.dates||{};return "<div class='bx'><h3>Ikke udkommet endnu</h3><p class='mu'>"+(dd.theatrical?"Biografpremiere: <b>"+dk(dd.theatrical)+"</b><br>":"")+(dd.digital?"Udkommer digitalt: <b>"+dk(dd.digital)+"</b><br>":"")+
-(d.next?"Næste afsnit: <b>"+dk(d.next.date)+"</b><br>":"")+"Den kan ønskes, når den er udkommet digitalt.</p></div>";}
+(d.next?"Næste afsnit: <b>"+dk(d.next.date)+"</b><br>":"")+"Den kan ønskes, når den er udkommet digitalt.</p>"+followBtn(d)+"</div>";}
 if(d.state==="delvist")return "<div class='bx'><h3>Delvist på Stream365</h3><p class='mu'>Nogle sæsoner ligger i Plex. De øvrige er ikke udkommet endnu eller kommer automatisk.</p>"+seasonsRO(d)+fejlBtn()+"</div>";
 if(d.checking)return "<div class='bx k'><div class='row'><span class='spin'></span><div><h3>Tjekker om vi kan skaffe den …</h3><span class='mu'>Vi kigger hos vores kilder. Det tager typisk 5–30 sekunder.</span></div></div></div>";
 var av=d.avail||{};
-if(av.found===false)return "<div class='bx'><h3>Kan ikke skaffes lige nu</h3><p class='mu'>Vi har ikke fundet en god udgave hos vores kilder. Vi leder igen af os selv, så prøv at kigge forbi senere.</p></div>";
+if(av.found===false)return "<div class='bx'><h3>Kan ikke skaffes lige nu</h3><p class='mu'>Vi har ikke fundet en god udgave hos vores kilder. Vi leder igen af os selv – tryk Giv mig besked, så kan du se det i din kalender, når den kan ønskes.</p>"+followBtn(d)+"</div>";
 if(av.found==null)return "<div class='bx'><h3>Kan ikke tjekkes lige nu</h3><p class='mu'>Prøv igen om lidt.</p><div class='bts'><button type='button' class='bt' data-a='check'>Prøv igen</button></div></div>";
 var tv=d.type==="tv",kind=tv?"tv":"film",price=tv?w.price_tv:w.price_film,n=1,eta=w.eta,ss="";
 var anyOn=false;if(tv){var sel=d.sel||[];n=sel.length;eta=null;ss="<div class='ss'>";(d.seasons||[]).forEach(function(s){var on=s.state==="kan"&&s.found;if(on)anyOn=true;
 if(on&&sel.indexOf(s.n)>=0&&s.eta!=null)eta=Math.max(eta||0,s.eta);
 ss+=seasonRow(s,{box:true,on:on,checked:sel.indexOf(s.n)>=0});});ss+="</div>";}
-if(tv&&!anyOn)return "<div class='bx'><h3>Kan ikke skaffes lige nu</h3><p class='mu'>Vi har ikke fundet en god udgave af "+((d.seasons||[]).length>1?"de manglende sæsoner":"serien")+" hos vores kilder. Vi leder igen af os selv, så prøv at kigge forbi senere.</p>"+ss.replace(/<input /g,"<input disabled ")+"</div>";
+if(tv&&!anyOn)return "<div class='bx'><h3>Kan ikke skaffes lige nu</h3><p class='mu'>Vi har ikke fundet en god udgave af "+((d.seasons||[]).length>1?"de manglende sæsoner":"serien")+" hos vores kilder. Vi leder igen af os selv – tryk Giv mig besked, så kan du se det i din kalender, når den kan ønskes.</p>"+ss.replace(/<input /g,"<input disabled ")+followBtn(d)+"</div>";
 var have=L.family?999:(L[kind]||0),need=Math.max(0,n-have),lbl=tv?(n?"Ønsk "+n+" sæson"+(n===1?"":"er"):"Vælg sæsoner"):"Ønsk filmen";
 var sub=eta!=null?"Klar i Plex "+about(eta):"Klar i Plex typisk samme dag";
 var foot=L.family?"Du kan fortryde, indtil vi begynder at hente.":need?(w.shop?"Dine ønsker er brugt – du køber "+need+" ønske"+(need===1?"":"r")+" for "+kr(need*price)+" i samme tryk":"Dine ønsker er brugt op denne måned"):
@@ -350,6 +363,7 @@ function onChange(e){var c=e.target;if(c.hasAttribute&&c.hasAttribute("data-sn")
 function onClick(e){if(e.target===ov){close();return;}var b=e.target.closest&&e.target.closest("[data-a]");if(!b)return;var a=b.getAttribute("data-a");
 if(a==="close")close();else if(a==="back")back();else if(a==="t")title(b.getAttribute("data-k"),+b.getAttribute("data-id"));
 else if(a==="wl")addWl(b);
+else if(a==="flw"&&T){var on=!T.following,d0=T;b.disabled=true;api("follow",{type:T.type,id:T.id,title:T.title,on:on}).then(function(j){d0.following=j.following;KAL=null;loadKal();if(T===d0)renderTitle();}).catch(function(e){b.disabled=false;b.textContent=e.message;});}
 else if(a==="person")personView(+b.getAttribute("data-id"));
 else if(a==="fejl"){var tt=T?T.title+(T.year?" ("+T.year+")":""):"";close();if(window.S365Konto)window.S365Konto.open(null,{form:"fejl",title:tt});}
 else if(a==="fg"){FS_G=b.getAttribute("data-g")||null;loadFs();}
