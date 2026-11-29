@@ -277,6 +277,24 @@ def prowlarr_search(query: str = "", type: str = "", limit: int = 100):
     return PROWLARR["results"].get(query, [])
 
 
+SEERR["extra"] = {}   # 2.9.0: "/movie/701/recommendations", "/person/9/combined_credits", "/collection/5" -> svar
+
+
+@app.get("/seerr/api/v1/person/{pid}/combined_credits")
+def seerr_person(pid: int):
+    return SEERR["extra"].get(f"/person/{pid}/combined_credits", {"cast": []})
+
+
+@app.get("/seerr/api/v1/collection/{cid}")
+def seerr_collection(cid: int):
+    return SEERR["extra"].get(f"/collection/{cid}", {"parts": []})
+
+
+@app.get("/seerr/api/v1/{kind}/{tmdb}/{sub}")
+def seerr_media_sub(kind: str, tmdb: int, sub: str):
+    return SEERR["extra"].get(f"/{kind}/{tmdb}/{sub}", {"results": []})
+
+
 @app.get("/seerr/api/v1/{kind}/{tmdb}")
 def seerr_media(kind: str, tmdb: int):
     if (kind, tmdb) in SEERR["media"]:

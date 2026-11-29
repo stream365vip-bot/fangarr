@@ -1431,7 +1431,7 @@ window.S365Konto={open:open};
 
 # ---------------------------------------------------------------- Find og ønsk (Fangarr 2.8.0)
 FIND_ON = (os.environ.get("FIND") or "on").strip().lower() not in ("off", "0", "nej", "no")
-FIND_SIZE = {"search": 300, "title": 200, "check": 200, "wish": 400, "mine": 50}
+FIND_SIZE = {"search": 300, "title": 200, "check": 200, "wish": 400, "mine": 50, "extra": 200}
 
 
 @app.post("/api/find/{what}")

@@ -709,7 +709,8 @@ async def r_mine(req: Request):
                 continue
             fw = kunder.one("SELECT * FROM f_wish WHERE request_id=?", (r.get("id"),)) if r.get("id") else None
             cached = find_spor.PROG.get(r.get("id"))
-            fresh = 5 if cached and (cached[1].get("phase") in ("plex", "server") or (cached[1].get("eta") or 999) < 90) else 45
+            fresh = 2 if cached and cached[1].get("phase") == "hentes" else \
+                5 if cached and (cached[1].get("phase") in ("plex", "server") or (cached[1].get("eta") or 999) < 90) else 45
             if cached and time.time() - cached[0] < fresh:
                 p = cached[1]
             elif fw:
@@ -721,7 +722,8 @@ async def r_mine(req: Request):
             else:
                 p = progress(r, s)
             out.append({"id": r.get("id"), "title": beskeder._title(r.get("type"), m.get("tmdbId")) or "Ukendt titel",
-                        "what": "Serie" + beskeder._season_text(r) if r.get("type") == "tv" else "Film", **p})
+                        "what": "Serie" + beskeder._season_text(r) if r.get("type") == "tv" else "Film",
+                        "type": "tv" if r.get("type") == "tv" else "movie", "tmdb": m.get("tmdbId"), **p})
     return {"wishes": out, "left": _left(c, acc), "open": bool(settings()["open"])}
 
 
@@ -777,3 +779,132 @@ def a_forget():
     """Glem alle Prowlarr-svar, så titlerne søges igen."""
     kunder.run("DELETE FROM f_avail")
     return a_get()
+
+
+# ---------------------------------------------------------------- 2.9.0: mens du venter
+
+_EXTRA = {}          # (kind, tmdb) -> (time.time(), data)
+EXTRA_HOURS = 6
+
+
+def _mio(v):
+    v = float(v or 0)
+    return f"{v / 10**6:.0f} mio. dollars" if v >= 10**6 else ""
+
+
+def _on_plex(items, limit=6, skip=None):
+    out = []
+    for r in items or []:
+        mi = r.get("mediaInfo") or {}
+        kind = r.get("mediaType") or ("tv" if r.get("firstAirDate") or r.get("name") else "movie")
+        if mi.get("status") != 5 or kind not in ("movie", "tv") or (kind, r.get("id")) == skip:
+            continue
+        if any(x["id"] == r.get("id") and x["type"] == kind for x in out):
+            continue
+        out.append({"type": kind, "id": r.get("id"), "title": r.get("title") or r.get("name") or "",
+                    "year": (r.get("releaseDate") or r.get("firstAirDate") or "")[:4],
+                    "poster": (IMG + "w185" + r["posterPath"]) if r.get("posterPath") else ""})
+        if len(out) >= limit:
+            break
+    return out
+
+
+def extra(kind, tmdb):
+    """Det, kunden kan kigge på, mens titlen hentes: "Vidste du?", "Også med … på Stream365", "Mens du venter, kan du
+    se …" (kun titler, der allerede ligger i Plex), filmserien og billeder. Intet om andre brugere."""
+    key = (kind, int(tmdb))
+    hit = _EXTRA.get(key)
+    if hit and time.time() - hit[0] < EXTRA_HOURS * 3600:
+        return hit[1]
+    d = _sx(f"/{kind}/{int(tmdb)}", language="da") or {}
+    facts = []
+    crew = (d.get("credits") or {}).get("crew") or []
+    if kind == "movie":
+        dirs = [c.get("name") for c in crew if c.get("job") == "Director"][:2]
+        if dirs:
+            facts.append("Instrueret af " + " og ".join(dirs) + ".")
+        theat, digi = _release_dates(d)
+        if theat:
+            facts.append(f"Havde premiere i biografen {theat.day}. {MONTHS[theat.month - 1]} {theat.year}.")
+        if _mio(d.get("budget")) and _mio(d.get("revenue")):
+            facts.append(f"Kostede ca. {_mio(d.get('budget'))} at lave og tjente {_mio(d.get('revenue'))} i biografen.")
+    else:
+        made = [c.get("name") for c in d.get("createdBy") or []][:2]
+        if made:
+            facts.append("Skabt af " + " og ".join(made) + ".")
+        n, net = d.get("numberOfSeasons"), ((d.get("networks") or [{}])[0] or {}).get("name")
+        if n:
+            facts.append(f"{n} sæson{'er' if n != 1 else ''}" + (f" – oprindeligt vist på {net}." if net else "."))
+    rating = []
+    try:
+        rc = _sx(f"/{kind}/{int(tmdb)}/" + ("ratingscombined" if kind == "movie" else "ratings")) or {}
+        imdb = (rc.get("imdb") or {}).get("criticsScore")
+        rt = (rc.get("rt") or rc).get("criticsScore")
+        if imdb:
+            rating.append(f"{str(round(float(imdb), 1)).replace('.', ',')} på IMDb")
+        if rt:
+            rating.append(f"{int(rt)} % på Rotten Tomatoes")
+    except Exception:
+        pass
+    if not rating and d.get("voteAverage"):
+        rating.append(f"{str(round(float(d['voteAverage']), 1)).replace('.', ',')} ud af 10 hos TMDB")
+    if rating:
+        facts.append(" · ".join(rating) + ".")
+    if d.get("tagline"):
+        facts.append(f"Filmens slogan: “{d['tagline']}”" if kind == "movie" else f"Seriens slogan: “{d['tagline']}”")
+    cast = ((d.get("credits") or {}).get("cast") or [])[:4]
+    also = None
+    for c in cast:
+        try:
+            cc = _sx(f"/person/{c['id']}/combined_credits", language="da") or {}
+        except Exception:
+            continue
+        titles = _on_plex(cc.get("cast"), 6, skip=(kind, int(tmdb)))
+        if len(titles) >= 2:
+            also = {"name": c.get("name"), "photo": (IMG + "w185" + c["profilePath"]) if c.get("profilePath") else "", "titles": titles}
+            break
+    similar = []
+    for path in ("recommendations", "similar"):
+        try:
+            res = (_sx(f"/{kind}/{int(tmdb)}/{path}", language="da", page=1) or {}).get("results") or []
+        except Exception:
+            res = []
+        similar += [x for x in _on_plex(res, 6, skip=(kind, int(tmdb))) if not any(y["id"] == x["id"] for y in similar)]
+        if len(similar) >= 6:
+            break
+    coll = None
+    cid = (d.get("collection") or {}).get("id")
+    if kind == "movie" and cid:
+        try:
+            cd = _sx(f"/collection/{int(cid)}", language="da") or {}
+            parts = sorted(cd.get("parts") or [], key=lambda p: p.get("releaseDate") or "9999")
+            coll = {"name": cd.get("name") or "", "parts": [
+                {"n": i + 1, "id": p.get("id"), "title": p.get("title") or "", "year": (p.get("releaseDate") or "")[:4],
+                 "state": "denne" if p.get("id") == int(tmdb) else "plex" if (p.get("mediaInfo") or {}).get("status") == 5
+                 else "paavej" if (p.get("mediaInfo") or {}).get("status") in (2, 3, 4) else "kan"}
+                for i, p in enumerate(parts[:8])]}
+        except Exception:
+            coll = None
+    out = {"facts": facts[:6], "runtime": d.get("runtime") or (d.get("episodeRunTime") or [None])[0],
+           "backdrops": [IMG + "w780" + d["backdropPath"]] if d.get("backdropPath") else [],
+           "also": also, "similar": similar[:6], "collection": coll}
+    _EXTRA[key] = (time.time(), out)
+    return out
+
+
+MONTHS = ["januar", "februar", "marts", "april", "maj", "juni", "juli", "august", "september", "oktober", "november", "december"]
+
+
+@router.post("/extra")
+async def r_extra(req: Request):
+    kob._check(req)
+    b = await req.json()
+    _cust(b)
+    if b.get("type") not in ("movie", "tv"):
+        raise HTTPException(400, "Ugyldig forespørgsel.")
+    try:
+        return extra(b["type"], int(b.get("id")))
+    except (TypeError, ValueError):
+        raise HTTPException(400, "Ugyldig forespørgsel.") from None
+    except httpx.HTTPError:
+        raise HTTPException(503, "Kan ikke hentes lige nu.") from None
