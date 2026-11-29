@@ -56,7 +56,8 @@ def test_follows_oversaetter_and_rushes(client, spor):
     spor["plex"] = {"key": "555", "library": "Film"}
     w = mine(client)
     assert w["phase"] == "klar" and w["plex"] == {"url": "https://app.plex.tv/x/555", "library": "Film"}
-    assert step(w, "klar")["detail"] == "I biblioteket Film"
+    assert w["total"] is not None and step(w, "klar")["detail"].startswith("Fra ønske til Plex: ")
+    assert step(w, "klar")["detail"].endswith(" · I biblioteket Film")
     row = kunder.one("SELECT * FROM f_wish WHERE request_id=?", (r["id"],))
     assert row["ready_at"] and row["tr_start_at"] and row["tr_done_at"] and row["plex_lib"] == "Film"
 
@@ -90,3 +91,8 @@ def test_downloading_uses_qbit_speed(client, spor, monkeypatch):
     assert w["phase"] == "hentes" and w["percent"] == 50
     assert step(w, "hentes")["detail"] == "50 % · 20,0 MB/s · 1 min tilbage"
     assert w["eta"] == 100 + 60 + 45 + 60, "rigtig hastighed fra qBittorrent i stedet for radarrs skøn"
+
+
+def test_total_text():
+    assert [find_spor.total_text(x) for x in (30, 47 * 60, 3600 + 12 * 60, 7200, 86400 + 3 * 3600)] == \
+        ["under 1 min", "47 min", "1 t 12 min", "2 t", "1 døgn 3 t"]

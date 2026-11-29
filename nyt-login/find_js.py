@@ -71,6 +71,7 @@ var CSS=":host{all:initial}*{box-sizing:border-box}"+
 ".spin{width:22px;height:22px;border-radius:50%;border:3px solid rgba(88,217,174,.25);border-top-color:#58D9AE;animation:r 1s linear infinite;flex:none}@keyframes r{to{transform:rotate(360deg)}}"+
 ".row{display:flex;gap:10px;align-items:center}.big{font:800 44px/1 "+FT+";font-variant-numeric:tabular-nums;color:#58D9AE;margin:6px 0}"+
 ".steps li{align-items:flex-start!important}.steps b{display:block}.steps li i{flex:none;margin-top:1px}.steps li span{line-height:1.35}"+".spin.sm{width:14px;height:14px;border-width:2px}.steps li.act{color:var(--fg,#F4F5F6)}.steps li.act i{background:transparent;border:2px solid #58D9AE}.steps li.late i{background:#FF8A80;color:#2a0b08;border:0}.steps li span .mu{font-weight:500}"+
+".tot{display:flex;align-items:center;gap:6px;margin-top:10px;padding:8px 12px;border-radius:12px;background:rgba(88,217,174,.1);color:#58D9AE;font-size:13.5px}.tot b{color:var(--fg,#F4F5F6)}"+
 ".tag.late{background:rgba(255,138,128,.15);color:#FF8A80}"+
 ".steps{list-style:none;margin:12px 0 0;padding:0;display:flex;flex-direction:column;gap:8px;font-size:14px}.steps li{display:flex;gap:10px;align-items:center;color:var(--muted,#A3ABA8)}.steps li.on{color:var(--fg,#F4F5F6);font-weight:700}"+
 ".steps li i{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-size:12px;background:var(--surface-2,#1C1F24)}.steps li.on i{background:#58D9AE;color:#062219}";
@@ -112,12 +113,15 @@ function phaseText(x){if(x.delayed)return "Forsinket";return{klar:"Ligger i Plex
 function stepsHtml(x){if(!x||!x.steps)return "";var h="<ol class='steps'>";x.steps.forEach(function(st,i){
 var cls=st.state==="done"?"on":st.state==="active"?"act":"";var mark=st.state==="done"?"✓":st.state==="active"?(x.delayed?"!":"<span class='spin sm'></span>"):(i+1);
 h+="<li class='"+cls+(x.delayed&&st.state==="active"?" late":"")+"'><i>"+mark+"</i><span><b>"+esc(st.label)+"</b>"+(st.detail&&st.state!=="todo"?"<span class='mu' style='display:block'>"+esc(st.detail)+"</span>":"")+"</span></li>";});return h+"</ol>";}
+function totDur(t){t=Math.max(0,Math.round(t||0));if(t<60)return "under 1 min";if(t<3600)return Math.floor(t/60)+" min";
+if(t<86400){var m=Math.floor(t%3600/60);return Math.floor(t/3600)+" t"+(m?" "+m+" min":"");}var h=Math.floor(t%86400/3600);return Math.floor(t/86400)+" døgn"+(h?" "+h+" t":"");}
+function totHtml(x){return x.total!=null?"<div class='tot'>"+ic("clock",16)+" Fra ønske til Plex: <b>"+esc(totDur(x.total))+"</b></div>":"";}
 function plexBtn(x){return x.plex&&x.plex.url?"<a class='go' style='margin-top:10px' href='"+esc(x.plex.url)+"' target='_blank' rel='noopener'><b>Se den nu i Plex</b><span>"+(x.plex.library?"Ligger i biblioteket "+esc(x.plex.library):"")+"</span></a>":"";}
 function etaHtml(x,big){if(x.phase==="klar")return "<span class='tag g'>KLAR</span>";if(x.delayed)return "<span class='tag late'>FORSINKET</span>";
 return ENDS[x.id]?"<span class='"+(big?"big":"cl")+"' data-end='"+ENDS[x.id]+"'>"+clock((ENDS[x.id]-Date.now())/1000)+"</span>":"";}
 function wishesHtml(){if(!MINE.length)return "";var h="<h2>Dine ønsker</h2><div class='wl'>";
 MINE.forEach(function(x){h+="<div class='wi' style='flex-direction:column;align-items:stretch'><div class='row' style='justify-content:space-between'><div><b>"+esc(x.title)+"</b><span class='mu'>"+esc(x.what)+" · "+esc(phaseText(x))+"</span></div>"+etaHtml(x)+"</div>"+
-(x.steps&&x.phase!=="klar"?stepsHtml(x):"")+(x.phase==="klar"?plexBtn(x):"")+"</div>";});
+(x.steps&&x.phase!=="klar"?stepsHtml(x):"")+(x.phase==="klar"?totHtml(x)+plexBtn(x):"")+"</div>";});
 return h+"</div><p class='mu'>Tiden kommer direkte fra vores servere og rettes løbende. Du får besked her og i Min konto, når den ligger i Plex.</p>";}
 function startView(){var h="<div class='chips' style='margin-top:6px'>"+(LEFT?"<span class='ch g'>"+esc(leftText())+"</span>":"")+"<span class='ch'>Altid danske tekster</span><span class='ch'>Typisk klar samme dag</span></div>"+
 "<h2>Mangler du en film eller serie?</h2><p class='mu'>Søg i alle film og serier – også dem, vi ikke har endnu. Du kan se, om den ligger i Plex, hvornår den udkommer, og hvor hurtigt vi kan have den klar til dig.</p>"+wishesHtml();
@@ -181,7 +185,7 @@ if(j.request_id&&j.eta!=null)ENDS[j.request_id]=Date.now()+j.eta*1000;done(j);re
 .catch(function(e){b.disabled=false;renderTitle();var x=root.getElementById("werr");if(x)x.textContent=e.status===402?"Dine ønsker er brugt. Prøv igen – så køber du ønsket samtidig.":e.message;});}
 var DONE_ID=null;
 function liveHtml(){var x=MINE.filter(function(m){return m.id===DONE_ID;})[0];if(!x)return "";
-return "<div class='mu' style='letter-spacing:.12em;font-weight:700;margin-top:18px;text-align:center'>"+(x.phase==="klar"?"KLAR I PLEX":x.delayed?"FORSINKET":"I PLEX OM CA.")+"</div><div style='text-align:center'>"+(x.phase==="klar"||x.delayed?"":etaHtml(x,true))+"</div>"+stepsHtml(x)+(x.phase==="klar"?plexBtn(x):"");}
+return "<div class='mu' style='letter-spacing:.12em;font-weight:700;margin-top:18px;text-align:center'>"+(x.phase==="klar"?"KLAR I PLEX":x.delayed?"FORSINKET":"I PLEX OM CA.")+"</div><div style='text-align:center'>"+(x.phase==="klar"||x.delayed?"":etaHtml(x,true))+"</div>"+(x.phase==="klar"?totHtml(x):"")+stepsHtml(x)+(x.phase==="klar"?plexBtn(x):"");}
 function refreshLive(){var el=root&&root.getElementById("live");if(el&&VIEW==="done")el.innerHTML=liveHtml();}
 function done(j){DONE_ID=j.request_id;var end=j.request_id&&ENDS[j.request_id];
 show("done","<div style='text-align:center;padding-top:24px'><div class='chips' style='justify-content:center'><span class='ch g'>"+ic("ok",14)+" Ønsket er sendt</span></div>"+
@@ -222,11 +226,13 @@ function tone(seq){try{AC=AC||new (window.AudioContext||window.webkitAudioContex
 g.gain.setValueAtTime(0,t+n[1]);g.gain.linearRampToValueAtTime(.18,t+n[1]+.02);g.gain.exponentialRampToValueAtTime(.001,t+n[1]+n[2]);o.connect(g);g.connect(AC.destination);o.start(t+n[1]);o.stop(t+n[1]+n[2]+.05);});}catch(e){}}
 var FAN_CSS=":host{all:initial}.fo{position:fixed;inset:0;z-index:2147483600;display:flex;align-items:center;justify-content:center;background:rgba(4,5,6,.7);font:15px/1.5 "+FB+"}canvas{position:fixed;inset:0;pointer-events:none}"+
 ".cd{position:relative;text-align:center;width:min(360px,90vw);padding:26px 22px;border-radius:24px;background:var(--bg,#0B0C0E);color:var(--fg,#F4F5F6);border:1px solid rgba(139,124,255,.5);transform:scale(.6);opacity:0;transition:all .5s cubic-bezier(.2,1.4,.4,1)}.cd.on{transform:none;opacity:1}"+
+".tt{margin:14px auto 0;padding:10px 14px;border-radius:14px;background:rgba(88,217,174,.1);border:1px solid rgba(88,217,174,.35)}.tt span{display:block;font-size:11px;letter-spacing:.12em;text-transform:uppercase;font-weight:700;color:#58D9AE}.tt b{font:800 28px/1.1 "+FT+";color:var(--fg,#F4F5F6)}"+
 ".ic{width:64px;height:64px;margin:0 auto 12px;border-radius:18px;display:grid;place-items:center;background:#58D9AE;color:#062219}h2{margin:0;font:800 26px/1.15 "+FT+"}p{margin:6px 0 0;color:var(--muted,#A3ABA8)}"+
 "a,button{all:unset;cursor:pointer;box-sizing:border-box;display:flex;align-items:center;justify-content:center;width:100%;min-height:50px;margin-top:14px;border-radius:999px;font:800 16px/1 "+FT+"}a{background:linear-gradient(90deg,#58D9AE,#8B7CFF);color:#08110e}button{min-height:44px;margin-top:8px;color:var(--muted,#A3ABA8);font-weight:700;font-size:14px}a:focus-visible,button:focus-visible{outline:2px solid #fff;outline-offset:2px}";
 function fanfare(x){markSeen(x.id);var h=document.createElement("div");document.body.appendChild(h);var r=h.attachShadow({mode:"open"});
 r.innerHTML="<style>"+FAN_CSS+"</style><div class='fo' role='dialog' aria-modal='true' aria-label='Klar i Plex'><canvas></canvas><div class='cd'><div class='ic'><svg width='34' height='34' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'><rect x='3' y='5' width='18' height='14' rx='2'/><path d='M10 9l5 3-5 3z'/></svg></div>"+
 "<h2>Klar i Plex</h2><p><b style='color:var(--fg,#F4F5F6)'>"+esc(x.title)+"</b>"+(x.plex&&x.plex.library?"<br>Ligger i biblioteket "+esc(x.plex.library):"")+"</p>"+
+(x.total!=null?"<div class='tt'><span>Fra ønske til Plex</span><b>"+esc(totDur(x.total))+"</b></div>":"")+
 (x.plex&&x.plex.url?"<a href='"+esc(x.plex.url)+"' target='_blank' rel='noopener'>Se den nu i Plex</a>":"")+"<button type='button'>Luk</button></div></div>";
 var fo=r.querySelector(".fo"),cd=r.querySelector(".cd"),c=r.querySelector("canvas"),g=c.getContext("2d");c.width=innerWidth;c.height=innerHeight;
 function shut(){h.remove();}r.querySelector("button").addEventListener("click",shut);fo.addEventListener("click",function(e){if(e.target===fo)shut();});
