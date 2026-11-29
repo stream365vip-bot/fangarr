@@ -202,6 +202,20 @@ def _hm(sec):
     return f"{sec // 60} min" if sec < 3600 else f"{sec // 3600} t {sec % 3600 // 60} min"
 
 
+def total_text(sec):
+    """Samlet tid fra ønske til Plex: "under 1 min", "47 min", "1 t 12 min", "1 døgn 3 t"."""
+    sec = int(max(0, sec or 0))
+    if sec < 60:
+        return "under 1 min"
+    if sec < 3600:
+        return f"{sec // 60} min"
+    if sec < 86400:
+        m = sec % 3600 // 60
+        return f"{sec // 3600} t" + (f" {m} min" if m else "")
+    h = sec % 86400 // 3600
+    return f"{sec // 86400} døgn" + (f" {h} t" if h else "")
+
+
 def _fmt_mb(bps):
     return f"{bps / 10**6:.1f}".replace(".", ",") + " MB/s"
 
@@ -235,7 +249,11 @@ def track(row, req, ctx=None):
             _seerr_rescan()
         key = (pf or {}).get("key") or row["plex_key"]
         lib = (pf or {}).get("library") or row["plex_lib"] or ""
-        return {"phase": "klar", "eta": 0, "steps": _steps("klar", {"klar": f"I biblioteket {lib}" if lib else ""}, at),
+        start, end = _parse(row["created"]), _parse(row["ready_at"]) or _now()
+        total = max(0, int((end - start).total_seconds())) if start else None
+        klar = " · ".join(x for x in ((f"Fra ønske til Plex: {total_text(total)}" if total is not None else ""),
+                                      (f"I biblioteket {lib}" if lib else "")) if x)
+        return {"phase": "klar", "eta": 0, "total": total, "steps": _steps("klar", {"klar": klar}, at),
                 "plex": {"url": plex_link(key), "library": lib}, "title": title}
 
     ext = m.get("externalServiceId")
