@@ -65,7 +65,8 @@ async function loadHome() {
   const hc = (OV.huske || {}).count || 0; setBadge("huske", hc, false); driftBadge();
   const bk = OV.beskeder || {}; setBadge("klar", bk.klar, false); setBadge("koe", bk.koe, false); setBadge("besk", (bk.klar || 0) + (bk.koe || 0), false);
   const kb = OV.kunder || {}; setBadge("pay", kb.overdue, true); const iptv = (kb.iptv_due || 0) + (kb.iptv_expired || 0);
-  setBadge("cust", (kb.setup || 0) + iptv, !!kb.iptv_expired); setBadge("iptv", iptv, !!kb.iptv_expired);
+  const fg = Object.values(OV.fraguiden || {}).reduce((a, b) => a + b, 0); setBadge("fraguiden", fg, false);
+  setBadge("cust", (kb.setup || 0) + iptv + fg, !!kb.iptv_expired); setBadge("iptv", iptv, !!kb.iptv_expired);
   if ($("trProbN")) $("trProbN").textContent = t.problems ? ` (${t.problems})` : "";
   S.disk_pct = OV.disk_pct; S.today = OV.today; renderStatus();
   renderHome();
@@ -90,6 +91,10 @@ function renderHome() {
   if (OV.sharing_new) add(OV.sharing_new, true, OV.sharing_new === 1 ? "Ny konto i kontodeling" : "Nye konti i kontodeling", "Mandag nats analyse fandt konti, der er nye under Kan blokeres eller Afgør selv.", "Se analysen", "go('share','analyse')");
   const nkb = OV.nykunde || {};
   (nkb.trial || []).forEach(t => add("🧪", false, `Prøveperioden for ${t.name} er udløbet`, "Adgangen fortsætter, indtil du vælger: Fortsæt som kunde, +3 dage eller Stop.", "Åbn kundekortet", `go('cust','liste');kOpen(${t.id})`));
+  const fgb = OV.fraguiden || {}, fgn = (fgb.ven || 0) + (fgb.fejl || 0) + (fgb.aendring || 0);
+  if (fgn) add(fgn, !!fgb.fejl, fgn === 1 ? "Ny besked fra en kunde i guiden" : "Nye beskeder fra kunder i guiden",
+    [fgb.ven ? `${fgb.ven} ${fgb.ven === 1 ? "henvisning" : "henvisninger"}` : "", fgb.fejl ? `${fgb.fejl} ${fgb.fejl === 1 ? "fejl" : "fejl"}` : "", fgb.aendring ? `${fgb.aendring} ${fgb.aendring === 1 ? "ønske" : "ønsker"} til abonnementet` : ""].filter(Boolean).join(" · ") + ". Sendt fra Min konto.",
+    "Se dem", "go('cust','guide')");
   if (dr.qbit_down) add("!", true, "Fangarr kan ikke læse qBittorrent", "Trackerne kan ikke tjekkes. Se Drift › Trackere.", "Se trackerne", "go('drift','trackere')");
   const bk = OV.beskeder || {};
   if (bk.klar) add(bk.klar, false, bk.klar === 1 ? "Kunde venter på besked om sit ønske" : "Kunder venter på besked om deres ønske", "Ønsket er klar i Plex. Send kunden beskeden fra Fangarr – den åbnes klar i Telegram eller Messenger.", "Ønsker klar", "go('besk','klar')");

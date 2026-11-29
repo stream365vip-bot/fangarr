@@ -100,7 +100,7 @@ function go(tab, sub) {
   if (tab === "tr") { loadTr(); loadTrStats(0); window._trTimer = setInterval(() => loadTr(), 60000); }
   if (tab === "bib") { if (s === "statistik") loadStats(); else loadTjek(); }
   if (tab === "rules") { fillRuleSelect("sim_rule", null); if (s === "autobrr") loadAutobrr(); }
-  if (tab === "cust") { loadCust().then(renderKSet); if (s === "logins") loadLogins(); if (s === "iptv") loadIptv(); if (s === "indst") nkSettingsLoad(); }
+  if (tab === "cust") { loadCust().then(renderKSet); if (s === "logins") loadLogins(); if (s === "iptv") loadIptv(); if (s === "indst") nkSettingsLoad(); if (s === "guide") loadFg(); }
   if (tab === "pay") { if (s === "oekonomi") loadEco(); else if (s === "udgifter") loadUdg(); else loadPay(); }
   if (tab === "besk") { if (s === "koe") loadQueues(); else if (s === "klar") loadReady(); else if (s === "aendring") loadPrices();
     else kState().then(() => { renderKSet(); renderNews(); if (s === "skabeloner") loadTemplates(); }).catch(e => toast(e.message, true)); }

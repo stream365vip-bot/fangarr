@@ -325,3 +325,11 @@ Log: `docker logs --tail 50 fangarr`
 - `app/konto.py`: `/api/konto/mig` (kundens egne oplysninger) og `/api/konto/kode` (ét kodeord / én IPTV-kode, når kunden trykker Vis). Kun for guiden med `NYT_TOKEN` (samme kontrol som `app/kob.py`) – uden nøgle 404. Udefra ligger `/api/` bag Authelia.
 - Sender aldrig telefon, kundens egen e-mail, noter eller betalingslinks. Koder sendes kun én ad gangen og skrives på kundens tidslinje ("Så sit Plex-kodeord i guiden").
 - Guidens del: `nyt-login/app.py` (afsnittet "Min konto", `/api/konto.js`).
+
+## Fra guiden: henvis en ven, meld en fejl, ønsker til abonnementet (2.7.0)
+- `app/henvend.py`. Kunden sender fra Min konto: **Henvis en ven** (vennens navn, kontakt via Facebook/Messenger-link, telefon eller Telegram, besked, flueben "Min ven ved, at I skriver"), **Meld en fejl** (Plex/IPTV/Seerr/en titel/andet, enhed, beskrivelse) og **Ønske til abonnementet** (stop/tilføj IPTV, pause, hvor tit kunden betaler, andet).
+- Guiden kalder `/api/konto/send/<ven|fejl|aendring>` med `NYT_TOKEN`. Højst 5 af hver slags pr. kunde pr. døgn. Henvisning kun, når den er slået til under Kunder › Indstillinger › Ny kunde.
+- Kontakten gemmes som link: Facebook som det er, telefon som `sms:+45…` (åbner en SMS – ringer ikke op), Telegram som `https://t.me/…`. Andre links afvises. Kunden får aldrig links eller numre tilbage.
+- **Kunder › Fra guiden** (`/api/fraguiden`, tabel `g_msg`): status (Ny → Kontaktet/Blev kunde/Blev ikke kunde · Løst · Udført/Afvist) og et kort svar, som kunden ser i Min konto. **Opret som ny kunde** åbner Ny kunde med navn, kontakt og "henvist af" udfyldt og markerer henvisningen "Blev kunde". **Fejlsøg** åbner fejlsøgningen med titlen udfyldt. Fangarr ændrer aldrig abonnementet selv.
+- Nye står under Kræver din handling og giver én besked i Stream365 Drift med kundens navn og emne – aldrig numre, links eller kundens tekst. Alt kommer på kundens tidslinje.
+- Min konto viser ikke længere "Kunde siden" eller IPTV-linjens udløbsdato (datoerne passede ikke).

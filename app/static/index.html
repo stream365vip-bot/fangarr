@@ -293,7 +293,7 @@
   <section id="cust">
     <div class="phrow"><div data-hj="cust"></div>
       <div class="btns"><button class="b" id="kSyncBtn" onclick="kSync()" title="Hent Plex-brugere fra Tautulli nu (sker også hver nat)">Synk fra Tautulli</button><button class="b pri" onclick="kNew()">Ny kunde</button></div></div>
-    <div class="subs" role="tablist"><button data-sub="liste">Kundeliste</button><button data-sub="iptv">IPTV-linjer<span class="bdg" data-bdg="iptv"></span></button><button data-sub="logins">Delte logins</button><button data-sub="indst">Indstillinger</button></div>
+    <div class="subs" role="tablist"><button data-sub="liste">Kundeliste</button><button data-sub="iptv">IPTV-linjer<span class="bdg" data-bdg="iptv"></span></button><button data-sub="logins">Delte logins</button><button data-sub="guide">Fra guiden<span class="bdg" data-bdg="fraguiden"></span></button><button data-sub="indst">Indstillinger</button></div>
     <div data-p="liste">
       <div id="kSyncInfo" class="small" style="margin:0 0 10px"></div>
       <div class="row"><div class="search" style="flex:1 1 260px;max-width:none"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-4-4"/></svg><input type="search" id="kq" placeholder="Søg på navn, brugernavn, telefon eller e-mail …" oninput="renderCust()" autocomplete="off" aria-label="Søg i kunderne"></div></div>
@@ -308,6 +308,11 @@
     <div data-p="logins">
       <div class="row" style="justify-content:space-between"><p class="hint" data-hjs="cust/logins" style="margin:0"></p><button class="b pri" onclick="kLoginEdit()">Nyt login</button></div>
       <div id="kLogins" style="margin-top:12px"></div>
+    </div>
+    <div data-p="guide">
+      <p class="hint" data-hjs="cust/guide"></p>
+      <div class="pills" id="fgPills"></div>
+      <div id="fgList"><div class="empty">Henter …</div></div>
     </div>
     <div data-p="indst">
       <p class="hint" data-hjs="cust/indst"></p>
@@ -863,6 +868,7 @@
 <script src="/static/js/bibliotek.js?v=__V__"></script>
 <script src="/static/js/regler.js?v=__V__"></script>
 <script src="/static/js/kunder.js?v=__V__"></script>
+<script src="/static/js/fraguiden.js?v=__V__"></script>
 <script src="/static/js/nykunde.js?v=__V__"></script>
 <script src="/static/js/opkraevning.js?v=__V__"></script>
 <script src="/static/js/beskeder.js?v=__V__"></script>

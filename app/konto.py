@@ -11,13 +11,15 @@ Sådan hænger det sammen (samme som "Få flere ønsker", app/kob.py):
 - Kodeord og IPTV-koder er IKKE med i oversigten. De hentes én ad gangen på /api/konto/kode, når kunden trykker "Vis"
   (højst 10 gange pr. 10 min. pr. konto). Hver visning kommer på kundens tidslinje (aldrig selve koden).
 - Telefon, e-mail til kunden selv, noter og betalingslinks sendes aldrig til guiden.
+- 2.7.0: "Kunde siden" og IPTV-linjens udløbsdato vises ikke længere (datoerne passede ikke). Henvis en ven, Meld en fejl og
+  Ønsker til abonnementet sendes via app/henvend.py, og kundens egne beskeder (inbox) og valgmuligheder (options) er med her.
 """
 import datetime
 import json
 
 from fastapi import APIRouter, HTTPException, Request
 
-from . import beskeder, kob, kunder, nykunde, oensker
+from . import beskeder, henvend, kob, kunder, nykunde, oensker
 
 router = APIRouter(prefix="/api/konto")
 D = {}   # udfyldes af main.py: kv_get, log
@@ -63,7 +65,6 @@ def _subscription(c, sv):
     n = kunder.FREQ.get(c["freq"], 0)
     return {
         "status": c["status"],
-        "since": _period_text(c["created"][:7]) if c.get("created") else "",
         "services": [{"name": _service_name(s), "price": _num(s["price"])} for s in act],
         "monthly": _num(kunder.monthly(act)),
         "months": n,
@@ -148,8 +149,7 @@ def _logins(c):
     plex = [{"id": s["id"], "username": s["username"] or "", "email": s["email"] or "", "has_password": bool(s["password"])}
             for s in kunder.rows("SELECT * FROM k_services WHERE customer_id=? AND service='plex' AND active=1 ORDER BY id", (c["id"],))
             if s["username"] or s["email"] or s["password"]]
-    iptv = [{"id": l["id"], "label": l["label"] or "", "username": l["username"] or "", "has_password": bool(l["password"]),
-             "expires": _date_text(l["expires"]) if l["expires"] else ""}
+    iptv = [{"id": l["id"], "label": l["label"] or "", "username": l["username"] or "", "has_password": bool(l["password"])}
             for l in kunder.rows("SELECT * FROM k_iptv WHERE customer_id=? ORDER BY id", (c["id"],))
             if l["username"] or l["password"]]
     return {"plex": plex, "iptv": iptv}
@@ -170,7 +170,7 @@ def overview(uid):
     sv = kunder.rows("SELECT * FROM k_services WHERE customer_id=? ORDER BY id", (c["id"],))
     return {"status": "kunde", "first_name": beskeder.first_name(c["name"]), "customer_status": c["status"], "kind": c["kind"],
             "subscription": _subscription(c, sv), "payments": _payments(c), "seerr": _seerr(c, pid), "wishes": _wishes(pid),
-            "logins": _logins(c), "referral": _referral(c)}
+            "logins": _logins(c), "referral": _referral(c), "inbox": henvend.mine(c["id"]), "options": henvend.options(c)}
 
 
 # ---------------------------------------------------------------- adresser (kun for guiden med nøglen)

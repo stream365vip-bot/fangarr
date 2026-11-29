@@ -1170,6 +1170,38 @@ async def api_konto_code(req: Request):
     return JSONResponse(data, headers={"Cache-Control": "no-store"})
 
 
+@app.post("/api/konto/send/{kind}")
+async def api_konto_send(kind: str, req: Request):
+    """2.7.0: Henvis en ven, Meld en fejl og Ønske til abonnementet fra Min konto – sendes videre til Fangarr."""
+    s = konto_allowed(req)
+    if not s:
+        return JSONResponse({"detail": "Log ind først."}, status_code=401)
+    if kind not in ("ven", "fejl", "aendring"):
+        return JSONResponse({"detail": "Ugyldig forespørgsel."}, status_code=400)
+    origin = (req.headers.get("origin") or "").rstrip("/")
+    if origin and origin != PUBLIC_URL:
+        return JSONResponse({"detail": "Ugyldig forespørgsel."}, status_code=400)
+    try:
+        raw = await req.body()
+        b = json.loads(raw) if len(raw) <= 3000 else None
+    except Exception:
+        b = None
+    if not isinstance(b, dict):
+        return JSONResponse({"detail": "Ugyldig forespørgsel."}, status_code=400)
+    keep = {"ven": ("name", "method", "value", "note", "consent"), "fejl": ("what", "device", "title", "text"),
+            "aendring": ("choice", "freq", "text")}[kind]
+    body = {k: b.get(k) for k in keep}
+    body.update({"uid": s[0], "name_plex": s[1]})
+    res = konto_call("/send/" + kind, body)
+    if not isinstance(res, tuple):
+        return res
+    data, err = res
+    if err:
+        return err
+    log.info("Min konto: Plex-kontoen %s sendte %s", s[1] or s[0], kind)
+    return JSONResponse(data, headers={"Cache-Control": "no-store"})
+
+
 KONTO_JS = r"""(function(){
 if(window.S365Konto)return;
 var FT="Outfit,'DM Sans',system-ui,sans-serif",FB="'DM Sans',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif";
@@ -1209,7 +1241,15 @@ var CSS=":host{all:initial}*{box-sizing:border-box}"+
 ".lg{display:flex;align-items:center;gap:8px;font-size:14px;min-height:36px}.lg>span:first-child{flex:none;width:92px;color:var(--muted,#A3ABA8)}.lg code{flex:1;min-width:0;font:14px/1.3 ui-monospace,Menlo,monospace;overflow-wrap:anywhere}"+
 ".sm{all:unset;cursor:pointer;color:var(--mint,#58D9AE);font-weight:700;font-size:13px;padding:8px 10px;border-radius:8px;min-height:28px;display:inline-flex;align-items:center}.sm.ic{color:var(--muted,#A3ABA8)}"+
 ".sub{font-size:13px;font-weight:700;color:var(--soft,#C9CFCD)}.err{color:#FF8A80;font-size:13px}.ld{padding:40px 0;text-align:center;color:var(--muted,#A3ABA8)}"+
-"a{color:var(--mint,#58D9AE)}";
+"a{color:var(--mint,#58D9AE)}"+
+".f{display:flex;flex-direction:column;gap:6px}.f>label,.lb{font-size:13px;font-weight:700;color:var(--soft,#C9CFCD)}"+
+"input[type=text],input[type=tel],textarea,select{all:unset;box-sizing:border-box;width:100%;min-height:46px;padding:11px 14px;border-radius:12px;background:var(--surface-2,#1C1F24);border:1px solid var(--line,#262A30);color:var(--fg,#F4F5F6);font:15px/1.4 "+FB+"}"+
+"textarea{min-height:86px;white-space:pre-wrap}input:focus,textarea:focus,select:focus{border-color:var(--mint,#58D9AE)}select{appearance:auto}"+
+".chips{display:flex;gap:8px;flex-wrap:wrap}.chip{all:unset;cursor:pointer;box-sizing:border-box;min-height:40px;padding:0 14px;display:inline-flex;align-items:center;border-radius:999px;border:1px solid var(--line,#262A30);font-size:14px;font-weight:700;color:var(--fg,#F4F5F6)}"+
+".chip[aria-pressed=true]{background:var(--mint,#58D9AE);color:var(--mint-ink,#062219);border-color:transparent}.chip:focus-visible,.ck input:focus-visible{outline:2px solid var(--mint,#58D9AE);outline-offset:2px}"+
+".ck{display:flex;gap:10px;align-items:flex-start;font-size:14px;line-height:1.4;cursor:pointer}.ck input{width:20px;height:20px;margin:1px 0 0;flex:none;accent-color:var(--mint,#58D9AE)}"+
+".back{all:unset;cursor:pointer;color:var(--muted,#A3ABA8);font-size:14px;font-weight:700;align-self:flex-start;padding:4px 0}.hid{display:none!important}"+
+".ok{color:var(--mint,#58D9AE);font-weight:700}.rp{font-size:13px;color:var(--soft,#C9CFCD);margin-top:2px}";
 function card(t,inner){return '<section class="c"><h2>'+esc(t)+'</h2>'+inner+'</section>';}
 function row(k,v,b){return '<div class="r"><span>'+esc(k)+'</span><span'+(b?' class="b"':'')+'>'+esc(v)+'</span></div>';}
 function contactBtns(c){if(!c)return "";var o="";if(c.messenger)o+='<a class="bt" href="'+esc(c.messenger)+'" target="_blank" rel="noopener">Messenger</a>';
@@ -1219,8 +1259,9 @@ if(d.status!=="kunde")return card("Vi kan ikke finde din konto",'<p class="mu" s
 var s=d.subscription,p=d.payments,o="";
 var st={"aktiv":"Aktiv","prøve":"Prøveperiode","pause":"På pause","stoppet":"Stoppet"}[d.customer_status]||d.customer_status;
 var sv=s.services.map(function(x){return row(x.name,kr(x.price)+"/md.");}).join("");
-o+=card("Dit abonnement",'<div class="pills"><span class="p on">'+esc(st)+'</span>'+(s.since?'<span class="p">Kunde siden '+esc(s.since)+'</span>':'')+'</div>'+sv+
-'<div class="hr"></div>'+row("I alt",kr(s.monthly)+"/md.",true)+(s.cycle?row("Du betaler",s.cycle):"")+(s.method?row("Betalingsmetode",s.method):""));
+o+=card("Dit abonnement",'<div class="pills"><span class="p on">'+esc(st)+'</span></div>'+sv+
+'<div class="hr"></div>'+row("I alt",kr(s.monthly)+"/md.",true)+(s.cycle?row("Du betaler",s.cycle):"")+(s.method?row("Betalingsmetode",s.method):"")+
+inbox(d.inbox&&d.inbox.aendring,"Dine ønsker")+(d.options?'<div class="btns"><button type="button" class="bt" data-act="form" data-f="aendring">Ønsk en ændring</button></div>':''));
 var pi="";
 if(p.open)pi+='<div class="note"><b>Venter</b><span>Opkrævningen for '+esc(p.open.period)+' på '+esc(kr(p.open.amount))+' er sendt '+esc(p.open.requested)+' og venter på betaling.</span></div>';
 if(p.next){pi+='<div class="big"><b>'+esc(kr(p.next.amount))+'</b><span class="mu" style="font-size:14px">'+esc(p.next.text)+'</span></div>'+
@@ -1241,14 +1282,39 @@ if(d.wishes&&d.wishes.length)o+=card("Mine ønsker",d.wishes.map(function(w){ret
 var L=d.logins,li="";
 L.plex.forEach(function(x){li+='<div class="sub">Plex</div>'+(x.username?line("Brugernavn",x.username):"")+(x.email?line("E-mail",x.email):"")+(x.has_password?secret("Kodeord","plex",x.id):"");});
 if(L.plex.some(function(x){return x.has_password;}))li+='<div class="mu">Har du selv skiftet kodeord på plex.tv, er det dit nye, der gælder.</div>';
-L.iptv.forEach(function(x){li+=(li?'<div class="hr"></div>':'')+'<div class="sub">IPTV'+(x.label?' · '+esc(x.label):'')+'</div>'+(x.username?line("Brugernavn",x.username):"")+(x.has_password?secret("Kode","iptv",x.id):"")+(x.expires?row("Gælder til",x.expires):"");});
+L.iptv.forEach(function(x){li+=(li?'<div class="hr"></div>':'')+'<div class="sub">IPTV'+(x.label?' · '+esc(x.label):'')+'</div>'+(x.username?line("Brugernavn",x.username):"")+(x.has_password?secret("Kode","iptv",x.id):"");});
 if(li)o+=card("Login",li);
 var r=d.referral;
-if(r&&(r.active||r.count))o+=card("Henvis en ven",'<p class="mu" style="margin:0;font-size:14px">Din ven får første måned gratis. Du får en måned gratis, når din ven har betalt første gang. Skriv til os med din vens navn.</p>'+
-(r.count?row("Henvist",r.count+(r.count===1?" ven":" venner"))+row("Rabat optjent",kr(r.earned)):"")+contactBtns(d.contact));
+var rv=d.inbox&&d.inbox.ven&&d.inbox.ven.length;
+if(r&&(r.active||r.count||rv))o+=card("Henvis en ven",(r.active?'<p class="mu" style="margin:0;font-size:14px">Din ven får første måned gratis. Du får en måned gratis, når din ven har betalt første gang.</p>':'')+
+(r.count?row("Blevet kunde",r.count+(r.count===1?" ven":" venner"))+row("Rabat optjent",kr(r.earned)):"")+inbox(d.inbox&&d.inbox.ven,"Dine henvisninger")+
+(r.active&&d.options&&d.options.referral?'<div class="btns"><button type="button" class="bt pri" data-act="form" data-f="ven">Henvis en ven</button></div>':''));
 o+=card("Husets regler",(d.rules_at?'<div class="mu" style="font-size:14px;color:inherit">'+ic("ok",16)+' Forstået '+esc(fmtDate(d.rules_at))+'</div>':'')+'<a href="#konto" data-act="go">Læs reglerne</a>');
-var cb=contactBtns(d.contact);o+=card("Brug for hjælp?",(cb||'')+'<a href="#fejl" data-act="go">Når noget driller</a>');
+var cb=contactBtns(d.contact);o+=card("Brug for hjælp?",'<p class="mu" style="margin:0;font-size:14px">Virker noget ikke, så meld det her. Så kan vi se det hele med det samme.</p>'+inbox(d.inbox&&d.inbox.fejl,"Dine fejlmeldinger")+
+(d.options?'<div class="btns"><button type="button" class="bt pri" data-act="form" data-f="fejl">Meld en fejl</button></div>':'')+(cb||'')+'<a href="#fejl" data-act="go">Når noget driller</a>');
 return o;}
+function inbox(list,t){if(!list||!list.length)return "";return '<div class="sub">'+esc(t)+'</div>'+list.map(function(x){return '<div class="w"><div>'+esc(x.title)+'<small>Sendt '+esc(fmtDate(x.date))+'</small>'+(x.reply?'<div class="rp">Svar: '+esc(x.reply)+'</div>':'')+'</div><span class="st'+(x.done?' ok':'')+'">'+esc(x.status)+'</span></div>';}).join("");}
+function chips(name,opts,cur){return '<div class="chips" role="group" data-ch="'+name+'">'+opts.map(function(o){return '<button type="button" class="chip" data-v="'+esc(o[0])+'" aria-pressed="'+(o[0]===cur?'true':'false')+'">'+esc(o[1])+'</button>';}).join("")+'</div>';}
+var VEN_IN={fb:["Link til din vens Facebook eller Messenger","fx facebook.com/fornavn.efternavn","url","Åbn din vens profil på Facebook, og kopiér adressen."],
+sms:["Din vens telefonnummer","fx 12 34 56 78","tel","Vi sender en SMS – vi ringer ikke."],tg:["Din vens brugernavn på Telegram","fx @brugernavn","text","Står under Indstillinger i Telegram."]};
+function form(f,d){var op=d.options||{},h='<button type="button" class="back" data-act="back">← Tilbage</button>';
+if(f==="ven")return h+card("Henvis en ven",'<p class="mu" style="margin:0;font-size:14px">Din ven får første måned gratis, og du får en måned gratis, når din ven har betalt første gang. Vi skriver til din ven og hjælper med resten.</p>'+
+'<div class="f"><label for="fv_name">Din vens navn</label><input type="text" id="fv_name" maxlength="60" autocomplete="off"></div>'+
+'<div class="f"><span class="lb">Hvor kan vi skrive til din ven?</span>'+chips("method",op.methods||[],"fb")+'</div>'+
+'<div class="f"><label for="fv_val" id="fv_lbl"></label><input type="text" id="fv_val" maxlength="200" autocomplete="off" spellcheck="false"><span class="mu" id="fv_help"></span></div>'+
+'<div class="f"><label for="fv_note">Besked til os (valgfri)</label><textarea id="fv_note" maxlength="300" placeholder="fx Han vil gerne have IPTV"></textarea></div>'+
+'<label class="ck"><input type="checkbox" id="fv_ok"><span>Min ven ved, at I skriver</span></label><div class="err" id="ferr" role="alert"></div>'+
+'<div class="btns"><button type="button" class="bt pri" data-act="send" data-f="ven">Send</button></div>');
+if(f==="fejl")return h+card("Meld en fejl",'<div class="f"><span class="lb">Hvad driller?</span>'+chips("what",op.fejl_what||[],"")+'</div>'+
+'<div class="f hid" id="ff_tw"><label for="ff_title">Titel på filmen eller serien</label><input type="text" id="ff_title" maxlength="100" autocomplete="off"></div>'+
+'<div class="f"><span class="lb">Hvad ser du på?</span>'+chips("device",op.fejl_device||[],"")+'</div>'+
+'<div class="f"><label for="ff_text">Hvad sker der?</label><textarea id="ff_text" maxlength="500" placeholder="fx Billedet hakker efter et par minutter"></textarea></div><div class="err" id="ferr" role="alert"></div>'+
+'<div class="btns"><button type="button" class="bt pri" data-act="send" data-f="fejl">Send</button></div><div class="mu">Vi kigger på det og svarer her og på Messenger eller Telegram.</div>');
+if(f==="aendring")return h+card("Ønsk en ændring",'<div class="f"><span class="lb">Hvad ønsker du?</span>'+chips("choice",op.aendring||[],"")+'</div>'+
+'<div class="f hid" id="fa_fw"><label for="fa_freq">Hvor tit vil du betale?</label><select id="fa_freq"><option value="">– vælg –</option>'+(op.freq||[]).map(function(o){return '<option value="'+esc(o[0])+'">'+esc(o[1])+'</option>';}).join("")+'</select></div>'+
+'<div class="f"><label for="fa_text">Besked til os <span id="fa_opt">(valgfri)</span></label><textarea id="fa_text" maxlength="300" placeholder="fx Fra 1. januar"></textarea></div><div class="err" id="ferr" role="alert"></div>'+
+'<div class="btns"><button type="button" class="bt pri" data-act="send" data-f="aendring">Send</button></div><div class="mu">Der ændres ikke noget, før vi har set på det. Du kan se svaret her.</div>');
+return "";}
 var MD=["januar","februar","marts","april","maj","juni","juli","august","september","oktober","november","december"];
 function fmtDate(t){var m=/^(\d{4})-(\d{2})-(\d{2})/.exec(t||"");return m?(+m[3])+". "+MD[+m[2]-1]+" "+m[1]:"";}
 function line(k,v){return '<div class="lg"><span>'+esc(k)+'</span><code>'+esc(v)+'</code><button type="button" class="sm ic" data-copy="'+esc(v)+'" aria-label="Kopiér '+esc(k)+'">'+ic("copy",16)+'</button></div>';}
@@ -1258,7 +1324,21 @@ function open(from){
 if(cur)return;var host=document.createElement("div");host.setAttribute("data-s365-konto-ark","");document.body.appendChild(host);
 var root=host.attachShadow?host.attachShadow({mode:"open"}):host;
 root.innerHTML='<style>'+CSS+'</style><div class="ov"><div class="sh" role="dialog" aria-modal="true" aria-labelledby="kt"><div class="hd"><div><div class="ey">MIN KONTO</div><h1 id="kt">Din konto</h1></div><button type="button" class="x" data-act="close" aria-label="Luk">'+ic("x",20)+'</button></div><div class="bd"><div class="ld">Henter dine oplysninger …</div></div></div></div>';
-var ov=root.querySelector(".ov"),bd=root.querySelector(".bd"),doc=document.documentElement,prev=doc.style.overflow,codes={};
+var ov=root.querySelector(".ov"),bd=root.querySelector(".bd"),doc=document.documentElement,prev=doc.style.overflow,codes={},D=null,sending=false;
+function show(html,top){bd.innerHTML=html;bd.scrollTop=0;var t=top&&root.getElementById(top);if(t)t.focus();}
+function venInput(){var m=val("method")||"fb",c=VEN_IN[m],i=root.getElementById("fv_val");root.getElementById("fv_lbl").textContent=c[0];i.placeholder=c[1];i.type=c[2]==="tel"?"tel":"text";i.setAttribute("inputmode",c[2]);root.getElementById("fv_help").textContent=c[3];}
+function val(n){var b=root.querySelector('[data-ch="'+n+'"] [aria-pressed=true]');return b?b.getAttribute("data-v"):"";}
+function inp(id){var e=root.getElementById(id);return e?e.value.trim():"";}
+function openForm(f){show(form(f,D),f==="ven"?"fv_name":null);if(f==="ven")venInput();}
+function send(f,btn){if(sending)return;var b={};
+if(f==="ven")b={name:inp("fv_name"),method:val("method"),value:inp("fv_val"),note:inp("fv_note"),consent:root.getElementById("fv_ok").checked};
+if(f==="fejl")b={what:val("what"),device:val("device"),title:inp("ff_title"),text:inp("ff_text")};
+if(f==="aendring")b={choice:val("choice"),freq:inp("fa_freq"),text:inp("fa_text")};
+var er=root.getElementById("ferr");er.textContent="";sending=true;btn.textContent="Sender …";
+fetch("/api/konto/send/"+f,{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify(b)})
+.then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error(j.detail||"Det kan ikke lade sig gøre lige nu.");return j;});})
+.then(function(j){sending=false;D.inbox=j.items;show('<div class="note" tabindex="-1" id="fok"><b>Tak!</b><span>'+({ven:"Vi skriver til din ven og giver besked her, når din ven er blevet kunde.",fejl:"Vi har fået din fejlmelding og kigger på det.",aendring:"Vi har fået dit ønske. Du kan se svaret her."}[f])+'</span></div>'+render(D),"fok");})
+.catch(function(e){sending=false;btn.textContent="Send";er.textContent=e.message;});}
 doc.style.overflow="hidden";cur={close:close};
 function close(){doc.style.overflow=prev;document.removeEventListener("keydown",key,true);ov.classList.remove("in");setTimeout(function(){host.remove();},180);cur=null;if(from&&from.focus)try{from.focus();}catch(e){}}
 function key(e){if(e.key==="Escape"){e.preventDefault();close();}}
@@ -1270,18 +1350,25 @@ return fetch("/api/konto/kode",{method:"POST",credentials:"same-origin",headers:
 .then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error(j.detail||"Det kan ikke lade sig gøre lige nu.");codes[k.join(":")]=j.password;return j.password;});});}
 ov.addEventListener("click",function(e){
 if(e.target===ov){close();return;}
-var b=e.target.closest("[data-act],[data-copy]");if(!b)return;var a=b.getAttribute("data-act");
+var b=e.target.closest("[data-act],[data-copy],.chip");if(!b)return;var a=b.getAttribute("data-act");
 if(b.hasAttribute("data-copy")){copy(b.getAttribute("data-copy"),b);return;}
 if(a==="close"){close();return;}
 if(a==="go"){close();return;}
 if(a==="shop"){close();setTimeout(function(){window.S365News.shop({});},200);return;}
+if(a==="form"){openForm(b.getAttribute("data-f"));return;}
+if(a==="back"){show(render(D));return;}
+if(a==="send"){send(b.getAttribute("data-f"),b);return;}
+if(b.classList.contains("chip")){var g=b.parentNode;g.querySelectorAll(".chip").forEach(function(x){x.setAttribute("aria-pressed",x===b?"true":"false");});
+var n=g.getAttribute("data-ch"),v=b.getAttribute("data-v");if(n==="method"){venInput();root.getElementById("fv_val").focus();}
+if(n==="what")root.getElementById("ff_tw").classList.toggle("hid",v!=="titel");
+if(n==="choice"){root.getElementById("fa_fw").classList.toggle("hid",v!=="freq");root.getElementById("fa_opt").textContent=v==="andet"?"":"(valgfri)";}return;}
 var el=b.closest("[data-sec]");if(!el)return;
 if(a==="show"){var c=el.querySelector("code");if(b.textContent==="Skjul"){c.textContent="••••••••";b.textContent="Vis";return;}
 b.textContent="…";getCode(el).then(function(p){c.textContent=p;b.textContent="Skjul";}).catch(function(err){b.textContent="Vis";c.innerHTML='<span class="err">'+esc(err.message)+'</span>';});}
 if(a==="copysec")getCode(el).then(function(p){copy(p,b);}).catch(function(){});
 });
 fetch("/api/konto",{credentials:"same-origin"}).then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error(j.detail||"Det kan ikke lade sig gøre lige nu.");return j;});})
-.then(function(d){if(d.first_name)root.getElementById("kt").textContent="Hej "+d.first_name;bd.innerHTML=render(d);})
+.then(function(d){D=d;if(d.first_name)root.getElementById("kt").textContent="Hej "+d.first_name;bd.innerHTML=render(d);})
 .catch(function(e){bd.innerHTML='<div class="ld">'+esc(e.message)+'</div>';});
 }
 var bar=document.querySelector(".gbar"),nav=document.querySelector(".gnav .brand");
