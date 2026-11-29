@@ -259,8 +259,8 @@ return "<div class='sw'><label class='se'>"+(o.box?"<input type='checkbox' data-
 function seasonsRO(d){if(d.type!=="tv"||!(d.seasons||[]).some(function(s){return s.inplex>0;}))return "";var h="<div class='ss'>";(d.seasons||[]).forEach(function(s){h+=seasonRow(s,{});});return h+"</div>";}
 function toggleEps(n){if(!T)return;T.open=T.open||{};if(T.open[n]){delete T.open[n];renderTitle();return;}T.open[n]="loading";renderTitle();var id=T.id;
 api("season",{type:"tv",id:id,n:n}).then(function(j){if(T&&T.id===id&&T.open&&T.open[n]){T.open[n]=j;renderTitle();}}).catch(function(){if(T&&T.id===id&&T.open&&T.open[n]){T.open[n]="fejl";renderTitle();}});}
-function followBtn(d){return d.following?"<button type='button' class='bt flw on' style='margin-top:10px;width:100%' data-a='flw'>"+ic("ok",16)+" Du får besked i din kalender · Stop</button>":
-"<button type='button' class='bt flw' style='margin-top:10px;width:100%' data-a='flw'>"+ic("bell",16)+" Giv mig besked</button>";}
+function followBtn(d,later){return d.following?"<button type='button' class='bt flw on' style='margin-top:10px;width:100%' data-a='flw'>"+ic("ok",16)+(later?" Gemt i din kalender · Fjern":" Du får besked i din kalender · Stop")+"</button>":
+"<button type='button' class='bt flw' style='margin-top:10px;width:100%' data-a='flw'>"+ic("bell",16)+(later?" Gem til senere i min kalender":" Giv mig besked")+"</button>";}
 var KAL=null;
 function loadKal(){api("kalender",{}).then(function(j){KAL=j.follows||[];if(ov&&VIEW==="start")startView();}).catch(function(){});}
 function kalHtml(){var rows=[];MINE.forEach(function(x){if(x.phase!=="klar"&&x.eta!=null){var t=new Date(Date.now()+x.eta*1000);rows.push({chip:"I DAG",t:x.title,s:"Dit ønske · klar ca. kl. "+p2(t.getHours())+":"+p2(t.getMinutes()),a:"follow",id:x.id});}});
@@ -296,7 +296,7 @@ if(!tv)h+="<div class='g3'><div><i>KVALITET</i><b>"+esc(w.quality||"HD")+"</b></
 h+=ss;
 if(need&&!w.shop&&!L.family)h+="<button type='button' class='go' data-a='shop'><b>Få flere ønsker</b><span>Se pakkerne</span></button>";
 else h+="<button type='button' class='go' data-a='wish'"+(tv&&!n?" disabled":"")+"><b>"+(need?lbl+" · "+kr(need*price):lbl)+"</b><span>"+ic("clock",13)+" "+esc(sub)+"</span></button>";
-h+="<p class='mu' style='text-align:center'>"+esc(foot)+"</p>"+(need&&w.shop?"<div class='bts'><button type='button' class='bt' data-a='shop'>Se pakker – fra 1,40 kr. pr. ønske</button></div>":"")+"<div class='err' id='werr' role='alert'></div></div>";
+h+="<p class='mu' style='text-align:center'>"+esc(foot)+"</p>"+(need&&w.shop?"<div class='bts'><button type='button' class='bt' data-a='shop'>Se pakker – fra 1,40 kr. pr. ønske</button></div>":"")+"<div class='err' id='werr' role='alert'></div>"+followBtn(d,true)+"</div>";
 return h;}
 function renderTitle(){var d=T;if(!d)return;var meta=[d.year,d.runtime?Math.floor(d.runtime/60)+" t "+(d.runtime%60)+" min":"",d.type==="tv"?"Serie":"",(d.genres||[]).join(", ")].filter(Boolean).join(" · ");
 var h="<div class='hero' style=\"background-image:url('"+esc(d.backdrop)+"')\"><div class='hi'><span class='po' style=\"background-image:url('"+esc(d.poster)+"')\"></span><div><h1>"+esc(d.title)+"</h1><div class='meta'>"+esc(meta)+
