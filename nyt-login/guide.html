@@ -1,0 +1,1667 @@
+<!doctype html>
+<html lang="da">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#0B0C0E">
+<title>Stream365-guiden</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700;800&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,700&family=Barlow+Condensed:wght@800&display=swap">
+<style>
+/* Layout: én smal læsekolonne i Stream365's mørke tema; plakat-eksempler og ugeplan bryder ud i bredere felter */
+:root {
+  --bg: #0B0C0E;
+  --surface: #15171B;
+  --surface-2: #1C1F24;
+  --line: #262A30;
+  --fg: #F4F5F6;
+  --muted: #A3ABA8;
+  --mint: #58D9AE;
+  --mint-ink: #062219;
+  --yellow: #FFD54F;
+  --amber: #F7C35F;
+  --coral: #FF8A80;
+  --green: #6FE3BC;
+  --pink: #F4A7D3;
+  --sky: #8CC8FF;
+  --purple: #B9A2FF;
+  --gold: #F2C94C;
+  --dk-red: #C8102E;
+  --pill: rgba(11,12,14,.92);
+  --display: "Outfit", "Segoe UI", system-ui, sans-serif;
+  --body: "DM Sans", "Segoe UI", system-ui, sans-serif;
+  --cond: "Barlow Condensed", "Arial Narrow", "Roboto Condensed", sans-serif;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--body);
+  font-size: 17px;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+}
+.wrap {
+  max-width: 1040px;
+  margin: 0 auto;
+  padding-left: max(20px, env(safe-area-inset-left, 0px));
+  padding-right: max(20px, env(safe-area-inset-right, 0px));
+}
+.read { max-width: 680px; }
+h1, h2, h3 { font-family: var(--display); text-wrap: balance; margin: 0; letter-spacing: -.01em; }
+p { margin: 0; }
+a { color: var(--mint); }
+:focus-visible { outline: 2px solid var(--mint); outline-offset: 3px; border-radius: 6px; }
+
+/* Top */
+.top { padding-block: 28px 0; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.brand { font-family: var(--display); font-weight: 700; font-size: 20px; letter-spacing: -.01em; }
+.brand b { color: var(--mint); font-weight: 700; }
+.date { font-size: 13px; color: var(--muted); letter-spacing: .08em; text-transform: uppercase; }
+
+.hero { padding-block: 56px 48px; display: grid; gap: 22px; }
+.eyebrow { font-size: 13px; letter-spacing: .14em; text-transform: uppercase; color: var(--mint); font-weight: 700; }
+.hero h1 { font-size: clamp(34px, 6vw, 58px); line-height: 1.05; font-weight: 800; max-width: 15ch; }
+.hero h1 span { color: var(--mint); }
+.lede { font-size: 19px; color: #D3D8D6; max-width: 58ch; }
+.toc { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 6px; }
+.toc a {
+  text-decoration: none; color: var(--fg); font-size: 14px; font-weight: 500;
+  padding: 8px 14px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface);
+}
+.toc a:hover { border-color: var(--mint); color: var(--mint); }
+
+section { padding-block: 56px; border-top: 1px solid var(--line); }
+.sec-head { display: grid; gap: 12px; margin-bottom: 32px; }
+.sec-head h2 { font-size: clamp(26px, 4vw, 36px); font-weight: 700; line-height: 1.15; }
+.sec-head p { color: var(--muted); max-width: 60ch; }
+
+/* ---------- Plakater ---------- */
+.posters { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; margin-bottom: 40px; }
+@media (max-width: 760px) { .posters { grid-template-columns: repeat(2, minmax(0, 1fr)); } .posters figure:last-child { grid-column: 1 / -1; max-width: 50%; justify-self: center; } }
+
+figure { margin: 0; display: grid; gap: 10px; }
+figcaption { font-size: 14px; color: var(--muted); text-align: center; }
+.poster {
+  container-type: inline-size;
+  position: relative; width: 100%; max-width: 100%; aspect-ratio: 2 / 3;
+  border-radius: 10px; overflow: hidden; isolation: isolate;
+  box-shadow: 0 18px 40px -18px rgba(0,0,0,.8);
+}
+.poster .art { position: absolute; inset: 0; z-index: -1; }
+.p1 .art { background:
+  radial-gradient(60% 40% at 70% 30%, #F4A35A 0%, transparent 70%),
+  radial-gradient(80% 60% at 20% 80%, #7A2E4A 0%, transparent 70%),
+  linear-gradient(170deg, #2B1B3A, #12101A); }
+.p2 .art { background:
+  radial-gradient(50% 35% at 30% 35%, #4F8FA8 0%, transparent 70%),
+  radial-gradient(90% 60% at 80% 85%, #13303A 0%, transparent 70%),
+  linear-gradient(180deg, #0E1A22, #070B0E); }
+.p3 .art { background:
+  radial-gradient(45% 30% at 50% 40%, #FFE08A 0%, transparent 70%),
+  radial-gradient(80% 50% at 25% 85%, #3F9B6B 0%, transparent 70%),
+  linear-gradient(180deg, #5BB7E8, #1E5C8A); }
+.ptitle {
+  position: absolute; left: 0; right: 0; top: 44%; text-align: center;
+  font-family: var(--display); font-weight: 800; color: rgba(255,255,255,.88);
+  font-size: 11cqw; letter-spacing: .08em; text-transform: uppercase;
+}
+.ptitle small { display: block; font-size: 4.2cqw; letter-spacing: .3em; font-weight: 600; opacity: .7; margin-top: 1cqw; }
+
+/* piller på plakaten – målt efter 1000×1500 */
+.pl {
+  position: absolute; height: 9.33cqw; padding: 0 2.9cqw; border-radius: 99px;
+  display: inline-flex; align-items: center; gap: 1.2cqw;
+  font-family: var(--cond); font-weight: 800; font-size: 6.4cqw; line-height: 1;
+  background: var(--pill); color: var(--fg); white-space: nowrap;
+}
+.row-top { position: absolute; top: 2.7cqw; left: 2.7cqw; display: flex; gap: 2.7cqw; }
+.row-top .pl, .row-bl .pl { position: static; }
+.row-bl { position: absolute; bottom: 2.7cqw; left: 2.7cqw; display: flex; gap: 2.7cqw; }
+.pl.br { right: 2.7cqw; bottom: 2.7cqw; color: var(--mint); }
+.star { color: var(--yellow); }
+.pl.ny { background: var(--yellow); color: #1B1500; }
+.pl.del { color: var(--purple); }
+.pl.flag {
+  width: 17.3cqw; padding: 0;
+  background:
+    linear-gradient(90deg, transparent 32.4%, #fff 32.4%, #fff 41.9%, transparent 41.9%),
+    linear-gradient(0deg, transparent 43%, #fff 43%, #fff 57%, transparent 57%),
+    var(--dk-red);
+}
+.pl.vaek { left: 2.7cqw; bottom: 14.7cqw; background: var(--coral); color: #2A0C09; }
+
+/* forklaring */
+.legend { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+@media (max-width: 720px) { .legend { grid-template-columns: 1fr; } }
+.lg { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 20px 20px 18px; display: grid; gap: 14px; min-width: 0; }
+.lg h3 { font-size: 15px; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+.lg ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.lg li { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 14px; align-items: start; font-size: 15.5px; line-height: 1.5; }
+@media (max-width: 400px) { .lg li { grid-template-columns: 96px minmax(0, 1fr); } }
+.chip {
+  justify-self: start; display: inline-flex; align-items: center; gap: 5px; height: 28px; padding: 0 11px; border-radius: 99px;
+  font-family: var(--cond); font-weight: 800; font-size: 18px; line-height: 1; white-space: nowrap;
+  background: #050607; color: var(--fg); border: 1px solid #2C3036;
+}
+.chip.flag { width: 50px; padding: 0; border: 0;
+  background:
+    linear-gradient(90deg, transparent 32.4%, #fff 32.4%, #fff 41.9%, transparent 41.9%),
+    linear-gradient(0deg, transparent 43%, #fff 43%, #fff 57%, transparent 57%),
+    var(--dk-red); }
+.chip.ny { background: var(--yellow); color: #1B1500; border: 0; }
+.chip.vaek { background: var(--coral); color: #2A0C09; border: 0; }
+.c-mint { color: var(--mint); } .c-green { color: var(--green); } .c-amber { color: var(--amber); }
+.c-coral { color: var(--coral); } .c-pink { color: var(--pink); } .c-sky { color: var(--sky); }
+.c-purple { color: var(--purple); } .c-gold { color: var(--gold); } .c-yellow { color: var(--yellow); }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.lg-note { font-size: 14px; color: var(--muted); }
+
+
+/* ---------- Plakater – filmtema v17 (26. nov. 2026), målt efter 1000×1500 (1cqw = 10 px) ---------- */
+.v-pl {
+  position: absolute; height: 14.6cqw; padding: 0 4cqw; border-radius: 99px;
+  display: inline-flex; align-items: center; gap: 1.7cqw;
+  font-family: var(--cond); font-weight: 800; font-size: 10.4cqw; line-height: 1;
+  background: #0B0C0E; color: #fff; white-space: nowrap; box-shadow: inset 0 0 0 .2cqw #3A3C40;
+}
+.v-top { position: absolute; top: 4cqw; left: 4cqw; display: flex; gap: 3cqw; }
+.v-bund { position: absolute; bottom: 4cqw; left: 4cqw; right: 4cqw; display: flex; gap: 2.4cqw; justify-content: flex-end; }
+.v-top .v-pl, .v-bund .v-pl { position: static; }
+.v-bund .v-del { margin-right: auto; }
+.v-ikon { width: 6.7cqw; height: 6.7cqw; fill: #F5C518; flex: none; }
+.v-sl { color: #F0D39A; }
+.v-flag { width: 18cqw; padding: 0; justify-content: center; }
+.v-flag i, .chip.v-flagchip i { display: block; width: 10cqw; height: 7.6cqw; border-radius: 1cqw;
+  background:
+    linear-gradient(90deg, transparent 33%, #fff 33%, #fff 47%, transparent 47%),
+    linear-gradient(0deg, transparent 41%, #fff 41%, #fff 59%, transparent 59%),
+    #C8102E; }
+.v-ramme { position: absolute; inset: 0; border: 2.4cqw solid; border-radius: inherit; pointer-events: none; }
+.v-ramme.ny { border-color: #FFE500; } .v-ramme.k4 { border-color: #9B6BFF; } .v-ramme.vaek { border-color: #FF5C6C; }
+.v-fane {
+  position: absolute; top: 37cqw; width: 12cqw; height: 26cqw; background: #0B0C0E; border: 2.4cqw solid;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .6cqw;
+  font-family: var(--cond); font-weight: 800; font-size: 10.4cqw; line-height: .78;
+}
+.v-fane.v { left: 0; border-left: 0; border-radius: 0 3.6cqw 3.6cqw 0; }
+.v-fane.h { right: 0; border-right: 0; border-radius: 3.6cqw 0 0 3.6cqw; }
+.v-fane.k4 { border-color: #9B6BFF; color: #B794FF; }
+.v-fane.ny { border-color: #FFE500; color: #FFE500; }
+.v-fane.vaek { border-color: #FF5C6C; color: #FF5C6C; }
+.v-fane svg { width: 7cqw; height: 7cqw; fill: currentColor; }
+.g-or { color: #FF8A3D; } .g-ro { color: #FF4D5E; } .g-bl { color: #6FA8FF; } .g-cy { color: #3DDCF0; }
+.g-pi { color: #FF7EB6; } .g-gu { color: #F5C518; } .g-gr { color: #7ED957; }
+.chip .v-ikon { width: 17px; height: 17px; }
+.chip.v-flagchip { width: 50px; padding: 0; justify-content: center; }
+.chip.v-flagchip i { width: 28px; height: 20px; border-radius: 3px; }
+.chip.v-ramme-chip { background: #050607; border: 3px solid; }
+.chip.v-ramme-chip svg { width: 15px; height: 15px; fill: currentColor; }
+.v-ny { color: #FFE500; border-color: #FFE500 !important; }
+.v-k4 { color: #B794FF; border-color: #9B6BFF !important; }
+.v-vk { color: #FF5C6C; border-color: #FF5C6C !important; }
+
+
+/* ---------- 29. nov. 2026: Min konto-knap, sidestriber, serieplakat, pakker ---------- */
+.gbtn { all: unset; cursor: pointer; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 18px;
+  border-radius: 999px; background: var(--mint); color: var(--mint-ink, #062219); font-weight: 700; font-size: 15px; }
+.gbtn.ghost { background: transparent; color: var(--mint); box-shadow: inset 0 0 0 1.5px var(--mint); }
+.gbtn:focus-visible { outline: 2px solid var(--mint); outline-offset: 3px; }
+.gbtns { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 6px; }
+.v-stribe { position: absolute; top: 0; bottom: 0; width: 2.4cqw; pointer-events: none; }
+.v-stribe.v { left: 0; } .v-stribe.h { right: 0; }
+.v-stribe.ny { background: #FFE500; } .v-stribe.k4 { background: #9B6BFF; } .v-stribe.vaek { background: #FF5C6C; } .v-stribe.gang { background: #7ED957; }
+.v-fane.gang { border-color: #7ED957; color: #7ED957; }
+.p4 .art { background: radial-gradient(120% 70% at 30% 15%, #3b5a4a 0%, transparent 60%), linear-gradient(170deg, #22303a 0%, #121820 55%, #0b0c0e 100%); }
+.chip.v-side { background: #050607; border: 3px solid; }
+.chip.v-side svg { width: 15px; height: 15px; fill: currentColor; }
+.v-gang { color: #7ED957; border-color: #7ED957 !important; }
+.posters { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@media (max-width: 960px) { .posters { grid-template-columns: repeat(2, minmax(0, 1fr)); } .posters figure:last-child { grid-column: auto; max-width: none; justify-self: stretch; } }
+.pack-buy { font-size: 14.5px; color: var(--fg); }
+
+/* ---------- Forsiden ---------- */
+.home-rows { display: grid; gap: 10px; max-width: 680px; }
+.hr { display: flex; align-items: center; gap: 14px; padding: 14px 16px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; }
+.hr .lib { font-size: 12px; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); margin-left: auto; white-space: nowrap; }
+.hr strong { font-family: var(--display); font-weight: 600; font-size: 17px; }
+.hr .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--mint); flex: none; }
+.hr .dot.alt { background: var(--amber); }
+.explain { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; margin-top: 28px; max-width: 900px; }
+@media (max-width: 640px) { .explain { grid-template-columns: 1fr; } }
+.explain div { display: grid; gap: 6px; min-width: 0; }
+.explain h3 { font-size: 18px; font-weight: 600; }
+.explain p { color: #C9CFCD; font-size: 16px; }
+
+/* ---------- Anbefalet ---------- */
+.tabs { display: inline-flex; gap: 4px; padding: 4px; background: var(--surface); border: 1px solid var(--line); border-radius: 999px; margin-bottom: 18px; }
+.tabs button {
+  font: 600 14px/1 var(--body); color: var(--muted); background: transparent; border: 0; border-radius: 999px; padding: 10px 18px; cursor: pointer;
+}
+.tabs button[aria-selected="true"] { background: var(--mint); color: var(--mint-ink); }
+.week-scroll { overflow-x: auto; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
+table.week { border-collapse: collapse; width: 100%; min-width: 760px; font-size: 14.5px; }
+.week th, .week td { padding: 12px 14px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--line); }
+.week tr:last-child td { border-bottom: 0; }
+.week thead th { font-size: 12px; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); font-weight: 600; background: var(--surface-2); }
+.week thead th span { display: block; text-transform: none; letter-spacing: 0; font-size: 12.5px; font-weight: 400; margin-top: 2px; }
+.week td:first-child { font-family: var(--display); font-weight: 600; white-space: nowrap; }
+.week tr.today td, .week tr.today { background: rgba(88,217,174,.08); }
+.week tr.today td:first-child { color: var(--mint); }
+.week tr.today td:first-child::after { content: "I dag"; display: inline-block; margin-left: 8px; font: 700 10.5px/1 var(--body); letter-spacing: .08em; text-transform: uppercase; background: var(--mint); color: var(--mint-ink); padding: 4px 7px; border-radius: 99px; vertical-align: 2px; }
+.daily { margin-top: 28px; display: grid; gap: 12px; }
+.daily h3 { font-size: 18px; font-weight: 600; }
+.tags { display: flex; flex-wrap: wrap; gap: 8px; }
+.tag { font-size: 14.5px; padding: 7px 13px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--line); }
+.libs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-top: 36px; }
+@media (max-width: 720px) { .libs { grid-template-columns: 1fr; } }
+.libcard { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 22px; display: grid; gap: 14px; align-content: start; min-width: 0; }
+.libcard h3 { font-size: 20px; font-weight: 700; }
+.libcard p { color: #C9CFCD; font-size: 15.5px; }
+
+/* ---------- Danske tekster ---------- */
+.flow { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0; margin-bottom: 32px; counter-reset: s; }
+@media (max-width: 760px) { .flow { grid-template-columns: 1fr 1fr; gap: 16px 0; } }
+@media (max-width: 420px) { .flow { grid-template-columns: 1fr; } }
+.step { position: relative; padding: 0 18px 0 0; display: grid; gap: 8px; align-content: start; min-width: 0; }
+.step .n {
+  width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center;
+  border: 1.5px solid var(--mint); color: var(--mint); font: 700 15px/1 var(--display);
+}
+.step:last-child .n { background: var(--mint); color: var(--mint-ink); }
+.step::after { content: ""; position: absolute; top: 17px; left: 42px; right: 8px; height: 1.5px; background: linear-gradient(90deg, var(--mint), transparent); opacity: .5; }
+.step:last-child::after { display: none; }
+@media (max-width: 760px) { .step::after { display: none; } }
+.step h3 { font-size: 16.5px; font-weight: 600; }
+.step p { font-size: 15px; color: var(--muted); }
+.callouts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+@media (max-width: 720px) { .callouts { grid-template-columns: 1fr; } }
+.callout { border-radius: 14px; padding: 22px; display: grid; gap: 8px; background: var(--surface); border: 1px solid var(--line); min-width: 0; }
+.callout.tip { background: rgba(88,217,174,.08); border-color: rgba(88,217,174,.35); }
+.callout h3 { font-size: 18px; font-weight: 600; }
+.callout p { font-size: 15.5px; color: #C9CFCD; }
+.callout .path { font-family: var(--cond); font-weight: 800; font-size: 17px; letter-spacing: .02em; color: var(--mint); }
+
+/* ---------- Guide ---------- */
+.guide { list-style: none; margin: 0 0 32px; padding: 0; display: grid; gap: 0; max-width: 760px; counter-reset: g; }
+.guide > li { counter-increment: g; display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 18px; padding-block: 20px; border-bottom: 1px solid var(--line); }
+.guide > li:first-child { padding-top: 0; }
+.guide > li:last-child { border-bottom: 0; }
+.guide > li::before {
+  content: counter(g); width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--mint); color: var(--mint-ink); font: 700 16px/1 var(--display);
+}
+.guide > li > div { display: grid; gap: 8px; min-width: 0; }
+.guide h3 { font-size: 18px; font-weight: 600; line-height: 1.3; padding-top: 7px; }
+.guide p { font-size: 16px; color: #C9CFCD; }
+.code { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: 14px; color: var(--mint); background: var(--surface-2); border: 1px solid var(--line); border-radius: 6px; padding: 2px 7px; overflow-wrap: anywhere; }
+.copyline { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.copyline .code { padding: 8px 12px; user-select: all; }
+.copy { font: 600 14px/1 var(--body); color: var(--mint-ink); background: var(--mint); border: 0; border-radius: 999px; padding: 10px 16px; cursor: pointer; }
+.offlist { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 10px; }
+.offlist li { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 12px; align-items: start; font-size: 15.5px; color: #C9CFCD; }
+.offlist strong { color: var(--fg); }
+.off { justify-self: start; font: 800 15px/1 var(--cond); letter-spacing: .04em; text-transform: uppercase; color: #2A0C09; background: var(--coral); border-radius: 99px; padding: 5px 9px; margin-top: 2px; }
+
+.shot { margin: 8px 0 6px; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: #1F1F1F; }
+.shot img { display: block; width: 100%; height: auto; }
+.shot-small { display: inline-block; justify-self: start; background: #000; }
+.shot-m { max-width: 560px; }
+.shot-s { max-width: 340px; }
+.shot-small img { width: 194px; max-width: 100%; }
+
+/* ---------- App-guide ---------- */
+.app-guide { max-width: 900px; margin-bottom: 36px; display: grid; gap: 18px; }
+.app-head { display: grid; gap: 6px; max-width: 680px; }
+.app-head h3 { font-size: 20px; font-weight: 700; }
+.app-head p { font-size: 15.5px; color: #C9CFCD; }
+.app-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+@media (max-width: 680px) { .app-cols { grid-template-columns: 1fr; } }
+.app-col { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 20px 22px; display: grid; gap: 12px; align-content: start; min-width: 0; }
+.app-os { font: 800 15px/1 var(--cond); letter-spacing: .08em; text-transform: uppercase; color: var(--mint); }
+.app-steps { margin: 0; padding-left: 22px; display: grid; gap: 10px; font-size: 15.5px; color: #C9CFCD; }
+.app-steps li::marker { color: var(--mint); font-weight: 700; }
+.app-steps strong { color: var(--fg); }
+.ico { width: 20px; height: 20px; vertical-align: -4px; color: var(--mint); background: var(--surface-2); border: 1px solid var(--line); border-radius: 6px; padding: 2px; box-sizing: content-box; }
+
+/* ---------- Telefon-tegninger ---------- */
+.phones { display: flex; gap: 14px; flex-wrap: wrap; }
+.phone { display: grid; gap: 8px; justify-items: center; }
+.ph-screen { position: relative; width: 132px; aspect-ratio: 9 / 18; border: 5px solid #2B2F36; border-radius: 22px; overflow: hidden; background: #F2F2F7; color: #1C1C1E; }
+.ph-screen.dim { background: #8E8E93; }
+.ph-cap { font-size: 12.5px; color: var(--muted); text-align: center; }
+.ph-page { display: grid; gap: 6px; justify-items: center; padding-top: 26px; }
+.and .ph-page { padding-top: 18px; }
+.ph-logo { width: 34px; height: 34px; border-radius: 50%; background: radial-gradient(circle at 40% 40%, #1B1830 30%, #8B6CF2 32%); }
+.ph-line { width: 80px; height: 7px; border-radius: 4px; background: #D1D1D6; }
+.ph-line.s { width: 56px; }
+.ios-bar { position: absolute; left: 0; right: 0; bottom: 0; background: #F9F9FB; border-top: 1px solid #D8D8DE; padding: 6px 6px 10px; display: grid; gap: 6px; }
+.ios-url { font-size: 8.5px; text-align: center; background: #E5E5EA; border-radius: 8px; padding: 4px 2px; color: #3A3A3C; }
+.ios-tools { display: flex; justify-content: space-between; align-items: center; color: #0A84FF; }
+.ios-tools svg { width: 15px; height: 15px; }
+.hl-ring { display: inline-grid; place-items: center; border: 2.5px solid var(--mint); border-radius: 8px; padding: 2px; box-shadow: 0 0 0 3px rgba(88,217,174,.25); }
+.sheet { position: absolute; left: 0; right: 0; bottom: 0; background: #F2F2F7; border-radius: 14px 14px 0 0; padding: 8px 6px 12px; display: grid; gap: 4px; }
+.sheet-row { display: flex; align-items: center; gap: 5px; background: #FFFFFF; border-radius: 6px; padding: 5px 6px; font-size: 8.5px; color: #1C1C1E; }
+.sheet-row.hl { outline: 2.5px solid var(--mint); outline-offset: 1px; font-weight: 700; }
+.si-ico { width: 11px; height: 11px; border-radius: 3px; background: #C7C7CC; flex: none; display: grid; place-items: center; font-size: 10px; line-height: 1; color: #1C1C1E; }
+.si-ico.plus { background: #E5E5EA; border: 1px solid #8E8E93; }
+.and .ph-screen { background: #FFFFFF; }
+.and-bar { display: flex; align-items: center; gap: 4px; padding: 14px 4px 6px 6px; background: #F1F3F4; border-bottom: 1px solid #DADCE0; color: #3C4043; }
+.and-url { flex: 1; font-size: 8px; background: #FFFFFF; border-radius: 10px; padding: 4px 6px; color: #3C4043; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.and-bar svg { width: 14px; height: 14px; display: block; }
+.dots-plain { padding: 2px; }
+.and-menu { position: absolute; top: 34px; right: 4px; width: 88px; background: #FFFFFF; border-radius: 6px; box-shadow: 0 4px 14px rgba(0,0,0,.25); padding: 4px 0; display: grid; }
+.am-row { font-size: 8.5px; padding: 5px 8px; color: #202124; }
+.am-row.hl { outline: 2.5px solid var(--mint); outline-offset: -2px; border-radius: 4px; font-weight: 700; }
+.packs-wrap .auto-note { margin-bottom: 0; }
+
+/* ---------- Konto ---------- */
+.konto-grid { margin-bottom: 24px; }
+.plain { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.plain li { position: relative; padding-left: 18px; font-size: 15.5px; line-height: 1.5; color: #C9CFCD; }
+.plain li::before { content: ""; position: absolute; left: 0; top: .6em; width: 7px; height: 7px; border-radius: 50%; background: var(--mint); }
+.plain strong { color: var(--fg); }
+.referral { position: relative; max-width: 760px; padding: 30px 24px 24px; border-radius: 16px; border: 2px solid var(--mint); background: rgba(88,217,174,.08); display: grid; gap: 10px; margin-top: 12px; }
+.ref-badge { position: absolute; top: -13px; left: 20px; background: var(--mint); color: var(--mint-ink); font: 700 12px/1 var(--body); letter-spacing: .06em; text-transform: uppercase; padding: 7px 11px; border-radius: 99px; }
+.referral h3 { font-size: 22px; font-weight: 700; }
+.referral p { font-size: 16px; color: #C9CFCD; }
+.referral strong { color: var(--fg); }
+.ref-how { color: var(--mint) !important; font-weight: 600; }
+
+
+/* ---------- Hvorfor-boks ---------- */
+.why { max-width: 760px; margin-bottom: 26px; padding: 20px 22px; border-radius: 14px; background: var(--surface-2); border-left: 4px solid var(--amber); display: grid; gap: 12px; }
+.why h3 { font-size: 19px; font-weight: 700; }
+.why .plain li::before { background: var(--amber); }
+.why-foot { font-size: 14px; color: var(--mint); font-weight: 600; }
+@media (max-width: 640px) { .why { padding: 16px; } .why h3 { font-size: 17.5px; } }
+
+/* ---------- Regel-liste ---------- */
+.block-title { font-size: 22px; font-weight: 700; margin: 8px 0 14px; }
+.rules { list-style: none; margin: 0 0 28px; padding: 0; max-width: 760px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+.rules > li { display: grid; grid-template-columns: 36px minmax(0, 1fr); gap: 14px; padding: 16px 18px; border-bottom: 1px solid var(--line); }
+.rules > li:last-child { border-bottom: 0; }
+.r-n { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; border: 1.5px solid var(--mint); color: var(--mint); font: 700 15px/1 var(--display); }
+.r-ico svg { width: 18px; height: 18px; }
+.rules h4 { margin: 0 0 3px; font: 600 16.5px/1.3 var(--display); color: var(--fg); padding-top: 6px; }
+.rules p { font-size: 15px; color: #C9CFCD; line-height: 1.5; }
+.rules .chip { height: 22px; font-size: 14px; padding: 0 8px; vertical-align: 1px; }
+.rules-foot { max-width: 760px; font-size: 14px; color: var(--muted); margin: -16px 0 28px; }
+.rules-foot strong { color: #C9CFCD; }
+.mini-note { font-size: 14px !important; color: var(--mint) !important; font-weight: 600; }
+.season-note { font-size: 15px !important; color: #C9CFCD !important; background: var(--surface-2); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
+.season-note strong { color: var(--fg); }
+
+/* ---------- Telefon ---------- */
+@media (max-width: 640px) {
+  body { font-size: 16px; }
+  section { padding-block: 40px; }
+  .hero { padding-block: 36px 32px; gap: 16px; }
+  .lede { font-size: 17px; }
+  .sec-head { margin-bottom: 22px; }
+  .toc a { font-size: 13px; padding: 7px 11px; }
+  .posters { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+  .posters figure:last-child { grid-column: 1 / -1; max-width: 50%; justify-self: center; }
+  .lg { padding: 16px; }
+  .lg li { grid-template-columns: 92px minmax(0, 1fr); gap: 10px; font-size: 15px; }
+  .chip { font-size: 16px; height: 26px; padding: 0 9px; }
+  .packs { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .pack { padding: 18px 14px 14px; }
+  .pack.pop { padding-top: 26px; }
+  .pp { font-size: 28px; }
+  .guide > li { grid-template-columns: 36px minmax(0, 1fr); gap: 12px; }
+  .guide > li::before { width: 32px; height: 32px; font-size: 14px; }
+  .guide h3 { padding-top: 5px; font-size: 17px; }
+  .app-col { padding: 16px; }
+  .ph-screen { width: 118px; }
+  .referral { padding: 26px 18px 18px; }
+  .referral h3, .packs-head h3, .block-title { font-size: 20px; }
+  .rules > li { padding: 14px; gap: 12px; }
+  .small-list .si { padding-block: 16px; }
+  table.week { min-width: 0; }
+  .week thead { display: none; }
+  .week, .week tbody, .week tr, .week td { display: block; width: 100%; }
+  .week tr { padding: 12px 14px; border-bottom: 1px solid var(--line); }
+  .week td { border: 0; padding: 2px 0; }
+  .week td:first-child { margin-bottom: 4px; }
+  .week td[data-l]::before { content: attr(data-l) ": "; color: var(--muted); font-size: 13px; }
+}
+@media (max-width: 360px) {
+  .packs { grid-template-columns: 1fr; }
+}
+
+/* ---------- Pakker ---------- */
+.packs-wrap { max-width: 1000px; margin-bottom: 24px; display: grid; gap: 18px; }
+.packs-head { display: grid; gap: 6px; max-width: 680px; }
+.packs-head h3 { font-size: 22px; font-weight: 700; }
+.packs-head p { font-size: 15.5px; color: #C9CFCD; }
+.packs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; align-items: stretch; }
+@media (max-width: 860px) { .packs { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 340px) { .packs { grid-template-columns: 1fr; } }
+.pack { position: relative; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 22px 18px 18px; display: grid; gap: 8px; align-content: start; min-width: 0; }
+.pack.pop { border: 2px solid var(--mint); background: rgba(88,217,174,.07); padding-top: 30px; }
+.pack-badge { position: absolute; top: -12px; left: 16px; background: var(--mint); color: var(--mint-ink); font: 700 12px/1 var(--body); letter-spacing: .06em; text-transform: uppercase; padding: 6px 10px; border-radius: 99px; }
+.pack-name { font: 800 16px/1 var(--cond); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.pack.pop .pack-name { color: var(--mint); }
+.pack-price { display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; }
+.pp { font: 800 34px/1 var(--display); color: var(--fg); font-variant-numeric: tabular-nums; }
+.pm { font-size: 13px; color: var(--muted); }
+.pack-plus { font-weight: 700; font-size: 15.5px; color: var(--fg); }
+.pack-total { display: grid; gap: 2px; margin-top: 6px; padding: 8px 10px; border-radius: 8px; background: var(--surface-2); }
+.pack-total span { font-size: 11.5px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.pack-total strong { font-size: 14.5px; color: var(--fg); }
+.pack.pop .pack-total { background: rgba(88,217,174,.12); }
+.pack-per { font-size: 12.5px; color: var(--muted); margin-top: -4px; }
+.pack-unit { justify-self: start; font-size: 12.5px; font-weight: 700; color: var(--mint); background: rgba(88,217,174,.1); border-radius: 99px; padding: 3px 9px; }
+.reset-note { font-size: 15px !important; color: #C9CFCD !important; background: rgba(88,217,174,.08); border: 1px solid rgba(88,217,174,.35); border-radius: 10px; padding: 10px 12px; }
+.reset-note strong { color: var(--fg); }
+.pack-q { font-size: 13px; color: var(--muted); padding-top: 8px; border-top: 1px solid var(--line); margin-top: 4px; }
+.packs-note { font-size: 14px; color: var(--muted); }
+
+/* ---------- Regel for ønsker ---------- */
+.rule-flow { max-width: 760px; margin-bottom: 24px; padding: 24px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; display: grid; gap: 16px; }
+.rule-flow h3 { font-size: 20px; font-weight: 700; }
+.rule-flow > p { font-size: 15.5px; color: #C9CFCD; }
+.rf { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; }
+@media (max-width: 560px) { .rf { grid-template-columns: 1fr; gap: 10px; } }
+.rf-step { position: relative; display: grid; gap: 6px; align-content: start; padding: 16px 18px; background: var(--surface-2); border: 1px solid var(--line); min-width: 0; }
+.rf-step:first-child { border-radius: 12px 0 0 12px; }
+.rf-step:last-child { border-radius: 0 12px 12px 0; }
+@media (max-width: 560px) { .rf-step, .rf-step:first-child, .rf-step:last-child { border-radius: 12px; } }
+.rf-step + .rf-step { border-left: 0; }
+@media (max-width: 560px) { .rf-step + .rf-step { border-left: 1px solid var(--line); } }
+.rf-n { font: 800 24px/1.1 var(--display); color: var(--fg); }
+.rf-t { font-size: 14.5px; color: var(--muted); display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.rf-step.warn { border-color: rgba(255,138,128,.45); background: rgba(255,138,128,.08); }
+.rf-step.warn .rf-n { color: var(--coral); }
+.rf-step.end .rf-n { color: var(--muted); }
+.rf-notes { display: grid; gap: 8px; padding-left: 14px; border-left: 3px solid var(--mint); }
+.rf-notes p { font-size: 15.5px; color: #C9CFCD; }
+.rf-notes strong { color: var(--fg); }
+
+/* ---------- Seerr ---------- */
+.auto-note { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 18px; align-items: start; max-width: 760px; padding: 22px; margin-bottom: 36px; border-radius: 14px; background: rgba(88,217,174,.08); border: 1px solid rgba(88,217,174,.35); }
+@media (max-width: 480px) { .auto-note { grid-template-columns: 1fr; gap: 10px; } }
+.auto-badge { font: 800 15px/1 var(--cond); letter-spacing: .06em; text-transform: uppercase; background: var(--mint); color: var(--mint-ink); padding: 8px 12px; border-radius: 99px; justify-self: start; }
+.auto-note div { display: grid; gap: 6px; min-width: 0; }
+.auto-note h3 { font-size: 18px; font-weight: 600; }
+.auto-note p { font-size: 16px; color: #C9CFCD; }
+.quota { display: grid; grid-template-columns: auto auto minmax(0, 1fr); gap: 16px 28px; align-items: center; max-width: 760px; padding: 22px 24px; margin-bottom: 24px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; }
+@media (max-width: 560px) { .quota { grid-template-columns: auto auto; } .quota p { grid-column: 1 / -1; } }
+.q { display: grid; gap: 2px; }
+.qn { font: 800 52px/1 var(--display); color: var(--mint); font-variant-numeric: tabular-nums; }
+.ql { font-size: 13px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.quota p { font-size: 15.5px; color: #C9CFCD; min-width: 0; }
+
+/* ---------- Småt ---------- */
+.small-list { display: grid; gap: 0; max-width: 760px; }
+.si { display: grid; grid-template-columns: 180px minmax(0, 1fr); gap: 24px; padding-block: 22px; border-bottom: 1px solid var(--line); }
+.si:first-child { padding-top: 0; }
+.si:last-child { border-bottom: 0; }
+@media (max-width: 620px) { .si { grid-template-columns: 1fr; gap: 6px; } }
+.si h3 { font-size: 17px; font-weight: 600; }
+.si p { font-size: 16px; color: #C9CFCD; }
+
+footer { border-top: 1px solid var(--line); padding-block: 48px 64px; }
+footer .read { display: grid; gap: 12px; }
+footer h2 { font-size: 26px; font-weight: 700; }
+footer p { color: #C9CFCD; }
+footer .sign { color: var(--muted); font-size: 14px; margin-top: 12px; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .hero > * { animation: rise .6s ease both; }
+  .hero > *:nth-child(2) { animation-delay: .06s; }
+  .hero > *:nth-child(3) { animation-delay: .12s; }
+  .hero > *:nth-child(4) { animation-delay: .18s; }
+  @keyframes rise { from { transform: translateY(8px); } to { transform: none; } }
+}
+
+
+/* ---------- Guide: menu, søgning og nye byggeklodser ---------- */
+html { scroll-behavior: smooth; scroll-padding-top: 76px; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+body { margin: 0; }
+.gi { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.shell { display: grid; grid-template-columns: 272px minmax(0, 1fr); align-items: start; }
+.gnav { position: sticky; top: 0; height: 100vh; overflow-y: auto; padding: 22px 14px 28px; border-right: 1px solid var(--line); background: #0E1012; }
+.gnav .brand { display: block; padding: 2px 10px 16px; text-decoration: none; color: var(--fg); }
+.gsearch { position: relative; margin: 0 4px 6px; }
+.gsearch input { width: 100%; min-height: 42px; padding: 8px 12px 8px 38px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); color: var(--fg); font: inherit; font-size: 15px; }
+.gsearch input:focus { outline: 2px solid var(--mint); outline-offset: 1px; }
+.gsearch .gi { position: absolute; left: 11px; top: 11px; color: var(--muted); }
+#hits { display: grid; gap: 2px; margin: 6px 4px 0; }
+#hits a { display: block; padding: 8px 10px; border-radius: 8px; background: var(--surface); border: 1px solid var(--line); font-size: 14px; color: var(--fg); text-decoration: none; }
+#hits a small { display: block; color: var(--muted); font-size: 12px; }
+#hits a:hover { border-color: var(--mint); }
+#hits p { font-size: 14px; color: var(--muted); padding: 6px 10px; }
+.gn-grp { padding: 18px 10px 6px; font-size: 11.5px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); font-weight: 700; }
+.gnav a[data-nav] { display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 6px 10px; border-radius: 9px; color: #D3D8D6; text-decoration: none; font-size: 15px; font-weight: 500; }
+.gnav a[data-nav]:hover { background: var(--surface); }
+.gnav a[data-nav].on { background: rgba(88,217,174,.12); color: var(--mint); }
+.gbar { display: none; }
+.gmain { min-width: 0; }
+.gmain section:first-of-type { border-top: 0; }
+.date { display: none; }
+.hero h1 { max-width: 18ch; }
+.entry { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; max-width: 900px; margin-top: 8px; }
+@media (max-width: 720px) { .entry { grid-template-columns: 1fr; } }
+.entry a { display: grid; gap: 8px; padding: 22px; border-radius: 16px; border: 1px solid var(--line); background: var(--surface); color: var(--fg); text-decoration: none; }
+.entry a.pri { border: 2px solid var(--mint); background: rgba(88,217,174,.08); }
+.entry a:hover { border-color: var(--mint); }
+.entry h2 { font-size: 21px; font-weight: 700; display: flex; align-items: center; gap: 10px; }
+.entry h2 .gi { color: var(--mint); width: 22px; height: 22px; }
+.entry p { color: #C9CFCD; font-size: 15.5px; }
+.entry span { color: var(--mint); font-weight: 600; font-size: 14.5px; }
+.cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-bottom: 28px; }
+@media (max-width: 900px) { .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 520px) { .cards { grid-template-columns: 1fr; } }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 20px; display: grid; gap: 8px; align-content: start; min-width: 0; }
+.card .ic { width: 42px; height: 42px; border-radius: 12px; display: grid; place-items: center; background: rgba(88,217,174,.12); color: var(--mint); }
+.card .ic .gi { width: 22px; height: 22px; }
+.card h3 { font-size: 18px; font-weight: 600; }
+.card p { font-size: 15.5px; color: #C9CFCD; }
+.card .path, .how .path { font-family: var(--cond); font-weight: 800; font-size: 16.5px; letter-spacing: .02em; color: var(--mint); }
+.card ul { margin: 0; padding-left: 18px; display: grid; gap: 5px; font-size: 15px; color: #C9CFCD; }
+.sell { font-family: var(--display); font-weight: 600; font-size: 19px; color: var(--fg); max-width: 56ch; }
+.how { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, .9fr); gap: 28px; align-items: center; margin-bottom: 36px; max-width: 980px; }
+.how.flip > :first-child { order: 2; }
+@media (max-width: 820px) { .how { grid-template-columns: 1fr; gap: 18px; } .how.flip > :first-child { order: 0; } }
+.how > div { display: grid; gap: 10px; min-width: 0; }
+.how h3 { font-size: 22px; font-weight: 700; display: flex; align-items: center; gap: 10px; }
+.how h3 .gi { color: var(--mint); width: 24px; height: 24px; }
+.how p { color: #C9CFCD; font-size: 16px; }
+.how ol { margin: 0; padding-left: 22px; display: grid; gap: 8px; color: #C9CFCD; font-size: 16px; }
+.how ol li::marker { color: var(--mint); font-weight: 700; }
+.how strong { color: var(--fg); }
+.tipline { font-size: 14.5px; color: var(--mint); font-weight: 600; }
+/* tegnet afspiller */
+.player { position: relative; aspect-ratio: 16 / 9; border-radius: 14px; overflow: hidden; border: 1px solid var(--line); box-shadow: 0 18px 40px -18px rgba(0,0,0,.8);
+  background: radial-gradient(60% 50% at 70% 30%, #37506B 0%, transparent 70%), radial-gradient(70% 60% at 20% 85%, #5A2E46 0%, transparent 70%), linear-gradient(180deg, #131A24, #07090C); }
+.player .sub { position: absolute; left: 0; right: 0; bottom: 24%; text-align: center; font-size: clamp(12px, 2.4vw, 17px); font-weight: 600; color: #fff; text-shadow: 0 2px 6px #000; padding: 0 12px; }
+.player .bar { position: absolute; left: 0; right: 0; bottom: 0; padding: 10px 14px 12px; display: grid; gap: 8px; background: linear-gradient(0deg, rgba(0,0,0,.75), transparent); }
+.player .prog { height: 4px; border-radius: 4px; background: rgba(255,255,255,.25); overflow: hidden; }
+.player .prog i { display: block; width: 38%; height: 100%; background: var(--mint); }
+.player .ctl { display: flex; align-items: center; gap: 12px; color: #fff; }
+.player .ctl .sp { flex: 1; }
+.player .ring { display: inline-grid; place-items: center; border: 2px solid var(--mint); border-radius: 9px; padding: 3px; box-shadow: 0 0 0 4px rgba(88,217,174,.25); color: var(--mint); }
+.player .skipbtn { position: absolute; right: 14px; bottom: 30%; background: #fff; color: #111; font-weight: 700; font-size: clamp(11px, 2vw, 14px); padding: 8px 14px; border-radius: 8px; box-shadow: 0 0 0 4px rgba(88,217,174,.45); }
+.player .badge { position: absolute; left: 14px; top: 12px; font: 800 13px/1 var(--cond); letter-spacing: .08em; text-transform: uppercase; background: var(--pill); color: var(--mint); padding: 6px 10px; border-radius: 99px; }
+/* kvalitetsvælger */
+.qsel { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; max-width: 420px; }
+.qsel div { display: flex; justify-content: space-between; gap: 12px; padding: 13px 16px; border-bottom: 1px solid var(--line); font-size: 15.5px; color: #C9CFCD; }
+.qsel div:last-child { border-bottom: 0; }
+.qsel div.on { background: rgba(88,217,174,.1); color: var(--fg); font-weight: 700; }
+.qsel div.on span:last-child { color: var(--mint); }
+.qsel div span:last-child { color: var(--muted); font-size: 13.5px; }
+/* filterlinje */
+.fbar { display: flex; flex-wrap: wrap; gap: 8px; padding: 14px; border-radius: 14px; background: var(--surface); border: 1px solid var(--line); }
+.fbar span { display: inline-flex; align-items: center; gap: 6px; padding: 8px 12px; border-radius: 9px; background: var(--surface-2); border: 1px solid var(--line); font-size: 14.5px; }
+.fbar span.on { border-color: var(--mint); color: var(--mint); }
+.fbar .gi { width: 16px; height: 16px; }
+/* spørgsmål og svar */
+.faq { max-width: 820px; display: grid; gap: 10px; }
+.faq details { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 0 18px; }
+.faq summary { cursor: pointer; padding: 16px 0; font-family: var(--display); font-weight: 600; font-size: 17.5px; list-style: none; display: flex; justify-content: space-between; gap: 12px; }
+.faq summary::-webkit-details-marker { display: none; }
+.faq summary::after { content: "+"; color: var(--mint); font-size: 22px; line-height: 1; }
+.faq details[open] summary::after { content: "–"; }
+.faq details > div { padding: 0 0 18px; display: grid; gap: 8px; color: #C9CFCD; font-size: 16px; }
+.faq ol, .faq ul { margin: 0; padding-left: 22px; display: grid; gap: 6px; }
+.faq strong { color: var(--fg); }
+.totop { position: fixed; right: 18px; bottom: 18px; width: 46px; height: 46px; border-radius: 50%; border: 1px solid var(--line); background: var(--surface); color: var(--mint); display: none; place-items: center; cursor: pointer; z-index: 6; }
+.totop.show { display: grid; }
+@media (max-width: 960px) {
+  .shell { grid-template-columns: 1fr; }
+  .gbar { display: flex; align-items: center; gap: 12px; position: sticky; top: 0; z-index: 8; padding: 10px 16px; background: rgba(11,12,14,.94); backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); }
+  .gbar button { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); color: var(--fg); font: 600 15px/1 var(--body); cursor: pointer; }
+  .gbar .brand { font-size: 18px; }
+  .gnav { position: fixed; left: 0; top: 0; bottom: 0; z-index: 20; width: min(86vw, 320px); height: auto; transform: translateX(-102%); transition: transform .18s ease; }
+  body.nav-open .gnav { transform: none; box-shadow: 0 0 0 100vmax rgba(0,0,0,.6); }
+  .top { display: none; }
+  .hero { padding-top: 28px; }
+}
+
+</style>
+<style>
+#kvalitet .kv-valg { margin: 4px 0 0; padding-left: 18px; display: grid; gap: 6px; }
+#kvalitet .how > div > .kv-valg { padding-left: 20px; color: var(--soft, #C9CFCD); font-size: 16px; gap: 8px; }
+#kvalitet .qsel div.on2 { color: var(--fg); }
+#kvalitet .qsel div.on2 span:last-child { color: var(--muted); }
+#kvalitet .kv-plakat { display: flex; gap: 16px; justify-content: center; align-items: flex-end; }
+#kvalitet .kv-p { position: relative; width: 190px; aspect-ratio: 2 / 3; border-radius: 10px; overflow: hidden; border: 1px solid var(--line);
+  background: linear-gradient(160deg, #3a2f55 0%, #1c2433 45%, #0b0c0e 100%); }
+#kvalitet .kv-p.kv-hd { width: 140px; background: linear-gradient(160deg, #2f3a34 0%, #1a2024 50%, #0b0c0e 100%); }
+#kvalitet .kv-s { position: absolute; left: 0; top: 0; bottom: 0; width: 5px; background: #9B6BFF; }
+#kvalitet .kv-f { position: absolute; left: 0; top: 24.7%; height: 17.3%; width: 30px; box-sizing: border-box; background: #0B0C0E;
+  border: 5px solid #9B6BFF; border-left: 0; border-radius: 0 9px 9px 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  font: 800 21px/.95 var(--cond); color: #B794FF; }
+#kvalitet .kv-p em { position: absolute; left: 0; right: 0; bottom: 10px; text-align: center; font-style: normal; font-size: 12.5px; font-weight: 600; color: #F4F5F6; }
+</style></head>
+<body>
+<div class="gbar"><button type="button" data-menu aria-label="Åbn menuen"><svg class="gi " viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>Menu</button><div class="brand">Stream<b>365</b>-guiden</div></div>
+<div class="shell">
+<nav class="gnav" aria-label="Indhold">
+  <a class="brand" href="#top">Stream<b>365</b>-guiden</a>
+  <div class="gsearch"><svg class="gi " viewBox="0 0 24 24" aria-hidden="true"><path d="M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-4-4"/></svg><input type="search" id="gq" placeholder="Søg i guiden …" aria-label="Søg i guiden" autocomplete="off"></div>
+  <div id="hits" aria-live="polite"></div>
+  <div class="gn-grp">Kom i gang</div><a href="#start" data-nav="start"><svg class="gi " viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg><span>Start her</span></a><a href="#app" data-nav="app"><svg class="gi " viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v12H3zM8 21h8"/></svg><span>Hent Plex-appen</span></a><a href="#roligere" data-nav="roligere"><svg class="gi " viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z"/></svg><span>Fjern Plex' reklamer</span></a><a href="#kvalitet" data-nav="kvalitet"><svg class="gi " viewBox="0 0 24 24" aria-hidden="true"><path d="M5.6 18.4A9 9 0 1 1 18.4 18.4M12 13l3.5-4M12 13h.01"/></svg><span>Bedste billede</span></a><div class="gn-grp">Find noget at se</div><a href="#forside" data-nav="forside"><svg class="gi " viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></svg><span>Forsiden</span></a><a href="#anbefalet" data-nav="anbefalet"><svg class="gi " viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5L18 18M6 18l2.5-2.5M15.5 8.5L18 6"/></svg><span>Anbefalet</span></a><a href="#plakater" data-nav="plakater"><svg class="gi " viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7l9 9-7 7-9-9zM8 8h.01"/></svg><span>Mærkerne på plakaterne</span></a><a href="#soeg" data-nav="soeg"><svg class="gi " viewBox="0 0 24 24" aria-hidden="true"><path d="M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-4-4"/></svg><span>Søg, filtrér og sortér</span></a><a href="#samlinger" data-nav="samlinger"><svg class="gi " viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l9 5-9 5-9-5zM3 13l9 5 9-5M3 17l9 5 9-5"/></svg><span>Samlinger og huskeliste</span></a><div class="gn-grp">Mens du ser</div><a href="#se" data-nav="se"><svg class="gi " viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v12H3zM7 11h4M13 11h4M7 15h7"/></svg><span>Tekster, lyd og intro</span></a><a href="#cast" data-nav="cast"><svg class="gi " viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17a4 4 0 0 1 4 4M3 13a8 8 0 0 1 8 8M3 9V6a1 1 0 0 1 1-1h16a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1h-6M3 21h.01"/></svg><span>Se på tv fra telefonen</span></a><a href="#download" data-nav="download"><svg class="gi " viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg><span>Tag det med offline</span></a><a href="#tekster" data-nav="tekster"><svg class="gi " viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V4h11l-1.5 4L16 12H5"/></svg><span>Danske tekster på alt nyt</span></a><div class="gn-grp">Ønsk og meld fejl</div><a href="#seerr" data-nav="seerr"><svg class="gi " viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg><span>Ønsk film og serier</span></a><a href="#fejl" data-nav="fejl"><svg class="gi " viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 1-1 1.7M12 17h.01"/></svg><span>Meld en fejl på en titel</span></a><div class="gn-grp">Konto og hjælp</div><a href="#konto" data-nav="konto"><svg class="gi " viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0"/></svg><span>Din konto</span></a><a href="#hjaelp" data-nav="hjaelp"><svg class="gi " viewBox="0 0 24 24" aria-hidden="true"><path d="M2 9a15 15 0 0 1 20 0M5.5 12.5a10 10 0 0 1 13 0M9 16a5 5 0 0 1 6 0M12 19.5h.01"/></svg><span>Når noget driller</span></a><a href="#oevrigt" data-nav="oevrigt"><svg class="gi " viewBox="0 0 24 24" aria-hidden="true"><path d="M12 7v5l3 2M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z"/></svg><span>Nyt siden sidst</span></a>
+</nav>
+<main class="gmain" id="top">
+
+<div class="wrap">
+  <header class="top"><div class="brand">Stream<b>365</b></div></header>
+  <div class="hero">
+    <div class="eyebrow">Stream365-guiden</div>
+    <h1>Få mere ud af Plex, <span>fra første aften</span></h1>
+    <p class="lede">Her er alt det, der gør Stream365 nemmere og bedre at bruge: fra den første opsætning til de små genveje, de fleste aldrig opdager. Slå op, når du har brug for det, eller tag det hele fra en ende af.</p>
+    <div class="entry">
+      <a class="pri" href="#start"><h2><svg class="gi " viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>Ny bruger? Start her</h2><p>Fem korte trin, så er du klar til at se i bedste kvalitet med danske tekster.</p><span>Tager ca. 10 minutter →</span></a>
+      <a href="#forside"><h2><svg class="gi " viewBox="0 0 24 24" aria-hidden="true"><path d="M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-4-4"/></svg>Slå noget op</h2><p>Kender du allerede Plex? Brug menuen eller søgefeltet, og hop direkte til det, du mangler.</p><span>Se, hvad du kan finde →</span></a>
+    </div>
+  </div>
+</div>
+
+<section id="start"><div class="wrap">
+  <div class="sec-head read"><div class="eyebrow">Kom i gang</div><h2>Klar på fem trin</h2>
+  <p>Gør de fem ting én gang, så har du den bedste oplevelse. Har vi oprettet din Plex-konto, er dansk tale og tekster og Plex' eget indhold allerede sat op for dig – så mangler du kun at hente appen, fastgøre bibliotekerne og vælge billedkvalitet.</p></div>
+  <ol class="guide">
+    <li><div><h3>Hent Plex-appen, og log ind</h3><p>Plex findes til stort set alle tv, telefoner og computere. Log ind med den Plex-konto, du har fået adgang med. <a href="#app">Se, hvor du finder appen</a>.</p></div></li>
+    <li><div><h3>Fastgør Stream365's biblioteker</h3><p>Så står Film, Serier, TV og Animation øverst i menuen, og forsiden viser det nyeste. Gør det i hver app – det huskes pr. enhed. <a href="#roligere">Sådan gør du</a>.</p></div></li>
+    <li><div><h3>Slå Plex' eget indhold fra</h3><p>Plex viser som standard egne gratisfilm, kanaler og reklamer. Slår du dem fra, ser du kun det, der ligger på Stream365. <a href="#roligere">Seks kontakter, så er der ro</a>.</p></div></li>
+    <li><div><h3>Vælg dansk som undertekstsprog</h3><p>Så tænder teksterne af sig selv, hver gang der ikke tales dansk. <a href="#se">Sådan vælger du sprog</a>.</p></div></li>
+    <li><div><h3>Vælg den rigtige billedkvalitet</h3><p>Plex vælger tit en lav kvalitet, når du ser hjemmefra. Maksimum på et 4K-tv, 1080p på alt andet. <a href="#kvalitet">Sådan får du det bedste billede</a>.</p></div></li>
+  </ol>
+</div></section>
+
+<section id="app"><div class="wrap">
+  <div class="sec-head read"><div class="eyebrow">Kom i gang</div><h2>Plex på alle dine skærme</h2>
+  <p class="sell">Start filmen på tv'et i stuen, og se den færdig på telefonen i toget. Plex husker, hvor du slap.</p>
+  <p>Appen hedder <strong>Plex</strong> og er gratis at hente. Du logger ind med samme konto alle steder.</p></div>
+  <div class="cards">
+    <div class="card"><span class="ic"><svg class="gi " viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v12H3zM8 21h8"/></svg></span><h3>Smart-tv</h3><p>Samsung og LG: åbn tv'ets app-butik, søg efter <strong>Plex</strong>, og installér.</p></div>
+    <div class="card"><span class="ic"><svg class="gi " viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17a4 4 0 0 1 4 4M3 13a8 8 0 0 1 8 8M3 9V6a1 1 0 0 1 1-1h16a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1h-6M3 21h.01"/></svg></span><h3>Tv-boks og Chromecast</h3><p>Apple TV, Android TV og Chromecast med Google TV: hent <strong>Plex</strong> i boksens app-butik.</p></div>
+    <div class="card"><span class="ic"><svg class="gi " viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3h8a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM11 18h2"/></svg></span><h3>Telefon og tablet</h3><p>iPhone og iPad: App Store. Android: Google Play. Søg efter <strong>Plex</strong>.</p></div>
+    <div class="card"><span class="ic"><svg class="gi " viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14v10H5zM2 19h20"/></svg></span><h3>Computer</h3><p>Åbn <span class="code">app.plex.tv</span> i din browser. Der skal ikke installeres noget.</p></div>
+    <div class="card"><span class="ic"><svg class="gi " viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0"/></svg></span><h3>Første gang</h3><p>Log ind med det brugernavn og kodeord, du har fået fra os. Du kan altid se dem under <strong>Min konto</strong> her i guiden. Har du i stedet fået en invitation på mail fra Plex, så acceptér den først.</p></div>
+    <div class="card"><span class="ic"><svg class="gi " viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5L18 18M6 18l2.5-2.5M15.5 8.5L18 6"/></svg></span><h3>Hold appen opdateret</h3><p>Nye udgaver retter fejl og giver bedre afspilning. Slå automatisk opdatering til, hvis din enhed kan.</p></div>
+  </div>
+</div></section>
+<section id="roligere">
+  <div class="wrap">
+    <div class="sec-head read">
+      <div class="eyebrow">Kom i gang</div>
+      <h2>Fjern Plex' egne film, kanaler og reklamer</h2>
+      <p>Plex viser som standard sit eget gratis indhold ved siden af Stream365: film med reklamer, live-kanaler og forslag fra streamingtjenester. Det har intet med os at gøre, og det fylder op på forsiden og i søgningen. Du kan slå det hele fra, så du kun ser indhold fra Stream365.</p>
+    </div>
+
+    <ol class="guide">
+      <li>
+        <div>
+          <h3>Åbn Plex i en browser</h3>
+          <p>Gå til <span class="code">app.plex.tv</span> på computer eller mobil, og log ind med den konto, du bruger til Stream365. Online mediekilder følger din konto, så de skal kun slås fra ét sted. Fastgørelsen af bibliotekerne skal gøres i hver app.</p>
+        </div>
+      </li>
+      <li>
+        <div>
+          <h3>Gå til Online mediekilder</h3>
+          <p>Klik på <strong>skruenøglen</strong> øverst til højre for at åbne indstillingerne.</p>
+          <figure class="shot shot-small">
+            <img src="img/plex-skruenoegle.png" width="194" height="66" alt="Plex' værktøjslinje øverst til højre med skruenøglen markeret">
+          </figure>
+          <p>Vælg derefter <strong>Online mediekilder</strong> i menuen til venstre under dit kontonavn. Du kan også gå direkte til siden:</p>
+          <div class="copyline">
+            <span class="code" id="oms-url">app.plex.tv/desktop/#!/settings/online-media-sources</span>
+            <button type="button" class="copy" id="copy-oms">Kopiér</button>
+          </div>
+        </div>
+      </li>
+      <li>
+        <div>
+          <h3>Sæt alle seks punkter til Deaktiveret</h3>
+          <p>Klik på <strong>Redigér</strong> ud for hvert punkt, vælg <strong>Deaktiveret</strong>, og gem. Sådan skal siden se ud, når du er færdig:</p>
+          <figure class="shot">
+            <img src="img/plex-online-mediekilder.jpg" width="1200" height="985" alt="Plex-siden Online mediekilder, hvor Live TV, Movies & Shows, Opdag-kilde, Vis flere måder at se på søgeresultater, Vis tilgængelighed fra andre streamingtjenester og Vis aktiviteter fra mine venner alle står til Deaktiveret" loading="lazy">
+          </figure>
+          <ul class="offlist">
+            <li><span class="off">Fra</span><span><strong>Live TV</strong>. Plex' gratis tv-kanaler med reklamer.</span></li>
+            <li><span class="off">Fra</span><span><strong>Movies &amp; Shows</strong>. Plex' gratis film og serier med reklamer, også kaldet On Demand.</span></li>
+            <li><span class="off">Fra</span><span><strong>Opdag-kilde</strong>. Plex' Opdag-side med forslag fra Netflix, Disney+ og andre tjenester.</span></li>
+            <li><span class="off">Fra</span><span><strong>Vis "flere måder at se på" søgeresultater</strong>. Fjerner resultater fra andre tjenester, når du søger.</span></li>
+            <li><span class="off">Fra</span><span><strong>Vis tilgængelighed fra andre streamingtjenester på detaljesider</strong>. Fjerner "Se på Netflix" og lignende, når du åbner en titel.</span></li>
+            <li><span class="off">Fra</span><span><strong>Vis aktiviteter fra mine venner på detaljesider</strong>. Fjerner hvad dine Plex-venner har set og bedømt.</span></li>
+          </ul>
+        </div>
+      </li>
+      <li>
+        <div>
+          <h3>Fastgør kun Stream365's biblioteker</h3>
+          <p>Hold musen over et bibliotek i menuen til venstre, klik på de tre prikker, og vælg <strong>Fastgør</strong>. Gør det for <strong>Film</strong>, <strong>Serier</strong>, <strong>TV</strong> og <strong>Animation</strong>. Står Live TV, On Demand eller Opdag der stadig, så vælg <strong>Frigør</strong> på samme måde.</p>
+          <figure class="shot shot-s">
+            <img src="img/plex-fastgoer.jpg" width="600" height="440" alt="Plex' menu til venstre med de tre prikker ved Film og valget Fastgør markeret" loading="lazy">
+          </figure>
+        </div>
+      </li>
+      <li>
+        <div>
+          <h3>Luk appen helt på dine enheder</h3>
+          <p>Luk Plex helt på tv og telefon, og åbn den igen. Nogle tv-apps viser først ændringen efter en genstart af appen eller tv'et.</p>
+        </div>
+      </li>
+    </ol>
+
+    <div class="callouts">
+      <div class="callout">
+        <h3>Hvad sker der bagefter?</h3>
+        <p>Forsiden og søgningen viser kun det, der ligger på Stream365. Du ser ikke længere Plex' reklamer, for de hører til Plex' gratis indhold. Dine biblioteker, din historik og "Fortsæt med at se" påvirkes ikke.</p>
+      </div>
+      <div class="callout">
+        <h3>Har du flere profiler?</h3>
+        <p>Indstillingen gælder den konto, du er logget ind på. Bruger andre i husstanden deres egen Plex-konto, skal de gøre det samme. Navnene på menupunkterne kan variere lidt fra app til app.</p>
+      </div>
+    </div>
+  </div>
+</section>
+<section id="kvalitet"><div class="wrap">
+  <div class="sec-head read"><div class="eyebrow">Kom i gang</div><h2>Få det billede, filmen er lavet til</h2>
+  <p class="sell">Én indstilling er forskellen på et gråt, grynet billede og skarp 1080p eller 4K med fuld lyd.</p>
+  <p>Plex skruer ofte selv ned for kvaliteten, når du ikke er på samme netværk som serveren. Vælger du den rigtige kvalitet til din skærm, sendes filmen, præcis som den ligger. Det giver det bedste billede, og det belaster serveren mindst, så der er mere kraft til alle.</p></div>
+  <div class="how">
+    <div>
+      <h3><svg class="gi " viewBox="0 0 24 24" aria-hidden="true"><path d="M5.6 18.4A9 9 0 1 1 18.4 18.4M12 13l3.5-4M12 13h.01"/></svg>Sådan vælger du</h3>
+      <ol>
+        <li>Åbn <strong>Indstillinger</strong> i Plex-appen på den enhed, du ser på.</li>
+        <li>Find punktet om video eller kvalitet. Det hedder typisk <strong>Videokvalitet</strong> eller <strong>Kvalitet</strong>.</li>
+        <li>Sæt <strong>Fjernkvalitet</strong> (kvalitet uden for hjemmet):
+          <ul class="kv-valg">
+            <li><strong>4K-tv:</strong> <strong>Maksimum</strong> eller <strong>Original</strong>.</li>
+            <li><strong>Almindeligt tv, telefon eller computer:</strong> <strong>1080p (20 Mbps)</strong>.</li>
+          </ul></li>
+        <li>Slå <strong>Justér automatisk kvalitet</strong> fra, hvis punktet findes.</li>
+      </ol>
+      <p class="tipline">Gør det på hver enhed. Indstillingen gemmes på enheden, ikke på kontoen.</p>
+      <p>Navnene varierer lidt fra app til app. Har du en langsom forbindelse, fx på mobildata, kan du vælge en lavere kvalitet for den enkelte film, mens den spiller.</p>
+    </div>
+    <div class="qsel" role="img" aria-label="Eksempel på kvalitetsvalg: Maksimum til 4K-tv, 1080p 20 Mbps til almindeligt tv">
+      <div class="on"><span>Maksimum (Original)</span><span>4K-tv</span></div>
+      <div class="on2"><span>1080p</span><span>20 Mbps · andre skærme</span></div>
+      <div><span>720p</span><span>4 Mbps</span></div>
+      <div><span>480p</span><span>1,5 Mbps</span></div>
+    </div>
+  </div>
+  <div class="how flip">
+    <div>
+      <h3><svg class="gi " viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v12H3zM8 21h8M7.5 9v3h2.5M10 9v4.5M13.5 9v4.5M16.5 9l-3 2.2 3 2.3"/></svg>Film i 4K</h3>
+      <p>De nyeste film kommer også i 4K, den skarpeste kvalitet. Du kender dem på den <strong>lilla stribe</strong> i venstre side af plakaten og den <strong>lilla 4K-fane</strong>. 4K-udgaven kommer nogle gange lidt senere end den almindelige.</p>
+      <ul class="kv-valg">
+        <li><strong>Har du et 4K-tv</strong> og Fjernkvalitet på Maksimum, vælger Plex selv 4K. Det kræver cirka 25 Mbit/s, så brug helst kabel eller 5 GHz wifi.</li>
+        <li><strong>Har du ikke et 4K-tv</strong>, så hold Fjernkvalitet på 1080p (20 Mbps). Så får du 1080p-udgaven i fuld kvalitet.</li>
+        <li><strong>Hakker det, eller stopper filmen med en besked om 4K?</strong> Tryk på de tre prikker › <strong>Afspil version</strong> › <strong>1080p</strong>.</li>
+        <li><strong>Download</strong> i 1080p. En film i 4K fylder 20–40 GB.</li>
+      </ul>
+    </div>
+    <div class="kv-plakat" role="img" aria-label="Eksempel på en plakat med 4K: lilla stribe i venstre side og en lilla fane med 4K">
+      <div class="kv-p"><i class="kv-s"></i><b class="kv-f"><span>4</span><span>K</span></b><em>Film i 4K</em></div>
+      <div class="kv-p kv-hd"><em>Almindelig film</em></div>
+    </div>
+  </div>
+</div></section>
+<section id="forside">
+  <div class="wrap">
+    <div class="sec-head read">
+      <div class="eyebrow">Find noget at se</div>
+      <h2>Forsiden viser det nyeste og det mest sete</h2>
+      <p>Forsiden har kun de rækker, du har brug for: det nyeste og det, flest ser lige nu.</p>
+      <p>Forsiden viser kun <strong>nyudgivne</strong> film og serier. Lægger vi en ældre titel på serveren, kommer den ikke på forsiden. Den finder du inde i biblioteket, altså Film, Serier, TV eller Animation. Den har mærket "Ny" den første uge, og vil du se alt, hvad der er tilføjet for nylig, kan du sortere biblioteket efter <em>Dato tilføjet</em>.</p>
+    </div>
+    <div class="home-rows">
+      <div class="hr"><span class="dot"></span><strong>Premiere · Film</strong><span class="lib">Film</span></div>
+      <div class="hr"><span class="dot alt"></span><strong>Mest sete · Film</strong><span class="lib">Film</span></div>
+      <div class="hr"><span class="dot"></span><strong>Premiere · Serier</strong><span class="lib">Serier</span></div>
+      <div class="hr"><span class="dot alt"></span><strong>Mest sete · Serier</strong><span class="lib">Serier</span></div>
+      <div class="hr"><span class="dot"></span><strong>Premiere · TV</strong><span class="lib">TV</span></div>
+      <div class="hr"><span class="dot"></span><strong>Premiere · Animation</strong><span class="lib">Animation</span></div>
+    </div>
+    <div class="explain">
+      <div>
+        <h3>Premiere</h3>
+        <p>Nyudgivne film og serier, sorteret efter hvornår de kom på Stream365. Det nyeste står først. En serie bliver på sin plads og hopper ikke op igen, hver gang der kommer et nyt afsnit.</p>
+      </div>
+      <div>
+        <h3>Mest sete</h3>
+        <p>Det, som flest af Stream365's brugere ser lige nu. Rækken følger med, når noget bliver populært.</p>
+      </div>
+    </div>
+  </div>
+</section><section id="anbefalet">
+  <div class="wrap">
+    <div class="sec-head read">
+      <div class="eyebrow">Find noget at se</div>
+      <h2>Nye forslag hver dag i alle fire biblioteker</h2>
+      <p>Åbner du Film, Serier, TV eller Animation, finder du fanen Anbefalet. Her er rækkerne helt nye. I Film og Serier skifter de tre øverste rækker hver dag, så der er noget nyt at kigge på hele ugen. Rækkerne under dem blandes om hver nat.</p>
+    </div>
+
+    <div class="tabs" role="tablist" aria-label="Vælg bibliotek">
+      <button type="button" role="tab" id="tab-film" aria-selected="true" aria-controls="week">Film</button>
+      <button type="button" role="tab" id="tab-serier" aria-selected="false" aria-controls="week">Serier</button>
+    </div>
+    <div class="week-scroll">
+      <table class="week" id="week" role="tabpanel">
+        <thead>
+          <tr><th>Dag</th><th>Øverste række<span>Kvalitet</span></th><th>Anden række<span>Genre</span></th><th>Tredje række<span>Dansk og nordisk</span></th></tr>
+        </thead>
+        <tbody id="week-body"></tbody>
+      </table>
+    </div>
+
+    <div class="daily">
+      <h3 id="daily-title">Hver dag i Film</h3>
+      <div class="tags" id="daily-tags"></div>
+    </div>
+
+    <div class="libs">
+      <div class="libcard">
+        <h3>TV</h3>
+        <p>Øverst står de nyeste afsnit af danske programmer, efterfulgt af det senest tilføjede og det populære, du ikke har set. Derefter rækker efter type program.</p>
+        <div class="tags">
+          <span class="tag">Senest tilføjet</span><span class="tag">Nye afsnit</span><span class="tag">Populært, du ikke har set</span>
+          <span class="tag">True crime</span><span class="tag">Reality</span><span class="tag">Livsstil</span><span class="tag">Underholdning</span><span class="tag">Dokumentar</span>
+        </div>
+      </div>
+      <div class="libcard">
+        <h3>Animation</h3>
+        <p>Rækker, der gør det nemt at vælge til børnene, efter alder, studie og tema.</p>
+        <div class="tags">
+          <span class="tag">Danske animationsfilm</span><span class="tag">Til de mindste</span><span class="tag">For de lidt større</span>
+          <span class="tag">Disney</span><span class="tag">Pixar</span><span class="tag">DreamWorks</span>
+          <span class="tag">Sang og musik</span><span class="tag">Prinsesser og eventyr</span><span class="tag">Dyrevenner</span><span class="tag">Superhelte</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</section><section id="plakater">
+  <div class="wrap">
+    <div class="sec-head read">
+      <div class="eyebrow">Find noget at se</div>
+      <h2>Se det vigtigste uden at åbne titlen</h2>
+      <p>Film, tegnefilm og serier har sorte piller med de vigtigste oplysninger øverst og nederst, og en farvet stribe i siden, når der er noget særligt lige nu. Alt sidder samme sted hver gang, så du hurtigt lærer at aflæse det. Plex' eget flueben for sete film er stadig i øverste højre hjørne.</p>
+    </div>
+
+    <div class="posters">
+      <figure>
+        <div class="poster p1" role="img" aria-label="Eksempel på en ny film: IMDb 7.4, spilletid 1 time 52 minutter, dansk tale, genren komedie, gul stribe i højre side og fanen NY">
+          <div class="art"></div>
+          <div class="ptitle">Sommerhuset<small>Eksempel</small></div>
+          <div class="v-top"><span class="v-pl"><svg class="v-ikon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l2.9 6.6 7.1.6-5.4 4.7 1.6 7L12 17.3 5.8 20.9l1.6-7L2 9.2l7.1-.6z"/></svg>7.4</span><span class="v-pl"><span>1<span class="v-sl">t</span>&nbsp;52<span class="v-sl">m</span></span></span></div>
+          <div class="v-bund"><span class="v-pl v-flag" aria-hidden="true"><i></i></span><span class="v-pl g-gu">KOMEDIE</span></div>
+          <div class="v-stribe h ny"></div>
+          <div class="v-fane h ny"><span>N</span><span>Y</span></div>
+        </div>
+        <figcaption>Ny film med dansk tale</figcaption>
+      </figure>
+      <figure>
+        <div class="poster p2" role="img" aria-label="Eksempel på en 4K-film, der snart forsvinder: IMDb Top 250 med 8.9, spilletid 2 timer 49 minutter, del 3 af 3, genren fantasy, lilla stribe i venstre side og rød i højre, 4K-fane og 12 dage tilbage">
+          <div class="art"></div>
+          <div class="ptitle">Fjeldet<small>Eksempel</small></div>
+          <div class="v-top"><span class="v-pl"><svg class="v-ikon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 7l5 4 5-7 5 7 5-4-2 12H4z"/></svg>8.9</span><span class="v-pl"><span>2<span class="v-sl">t</span>&nbsp;49<span class="v-sl">m</span></span></span></div>
+          <div class="v-bund"><span class="v-pl v-del"><span>3<span class="v-sl">/</span>3</span></span><span class="v-pl g-cy">FANTASY</span></div>
+          <div class="v-stribe v k4"></div><div class="v-stribe h vaek"></div>
+          <div class="v-fane v k4"><span>4</span><span>K</span></div>
+          <div class="v-fane h vaek"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 2h14v2h-1v3.5L13.5 12 18 16.5V20h1v2H5v-2h1v-3.5l4.5-4.5L6 7.5V4H5zm3 2v2.7l4 4 4-4V4z"/></svg><span>12</span></div>
+        </div>
+        <figcaption>4K-film, der snart forsvinder</figcaption>
+      </figure>
+      <figure>
+        <div class="poster p3" role="img" aria-label="Eksempel på en tegnefilm: IMDb 6.9, spilletid 47 minutter, del 2 af 4, genren eventyr">
+          <div class="art"></div>
+          <div class="ptitle">Skovens Sang<small>Eksempel</small></div>
+          <div class="v-top"><span class="v-pl"><svg class="v-ikon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l2.9 6.6 7.1.6-5.4 4.7 1.6 7L12 17.3 5.8 20.9l1.6-7L2 9.2l7.1-.6z"/></svg>6.9</span><span class="v-pl"><span>47<span class="v-sl">m</span></span></span></div>
+          <div class="v-bund"><span class="v-pl v-del"><span>2<span class="v-sl">/</span>4</span></span><span class="v-pl g-or">EVENTYR</span></div>
+        </div>
+        <figcaption>Tegnefilm i en filmserie</figcaption>
+      </figure>
+      <figure>
+        <div class="poster p4" role="img" aria-label="Eksempel på en serie i gang: IMDb 8.2, status kører, 3 sæsoner, dansk serie, genren krimi, grøn stribe og fanen med 2 dage til næste afsnit">
+          <div class="art"></div>
+          <div class="ptitle">Havnen<small>Eksempel</small></div>
+          <div class="v-top"><span class="v-pl"><svg class="v-ikon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l2.9 6.6 7.1.6-5.4 4.7 1.6 7L12 17.3 5.8 20.9l1.6-7L2 9.2l7.1-.6z"/></svg>8.2</span><span class="v-pl" style="color:#7ED957">KØRER</span></div>
+          <div class="v-bund"><span class="v-pl v-del"><span><span class="v-sl">S</span>3</span></span><span class="v-pl v-flag" aria-hidden="true"><i></i></span><span class="v-pl g-bl">KRIMI</span></div>
+          <div class="v-stribe h gang"></div>
+          <div class="v-fane h gang"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 2h2v2h6V2h2v2h3v18H4V4h3zm-1 8v10h12V10z"/></svg><span>2</span></div>
+        </div>
+        <figcaption>Serie i gang – næste afsnit om 2 dage</figcaption>
+      </figure>
+    </div>
+
+    <div class="legend">
+      <div class="lg">
+        <h3>Øverst</h3>
+        <ul>
+          <li><span class="chip"><svg class="v-ikon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l2.9 6.6 7.1.6-5.4 4.7 1.6 7L12 17.3 5.8 20.9l1.6-7L2 9.2l7.1-.6z"/></svg>7.4</span><span>Bedømmelsen på IMDb, fra 1 til 10.</span></li>
+          <li><span class="chip"><svg class="v-ikon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 7l5 4 5-7 5 7 5-4-2 12H4z"/></svg>8.9</span><span>Kronen betyder, at filmen er på IMDb's liste over de 250 bedste film nogensinde.</span></li>
+          <li><span class="chip"><span>1<span class="v-sl">t</span>&nbsp;52<span class="v-sl">m</span></span></span><span>Spilletid: 1 time og 52 minutter. Film under en time viser kun minutter, fx 47<span class="v-sl">m</span>.</span></li>
+        </ul>
+      </div>
+      <div class="lg">
+        <h3>Nederst</h3>
+        <ul>
+          <li><span class="chip"><span>2<span class="v-sl">/</span>4</span></span><span>Filmen er nummer 2 i en filmserie med 4 film. Praktisk, når du vil se dem i rigtig rækkefølge.</span></li>
+          <li><span class="chip v-flagchip" aria-label="Dannebrog"><i></i></span><span>Filmen har dansk tale.</span></li>
+          <li><span class="chip g-gu">KOMEDIE</span><span>Genren på dansk. Har en film flere genrer, vises den, der beskriver den bedst. Farven viser slags:</span></li>
+        </ul>
+        <div class="chips"><span class="chip g-or">ACTION</span><span class="chip g-ro">GYSER</span><span class="chip g-bl">KRIMI</span><span class="chip g-cy">SCI-FI</span><span class="chip g-pi">DRAMA</span><span class="chip g-gu">FAMILIE</span><span class="chip g-gr">DOKUMENTAR</span></div>
+      </div>
+      <div class="lg">
+        <h3>Striber og faner i siden</h3>
+        <ul>
+          <li><span class="chip v-side v-ny">NY</span><span>Gul stribe og fane i højre side: titlen kom på Stream365 inden for de sidste 7 dage. Det gælder også ældre titler, der lige er tilføjet.</span></li>
+          <li><span class="chip v-side v-k4">4K</span><span>Lilla stribe og fane i venstre side: titlen findes i 4K-kvalitet. <a href="#kvalitet">Sådan ser du 4K</a>.</span></li>
+          <li><span class="chip v-side v-vk"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 2h14v2h-1v3.5L13.5 12 18 16.5V20h1v2H5v-2h1v-3.5l4.5-4.5L6 7.5V4H5zm3 2v2.7l4 4 4-4V4z"/></svg>12</span><span>Rød stribe og timeglas i højre side: titlen bliver fjernet om 12 dage. Ser du eller en anden den inden da, bliver den liggende.</span></li>
+        </ul>
+        <p class="lg-note">4K står altid i venstre side. I højre side går rød forud for gul. En titel kan derfor have en stribe i hver side, fx 4K og NY.</p>
+      </div>
+      <div class="lg">
+        <h3>Serier</h3>
+        <ul>
+          <li><span class="chips"><span class="chip" style="color:#7ED957">KØRER</span><span class="chip" style="color:#F7C35F">PAUSE</span></span><span>Står efter bedømmelsen: der kommer nye afsnit nu – eller der holdes pause før en ny sæson.</span></li>
+          <li><span class="chips"><span class="chip" style="color:#FF8A80">SLUT</span><span class="chip" style="color:#F4A7D3">MINI</span></span><span>Serien er afsluttet – eller en miniserie med én sæson.</span></li>
+          <li><span class="chip"><span><span class="v-sl">S</span>3</span></span><span>Antal sæsoner på Stream365. Flaget betyder, at det er en dansk serie.</span></li>
+          <li><span class="chip v-side v-gang"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 2h2v2h6V2h2v2h3v18H4V4h3zm-1 8v10h12V10z"/></svg>2</span><span>Grøn stribe og fane: serien er i gang, og tallet er dage til næste afsnit (0 = i dag). Kendes datoen ikke, står der en antenne.</span></li>
+        </ul>
+        <p class="lg-note">Datoen er udsendelsen i udlandet. Afsnittet kommer først, når der er danske tekster, så det kan komme nogle timer eller dage senere. NY, VÆK og 4K virker som på film.</p>
+      </div>
+    </div>
+  </div>
+</section>
+<section id="soeg"><div class="wrap">
+  <div class="sec-head read"><div class="eyebrow">Find noget at se</div><h2>Find præcis det, du har lyst til</h2>
+  <p class="sell">En krimi fra 2020'erne med mindst 7 på IMDb, som du ikke har set? Det tager ti sekunder.</p>
+  <p>Hvert bibliotek kan filtreres og sorteres, og søgningen finder både titler, skuespillere og instruktører.</p></div>
+  <div class="how">
+    <div>
+      <h3><svg class="gi " viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h12M4 12h9M4 17h6M18 8v10M15 15l3 3 3-3"/></svg>Filtrér og sortér i et bibliotek</h3>
+      <ol>
+        <li>Åbn <strong>Film</strong>, <strong>Serier</strong>, <strong>TV</strong> eller <strong>Animation</strong>, og vælg fanen <strong>Bibliotek</strong>.</li>
+        <li>Brug filtrene øverst: <strong>Genre</strong>, <strong>År</strong>, <strong>Uset</strong>, <strong>Skuespiller</strong> med flere. Du kan kombinere dem.</li>
+        <li>Skift sorteringen til fx <strong>Dato tilføjet</strong> for det nyeste eller <strong>Bedømmelse</strong> for det bedste.</li>
+      </ol>
+      <p class="tipline">Tip: "Uset" + "Dato tilføjet" viser alt det nye, du ikke har set endnu.</p>
+    </div>
+    <div class="fbar" role="img" aria-label="Eksempel på filtre: Uset, Krimi, 2020'erne, sorteret efter bedømmelse">
+      <span class="on">Uset</span><span class="on">Genre: Krimi</span><span class="on">Årti: 2020'erne</span><span><svg class="gi " viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h12M4 12h9M4 17h6M18 8v10M15 15l3 3 3-3"/></svg>Bedømmelse</span>
+    </div>
+  </div>
+  <div class="cards">
+    <div class="card"><span class="ic"><svg class="gi " viewBox="0 0 24 24" aria-hidden="true"><path d="M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-4-4"/></svg></span><h3>Søg på tværs</h3><p>Søgefeltet finder titler i alle fire biblioteker på én gang. Prøv også et navn: du får alt, en skuespiller eller instruktør har lavet.</p></div>
+    <div class="card"><span class="ic"><svg class="gi " viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0"/></svg></span><h3>Gå på opdagelse fra en film</h3><p>Tryk på en skuespiller på filmens side for at se deres andre film på Stream365. Nederst finder du lignende titler.</p></div>
+    <div class="card"><span class="ic"><svg class="gi " viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7l9 9-7 7-9-9zM8 8h.01"/></svg></span><h3>Læs plakaten</h3><p>Bedømmelse, spilletid, genre og dansk tale står på plakaten, så du kan vælge uden at åbne titlen. <a href="#plakater">Se alle mærkerne</a>.</p></div>
+  </div>
+</div></section>
+
+<section id="samlinger"><div class="wrap">
+  <div class="sec-head read"><div class="eyebrow">Find noget at se</div><h2>Samlinger, filmserier og din huskeliste</h2>
+  <p class="sell">Se alle film i en serie i den rigtige rækkefølge, og glem aldrig den film, nogen anbefalede.</p></div>
+  <div class="cards">
+    <div class="card"><span class="ic"><svg class="gi " viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l9 5-9 5-9-5zM3 13l9 5 9-5M3 17l9 5 9-5"/></svg></span><h3>Samlinger</h3><p>Fanen <strong>Samlinger</strong> i et bibliotek samler film, der hører sammen: filmserier, studier og temaer. Åbn en samling for at se alle film i den.</p></div>
+    <div class="card"><span class="ic"><svg class="gi " viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l8 7-8 7zM13 5l8 7-8 7z"/></svg></span><h3>Den rigtige rækkefølge</h3><p>Tallet <span class="chip"><span>2<span class="v-sl">/</span>4</span></span> nederst på plakaten viser filmens plads i serien, så du ikke kommer til at starte med toeren.</p></div>
+    <div class="card"><span class="ic"><svg class="gi " viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h12v17l-6-4-6 4z"/></svg></span><h3>Huskeliste</h3><p>Tryk på <strong>bogmærket</strong> på en titel for at gemme den på din huskeliste. Listen følger din konto og findes på alle dine enheder.</p></div>
+  </div>
+  <div class="callouts">
+    <div class="callout"><h3>Huskelisten er kun en liste</h3><p>En titel, du lægger på huskelisten, bliver ikke automatisk ønsket. Mangler den på Stream365, skal du ønske den i <a href="#seerr">Seerr</a>.</p></div>
+    <div class="callout tip"><h3>Tip: brug den som weekendplan</h3><p>Læg tre-fire titler på huskelisten i løbet af ugen. Så er valget truffet, når I sætter jer i sofaen.</p></div>
+  </div>
+</div></section>
+
+<section id="se"><div class="wrap">
+  <div class="sec-head read"><div class="eyebrow">Mens du ser</div><h2>Tekster, lyd og genveje i afspilleren</h2>
+  <p class="sell">Dansk tekst med ét tryk, direkte forbi introen, og videre til næste afsnit af sig selv.</p></div>
+  <div class="how">
+    <div>
+      <h3><svg class="gi " viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v12H3zM7 11h4M13 11h4M7 15h7"/></svg>Undertekster og lydspor</h3>
+      <ol>
+        <li>Tryk på skærmen (eller OK på fjernbetjeningen), mens filmen spiller.</li>
+        <li>Vælg ikonet for <strong>undertekster</strong>, og vælg <strong>Dansk</strong>. Samme sted skifter du <strong>lydspor</strong>, fx til dansk tale på en tegnefilm.</li>
+      </ol>
+      <p><strong>Gør det én gang for alle:</strong> åbn Plex i browseren, og gå til</p>
+      <p class="path">Indstillinger › Konto › Sprog › Foretrukket undertekstsprog: Dansk</p>
+      <p class="tipline">Alt nyt på Stream365 har danske tekster eller dansk tale. <a href="#tekster">Læs hvordan</a>.</p>
+    </div>
+    <div class="player" role="img" aria-label="Tegning af afspilleren med ikonet for undertekster fremhævet">
+      <span class="badge">Undertekster</span>
+      <div class="sub">Vi ses i morgen. Samme sted.</div>
+      <div class="bar"><div class="prog"><i></i></div><div class="ctl"><svg class="gi " viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4l13 8-13 8z"/></svg><span class="sp"></span><span class="ring"><svg class="gi " viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v12H3zM7 11h4M13 11h4M7 15h7"/></svg></span><svg class="gi " viewBox="0 0 24 24" aria-hidden="true"><path d="M5.6 18.4A9 9 0 1 1 18.4 18.4M12 13l3.5-4M12 13h.01"/></svg></div></div>
+    </div>
+  </div>
+  <div class="how flip">
+    <div>
+      <h3><svg class="gi " viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l9 7-9 7zM18 5v14"/></svg>Spring intro over</h3>
+      <p>Når introen begynder, viser Plex knappen <strong>Spring intro over</strong> på de fleste serier. Ét tryk, og du er fremme ved handlingen. Ved rulleteksterne tilbyder Plex at gå videre til næste afsnit.</p>
+      <p class="tipline">Perfekt til en hel aften med samme serie.</p>
+    </div>
+    <div class="player" role="img" aria-label="Tegning af afspilleren med knappen Spring intro over">
+      <span class="badge">Intro</span><span class="skipbtn">Spring intro over</span>
+      <div class="bar"><div class="prog"><i style="width:6%"></i></div><div class="ctl"><svg class="gi " viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4l13 8-13 8z"/></svg><span class="sp"></span><svg class="gi " viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v12H3zM7 11h4M13 11h4M7 15h7"/></svg><svg class="gi " viewBox="0 0 24 24" aria-hidden="true"><path d="M5.6 18.4A9 9 0 1 1 18.4 18.4M12 13l3.5-4M12 13h.01"/></svg></div></div>
+    </div>
+  </div>
+  <div class="cards">
+    <div class="card"><span class="ic"><svg class="gi " viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4l13 8-13 8z"/></svg></span><h3>Fortsæt, hvor du slap</h3><p>Rækken <strong>Fortsæt med at se</strong> på forsiden husker alt, du er i gang med, på tværs af dine enheder.</p></div>
+    <div class="card"><span class="ic"><svg class="gi " viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l8 7-8 7zM13 5l8 7-8 7z"/></svg></span><h3>Næste afsnit af sig selv</h3><p>Plex starter næste afsnit automatisk. Vil du hellere vælge selv, kan du slå <strong>Afspil næste automatisk</strong> fra i appens indstillinger.</p></div>
+    <div class="card"><span class="ic"><svg class="gi " viewBox="0 0 24 24" aria-hidden="true"><path d="M12 7v5l3 2M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z"/></svg></span><h3>Ryd op i Fortsæt med at se</h3><p>Opgav du en film? Hold fingeren på titlen (eller åbn menuen med de tre prikker), og vælg <strong>Markér som set</strong> eller <strong>Fjern fra Fortsæt med at se</strong>.</p></div>
+  </div>
+</div></section>
+
+<section id="cast"><div class="wrap">
+  <div class="sec-head read"><div class="eyebrow">Mens du ser</div><h2>Find filmen på telefonen, og se den på tv'et</h2>
+  <p class="sell">Det er hurtigere at søge på telefonen end med en fjernbetjening. Send filmen til tv'et, når du har fundet den.</p></div>
+  <div class="cards">
+    <div class="card"><span class="ic"><svg class="gi " viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17a4 4 0 0 1 4 4M3 13a8 8 0 0 1 8 8M3 9V6a1 1 0 0 1 1-1h16a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1h-6M3 21h.01"/></svg></span><h3>Chromecast</h3><p>Åbn Plex på telefonen, tryk på <strong>cast-ikonet</strong> øverst, og vælg dit tv. Start derefter filmen.</p></div>
+    <div class="card"><span class="ic"><svg class="gi " viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v12H3zM8 21h8"/></svg></span><h3>AirPlay</h3><p>På iPhone og iPad: start filmen, tryk på <strong>AirPlay-ikonet</strong> i afspilleren, og vælg dit Apple TV eller tv.</p></div>
+    <div class="card"><span class="ic"><svg class="gi " viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3h8a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM11 18h2"/></svg></span><h3>Telefonen som fjernbetjening</h3><p>Mens der castes, styrer du pause, tekster og lydstyrke fra telefonen, også fra låseskærmen.</p></div>
+  </div>
+  <p class="rules-foot" style="margin:0"><strong>Husk:</strong> En Chromecast tæller som et tv. Telefon og tv skal være på samme wifi for at finde hinanden.</p>
+</div></section>
+
+<section id="download"><div class="wrap">
+  <div class="sec-head read"><div class="eyebrow">Mens du ser</div><h2>Tag film og serier med, når der ikke er net</h2>
+  <p class="sell">Flyet, sommerhuset, bagsædet på vej til Italien: hent det ned hjemmefra, og se det uden forbindelse.</p>
+  <p>Du kan hente film og afsnit ned i Plex-appen på telefon og tablet.</p></div>
+  <div class="how">
+    <div>
+      <h3><svg class="gi " viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg>Sådan henter du</h3>
+      <ol>
+        <li>Åbn filmen, sæsonen eller afsnittet i Plex-appen på din telefon eller tablet.</li>
+        <li>Tryk på <strong>download-pilen</strong>. Ved serier kan du vælge en hel sæson.</li>
+        <li>Vent, til hentningen er færdig, mens du er på wifi.</li>
+        <li>Find det hentede under <strong>Downloads</strong> i appen, også i flytilstand.</li>
+      </ol>
+      <p class="tipline">Hent aftenen før, og tjek, at afsnittet kan afspilles i flytilstand, inden du tager afsted.</p>
+    </div>
+    <div class="card"><span class="ic"><svg class="gi " viewBox="0 0 24 24" aria-hidden="true"><path d="M2 9a15 15 0 0 1 20 0M5.5 12.5a10 10 0 0 1 13 0M9 16a5 5 0 0 1 6 0M12 19.5h.01"/></svg></span><h3>Godt at vide</h3>
+      <ul><li>Hent på wifi, så bruger du ikke din mobildata.</li><li>En film fylder typisk flere GB. Slet det, du har set, så telefonen ikke løber fuld.</li><li>Danske tekster følger med, når de ligger som tekstfil til titlen.</li><li>En hentning tæller som en afspilning, mens den står på.</li></ul></div>
+  </div>
+</div></section>
+<section id="tekster">
+  <div class="wrap">
+    <div class="sec-head read">
+      <div class="eyebrow">Mens du ser</div>
+      <h2>Alt nyt kommer med danske undertekster</h2>
+      <p>Nye film og afsnit bliver først synlige i Plex, når de har danske undertekster eller dansk tale. Du støder altså ikke længere på et nyt afsnit, hvor teksterne mangler. Findes der ingen danske tekster, oversætter vi dem selv, før titlen kommer op.</p>
+    </div>
+
+    <div class="flow">
+      <div class="step"><span class="n">1</span><h3>Et nyt afsnit udkommer</h3><p>Danske udgivelser hentes med det samme.</p></div>
+      <div class="step"><span class="n">2</span><h3>Vi finder danske tekster</h3><p>Findes de allerede, bruges de.</p></div>
+      <div class="step"><span class="n">3</span><h3>Ellers oversætter vi</h3><p>Teksterne oversættes og tilpasses lyden.</p></div>
+      <div class="step"><span class="n">4</span><h3>Klar i Plex</h3><p>Afsnittet dukker op med danske tekster.</p></div>
+    </div>
+
+    <div class="callouts">
+      <div class="callout">
+        <h3>Nogle afsnit kommer lidt senere</h3>
+        <p>Udenlandske serier kan dukke op et par timer senere end før, fordi vi venter på den bedste udgave med danske tekster. Danske programmer hentes med det samme, og ønsker du en serie, kommer første afsnit uden ventetid.</p>
+      </div>
+      <div class="callout tip">
+        <h3>Tip: vælg dansk som undertekstsprog</h3>
+        <p>Så slår Plex teksterne til af sig selv. Åbn Plex i browseren eller appen og gå til:</p>
+        <p class="path">Indstillinger › Konto › Sprog › Foretrukket undertekstsprog: Dansk</p>
+      </div>
+    </div>
+  </div>
+</section><section id="seerr">
+  <div class="wrap">
+    <div class="sec-head read">
+      <div class="eyebrow">Ønsk og meld fejl</div>
+      <h2>Mangler du en titel? Ønsk den i Seerr</h2>
+      <p>Seerr er vores ønskeside. Her kan du søge efter alle film og serier og bede om at få dem på Stream365. Når du har ønsket en titel, sørger serveren selv for resten. Den finder titlen, henter den, giver den danske tekster og lægger den i det rigtige bibliotek i Plex. Du skal ikke gøre andet end at vente.</p>
+    </div>
+
+    <div class="auto-note">
+      <div class="auto-badge">Automatisk</div>
+      <div>
+        <h3>Nye film og serier kommer af sig selv</h3>
+        <p>Alle nye film og serier på dansk eller engelsk kommer automatisk på serveren, når de udkommer. Dem behøver du ikke at ønske. Brug Seerr til ældre titler og til film og serier på andre sprog.</p>
+      </div>
+    </div>
+
+    <ol class="guide">
+      <li>
+        <div>
+          <h3>Gå til Seerr</h3>
+          <p>Åbn adressen i din browser på computer, tablet eller mobil:</p>
+          <div class="copyline">
+            <span class="code" id="seerr-url">seerr.stream365.vip</span>
+            <button type="button" class="copy" id="copy-seerr">Kopiér</button>
+          </div>
+        </div>
+      </li>
+      <li>
+        <div>
+          <h3>Log ind med Plex</h3>
+          <p>Klik på <strong>Log ind med Plex</strong>, og brug det samme login, som du bruger til Plex. Du skal ikke oprette en ny konto.</p>
+          <figure class="shot shot-m">
+            <img src="img/seerr-login.jpg" width="880" height="615" alt="Seerrs login-side med knappen Log ind med Plex markeret" loading="lazy">
+          </figure>
+        </div>
+      </li>
+      <li>
+        <div>
+          <h3>Søg efter titlen</h3>
+          <p>Skriv navnet i søgefeltet øverst, og åbn filmen eller serien. Står der <strong>Tilgængelig</strong>, ligger den allerede på Stream365.</p>
+        </div>
+      </li>
+      <li>
+        <div>
+          <h3>Tryk på Anmod</h3>
+          <p>Ved film er du færdig, når du har trykket på <strong>Anmod</strong>.</p>
+          <figure class="shot shot-s">
+            <img src="img/seerr-anmod.jpg" width="500" height="610" alt="En films side i Seerr med knappen Anmod markeret" loading="lazy">
+          </figure>
+          <p>Ved serier åbner der sig et vindue. Slå kontakten til ved den sæson, du ønsker, og tryk <strong>Vælg sæson(er)</strong>. Start med sæson 1, og ønsk den næste, når du er klar.</p>
+          <figure class="shot shot-m">
+            <img src="img/seerr-saeson.jpg" width="1125" height="751" alt="Vinduet Anmod om serie med kontakten ved sæson 1 og knappen Vælg sæson(er) markeret" loading="lazy">
+          </figure>
+        </div>
+      </li>
+      <li>
+        <div>
+          <h3>Se den i Plex</h3>
+          <p>Når titlen er klar, dukker den op i Film, Serier, TV eller Animation med mærket "Ny". Du kan altid følge dine ønsker under <strong>Anmodninger</strong> i Seerr.</p>
+        </div>
+      </li>
+      <li>
+        <div>
+          <h3>Få besked, når dit ønske er klar</h3>
+          <p>Klik på dit profilbillede øverst til højre i Seerr › <strong>Indstillinger</strong> › <strong>Notifikationer</strong>. Vælg fanen <strong>Web-push</strong>, tryk <strong>Aktivér web-push</strong>, og tryk <strong>Tillad</strong>, når browseren spørger. Tryk til sidst <strong>Gem ændringer</strong>. Så får du en notifikation på computeren eller telefonen, så snart titlen ligger i Plex.</p>
+          <figure class="shot">
+            <img src="img/seerr-webpush.jpg?v=2" width="1200" height="652" alt="Notifikationsindstillinger i Seerr med fanerne Notifikationer og Web-push og knappen Aktivér web-push markeret" loading="lazy">
+          </figure>
+          <p>På iPhone virker notifikationerne kun, når Seerr er installeret som app på hjemmeskærmen. Se guiden lige herunder.</p>
+        </div>
+      </li>
+    </ol>
+
+    <div class="app-guide">
+      <div class="app-head">
+        <h3>Seerr som app på telefonen</h3>
+        <p>Seerr skal ikke hentes i App Store eller Google Play. Du lægger siden på hjemmeskærmen, og så åbner den som en almindelig app med sit eget ikon, uden adresselinje.</p>
+      </div>
+      <div class="app-cols">
+        <div class="app-col">
+          <div class="app-os">iPhone og iPad</div>
+          <div class="phones" aria-hidden="true">
+            <div class="phone ios">
+              <div class="ph-screen">
+                <div class="ph-page"><span class="ph-logo"></span><span class="ph-line"></span><span class="ph-line s"></span></div>
+                <div class="ios-bar">
+                  <div class="ios-url">seerr.stream365.vip</div>
+                  <div class="ios-tools">
+                    <svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                    <svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" opacity=".35"/></svg>
+                    <span class="hl-ring"><svg viewBox="0 0 24 24"><path d="M12 3v12M7.5 7.5 12 3l4.5 4.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M8 11H6a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-2" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></span>
+                    <svg viewBox="0 0 24 24"><path d="M5 4h14v17l-7-4-7 4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+                    <svg viewBox="0 0 24 24"><rect x="4" y="4" width="11" height="11" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><rect x="9" y="9" width="11" height="11" rx="2" fill="none" stroke="currentColor" stroke-width="2"/></svg>
+                  </div>
+                </div>
+              </div>
+              <div class="ph-cap">1. Tryk på Del</div>
+            </div>
+            <div class="phone ios">
+              <div class="ph-screen dim">
+                <div class="sheet">
+                  <div class="sheet-row"><span class="si-ico"></span>Kopiér</div>
+                  <div class="sheet-row"><span class="si-ico"></span>Føj til læseliste</div>
+                  <div class="sheet-row"><span class="si-ico"></span>Tilføj bogmærke</div>
+                  <div class="sheet-row hl"><span class="si-ico plus">+</span>Føj til hjemmeskærm</div>
+                  <div class="sheet-row"><span class="si-ico"></span>Find på side</div>
+                </div>
+              </div>
+              <div class="ph-cap">2. Føj til hjemmeskærm</div>
+            </div>
+          </div>
+          <ol class="app-steps">
+            <li>Åbn <span class="code">seerr.stream365.vip</span> i <strong>Safari</strong>. Det skal være Safari, ikke Chrome.</li>
+            <li>Tryk på <strong>Del</strong>-knappen
+              <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7.5 7.5 12 3l4.5 4.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M8 11H6a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+              nederst på skærmen (øverst på iPad).</li>
+            <li>Rul ned, og vælg <strong>Føj til hjemmeskærm</strong>.</li>
+            <li>Tryk <strong>Tilføj</strong> øverst til højre.</li>
+            <li>Åbn Seerr fra det nye ikon, log ind med Plex, og slå web push til, hvis du vil have besked.</li>
+          </ol>
+        </div>
+        <div class="app-col">
+          <div class="app-os">Android</div>
+          <div class="phones" aria-hidden="true">
+            <div class="phone and">
+              <div class="ph-screen">
+                <div class="and-bar">
+                  <div class="and-url">seerr.stream365.vip</div>
+                  <span class="hl-ring dots"><svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="2" fill="currentColor"/><circle cx="12" cy="12" r="2" fill="currentColor"/><circle cx="12" cy="19" r="2" fill="currentColor"/></svg></span>
+                </div>
+                <div class="ph-page"><span class="ph-logo"></span><span class="ph-line"></span><span class="ph-line s"></span></div>
+              </div>
+              <div class="ph-cap">1. Tryk på ⋮</div>
+            </div>
+            <div class="phone and">
+              <div class="ph-screen">
+                <div class="and-bar">
+                  <div class="and-url">seerr.stream365.vip</div>
+                  <span class="dots-plain"><svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="2" fill="currentColor"/><circle cx="12" cy="12" r="2" fill="currentColor"/><circle cx="12" cy="19" r="2" fill="currentColor"/></svg></span>
+                </div>
+                <div class="and-menu">
+                  <div class="am-row">Ny fane</div>
+                  <div class="am-row">Historik</div>
+                  <div class="am-row">Downloads</div>
+                  <div class="am-row">Del …</div>
+                  <div class="am-row hl">Installer app</div>
+                  <div class="am-row">Indstillinger</div>
+                </div>
+              </div>
+              <div class="ph-cap">2. Installer app</div>
+            </div>
+          </div>
+          <ol class="app-steps">
+            <li>Åbn <span class="code">seerr.stream365.vip</span> i <strong>Chrome</strong>.</li>
+            <li>Tryk på de tre prikker
+              <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="2" fill="currentColor"/><circle cx="12" cy="12" r="2" fill="currentColor"/><circle cx="12" cy="19" r="2" fill="currentColor"/></svg>
+              øverst til højre.</li>
+            <li>Vælg <strong>Installer app</strong>. Står den ikke der, så vælg <strong>Føj til startskærm</strong>.</li>
+            <li>Tryk <strong>Installer</strong> for at bekræfte.</li>
+            <li>Åbn Seerr fra det nye ikon, log ind med Plex, og slå web push til, hvis du vil have besked.</li>
+          </ol>
+        </div>
+      </div>
+    </div>
+
+    <div class="why">
+      <h3>Hvorfor koster ønsker noget?</h3>
+      <ul class="plain">
+        <li><strong>Hvert ønske koster plads.</strong> En sæson fylder typisk 15–40 GB. Pladsen på serveren skal bruges klogt, så der altid er plads til det, mange ser.</li>
+        <li><strong>Hvert ønske koster penge.</strong> Mangler en titel danske tekster, betaler vi for at få dem oversat. Det koster for hvert afsnit og hver film.</li>
+        <li><strong>Det holder prisen nede for alle.</strong> Uden pakker ville nogle få ønsker fylde serveren og bruge budgettet til tekster. Sådan betaler den, der ønsker meget, og prisen kan blive, hvor den er, for alle andre.</li>
+      </ul>
+      <p class="why-foot">Nyt indhold på dansk og engelsk kommer stadig automatisk og koster ikke noget.</p>
+    </div>
+
+    <h3 class="block-title">Regler for ønsker</h3>
+    <ol class="rules">
+      <li>
+        <span class="r-n">1</span>
+        <div>
+          <h4>Ønsker kræver en pakke eller et køb</h4>
+          <p>Der er ingen gratis ønsker i abonnementet. Du vælger selv en pakke, der fyldes op hver måned, eller køber enkelte ønsker. Ved serier tæller hver sæson som ét ønske, ikke hele serien.</p>
+        </div>
+      </li>
+      <li>
+        <span class="r-n">2</span>
+        <div>
+          <h4>Nyt indhold skal du ikke ønske</h4>
+          <p>Nye film og serier på dansk og engelsk kommer automatisk. Brug dine ønsker på ældre titler og andre sprog.</p>
+        </div>
+      </li>
+      <li>
+        <span class="r-n">3</span>
+        <div>
+          <h4>Dit ønske bliver stående</h4>
+          <p>Er titlen ikke udkommet endnu, bliver dit ønske stående, og titlen kommer op af sig selv, når den udkommer.</p>
+        </div>
+      </li>
+      <li>
+        <span class="r-n">4</span>
+        <div>
+          <h4>Fortryd et ønske</h4>
+          <p>Indtil vi er begyndt at hente titlen, kan du fjerne ønsket under <strong>Min konto › Mine ønsker</strong>. Så får du ønsket tilbage.</p>
+        </div>
+      </li>
+      <li>
+        <span class="r-n">5</span>
+        <div>
+          <h4>Alt får danske tekster</h4>
+          <p>Findes der ingen danske tekster, oversætter vi dem, før titlen kommer op i Plex.</p>
+        </div>
+      </li>
+    </ol>
+
+    <div class="packs-wrap">
+      <div class="packs-head">
+        <h3>Pakker og enkeltkøb</h3>
+        <p>Du vælger, skifter og stopper selv din pakke her i guiden. Ønskerne virker med det samme, og beløbet lægges på din næste betaling. Skifter du til en større pakke, betaler du kun for dagene frem til næste betaling. En mindre pakke eller stop gælder fra næste betaling.</p>
+        <p class="reset-note"><strong>Pakken gælder 30 dage ad gangen.</strong> Dine ønsker fyldes op igen løbende. Ubrugte ønsker kan ikke gemmes.</p>
+        <p class="season-note"><strong>Én sæson = ét ønske.</strong> En serie med 3 sæsoner bruger 3 sæsonønsker.</p>
+        <div class="gbtns"><button type="button" class="gbtn" onclick="if(window.S365News&amp;&amp;window.S365News.shop)window.S365News.shop({});else{if(window.S365Konto)window.S365Konto.open(this);}">Se dine ønsker og pakker</button></div>
+      </div>
+      <div class="packs">
+        <div class="pack">
+          <div class="pack-name">Lille</div>
+          <div class="pack-price"><span class="pp">9 kr.</span><span class="pm">/md.</span></div>
+          <div class="pack-plus">3 film</div>
+          <div class="pack-per">hver måned · kun film</div>
+          <div class="pack-unit">3,00 kr. pr. ønske</div>
+        </div>
+        <div class="pack pop">
+          <div class="pack-badge">Mest populær</div>
+          <div class="pack-name">Populær</div>
+          <div class="pack-price"><span class="pp">19 kr.</span><span class="pm">/md.</span></div>
+          <div class="pack-plus">5 film<br>2 sæsoner</div>
+          <div class="pack-per">hver måned</div>
+          <div class="pack-unit">2,71 kr. pr. ønske</div>
+        </div>
+        <div class="pack">
+          <div class="pack-name">Stor</div>
+          <div class="pack-price"><span class="pp">39 kr.</span><span class="pm">/md.</span></div>
+          <div class="pack-plus">17 film<br>9 sæsoner</div>
+          <div class="pack-per">hver måned</div>
+          <div class="pack-unit">1,50 kr. pr. ønske</div>
+        </div>
+        <div class="pack">
+          <div class="pack-name">Maks</div>
+          <div class="pack-price"><span class="pp">59 kr.</span><span class="pm">/md.</span></div>
+          <div class="pack-plus">29 film<br>13 sæsoner</div>
+          <div class="pack-per">hver måned</div>
+          <div class="pack-unit">1,40 kr. pr. ønske</div>
+        </div>
+      </div>
+      <p class="pack-buy"><strong>Enkeltkøb:</strong> 5 kr. pr. film og 10 kr. pr. sæson. Købte ønsker udløber aldrig og kan bruges oveni en pakke.</p>
+      <p class="packs-note">Du kan have én pakke ad gangen. Familie på abonnementet ønsker gratis.</p>
+    </div>
+  </div>
+</section>
+<section id="fejl"><div class="wrap">
+  <div class="sec-head read"><div class="eyebrow">Ønsk og meld fejl</div><h2>Er der noget galt med en titel? Sig det med to tryk</h2>
+  <p class="sell">Forkerte tekster, lyd der halter, eller et afsnit der mangler: meld det, så bliver det rettet.</p></div>
+  <div class="how">
+    <div>
+      <h3><svg class="gi " viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 1-1 1.7M12 17h.01"/></svg>Sådan melder du en fejl</h3>
+      <ol>
+        <li>Åbn <span class="code">seerr.stream365.vip</span>, og find titlen.</li>
+        <li>Tryk på knappen med <strong>advarselstrekanten</strong> (Rapportér et problem).</li>
+        <li>Vælg typen: <strong>Video</strong>, <strong>Lyd</strong>, <strong>Undertekster</strong> eller <strong>Andet</strong>. Ved serier vælger du også sæson og afsnit.</li>
+        <li>Skriv kort, hvad der er galt, og hvor i filmen det sker.</li>
+      </ol>
+      <p class="tipline">Du får besked i Seerr, når fejlen er løst.</p>
+      <p>Er det ikke en bestemt titel, men fx Plex, IPTV eller Seerr, der driller, så meld det under <strong>Min konto › Meld en fejl</strong>. Der kan du også se vores svar.</p>
+      <div class="gbtns"><button type="button" class="gbtn" onclick="if(window.S365Konto)window.S365Konto.open(this);">Åbn Min konto</button></div>
+    </div>
+    <div class="card"><span class="ic"><svg class="gi " viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v12H3zM7 11h4M13 11h4M7 15h7"/></svg></span><h3>Det hjælper os mest</h3>
+      <ul><li>Tidspunktet i filmen, fx "ca. 34 minutter inde".</li><li>Hvilken enhed du ser på.</li><li>Om det sker hver gang eller kun én gang.</li></ul></div>
+  </div>
+</div></section>
+<section id="konto">
+  <div class="wrap">
+    <div class="sec-head read">
+      <div class="eyebrow">Konto og hjælp</div>
+      <h2>Din konto er til din husstand</h2>
+      <p>Stream365 er en lille server, som alle brugere deler. Derfor hænger din oplevelse sammen med, at alle bruger deres egen konto.</p>
+    </div>
+
+    <div class="why">
+      <h3>Hvorfor må kontoen ikke deles?</h3>
+      <ul class="plain">
+        <li><strong>Serveren har en fast kapacitet.</strong> Hver afspilning bruger af serverens kraft og internetforbindelse. Serveren er bygget til det antal husstande, der betaler. Deles en konto med andre, kommer der flere afspilninger, end den er bygget til.</li>
+        <li><strong>Det rammer alle.</strong> Når serveren bliver presset, er det ikke kun den delte konto, der får problemer. Alle kan opleve hak, ventetid og dårligere billede, især om aftenen, hvor flest ser med.</li>
+        <li><strong>Det holder prisen nede.</strong> Prisen kan holdes lav, fordi hver husstand betaler for sin egen adgang. Det er kun fair over for dem, der betaler.</li>
+      </ul>
+    </div>
+
+    <ol class="rules">
+      <li>
+        <span class="r-n">2</span>
+        <div>
+          <h4>2 afspilninger samtidig</h4>
+          <p>Du kan se på op til 2 enheder på samme tid.</p>
+        </div>
+      </li>
+      <li>
+        <span class="r-n r-ico">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8 20h8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        </span>
+        <div>
+          <h4>Alle tv i dit hjem</h4>
+          <p>Du kan være logget ind på alle tv på din adresse og bruge dem samtidig. Tv på forskellige adresser kan kun bruges ét ad gangen. Det andet stopper automatisk.</p>
+        </div>
+      </li>
+      <li>
+        <span class="r-n r-ico">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="2.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M11 18.5h2" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        </span>
+        <div>
+          <h4>Telefon, tablet og computer overalt</h4>
+          <p>Se med i toget, på arbejdet, på ferie eller i sommerhuset. Reglen om adresser gælder kun tv.</p>
+        </div>
+      </li>
+    </ol>
+    <p class="rules-foot"><strong>Tv er:</strong> smart-tv, tv-bokse (fx Apple TV og Fire TV), Chromecast og spillekonsoller. <strong>Tip:</strong> Slå VPN fra for Plex, ellers kan dit tv se ud, som om det står et andet sted.</p>
+
+        <div class="card" style="max-width:760px;margin:22px 0 30px">
+      <span class="ic"><svg class="gi " viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0"/></svg></span>
+      <h3>Min konto</h3>
+      <p>Knappen <strong>Min konto</strong> øverst i guiden viser dit abonnement, din næste betaling, dine betalinger, dine ønsker i Seerr og dit login til Plex og IPTV. Her kan du også:</p>
+      <ul><li>få flere ønsker eller fjerne et ønske, der ikke hentes endnu</li><li>melde en fejl og se vores svar</li><li>ønske en ændring, fx stoppe eller tilføje IPTV eller sætte på pause</li><li>henvise en ven</li></ul>
+      <div class="gbtns"><button type="button" class="gbtn" onclick="if(window.S365Konto)window.S365Konto.open(this);">Åbn Min konto</button></div>
+    </div>
+
+    <div class="referral">
+      <div class="ref-badge">Frem til 1. januar 2027</div>
+      <h3>Anbefal en ven, og få begge en gratis måned</h3>
+      <p>Din ven får <strong>den første måned gratis</strong>, når de opretter deres egen konto. Du får <strong>en måned gratis</strong>, når din ven har betalt sin første måned.</p>
+      <p><strong>Deler du konto med nogen i dag?</strong> Så er det nu, de kan få deres egen på samme vilkår.</p>
+      <p class="ref-how">Tryk på <strong>Henvis en ven</strong> under Min konto, og skriv, hvordan vi kan kontakte din ven. Din ven skal vide, at vi skriver.</p>
+      <div class="gbtns"><button type="button" class="gbtn" onclick="if(window.S365Konto)window.S365Konto.open(this);">Åbn Min konto</button></div>
+    </div>
+  </div>
+</section>
+<section id="hjaelp"><div class="wrap">
+  <div class="sec-head read"><div class="eyebrow">Konto og hjælp</div><h2>Når noget driller</h2>
+  <p>De fleste problemer løser du selv på et minut. Start med det spørgsmål, der passer.</p></div>
+  <div class="faq">
+    <details><summary>Billedet hakker eller står og tænker</summary><div><ol>
+      <li>Luk Plex-appen helt, og åbn den igen.</li><li>Tjek din forbindelse: er tv'et på wifi langt fra routeren, så prøv kabel eller flyt routeren tættere på.</li>
+      <li>Slå VPN fra for Plex.</li><li>Sæt kvaliteten ned for den ene film, mens den spiller. Hjælper det, er det din forbindelse, der ikke kan følge med.</li>
+      <li>Genstart tv'et eller boksen ved at tage strømmen i 30 sekunder.</li></ol><p>Er det en film i 4K, så <a href="#kvalitet">vælg 1080p</a>. Sker det med én bestemt titel på alle enheder, så <a href="#fejl">meld en fejl på titlen</a>.</p></div></details>
+    <details><summary>Jeg kan ikke se Film, Serier, TV og Animation</summary><div><p>Bibliotekerne er ikke fastgjort. Åbn <strong>Mere</strong> i menuen, find Stream365, og fastgør de fire biblioteker. <a href="#roligere">Se trinnene</a>. Har du lige fået adgang med en invitation på mail fra Plex, så tjek også, at du har accepteret den.</p></div></details>
+    <details><summary>Der er ingen danske tekster</summary><div><p>Vælg <strong>Dansk</strong> under undertekster i afspilleren. <a href="#se">Se hvordan</a>. Alt nyt har danske tekster. På ældre titler kan de mangle. Så kan du <a href="#fejl">melde det på titlen</a>.</p></div></details>
+    <details><summary>Afspilningen stoppede med en besked om kontodeling</summary><div><p>Der blev afspillet på tv på to forskellige adresser samtidig, eller på et tv, der ikke hører til din husstand. <a href="#konto">Læs, hvad kontoen dækker</a>. Bruger du VPN på dit tv, så slå den fra for Plex.</p></div></details>
+    <details><summary>Serveren kan ikke findes, eller alt er væk et øjeblik</summary><div><p>Hver nat omkring kl. 4 er serveren væk i et par minutter, mens der tages sikkerhedskopi. Prøv igen lidt efter. Er det på et andet tidspunkt, så luk appen helt, og åbn den igen.</p></div></details>
+    <details><summary>Et nyt afsnit er ikke kommet endnu</summary><div><p>Udenlandske serier kan komme nogle timer efter premieren, fordi vi venter på en udgave med danske tekster. Afsnittet vises først, når teksterne er klar. <a href="#tekster">Sådan fungerer det</a>.</p></div></details>
+    <details><summary>Lyden passer ikke til billedet</summary><div><p>Spol ti sekunder tilbage, eller stop og start filmen igen. Fortsætter det, så prøv et andet lydspor i afspilleren, og <a href="#fejl">meld fejlen på titlen</a>.</p></div></details>
+    <details><summary>Jeg har glemt min Plex-adgangskode</summary><div><p>Gå til <span class="code">app.plex.tv</span>, vælg <strong>Log ind</strong> og derefter <strong>Glemt adgangskode</strong>. Plex sender et link til din mail. Det er Plex, der styrer din adgangskode. Har vi oprettet kontoen til dig, kan du se kodeordet under <strong>Min konto › Login</strong>.</p></div></details>
+  </div>
+</div></section>
+<section id="oevrigt">
+  <div class="wrap">
+    <div class="sec-head read">
+      <div class="eyebrow">Nyt siden sidst</div>
+      <h2>Det nyeste på Stream365</h2>
+    </div>
+    <div class="small-list">
+      <div class="si">
+        <h3>Min konto</h3>
+        <p>Se dit abonnement, dine betalinger, dine ønsker og dit login samlet ét sted. Her kan du også melde en fejl, ønske en ændring og henvise en ven. Knappen sidder øverst i guiden.</p>
+      </div>
+      <div class="si">
+        <h3>Film i 4K</h3>
+        <p>De nyeste film kommer også i 4K. Du kender dem på den lilla stribe og 4K-fanen på plakaten. <a href="#kvalitet">Sådan får du 4K – eller 1080p, hvis dit tv ikke er 4K</a>.</p>
+      </div>
+      <div class="si">
+        <h3>Nyt udseende på plakaterne</h3>
+        <p>Film, tegnefilm og serier har fået sorte piller med bedømmelse, spilletid, genre og meget mere. <a href="#plakater">Se hvad mærkerne betyder</a>.</p>
+      </div>
+      <div class="si">
+        <h3>Ønsk med en pakke</h3>
+        <p>Ønsker i Seerr kræver nu en pakke eller et køb, som du selv vælger her i guiden. Nyt på dansk og engelsk kommer stadig automatisk. <a href="#seerr">Se pakkerne</a>.</p>
+      </div>
+      <div class="si">
+        <h3>Vælg udseende</h3>
+        <p>Guiden findes nu i tre udseender: Mørk, Varm og Lys. Du vælger øverst på forsiden.</p>
+      </div>
+      <div class="si">
+        <h3>Kort pause om natten</h3>
+        <p>Hver nat kl. ca. 04:00 tager serveren en sikkerhedskopi. Plex er utilgængelig i 2–3 minutter, og derefter kører alt igen af sig selv.</p>
+      </div>
+    </div>
+  </div>
+</section><footer><div class="wrap"><div class="read"><h2>God fornøjelse</h2>
+<p>Find dig godt til rette i sofaen. Guiden bliver opdateret, når der kommer nyt.</p>
+<p class="sign">Venlig hilsen · Stream365 · <a href="/logout">Log ud</a></p></div></div></footer>
+</main>
+</div>
+<button type="button" class="totop" aria-label="Til toppen"><svg class="gi" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button>
+<script>
+
+(function () {
+  var days = ["Mandag", "Tirsdag", "Onsdag", "Torsdag", "Fredag", "Lørdag", "Søndag"];
+  var plan = {
+    film: [
+      ["Bedst bedømte", "Krimi", "Nye danske film"],
+      ["Skjulte perler", "Sci-fi", "Danske dramaer"],
+      ["Kritikernes favoritter", "Romantik", "Nordisk krimi"],
+      ["Moderne klassikere", "Gyser", "Danske thrillere"],
+      ["Fredagsfilm", "Action", "Danske komedier"],
+      ["Store blockbusters", "Feel good", "Danske klassikere"],
+      ["Oscar-vindere", "Historie", "Danske favoritter"]
+    ],
+    serier: [
+      ["Bedst bedømte", "Krimi", "Nye danske serier"],
+      ["Skjulte perler", "Sci-fi og fantasy", "Danske dramaserier"],
+      ["Kritikernes favoritter", "Komedie", "Nordic noir"],
+      ["Moderne klassikere", "Mysterier og thrillere", "Danske krimiserier"],
+      ["Store serier", "Action og eventyr", "Danske komedieserier"],
+      ["Miniserier", "Drama", "Nordiske serier"],
+      ["Prisvindere", "Historie og dokumentar", "Danske klassikere"]
+    ]
+  };
+  var daily = {
+    film: ["Senest tilføjet", "Top i Danmark lige nu", "Populært, du ikke har set", "Kort og godt (højst 90 min)", "Til en lang aften (over 2½ time)"],
+    serier: ["Senest tilføjet", "Top i Danmark lige nu", "Populært, du ikke har set", "Se hele serien (afsluttede serier i topklasse)"]
+  };
+
+  var todayIdx = -1;
+  try {
+    var wd = new Intl.DateTimeFormat("en-GB", { weekday: "short", timeZone: "Europe/Copenhagen" }).format(new Date());
+    todayIdx = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].indexOf(wd);
+  } catch (e) { todayIdx = (new Date().getDay() + 6) % 7; }
+
+  var body = document.getElementById("week-body");
+  var tags = document.getElementById("daily-tags");
+  var title = document.getElementById("daily-title");
+
+  function esc(s) { return s.replace(/[&<>]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]; }); }
+
+  function render(lib) {
+    body.innerHTML = plan[lib].map(function (r, i) {
+      return '<tr' + (i === todayIdx ? ' class="today"' : '') + '><td>' + days[i] + '</td><td data-l="Kvalitet">' + esc(r[0]) + '</td><td data-l="Genre">' + esc(r[1]) + '</td><td data-l="Dansk/nordisk">' + esc(r[2]) + '</td></tr>';
+    }).join("");
+    tags.innerHTML = daily[lib].map(function (t) { return '<span class="tag">' + esc(t) + '</span>'; }).join("");
+    title.textContent = "Hver dag i " + (lib === "film" ? "Film" : "Serier");
+    document.getElementById("tab-film").setAttribute("aria-selected", lib === "film");
+    document.getElementById("tab-serier").setAttribute("aria-selected", lib === "serier");
+  }
+  document.getElementById("tab-film").addEventListener("click", function () { render("film"); });
+  document.getElementById("tab-serier").addEventListener("click", function () { render("serier"); });
+  render("film");
+
+  function wireCopy(btnId, textId) {
+    var btn = document.getElementById(btnId), el = document.getElementById(textId);
+    btn.addEventListener("click", function () {
+      var txt = "https://" + el.textContent;
+      function selectIt() {
+        var r = document.createRange(); r.selectNodeContents(el);
+        var s = window.getSelection(); s.removeAllRanges(); s.addRange(r);
+        btn.textContent = "Markeret";
+      }
+      try {
+        navigator.clipboard.writeText(txt).then(function () { btn.textContent = "Kopieret"; }, selectIt);
+      } catch (e) { selectIt(); }
+    });
+  }
+  wireCopy("copy-oms", "oms-url");
+  wireCopy("copy-seerr", "seerr-url");
+})();
+
+</script>
+<script>
+
+(function () {
+  var body = document.body, nav = document.querySelector('.gnav');
+  document.querySelectorAll('[data-menu]').forEach(function (b) { b.addEventListener('click', function (e) { e.stopPropagation(); body.classList.toggle('nav-open'); }); });
+  document.addEventListener('click', function (e) { if (body.classList.contains('nav-open') && (!e.target.closest('.gnav') || e.target.closest('a'))) body.classList.remove('nav-open'); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') body.classList.remove('nav-open'); });
+  // marker det afsnit, man er ved
+  var links = {}; document.querySelectorAll('a[data-nav]').forEach(function (a) { links[a.dataset.nav] = a; });
+  var secs = [].slice.call(document.querySelectorAll('.gmain section[id]'));
+  function spy() {
+    var cur = null, y = window.scrollY + 140;
+    secs.forEach(function (s) { if (s.offsetTop <= y) cur = s.id; });
+    Object.keys(links).forEach(function (k) { links[k].classList.toggle('on', k === cur); });
+    document.querySelector('.totop').classList.toggle('show', window.scrollY > 900);
+  }
+  window.addEventListener('scroll', spy, { passive: true }); spy();
+  document.querySelector('.totop').addEventListener('click', function () { window.scrollTo(0, 0); });
+  // søgning i alle overskrifter og tekster
+  var idx = [], n = 0;
+  secs.forEach(function (s) {
+    var chap = (s.querySelector('h2') || {}).textContent || '';
+    idx.push({ t: chap, c: (s.querySelector('.eyebrow') || {}).textContent || '', id: s.id, x: s.textContent.toLowerCase() });
+    s.querySelectorAll('h3, h4, summary').forEach(function (h) {
+      if (!h.id) h.id = s.id + '-' + (++n);
+      var box = h.closest('.card, .how > div, li, details, .callout, .lg, .libcard, .si, .app-col, .why, .referral') || h.parentElement;
+      idx.push({ t: h.textContent.trim(), c: chap, id: h.id, x: (h.textContent + ' ' + box.textContent).toLowerCase(), det: h.closest('details') });
+    });
+  });
+  var q = document.getElementById('gq'), hits = document.getElementById('hits');
+  q.addEventListener('input', function () {
+    var w = q.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    if (!w.length || q.value.trim().length < 2) { hits.innerHTML = ''; return; }
+    var res = idx.filter(function (i) { return w.every(function (x) { return i.x.indexOf(x) >= 0; }); })
+      .sort(function (a, b) { return (w.every(function (x) { return b.t.toLowerCase().indexOf(x) >= 0; }) ? 1 : 0) - (w.every(function (x) { return a.t.toLowerCase().indexOf(x) >= 0; }) ? 1 : 0); }).slice(0, 8);
+    hits.innerHTML = '';
+    if (!res.length) { var p = document.createElement('p'); p.textContent = 'Ingen emner passer. Prøv et andet ord.'; hits.appendChild(p); return; }
+    res.forEach(function (r) {
+      var a = document.createElement('a'), s = document.createElement('small');
+      a.href = '#' + r.id; a.textContent = r.t; s.textContent = r.c; a.appendChild(s);
+      a.addEventListener('click', function () { if (r.det) r.det.open = true; });
+      hits.appendChild(a);
+    });
+  });
+  if (location.hash) { var t = document.getElementById(location.hash.slice(1)); if (t && t.closest('details')) t.closest('details').open = true; }
+})();
+
+</script>
+<!-- soeg-i-toppen:start -->
+<style>
+@media (max-width: 960px) {
+  .gbar .gsw { position: relative; flex: 1 1 150px; min-width: 0; max-width: 520px; margin-left: auto; }
+  .gbar .gsw .gsearch { margin: 0; }
+  .gbar .gsw .gsearch input { min-height: 44px; font-size: 16px; }
+  .gbar .gsw .gsearch .gi { top: 12px; }
+  .gbar .gsw #hits { position: absolute; left: 0; right: 0; top: calc(100% + 8px); margin: 0; padding: 6px; background: #0E1012;
+    border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 14px 34px rgba(0,0,0,.65); max-height: 65vh; overflow-y: auto; z-index: 30; }
+  .gbar .gsw #hits:empty { display: none; }
+}
+@media (max-width: 600px) { .gbar .brand { display: none; } .gbar .gsw { max-width: none; } }
+</style>
+<script>
+(function () {
+  var bar = document.querySelector('.gbar'), nav = document.querySelector('.gnav'), box = document.querySelector('.gnav .gsearch'),
+      hits = document.getElementById('hits'), q = document.getElementById('gq');
+  if (!bar || !nav || !box || !hits || !q || !window.matchMedia) return;
+  var wrap = document.createElement('div'); wrap.className = 'gsw';
+  var home = document.createComment('søgefeltets plads i menuen'); nav.insertBefore(home, box);
+  var mq = window.matchMedia('(max-width: 960px)');
+  function place() {
+    if (mq.matches) { if (box.parentNode !== wrap) { wrap.appendChild(box); wrap.appendChild(hits); bar.appendChild(wrap); } }
+    else if (box.parentNode === wrap) { nav.insertBefore(box, home.nextSibling); nav.insertBefore(hits, box.nextSibling); wrap.remove(); }
+  }
+  place(); (mq.addEventListener ? mq.addEventListener('change', place) : mq.addListener(place));
+  function again() { if (q.value.trim().length >= 2 && !hits.firstChild) q.dispatchEvent(new Event('input', {bubbles: true})); }
+  q.addEventListener('focus', again);
+  // i toppen: luk listen, når man vælger et emne eller trykker uden for
+  wrap.addEventListener('click', function (e) { if (e.target.closest('#hits a')) setTimeout(function () { hits.innerHTML = ''; q.blur(); }, 0); });
+  document.addEventListener('click', function (e) { if (box.parentNode === wrap && !e.target.closest('.gsw')) hits.innerHTML = ''; });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && box.parentNode === wrap) { hits.innerHTML = ''; q.blur(); } });
+})();
+</script>
+<!-- soeg-i-toppen:slut -->
+</body>
+</html>

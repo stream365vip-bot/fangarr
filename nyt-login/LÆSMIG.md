@@ -95,5 +95,12 @@ Kunden vælger selv pakke eller køber film og sæsoner. Fangarr regner beløbet
 - **Fra 2.7.0:** knapperne **Henvis en ven**, **Meld en fejl** og **Ønsk en ændring** åbner en formular i vinduet. Appen her sender kun de udfyldte felter og kundens Plex-id videre til Fangarr (`POST /api/konto/send/<ven|fejl|aendring>`, kun fra samme side). Kunden ser status og Jespers svar i Min konto. "Kunde siden" og IPTV-udløb vises ikke længere. Under "Mine ønsker" kan kunden **fjerne** et ønske, der endnu ikke hentes (`POST /api/konto/fjern`, bekræftes i vinduet først).
 
 ## Afsnittet "Bedste billede" med 4K (fra 29. nov. 2026)
-- Appen skifter afsnittet `#kvalitet` ud, når siden sendes (`index.html` på disken røres ikke): Fjernkvalitet **Maksimum** til 4K-tv og **1080p (20 Mbps)** til andre skærme, en ny boks "Film i 4K" (lilla stribe og 4K-fane fra plakattema v17, Afspil version › 1080p, download i 1080p) og et nyt speedometer-ikon i menuen (det gamle så skåret over ud).
+- (Fra 29. nov. senere: står nu direkte i `guide.html` – udskiftningen ved visning er fjernet.) Før:: Fjernkvalitet **Maksimum** til 4K-tv og **1080p (20 Mbps)** til andre skærme, en ny boks "Film i 4K" (lilla stribe og 4K-fane fra plakattema v17, Afspil version › 1080p, download i 1080p) og et nyt speedometer-ikon i menuen (det gamle så skåret over ud).
 - Findes `<section id="kvalitet">` ikke i en ny udgave af guiden, ændres intet. Når byggescriptet har fået den nye tekst, kan det slås fra med `KVALITET: "0"` under `environment:` i `/opt/nyt/docker-compose.yml`.
+
+## Guidens tekst ligger i repoet (fra 29. nov. 2026)
+- **`nyt-login/guide.html` er guiden.** Den bygges med ind i appen (Dockerfile) og vises i stedet for `index.html` i `/opt/nyt/site/`. Billeder (`img/`) og `_regler.json` ligger stadig i `/opt/nyt/site/`.
+- Rettes guiden, rettes `guide.html` her og installeres som alt andet: `./opdater.sh` og `docker compose up -d --build` i `/opt/nyt`. Der skal ikke længere pakkes en zip ud eller køres scripts (`soeg-i-toppen.py` og plakat-scriptet er allerede bagt ind).
+- Tilbage til den gamle måde: `GUIDE: "site"` under `environment:` i `/opt/nyt/docker-compose.yml`.
+- Startede som en kopi af guiden pr. 28. nov. (sha256 `e8d9b5d3…`) og blev 29. nov. rettet efter gennemgangen i `claude/guide-gennemgang.md` (Seerr-pakker uden gratis ønsker, plakater med sidestriber og serier, Anbefalet, Min konto, Bedste billede med 4K, Nyt siden sidst m.m.).
+- `window.S365Konto.open()` åbner Min konto (bruges af knapperne "Åbn Min konto" i guiden).
