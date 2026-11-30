@@ -261,6 +261,8 @@ ol.r i{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;
 h2{font-size:19px;margin:0 0 4px}fieldset{border:1px solid #262A32;border-radius:14px;margin:0 0 12px;padding:14px 16px}
 fieldset.bad{border-color:#F27D77}legend{font-weight:700;padding:0 6px}
 label.o{display:flex;gap:10px;align-items:flex-start;padding:9px 4px;min-height:44px;cursor:pointer;color:#D5D9DF}
+label.acc{margin:18px 0 14px;padding:14px 16px;border:1px solid #2F6B5A;border-radius:14px;background:rgba(88,217,174,.08);color:#F4F5F6;font-weight:600}
+label.acc input{width:20px;height:20px;accent-color:#58D9AE;flex:none;margin-top:1px}
 label.o input{width:20px;height:20px;margin-top:2px;accent-color:#58D9AE;flex:none}
 .note{background:#3A1C1B;border:1px solid #5A2A28;color:#FFC1BD;border-radius:12px;padding:12px 14px;margin:0 0 14px}
 </style></head><body><main>
@@ -270,26 +272,21 @@ __BODY__
 
 
 def rules_page(req_path, name="", wrong=None, chosen=None):
-    """Reglerne som det første, brugeren møder – og tre spørgsmål, der skal besvares rigtigt."""
+    """Reglerne som det første, brugeren møder – fra Fangarr 2.16.0 skal de kun godkendes (Jesper, 30. nov.).
+    Spørgsmålene i _regler.json bruges ikke længere."""
     r, e = rules(), html.escape
     wrong, chosen = wrong or set(), chosen or {}
     items = "".join(f'<li><i>{n}</i><div><b>{e(str(x.get("title") or ""))}</b><span class="t">{e(str(x.get("text") or ""))}</span></div></li>'
                     for n, x in enumerate(r["rules"], 1))
-    qs = ""
-    for i, q in enumerate(r.get("questions") or []):
-        opts = "".join(f'<label class="o"><input type="radio" name="q{i}" value="{j}" required{" checked" if chosen.get(i) == j and i not in wrong else ""}> <span>{e(str(o))}</span></label>'
-                       for j, o in enumerate(q["options"]))
-        qs += f'<fieldset class="{"bad" if i in wrong else ""}"><legend>{i + 1}. {e(str(q.get("q") or ""))}</legend>{opts}</fieldset>'
-    note = ('<p class="note" role="alert">Et eller flere svar passer ikke med reglerne. Læs dem igen, og ret de spørgsmål, der er markeret med rødt.</p>'
+    note = ('<p class="note" role="alert">Sæt flueben ved "Jeg har læst reglerne og accepterer dem" for at fortsætte.</p>'
             if wrong else "")
     q = urllib.parse.quote(safe_next(req_path), safe="/")
     body = f"""<p class="eyebrow">Før du går i gang</p>
 <h1>{e(str(r.get("title") or "Reglerne for din konto"))}</h1>
 <p>{e(str(r.get("intro") or ""))}</p>
 <ol class="r">{items}</ol>
-<h2>{e(str(r.get("quiz_title") or "Tre hurtige spørgsmål"))}</h2>
-<p>{e(str(r.get("quiz_intro") or "Svar rigtigt på alle tre for at bekræfte, at du har læst og accepterer reglerne."))}</p>
-{note}<form method="post" action="/regler?next={q}">{qs}
+{note}<form method="post" action="/regler?next={q}">
+<label class="o acc"><input type="checkbox" name="ok" value="1" required> <span>Jeg har læst reglerne og accepterer dem</span></label>
 <button class="btn" type="submit">{e(str(r.get("button") or "Jeg accepterer reglerne"))}</button></form>
 <p class="small">Du ser kun denne side første gang, du logger ind.</p>"""
     return HTMLResponse(PAGE.replace('<main>', '<main class="wide">').replace("__BODY__", body), status_code=200,
@@ -350,7 +347,7 @@ def health():
 
 @app.post("/regler")
 async def rules_accept(req: Request, next: str = "/"):
-    """Svarene på de tre spørgsmål. Alle skal være rigtige, før reglerne regnes som accepteret."""
+    """Godkendelse af reglerne (flueben). Fra 2.16.0 ingen spørgsmål."""
     s = session(req)
     if not s:
         return RedirectResponse("/login", status_code=303)
@@ -358,16 +355,8 @@ async def rules_accept(req: Request, next: str = "/"):
     if not r:
         return RedirectResponse(safe_next(next), status_code=303)
     form = urllib.parse.parse_qs((await req.body()).decode("utf-8", "replace"))
-    wrong, chosen = set(), {}
-    for i, q in enumerate(r.get("questions") or []):
-        try:
-            chosen[i] = int((form.get(f"q{i}") or [""])[0])
-        except ValueError:
-            chosen[i] = -1
-        if chosen[i] != int(q["correct"]):
-            wrong.add(i)
-    if wrong:
-        return rules_page(next, s[1], wrong, chosen)
+    if (form.get("ok") or [""])[0] != "1":
+        return rules_page(next, s[1], {0}, {})
     save_accept(s[0], s[1])
     return RedirectResponse(safe_next(next), status_code=303)
 
