@@ -61,6 +61,7 @@ DEFAULTS = {
     "forslag_per_time": 20,            # Prowlarr-tjek af forslag pr. time (opstart: hele døgnet, derefter 01:00–03:30)
     "forslag_opstart_dage": 14,
     "forslag_nat_max": 150,
+    "forslag_foerst": "",              # 2.23.0: kunder (navne), hvis forslag tjekkes først i Prowlarr-køen
 }
 BACKOFF_DAYS = [1, 3, 7, 14, 30]
 FOUND_DAYS = 30
@@ -1036,9 +1037,15 @@ async def a_settings(req: Request):
                     s[k] = max(0, float(b[k]) if isinstance(v, float) else int(b[k]))
                 except (TypeError, ValueError):
                     raise HTTPException(400, f"{k} skal være et tal") from None
+            elif k == "forslag_foerst":
+                s[k] = str(b[k] or "")[:6000]
             else:
                 s[k] = re.sub(r"[^a-z,]", "", str(b[k]).lower())
+    old_first = settings().get("forslag_foerst") or ""
     D["kv_set"](SETTINGS_KEY, s)
+    if (s.get("forslag_foerst") or "") != old_first:
+        from . import forslag
+        forslag.build_first()       # beregn deres forslag med det samme (i baggrunden)
     return a_get()
 
 

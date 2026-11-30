@@ -47,6 +47,9 @@ async function fiLoad() {
       <label class="row" style="gap:8px;margin-bottom:10px"><input type="checkbox" id="fi_open" ${s.open ? "checked" : ""}> Vis Find og ønsk i guiden</label>
       <div class="grid">${FI_FIELDS.map(([k, l, h]) => `<div class="field"><label for="fi_${k}">${esc(l)}</label>
         <input type="${k === "auto_langs" ? "text" : "number"}" id="fi_${k}" value="${esc(s[k])}" min="0">${h ? `<div class="small">${esc(h)}</div>` : ""}</div>`).join("")}</div>
+      <div class="field" style="margin-top:10px"><label for="fi_forslag_foerst">Tjek forslag først for (kunder)</label>
+        <textarea id="fi_forslag_foerst" rows="5" placeholder="Ét navn pr. linje – præcis som på kundekortet" style="width:100%">${esc(s.forslag_foerst || "")}</textarea>
+        <div class="small">Deres forslag beregnes igen med det samme, når listen gemmes, og tjekkes i Prowlarr før alle andres.${FI.forslag && FI.forslag.first ? ` Nu: ${FI.forslag.first.customers} kunder, ${FI.forslag.first.waiting} titler venter på tjek.` + (FI.forslag.first.unknown.length ? ` <span style="color:var(--warn)">Ukendte navne: ${esc(FI.forslag.first.unknown.join(", "))}</span>` : "") : ""}</div></div>
       <div class="btns" style="justify-content:flex-start;margin-top:10px"><button class="b pri" onclick="fiSave()">Gem indstillinger</button>
         <button class="b" onclick="fiForget()">Glem alle Prowlarr-svar</button></div>
       <p class="small">"Glem alle Prowlarr-svar" får Fangarr til at søge igen næste gang, en kunde åbner en titel. Brug det fx efter en ny tracker.</p></div>
@@ -59,6 +62,7 @@ async function fiLoad() {
 async function fiSave() {
   const b = {open: $("fi_open").checked, forslag_on: $("fi_forslag_on").checked};
   FI_FIELDS.forEach(([k]) => { b[k] = $("fi_" + k).value; });
+  b.forslag_foerst = $("fi_forslag_foerst").value;
   try { await api("/api/find/settings", {method: "PUT", body: JSON.stringify(b)}); toast("Gemt"); fiLoad(); } catch (e) { toast(e.message, true); }
 }
 async function fiForget() {
