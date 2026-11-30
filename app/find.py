@@ -392,9 +392,12 @@ def _usable(rel, s):
 
 
 def _score(rel):
+    """Bedste udgivelse: danske tekster/tale først, så SuperBits/NordicBytes før TorrentLeech (Jesper 30. nov. – færre
+    oversættelser), så kvalitet og seedere."""
     t = (rel.get("title") or "").lower()
     q = 3 if "1080p" in t else 2 if "2160p" in t else 1 if "720p" in t else 0
-    return (1 if DANSK_RE.search(t) else 0, q, int(rel.get("seeders") or 0))
+    last = "torrentleech" in str(rel.get("indexer") or "").lower()
+    return (1 if DANSK_RE.search(t) else 0, 0 if last else 1, q, int(rel.get("seeders") or 0))
 
 
 def _summ(rel):
