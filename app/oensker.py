@@ -513,7 +513,7 @@ def buy(cid, pid, film, tv, source="Fangarr"):
     return f"{_units(q['film'], q['tv'])} er lagt på – virker nu."
 
 
-def give(cid, pid, film, tv, by="Jesper", sync=True):
+def give(cid, pid, film, tv, sync=True):
     """2.22.8: giv ønsker gratis (fx som undskyldning eller gave) – virker med det samme, uden beløb og uden at røre
     opkrævningen. Kan fortrydes som et køb, så længe ønskerne ikke er brugt."""
     c = _customer(cid)
@@ -530,12 +530,12 @@ def give(cid, pid, film, tv, by="Jesper", sync=True):
             with con:
                 con.execute("INSERT INTO s_buy (customer_id, plex_user_id, film, tv, amount, text, adjust_id, charge_id, created, gift)"
                             " VALUES (?,?,?,?,0,?,NULL,NULL,?,1)", (cid, acc["plex_user_id"], film, tv, txt, iso(now())))
-                _log(f"{acc['name']}: fik {_units(film, tv)} som gave ({by})", cid, acc["plex_user_id"], con)
+                _log(f"{acc['name']}: fik {_units(film, tv)} som gave", cid, acc["plex_user_id"], con)
         finally:
             con.close()
     try:
         from . import beskeder
-        beskeder.event(cid, "kunde", f"Fik {_units(film, tv)} som gave ({by})")
+        beskeder.event(cid, "kunde", f"Fik {_units(film, tv)} som gave")
     except Exception:
         pass
     if sync:
