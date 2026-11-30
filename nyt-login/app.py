@@ -742,7 +742,8 @@ var bb=r.querySelector(".bb"),badge=r.querySelector(".b"),panel=pr.querySelector
 function hid(id){return (P.bell_hidden||[]).indexOf(id)>=0;}
 function vm(){return MSG.filter(function(m){return !hid(m.id||m.at+m.title);});}
 function vn(){return NEWS.filter(function(n){return !hid("nyhed:"+n.id);});}
-function unread(){var seen=P.bell_seen||"",rd=P.news_read||[],cl=P.news_closed||[];
+function strs(a){return (a||[]).map(String);}
+function unread(){var seen=P.bell_seen||"",rd=strs(P.news_read),cl=strs(P.news_closed);
  return vm().filter(function(m){return m.at>seen;}).length+vn().filter(function(n){return rd.indexOf(n.id)<0&&cl.indexOf(n.id)<0;}).length;}
 var navA=null;
 function paint(){var n=unread();badge.hidden=!n;badge.textContent=n>9?"9+":String(n);bb.setAttribute("aria-label","Beskeder og nyheder"+(n?" – "+n+" nye":""));
@@ -753,7 +754,7 @@ function when(iso){var d=new Date(iso);if(isNaN(d))return "";var now=new Date(),
  return d.getDate()+". "+["jan.","feb.","mar.","apr.","maj","jun.","jul.","aug.","sep.","okt.","nov.","dec."][d.getMonth()];}
 function row(attr,icon,title,small,isNew,old,key){return "<div class='rw"+(old?" old":"")+"'><button type='button' class='it' "+attr+">"+icon+"<span style='flex:1;min-width:0'><span class='"+(isNew?"nw":"")+"'>"+esc(title)+"</span>"+(small?"<small>"+esc(small)+"</small>":"")+"</span>"+
  (isNew?"<span class='un' aria-label='Ny'></span>":"")+"</button><button type='button' class='rm' data-h='"+esc(key)+"' aria-label='Fjern "+esc(title)+" fra listen'>×</button></div>";}
-function render(){var seen=PREV,rd=P.news_read_prev||[],cl=P.news_closed||[],ms=vm(),ns=vn();
+function render(){var seen=PREV,rd=strs(P.news_read_prev),cl=strs(P.news_closed),ms=vm(),ns=vn();
  var o="<div class='hd'><h3 style='margin:0'>Beskeder</h3><button type='button' class='x' data-a='x' aria-label='Luk'>×</button></div>";
  if(!ms.length)o+="<p class='e' style='color:var(--muted,#A3ABA8);font-size:14px;margin:0 2px 10px'>Ingen beskeder lige nu. Her ser du, når et ønske er klar, når vi har svaret dig, og nyt om titler, du følger.</p>";
  ms.forEach(function(m){o+=row("data-m='"+esc(m.id||m.at+m.title)+"'","<span class='k "+esc(m.kind)+"' aria-hidden='true'>"+(KI[m.kind]||"•")+"</span>",m.title,(m.text||"")+(m.at?" · "+when(m.at):""),m.at>seen,false,m.id||m.at+m.title);});
@@ -788,7 +789,7 @@ window.addEventListener("resize",function(){if(OPEN)place();});
  navA.addEventListener("click",function(e){e.preventDefault();setTimeout(open,60);});gs.parentNode.insertBefore(navA,gs.nextSibling);
  var st=document.createElement("style");st.textContent='.gnav a[data-nav=klokke] i:empty{display:none}';document.head.appendChild(st);})();
 function load(){var a=fetch("/api/find/klokke",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:"{}"}).then(function(r){return r.ok?r.json():null;}).then(function(j){if(j&&j.items)MSG=j.items;}).catch(function(){});
- var b=fetch("/api/nyheder",{credentials:"same-origin",cache:"no-store"}).then(function(r){return r.ok?r.json():null;}).then(function(d){if(d){NEWS=d.news||[];CONTACT=d.contact;}}).catch(function(){});
+ var b=fetch("/api/nyheder",{credentials:"same-origin",cache:"no-store"}).then(function(r){return r.ok?r.json():null;}).then(function(d){if(d){NEWS=(d.news||[]).map(function(n){return Object.assign({},n,{id:String(n.id)});});CONTACT=d.contact;}}).catch(function(){});
  Promise.all([a,b]).then(function(){paint();if(OPEN)render();});}
 load();setInterval(function(){if(!document.hidden)load();},120000);
 window.S365Bell={open:open,refresh:load};
