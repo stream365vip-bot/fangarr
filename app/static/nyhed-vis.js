@@ -463,9 +463,11 @@ var KEY = "s365_nyheder_lukket";
 function closedList() {
   var a = []; try { a = JSON.parse(localStorage.getItem(KEY) || "[]"); if (!Array.isArray(a)) a = []; } catch (e) {}
   var p = (window.S365P && window.S365P.news_closed) || [];   // 2.20.0: lukket på kontoen – gælder alle kundens enheder
-  return a.concat(p.filter(function (x) { return a.indexOf(x) < 0; }));
+  a = a.map(String);   // 2.22.2: nyhedernes id er tal, kontoen gemmer tekst – sammenlign altid som tekst
+  return a.concat(p.map(String).filter(function (x) { return a.indexOf(x) < 0; }));
 }
 function rememberClosed(id) {
+  id = String(id);
   try { var a = closedList().filter(function (x) { return x !== id; }); a.push(id); localStorage.setItem(KEY, JSON.stringify(a.slice(-60))); } catch (e) {}
   if (window.S365P) { window.S365P.news_closed = (window.S365P.news_closed || []).concat([id]); }
   try { fetch("/api/prefs", {method: "POST", credentials: "same-origin", headers: {"Content-Type": "application/json"}, body: JSON.stringify({news_close: id})}).catch(function () {}); } catch (e) {}
@@ -501,7 +503,7 @@ function guide() {
     if (!d) return;
     if (d.shop && d.shop.open) shopCta({section: d.shop.section, label: d.shop.label, contact: d.contact});
     if (!d.news || !d.news.length) return;
-    var closed = closedList(), items = d.news.filter(function (n) { return closed.indexOf(n.id) < 0; });
+    var closed = closedList(), items = d.news.filter(function (n) { return closed.indexOf(String(n.id)) < 0; });
     if (!items.length) return;
     var host = document.createElement("div");
     host.id = "s365n"; host.style.cssText = "display:block;position:relative;z-index:1";
