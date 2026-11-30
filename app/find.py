@@ -64,6 +64,8 @@ BACKOFF_DAYS = [1, 3, 7, 14, 30]
 FOUND_DAYS = 30
 DANSK_RE = re.compile(r"(nordic|dksubs|danish|dansk|\.dk\.|[. -]dk[. -])", re.I)
 BAD_RE = re.compile(r"\b(cam|hdcam|ts|telesync|hdts|tc|telecine|scr|screener|workprint)\b", re.I)
+# Udgivelser, profilerne altid afviser (REMUX/hele diske) – tæller ikke som "kan skaffes" (2.17.0, Sherlock 30. nov.)
+DISC_RE = re.compile(r"\b(remux|bdmv|bdiso|iso|complete[ .]blu-?ray|full[ .]blu-?ray|avc[ .]?remux|disc ?\d)\b", re.I)
 SEASON_RE = re.compile(r"\bS(\d{1,2})(?:E\d{1,3})?\b", re.I)
 _plock = threading.Lock()
 _plast = [0.0]
@@ -384,7 +386,7 @@ def _psearch(query, kind):
 
 def _usable(rel, s):
     t = rel.get("title") or ""
-    if BAD_RE.search(t.replace(".", " ")):
+    if BAD_RE.search(t.replace(".", " ")) or DISC_RE.search(t.replace(".", " ")):
         return False
     if int(rel.get("seeders") or 0) < int(s["min_seeders"]):
         return False
@@ -423,6 +425,36 @@ def _search_title(kind, ids, title_year):
         if rels:
             return rels
     return []
+
+
+def push_candidates(kind, tmdb):
+    """2.17.0: friske udgivelser til at give radarr/sonarr2 direkte (når deres egen søgning ikke finder dem – fx TL-udgaver
+    uden IMDb-nummer). Både id- og titelsøgning, kun brugbare, bedste først (dansk, SB/NB før TL, kvalitet, seedere)."""
+    s = settings()
+    d = details(kind, tmdb)
+    ids, (t, y) = d["_ids"], d["_title_year"]
+    qs = []
+    if kind == "movie" and ids.get("imdb"):
+        qs.append("{ImdbId:%s}" % ids["imdb"])
+    if kind == "tv" and ids.get("tvdb"):
+        qs.append("{TvdbId:%s}" % ids["tvdb"])
+    qs.append(f"{t} {y}" if kind == "movie" and y else t)
+    seen, out = set(), []
+    for q in qs:
+        try:
+            res = _psearch(q, kind)
+        except Exception:
+            continue
+        for x in res:
+            k = x.get("guid") or x.get("downloadUrl") or x.get("title")
+            if k in seen or not _usable(x, s) or not (x.get("downloadUrl") or x.get("magnetUrl")):
+                continue
+            if kind == "movie" and y and q == qs[-1] and y not in (x.get("title") or ""):
+                continue
+            seen.add(k)
+            out.append(x)
+    out.sort(key=_score, reverse=True)
+    return out
 
 
 def check(kind, tmdb, d=None, live=True):

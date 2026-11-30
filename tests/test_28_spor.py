@@ -165,3 +165,41 @@ def test_plex_rescan_after_dir_cache(client, spor, monkeypatch):
     mine(client)
     mine(client)
     assert calls == [["/data/Film/X (1998)"]], "én ny scanning – og ikke igen før 30 sek."
+
+
+def test_push_udgave(monkeypatch):
+    """2.17.0: radarr fandt ikke selv en udgave (TL uden IMDb-nummer) – Fangarr giver den de bedste fra Prowlarr."""
+    import json as _j
+    from app import find, find_spor
+    rels = [{"title": "Film.2016.1080p.BluRay.x264-GRP", "indexer": "TorrentLeech", "downloadUrl": "http://prowlarr:9696/1/download?x", "size": 4},
+            {"title": "Film.2016.720p.BluRay.x264-GRP", "indexer": "TorrentLeech", "downloadUrl": "http://prowlarr:9696/1/download?y", "size": 2}]
+    monkeypatch.setattr(find, "push_candidates", lambda kind, tmdb: rels)
+    monkeypatch.setattr(find, "_arr_inst", lambda kind: {"url": "http://radarr:7878", "apikey": "k", "name": "radarr"})
+    monkeypatch.setattr(find, "prowlarr_ok", lambda: True)
+    sent = []
+
+    class R:
+        def __init__(s, j): s.status_code = 200; s._j = j; s.content = b"x"
+        def json(s): return s._j
+
+    def post(url, **k):
+        sent.append(k["json"])
+        return R([{"rejected": True, "rejections": ["Not wanted in profile"]}] if "1080p" in k["json"]["title"] else [{"rejected": False}])
+    monkeypatch.setattr(find_spor.httpx, "post", post)
+    from app import kunder
+    kunder.run("DELETE FROM f_wish WHERE request_id=999")
+    kunder.run("INSERT INTO f_wish (request_id, created, info) VALUES (999, '2026-01-01T00:00:00Z', '{}')")
+    row = {"request_id": 999, "created": "2026-01-01T00:00:00Z", "info": "{}", "customer_id": None}
+    info = find_spor._push(row, "movie", {"externalServiceId": 55, "tmdbId": 1}, "Film")
+    assert [x["title"] for x in sent] == [rels[0]["title"], rels[1]["title"]] and sent[0]["movieId"] == 55
+    assert info["pushed"]["title"] == rels[1]["title"]
+    sent.clear()
+    find_spor._push(row, "movie", {"externalServiceId": 55, "tmdbId": 1}, "Film")
+    assert sent == []          # allerede givet videre
+
+
+def test_disc_udgivelser_brugbare_ikke():
+    from app import find
+    s = find.settings()
+    assert not find._usable({"title": "Sherlock The Abominable Bride 2016 1080p BluRay REMUX AVC TrueHD 7 1 Atmos-SweetY", "seeders": 8, "size": 22 * 10**9}, s)
+    assert find._usable({"title": "Sherlock.The.Abominable.Bride.2016.1080p.BluRay.x264-GRP", "seeders": 8, "size": 4 * 10**9}, s)

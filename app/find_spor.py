@@ -290,6 +290,69 @@ def _nudge(row, kind):
     _set(row["request_id"], info=json.dumps(info, ensure_ascii=False))
 
 
+PUSH_AFTER = 150        # sek. efter ønsket: har radarr/sonarr2 ikke selv fundet noget, giver Fangarr dem udgaven (2.17.0)
+PUSH_TRIES = 3          # forsøg (med ca. 5 min. imellem)
+PUSH_GAP = 300
+DELAY_AFTER = 20 * 60   # derefter "forsinket" + én besked til Jesper
+
+
+def _push(row, kind, m, title):
+    """Radarr/sonarr2 fandt ikke selv en udgave (fx TL-udgaver uden IMDb-nummer): giv dem de bedste fra Prowlarr direkte
+    (POST /api/v3/release/push). De tjekker stadig udgaven mod profilen. Returnerer info-dict."""
+    info = _info(row)
+    if info.get("pushed") or _since(row["created"]) < PUSH_AFTER:
+        return info
+    if int(info.get("push_tries") or 0) >= PUSH_TRIES or (info.get("push_at") and _since(info["push_at"]) < PUSH_GAP):
+        return info
+    inst, ext = find._arr_inst(kind), m.get("externalServiceId")
+    if not inst or not ext or not find.prowlarr_ok():
+        return info
+    info["push_tries"] = int(info.get("push_tries") or 0) + 1
+    info["push_at"] = _iso()
+    why = []
+    try:
+        cands = find.push_candidates(kind, m.get("tmdbId"))
+    except Exception as e:
+        cands = []
+        why.append(f"søgning fejlede ({e.__class__.__name__})")
+    for rel in cands[:4]:
+        body = {"title": rel.get("title"), "downloadUrl": rel.get("downloadUrl") or rel.get("magnetUrl"), "protocol": "torrent",
+                "publishDate": rel.get("publishDate"), "indexer": rel.get("indexer"), "size": rel.get("size")}
+        body["movieId" if kind == "movie" else "seriesId"] = int(ext)
+        try:
+            r = httpx.post(inst["url"] + "/api/v3/release/push", headers={"X-Api-Key": inst["apikey"]}, json=body, timeout=45)
+            res = r.json() if r.content else {}
+            res = res[0] if isinstance(res, list) and res else res if isinstance(res, dict) else {}
+        except Exception as e:
+            why.append(f"{rel.get('indexer')}: {e.__class__.__name__}")
+            continue
+        if r.status_code < 300 and res and not res.get("rejected"):
+            info["pushed"] = {"title": (rel.get("title") or "")[:160], "indexer": rel.get("indexer") or "", "at": _iso()}
+            if D.get("log"):
+                D["log"].info("Find og ønsk: %s – udgaven %s (%s) givet til %s", title, rel.get("title"), rel.get("indexer"), inst.get("name") or kind)
+            break
+        rj = "; ".join(str(x) for x in (res.get("rejections") or [])[:2]) or f"HTTP {r.status_code}"
+        why.append(f"{(rel.get('title') or '')[:60]} ({rel.get('indexer')}): {rj}")
+    if not info.get("pushed"):
+        info["push_why"] = why[-4:] or ["ingen brugbare udgaver fundet"]
+    _set(row["request_id"], info=json.dumps(info, ensure_ascii=False))
+    return info
+
+
+def _stuck(row, title, info):
+    """Ingen hentning efter DELAY_AFTER: én besked til Jesper (og 'i orden igen', når den hentes)."""
+    if info.get("stuck_at"):
+        return
+    info["stuck_at"] = _iso()
+    _set(row["request_id"], info=json.dumps(info, ensure_ascii=False))
+    if D.get("telegram"):
+        c = kunder.one("SELECT name FROM k_customers WHERE id=?", (row["customer_id"],))
+        D["telegram"](f"⚠️ Ønske fra guiden hentes ikke: {title}" + (f" (ønsket af {c['name']})" if c else "")
+                      + ".\nHverken radarr/sonarr2 eller Fangarr har fundet en udgave, profilen godkender."
+                      + ("\n" + "\n".join("• " + w for w in info.get("push_why") or []) if info.get("push_why") else "")
+                      + "\nSe Interactive Search i radarr/sonarr2.")
+
+
 def _wake_ov(row):
     """POST /api/wake: Oversætteren kigger efter nye importer med det samme (i stedet for op til 90 sek.). Igen efter
     45 sek., hvis den stadig ikke har set filen."""
@@ -544,6 +607,12 @@ def _track(row, req, ctx=None):
 
     # 2–4: søges, hentes, lægges på serveren
     if recs:
+        inf = _info(row)
+        if inf.get("stuck_at") and not inf.get("stuck_ok"):
+            inf["stuck_ok"] = _iso()
+            _set(rid, info=json.dumps(inf, ensure_ascii=False))
+            if D.get("telegram"):
+                D["telegram"](f"✅ I orden igen: {title} hentes nu.")
         tq = ctx["qbit"]
         qb = [tq.get(str(x.get("downloadId") or "").lower()) for x in recs]
         # Færdig, så snart qBittorrent er færdig (radarr/sonarr2 ser det først ved næste tjek, op til ca. 1 min senere)
@@ -591,7 +660,15 @@ def _track(row, req, ctx=None):
             return {"sub": "tjek", "phase": "server", "eta": 60 + (0 if dansk else 60 + tr_est) + reveal_wait,
                     "steps": _steps("server", details, at), "title": title}
         est = find.estimate(best, s) if best else None
-        details["finder"] = "Vi leder efter den bedste udgave"
+        info = _push(row, kind, m, title)
+        if info.get("pushed"):
+            details["finder"] = "Udgave fundet – sendes til hentning"
+        elif _since(row["created"]) >= DELAY_AFTER and int(info.get("push_tries") or 0) >= PUSH_TRIES:
+            _stuck(row, title, info)
+            details["finder"] = "Vi kan ikke hente den lige nu, så den er forsinket. Vi har fået besked og kigger på den."
+            return {"phase": "finder", "eta": None, "delayed": True, "steps": _steps("finder", details, at), "title": title}
+        else:
+            details["finder"] = "Vi leder efter den bedste udgave"
         return {"phase": "finder", "eta": est, "steps": _steps("finder", details, at), "title": title}
 
     # Filen er på serveren: bed Oversætteren gå i gang med det samme (forrest i køen, uden batch)
