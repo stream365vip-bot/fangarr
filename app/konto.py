@@ -374,6 +374,13 @@ async def fjern(req: Request):
     if not r or (r.get("requestedBy") or {}).get("id") != sid:
         raise HTTPException(404, "Ønsket findes ikke.")
     why = _busy(r)
+    if why == "Det er ved at blive hentet.":
+        try:   # 2.22.0: står den i køen med 0 B hentet (fx ingen seedere), må kunden godt fortryde
+            from . import find_spor
+            if find_spor.drop_unstarted(r):
+                why = None
+        except Exception:
+            pass
     if why:
         raise HTTPException(409, why + " Så kan ønsket ikke fjernes.")
     if not kob._rate_ok(f"fjern:{pid}", n=REMOVE_PER_DAY, secs=86400):

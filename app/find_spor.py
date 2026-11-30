@@ -528,6 +528,43 @@ def tags(release):
     return out
 
 
+def drop_unstarted(req):
+    """2.22.0: kunden vil fortryde, mens ønsket står i køen, men intet er hentet (0 B – fx ingen seedere). Fjerner
+    hentningen fra radarr/sonarr2's kø og qBittorrent (uden blokering) og svarer True. Har noget hentet blot en byte,
+    røres intet, og svaret er False."""
+    m = req.get("media") or {}
+    kind = "tv" if req.get("type") == "tv" else "movie"
+    ext, inst = m.get("externalServiceId"), find._arr_inst(kind)
+    if not ext or not inst:
+        return False
+    want = {int(x.get("seasonNumber")) for x in req.get("seasons") or [] if x.get("seasonNumber") is not None}
+    try:
+        r = httpx.get(inst["url"] + "/api/v3/queue", headers={"X-Api-Key": inst["apikey"]},
+                      params={"pageSize": 500, "includeEpisode": "true"}, timeout=20)
+        r.raise_for_status()
+        recs = r.json().get("records") or []
+    except Exception:
+        return False
+    if kind == "movie":
+        recs = [x for x in recs if x.get("movieId") == ext]
+    else:
+        recs = [x for x in recs if x.get("seriesId") == ext and (not want or (x.get("seasonNumber") if x.get("seasonNumber") is not None
+                else (x.get("episode") or {}).get("seasonNumber")) in want)]
+    if not recs:
+        return False
+    tq = _qbit([str(x.get("downloadId") or "") for x in recs])
+    ts = [tq.get(str(x.get("downloadId") or "").lower()) for x in recs]
+    if any(t is None or float(t.get("downloaded") or 0) > 0 or float(t.get("progress") or 0) > 0 for t in ts):
+        return False
+    for x in recs:
+        try:
+            httpx.delete(inst["url"] + f"/api/v3/queue/{int(x['id'])}", headers={"X-Api-Key": inst["apikey"]},
+                         params={"removeFromClient": "true", "blocklist": "false", "skipRedownload": "true"}, timeout=20)
+        except Exception:
+            return False
+    return True
+
+
 def cancelled(rid, what):
     """2.19.0: kunden har fortrudt ønsket (Min konto eller guidens "Fortryd ønsket"). Fangarr holder op med at følge og
     give udgaver; er der sendt "hentes ikke", kommer én afsluttende besked."""

@@ -900,7 +900,8 @@ async def r_mine(req: Request):
                         "what": "Serie" + beskeder._season_text(r) if r.get("type") == "tv" else "Film",
                         "type": "tv" if r.get("type") == "tv" else "movie", "tmdb": m.get("tmdbId"), **p,
                         # 2.19.0: "Fortryd ønsket" kun før hentningen (Jespers valg A) – Fangarr tjekker igen ved fjern
-                        "can_cancel": p.get("phase") in ("finder", "soeger") and m.get("status") not in (4, 5)})
+                        "can_cancel": m.get("status") not in (4, 5) and (p.get("phase") in ("finder", "soeger") or
+                                      (p.get("phase") == "hentes" and (p.get("noseed") or not p.get("percent"))))})
     return {"wishes": out, "left": _left(c, acc), "open": bool(settings()["open"])}
 
 
@@ -929,7 +930,7 @@ def bell(c, acc, days=14):
             t = beskeder._title(w["kind"], w["tmdb"]) or ""
         except Exception:
             t = ""
-        out.append({"kind": "klar", "title": (t or "Dit ønske") + " er klar i Plex", "text": "Dit ønske", "at": _iso(at),
+        out.append({"id": f"klar:{w['request_id']}", "kind": "klar", "title": (t or "Dit ønske") + " er klar i Plex", "text": "Dit ønske", "at": _iso(at),
                     "act": {"wish": w["request_id"]}})
     what = {"fejl": "fejlmelding", "ven": "henvisning", "aendring": "ønskede ændring"}
     for r in kunder.rows("SELECT * FROM g_msg WHERE customer_id=? AND handled_at IS NOT NULL ORDER BY handled_at DESC LIMIT 20", (c["id"],)):
@@ -942,7 +943,7 @@ def bell(c, acc, days=14):
         except ValueError:
             d = {}
         sub = d.get("title") or d.get("name") or d.get("label") or ""
-        out.append({"kind": "svar", "title": ("Svar på din " if r["reply"] else "Status på din ") + what[r["kind"]],
+        out.append({"id": f"svar:{r['id']}:{r['status']}", "kind": "svar", "title": ("Svar på din " if r["reply"] else "Status på din ") + what[r["kind"]],
                     "text": (r["reply"] or st) + (f" · {sub}" if sub and not r["reply"] else ""), "at": _iso(at), "act": {"konto": 1}})
     try:
         out += foelg.events(pid, days)

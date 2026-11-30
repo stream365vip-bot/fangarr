@@ -117,9 +117,9 @@ def events(uid, days=14):
         t = r["title"] or "En titel, du følger"
         p, rd = find._parse(r["plex_since"]), find._parse(r["ready_since"])
         if p and p > cut:
-            out.append({"kind": "foelg", "title": f"{t} ligger nu i Plex", "text": "Fra din kalender", "at": find._iso(p),
+            out.append({"id": f"foelg:{r['kind']}:{r['tmdb']}:plex", "kind": "foelg", "title": f"{t} ligger nu i Plex", "text": "Fra din kalender", "at": find._iso(p),
                         "act": {"type": r["kind"], "id": r["tmdb"]}})
         elif rd and rd > cut:
-            out.append({"kind": "foelg", "title": f"{t} kan ønskes nu", "text": "Fra din kalender", "at": find._iso(rd),
+            out.append({"id": f"foelg:{r['kind']}:{r['tmdb']}:kan", "kind": "foelg", "title": f"{t} kan ønskes nu", "text": "Fra din kalender", "at": find._iso(rd),
                         "act": {"type": r["kind"], "id": r["tmdb"]}})
     return out
