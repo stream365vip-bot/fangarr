@@ -7,7 +7,7 @@ Adresserne: http://127.0.0.1:18990/<sonarr2|radarr|radarr4k>/api/v3/...  og  /up
 
 import sys
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, Query, Request
 
 app = FastAPI()
 
@@ -274,9 +274,18 @@ async def seerr_request_post(req: Request):
 
 
 @app.get("/prowlarr/api/v1/search")
-def prowlarr_search(query: str = "", type: str = "", limit: int = 100):
-    PROWLARR["queries"].append((query, type))
-    return PROWLARR["results"].get(query, [])
+def prowlarr_search(query: str = "", type: str = "", limit: int = 100, indexerIds: list[int] = Query(None)):
+    PROWLARR["queries"].append((query, type) if not indexerIds else (query, type, tuple(indexerIds)))
+    res = PROWLARR["results"].get(query, [])
+    if indexerIds:
+        res = [x for x in res if x.get("indexerId") in indexerIds]
+    return res
+
+
+@app.get("/prowlarr/api/v1/indexer")
+def prowlarr_indexers():
+    # 2.18.0: tom liste = Fangarr søger alle indexere på én gang (som før)
+    return PROWLARR.get("indexers", [])
 
 
 SEERR["extra"] = {}   # 2.9.0: "/movie/701/recommendations", "/person/9/combined_credits", "/collection/5" -> svar
