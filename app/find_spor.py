@@ -480,6 +480,23 @@ def tags(release):
     return out
 
 
+def cancelled(rid, what):
+    """2.19.0: kunden har fortrudt ønsket (Min konto eller guidens "Fortryd ønsket"). Fangarr holder op med at følge og
+    give udgaver; er der sendt "hentes ikke", kommer én afsluttende besked."""
+    row = kunder.one("SELECT info FROM f_wish WHERE request_id=?", (rid,))
+    PROG.pop(rid, None)
+    if not row:
+        return False
+    try:
+        info = json.loads(row["info"] or "{}")
+    except Exception:
+        info = {}
+    kunder.run("DELETE FROM f_wish WHERE request_id=?", (rid,))
+    if info.get("stuck_at") and D.get("telegram"):
+        D["telegram"](f"✅ I orden igen: {what} – kunden har fortrudt ønsket i guiden, intet at gøre.")
+    return True
+
+
 def _info(row):
     try:
         return json.loads(kunder.one("SELECT info FROM f_wish WHERE request_id=?", (row["request_id"],))["info"] or "{}")
