@@ -306,6 +306,16 @@ table.week { border-collapse: collapse; width: 100%; min-width: 760px; font-size
 .offlist strong { color: var(--fg); }
 .off { justify-self: start; font: 800 15px/1 var(--cond); letter-spacing: .04em; text-transform: uppercase; color: #2A0C09; background: var(--coral); border-radius: 99px; padding: 5px 9px; margin-top: 2px; }
 
+#oensk-trin { scroll-margin-top: 90px; }
+@media (max-width: 960px) { #oensk-trin { scroll-margin-top: 150px; } }
+.osteps { display: grid; gap: 18px; margin: 26px 0 34px; max-width: 980px; }
+.ostep { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 24px; align-items: center; padding: 16px; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); }
+.ophone { margin: 0; border-radius: 18px; overflow: hidden; border: 4px solid #2A2E34; background: #000; }
+.ophone img { display: block; width: 100%; height: auto; }
+.otext h3 { font-size: 20px; margin: 6px 0 6px; }
+.otext p { color: var(--soft,#C9CFCD); font-size: 16px; margin: 0; }
+.onum { display: inline-grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--mint); color: var(--mint-ink); font-weight: 800; font-size: 16px; }
+@media (max-width: 640px) { .ostep { grid-template-columns: 1fr; gap: 12px; } .ophone { max-width: 300px; justify-self: center; } }
 .shot { margin: 8px 0 6px; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: #1F1F1F; }
 .shot img { display: block; width: 100%; height: auto; }
 .shot-small { display: inline-block; justify-self: start; background: #000; }
@@ -1149,38 +1159,26 @@ section[id] { scroll-margin-top: 84px; }
       </div>
     </div>
 
-    <ol class="guide">
-      <li>
-        <div>
-          <h3>Tryk på søgefeltet</h3>
-          <p>Øverst i guiden står feltet <strong>Find enhver film eller serie</strong>. Inde i feltet kan du se, hvor mange ønsker du har tilbage. Før du skriver noget, ser du dine ønsker og forslag ud fra det, du selv har set.</p>
-        </div>
-      </li>
-      <li>
-        <div>
-          <h3>Søg efter titlen</h3>
-          <p>Skriv navnet på filmen eller serien. Kortet viser, om den allerede ligger i Plex, om den kommer af sig selv, eller om den kan ønskes – og hvor hurtigt den kan være klar.</p>
-        </div>
-      </li>
-      <li>
-        <div>
-          <h3>Tryk på Ønsk</h3>
-          <p>Ved en film trykker du <strong>Ønsk filmen</strong>. Ved en serie vælger du de sæsoner, du vil have – hver sæson tæller som ét ønske. Har du brugt dine ønsker, kan du købe et ønske i samme tryk.</p>
-        </div>
-      </li>
-      <li>
-        <div>
-          <h3>Følg den trin for trin</h3>
-          <p>Du ser, hvor langt den er: fundet, hentes, danske tekster og lagt i Plex, med en nedtælling til den er klar. Har du guiden åben, når den er klar, får du besked med det samme. Du kan også se dine ønsker under <strong>Min konto</strong>.</p>
-        </div>
-      </li>
-      <li>
-        <div>
-          <h3>Se den i Plex</h3>
-          <p>Tryk <strong>Se den nu i Plex</strong>, eller læg den på din watchlist i Plex med <strong>Tilføj til min watchlist</strong>. Den ligger også i Film, Serier, TV eller Animation med mærket "Ny".</p>
-        </div>
-      </li>
-    </ol>
+    <div class="osteps" id="oensk-trin">
+      <div class="ostep"><figure class="ophone"><img src="/oensk/1-soegefelt.webp" alt="Tryk på søgefeltet" loading="lazy" width="390"></figure>
+        <div class="otext"><span class="onum">1</span><h3>Tryk på søgefeltet</h3><p>Øverst på forsiden står <strong>Find enhver film eller serie</strong>. Tallet til højre i feltet viser, hvor mange ønsker du har tilbage.</p></div></div>
+      <div class="ostep"><figure class="ophone"><img src="/oensk/2-vinduet.webp" alt="Se dine ønsker" loading="lazy" width="390"></figure>
+        <div class="otext"><span class="onum">2</span><h3>Se dine ønsker</h3><p>Når søgevinduet åbner, kan du se, hvor mange <strong>film</strong> og <strong>sæsoner</strong> du har tilbage, og hvornår du får et nyt ønske. Under står de film og serier, du allerede har ønsket.</p></div></div>
+      <div class="ostep"><figure class="ophone"><img src="/oensk/3-resultater.webp" alt="Søg efter titlen" loading="lazy" width="390"></figure>
+        <div class="otext"><span class="onum">3</span><h3>Søg efter titlen</h3><p>Skriv navnet på filmen eller serien. Ved hver titel står der, om den allerede ligger i Plex (<strong>PÅ PLEX</strong>), eller om du kan se mere og ønske den (<strong>SE MERE</strong>).</p></div></div>
+      <div class="ostep"><figure class="ophone"><img src="/oensk/4-oensk.webp" alt="Tryk Ønsk filmen" loading="lazy" width="390"></figure>
+        <div class="otext"><span class="onum">4</span><h3>Tryk Ønsk filmen</h3><p>Kortet viser, at vi har fundet en god udgave, at den får <strong>danske tekster</strong>, og hvor hurtigt den er i Plex. Tryk <strong>Ønsk filmen</strong>. Kan den ikke skaffes lige nu, så tryk <strong>Gem til senere i min kalender</strong> – så kan du se, når den kan ønskes.</p></div></div>
+      <div class="ostep"><figure class="ophone"><img src="/oensk/5-saesoner.webp" alt="Serier: vælg sæsoner" loading="lazy" width="390"></figure>
+        <div class="otext"><span class="onum">5</span><h3>Serier: vælg sæsoner</h3><p>Sæt flueben ved de sæsoner, du vil have, og tryk <strong>Ønsk</strong>. Hver sæson er ét ønske. Sæsoner, der allerede ligger i Plex eller ikke er udkommet, er grå.</p></div></div>
+      <div class="ostep"><figure class="ophone"><img src="/oensk/6-foelg.webp" alt="Følg den trin for trin" loading="lazy" width="390"></figure>
+        <div class="otext"><span class="onum">6</span><h3>Følg den trin for trin</h3><p>Du kan se, hvor langt den er nået – fundet, hentes, danske tekster og lagt i Plex – og uret tæller ned, til den er klar. Det går typisk på få minutter.</p></div></div>
+      <div class="ostep"><figure class="ophone"><img src="/oensk/7-fortryd.webp" alt="Fortryd, hvis du har ønsket forkert" loading="lazy" width="390"></figure>
+        <div class="otext"><span class="onum">7</span><h3>Fortryd, hvis du har ønsket forkert</h3><p>Så længe vi ikke er begyndt at hente, kan du trykke <strong>Fortryd ønsket</strong>. Du bliver spurgt en ekstra gang, og så får du ønsket tilbage.</p></div></div>
+      <div class="ostep"><figure class="ophone"><img src="/oensk/8-klar.webp" alt="Se den i Plex" loading="lazy" width="390"></figure>
+        <div class="otext"><span class="onum">8</span><h3>Se den i Plex</h3><p>Når den er klar, trykker du <strong>Se den nu i Plex</strong> eller lægger den på din watchlist. Den ligger også i biblioteket Film, Serier, TV eller Animation. Med <strong>Fjern fra listen</strong> forsvinder den fra Dine ønsker.</p></div></div>
+      <div class="ostep"><figure class="ophone"><img src="/oensk/9-klokke.webp" alt="Klokken giver dig besked" loading="lazy" width="390"></figure>
+        <div class="otext"><span class="onum">9</span><h3>Klokken giver dig besked</h3><p>Klokken øverst viser, når et ønske er klar, når vi har svaret på en henvendelse, og når en titel, du følger, kan ønskes.</p></div></div>
+    </div>
 
     <div class="app-guide">
       <div class="app-head">
@@ -1311,7 +1309,7 @@ section[id] { scroll-margin-top: 84px; }
         <span class="r-n">4</span>
         <div>
           <h4>Fortryd et ønske</h4>
-          <p>Indtil vi er begyndt at hente titlen, kan du fjerne ønsket under <strong>Min konto › Mine ønsker</strong>. Så får du ønsket tilbage.</p>
+          <p>Indtil vi er begyndt at hente titlen, kan du trykke <strong>Fortryd ønsket</strong> under <strong>Dine ønsker</strong> i søgevinduet (eller under Min konto). Så får du ønsket tilbage.</p>
         </div>
       </li>
       <li>
