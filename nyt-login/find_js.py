@@ -251,7 +251,9 @@ t.addEventListener("keydown",function(e){if(e.key==="Enter"){var x=TK[TKI];if(x)
 setInterval(function(){if(!TK.length||TK_OFF||document.visibilityState!=="visible")return;var tt=t.querySelector(".tt");if(tt)tt.style.opacity=0;setTimeout(function(){TKI=(TKI+1)%TK.length;paintTicker();},300);},6000);}
 function paintTicker(){if(!TKR)return;var t=TKR.querySelector(".tk"),x=TK[TKI];if(TK_OFF||!x){t.innerHTML="";return;}
 t.setAttribute("aria-label",x.title+" – åbn kortet");t.innerHTML="<span class='tp' style=\"background-image:url('"+esc(x.poster)+"')\"></span><span class='tt'>"+esc(x.sub||"Til dig")+": <b>"+esc(x.title)+"</b>"+(x.eta!=null?" · klar "+esc(about(x.eta)):"")+"</span><span class='tx' role='button' aria-label='Skjul forslag'>"+ic("x",14)+"</span>";}
+function shopOk(){return !!(LEFT&&!LEFT.family&&window.S365ShopOpen&&window.S365News&&S365News.shop);}
 function startView(){var h="<div class='chips' style='margin-top:6px'>"+(LEFT?"<span class='ch g'>"+esc(leftText())+"</span>":"")+"<span class='ch'>Altid danske tekster</span><span class='ch'>Typisk klar samme dag</span></div>"+
+(shopOk()?"<button type='button' class='bt' data-a='shop' style='margin-top:10px;width:100%'>"+ic("p",16)+" Køb flere ønsker</button>":"")+
 "<h2>Mangler du en film eller serie?</h2><p class='mu'>Søg i alle film og serier – også dem, vi ikke har endnu. Du kan se, om den ligger i Plex, hvornår den udkommer, og hvor hurtigt vi kan have den klar til dig.</p>"+wishesHtml()+kalHtml()+fsHtml();
 if(VIEW!=="start"&&!hist.length)VIEW="start";if(VIEW==="start"){var sl=[].map.call(bd.querySelectorAll(".prow"),function(x){return x.scrollLeft;});bd.innerHTML=h;
 [].forEach.call(bd.querySelectorAll(".prow"),function(x,i){if(sl[i])x.scrollLeft=sl[i];});}else show("start",h,false);}
