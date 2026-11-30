@@ -247,3 +247,15 @@ def test_foelg_og_kalender(client):
     assert post(client, "kalender", {}).json()["follows"][0]["plex"]
     kunder.run("UPDATE f_follow SET plex_since='2026-01-01T00:00:00Z' WHERE tmdb=701")
     assert post(client, "kalender", {}).json()["follows"] == []
+
+
+def test_tl_sidst():
+    """30. nov.: dansk først, så SuperBits/NordicBytes før TorrentLeech."""
+    from app import find
+    sb = {"title": "Film.2020.1080p.WEB-DL.NORDiC", "indexer": "SuperBits", "seeders": 5}
+    tl = {"title": "Film.2020.1080p.WEB-DL.NORDiC", "indexer": "TorrentLeech", "seeders": 90}
+    tl_eng = {"title": "Film.2020.1080p.WEB-DL", "indexer": "TorrentLeech", "seeders": 90}
+    nb_eng = {"title": "Film.2020.720p.WEB-DL", "indexer": "NordicBytes", "seeders": 2}
+    assert max([tl, sb], key=find._score) is sb
+    assert max([tl_eng, sb], key=find._score) is sb
+    assert max([tl_eng, nb_eng], key=find._score) is nb_eng
