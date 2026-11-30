@@ -46,6 +46,8 @@ DEFAULTS = {
     "post_oversaet_min": 90,   # import + oversættelse af danske tekster
     "scan_min": 3,             # Plex-scanning
     "min_seeders": 3,
+    "frisk_min": 60,           # 2.21.0: "kan skaffes" huskes højst så længe, før kortet tjekker seedere igen (Jesper 30. nov.)
+    "doed_min": 5,             # 2.21.0: hentet 0 B og ingen seedere så længe → udgaven blokeres, og den næste prøves
     "auto_months": 12,         # nye titler (udkommet inden for så mange måneder) på disse sprog kommer af sig selv
     "auto_langs": "da,en",
     "live_per_hour": 60,       # højst så mange Prowlarr-søgninger i timen fra guiden
@@ -496,13 +498,23 @@ def push_candidates(kind, tmdb):
     return out
 
 
-def check(kind, tmdb, d=None, live=True):
-    """{'found': bool|None, 'best': …, 'seasons': [...]} – husket i f_avail. None = kan ikke tjekkes lige nu."""
+def _fresh():
+    return max(60, int(float(settings().get("frisk_min") or 60) * 60))
+
+
+def check(kind, tmdb, d=None, live=True, fresh=None):
+    """{'found': bool|None, 'best': …, 'seasons': [...]} – husket i f_avail. None = kan ikke tjekkes lige nu.
+    fresh (sek.): et husket "kan skaffes" må højst være så gammelt – ellers søges der igen, så seederne er tjekket lige
+    før kunden får at vide, at titlen kan skaffes (2.21.0). Uden live svares None, så kortet selv beder om et tjek."""
     key = f"{kind}:{int(tmdb)}"
     row = kunder.one("SELECT * FROM f_avail WHERE key=?", (key,))
     now = _now()
     if row and (_parse(row["next_check"]) or now) > now:
-        return {"found": bool(row["found"]), **(json.loads(row["data"] or "{}")), "cached": True}
+        age = (now - (_parse(row["checked"]) or now)).total_seconds()
+        if not (fresh and row["found"] and age > fresh):
+            return {"found": bool(row["found"]), **(json.loads(row["data"] or "{}")), "cached": True}
+        if not live:
+            return {"found": None, "cached": False, "stale": True}
     if not prowlarr_ok() or not live:
         return {"found": bool(row["found"]) if row else None, **(json.loads(row["data"] or "{}") if row else {}), "cached": bool(row)}
     s = settings()
@@ -749,7 +761,7 @@ async def r_title(req: Request):
         raise HTTPException(400, "Ugyldig forespørgsel.") from None
     except httpx.HTTPError:
         raise HTTPException(503, "Titlen kan ikke hentes lige nu.") from None
-    av = check(d["type"], d["id"], d, live=False) if d["state"] == "kan" else {}
+    av = check(d["type"], d["id"], d, live=False, fresh=_fresh()) if d["state"] == "kan" else {}
     out = _public(d)
     out["avail"] = {"found": av.get("found"), "cached": av.get("cached", False)} if d["state"] == "kan" else None
     out["wish"] = _wish_info(c, acc, d, av) if d["state"] == "kan" else {"left": _left(c, acc)}
@@ -767,7 +779,7 @@ async def r_check(req: Request):
     d = details(b.get("type"), int(b.get("id")), konto._seerr_id(acc["plex_user_id"]))
     if d["state"] != "kan":
         return {"found": None}
-    av = check(d["type"], d["id"], d, live=True)
+    av = check(d["type"], d["id"], d, live=True, fresh=_fresh())
     pub = _public(d)
     return {"found": av.get("found"), "busy": av.get("busy", False), "wish": _wish_info(c, acc, pub, av), "seasons": pub.get("seasons")}
 
@@ -792,9 +804,9 @@ async def r_wish(req: Request):
         raise HTTPException(409, {"plex": "Den ligger allerede på Stream365.", "mine": "Du har allerede ønsket den.",
                                   "paavej": "Den er allerede på vej til Stream365.", "auto": "Den kommer automatisk – du skal ikke ønske den.",
                                   "ikke_udkommet": "Den er ikke udkommet endnu."}.get(d["state"], "Den kan ikke ønskes lige nu."))
-    av = check(d["type"], d["id"], d, live=False)
+    av = check(d["type"], d["id"], d, live=True, fresh=_fresh())   # 2.21.0: seederne tjekkes igen, hvis tjekket er gammelt
     if not av.get("found"):
-        raise HTTPException(409, "Vi kan ikke skaffe den lige nu.")
+        raise HTTPException(409, "Vi kan ikke skaffe den lige nu – der er ingen, der deler den. Tryk Giv mig besked, så holder vi øje.")
     seasons = []
     if d["type"] == "tv":
         ok = {x["n"] for x in d["seasons"] if x["state"] == "kan" and str(x["n"]) in (av.get("seasons") or {})}

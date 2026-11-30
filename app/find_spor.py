@@ -339,6 +339,54 @@ def _push(row, kind, m, title):
     return info
 
 
+def _dead(row, kind, recs, ts, title):
+    """2.21.0 (Jesper 30. nov., Van Gogh): hentningen har hentet 0 B og har ingen seedere. Efter "doed_min" minutter
+    fjernes udgaven fra radarr/sonarr2's kø og blokeres (removeFromClient + blocklist) – der er intet hentet, så intet
+    at seede. Radarr/sonarr2 søger selv igen, og Fangarr giver dem den næste udgave med seedere (_push).
+    Returnerer None (henter fint), "venter" (ingen seedere endnu) eller "fjernet"."""
+    if not ts or len(ts) < len(recs):
+        return None
+    if any(float(t.get("downloaded") or 0) > 0 or int(t.get("num_seeds") or 0) > 0 or float(t.get("progress") or 0) > 0 for t in ts.values()):
+        info = _info(row)
+        if info.pop("noseed_since", None):
+            _set(row["request_id"], info=json.dumps(info, ensure_ascii=False))
+        return None
+    info = _info(row)
+    if not info.get("noseed_since"):
+        info["noseed_since"] = _iso()
+        _set(row["request_id"], info=json.dumps(info, ensure_ascii=False))
+    limit = max(1, float(find.settings().get("doed_min") or 5)) * 60
+    if _since(info["noseed_since"]) < min(60, limit):
+        return None                       # det første minut: qBittorrent er ved at finde peers
+    if _since(info["noseed_since"]) < limit:
+        return "venter"
+    inst = find._arr_inst(kind)
+    if not inst:
+        return "venter"
+    gone = []
+    for x in recs:
+        try:
+            r = httpx.delete(inst["url"] + f"/api/v3/queue/{int(x['id'])}", headers={"X-Api-Key": inst["apikey"]},
+                             params={"removeFromClient": "true", "blocklist": "true", "skipRedownload": "false"}, timeout=20)
+            if r.status_code < 300:
+                gone.append((x.get("title") or "")[:120])
+        except Exception:
+            continue
+    if not gone:
+        return "venter"
+    info = _info(row)
+    info.pop("noseed_since", None)
+    info["dead"] = (info.get("dead") or []) + gone
+    info.update(pushed=None, push_tries=0, push_at=None)   # Fangarr må give den næste udgave
+    for k in ("release", "found_at", "dl_start"):           # trin 2 viser igen "vi leder", ikke den døde udgave
+        info.pop(k, None)
+    _set(row["request_id"], info=json.dumps(info, ensure_ascii=False))
+    if D.get("log"):
+        D["log"].info("Find og ønsk: %s – ingen seedere efter %d min., udgaven blokeret i %s: %s", title, int(limit // 60),
+                      inst.get("name") or kind, ", ".join(gone))
+    return "fjernet"
+
+
 def _stuck(row, title, info):
     """Ingen hentning efter DELAY_AFTER: én besked til Jesper (og 'i orden igen', når den hentes)."""
     if info.get("stuck_at"):
@@ -656,6 +704,14 @@ def _track(row, req, ctx=None):
             left_b = sum(float(x.get("sizeleft") or 0) for x in recs)
             speed, etas = 0, []
         pct = round(100 * (1 - left_b / size), 1)
+        dead = _dead(row, kind, recs, ts, title)
+        if dead == "fjernet":
+            details["finder"] = "Udgaven havde ingen at hente fra – vi prøver en anden"
+            return {"phase": "finder", "eta": None, "steps": _steps("finder", details, at), "title": title}
+        if dead == "venter":
+            details["finder"] = (recs[0].get("title") or "")[:120]
+            details["hentes"] = "Venter på nogen at hente fra"
+            return {"phase": "hentes", "percent": 0, "rate": 0, "eta": None, "noseed": True, "steps": _steps("hentes", details, at), "title": title}
         if speed > 0:
             left = int(left_b / speed)
         elif etas:

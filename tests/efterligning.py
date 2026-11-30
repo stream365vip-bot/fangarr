@@ -41,6 +41,13 @@ def queue(inst: str):
     return {"records": q, "totalRecords": len(q)}
 
 
+@app.delete("/{inst}/api/v3/queue/{qid}")
+def queue_delete(inst: str, qid: int, request: Request):
+    ARR["calls"].append(("DELETE queue", inst, qid, dict(request.query_params)))
+    ARR["queue"][inst] = [x for x in ARR["queue"].get(inst, []) if x.get("id") != qid]
+    return {}
+
+
 @app.get("/{inst}/api/v3/series")
 def series(inst: str):
     return [{"id": 100, "title": "Testby", "titleSlug": "testby", "statistics": {"episodeFileCount": 6, "episodeCount": 6},
