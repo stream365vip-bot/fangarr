@@ -460,8 +460,16 @@ function shopCta(shop) {
 
 // ---------------------------------------------------------------- i guiden
 var KEY = "s365_nyheder_lukket";
-function closedList() { try { var a = JSON.parse(localStorage.getItem(KEY) || "[]"); return Array.isArray(a) ? a : []; } catch (e) { return []; } }
-function rememberClosed(id) { try { var a = closedList().filter(function (x) { return x !== id; }); a.push(id); localStorage.setItem(KEY, JSON.stringify(a.slice(-60))); } catch (e) {} }
+function closedList() {
+  var a = []; try { a = JSON.parse(localStorage.getItem(KEY) || "[]"); if (!Array.isArray(a)) a = []; } catch (e) {}
+  var p = (window.S365P && window.S365P.news_closed) || [];   // 2.20.0: lukket på kontoen – gælder alle kundens enheder
+  return a.concat(p.filter(function (x) { return a.indexOf(x) < 0; }));
+}
+function rememberClosed(id) {
+  try { var a = closedList().filter(function (x) { return x !== id; }); a.push(id); localStorage.setItem(KEY, JSON.stringify(a.slice(-60))); } catch (e) {}
+  if (window.S365P) { window.S365P.news_closed = (window.S365P.news_closed || []).concat([id]); }
+  try { fetch("/api/prefs", {method: "POST", credentials: "same-origin", headers: {"Content-Type": "application/json"}, body: JSON.stringify({news_close: id})}).catch(function () {}); } catch (e) {}
+}
 var q = [], qt = null;
 function flush() {
   if (!q.length) return;
@@ -478,6 +486,8 @@ function goSection(id) {
   }, 450);
 }
 function spot() {
+  var slot = document.getElementById("s365-news-slot");   // 2.20.0: under Find og ønsk (Jespers valg 1a)
+  if (slot) return [slot, null];
   // Kortet skal stå under toppen (Menu/søgning) og over guidens overskrift ("Få mere ud af Plex").
   var h = document.querySelector("h1"), s = document.querySelector("section[id]");
   if (h && s && !h.closest("#s365s")) { var a = h; while (a.parentElement && !a.parentElement.contains(s)) a = a.parentElement; if (a.parentElement) return [a.parentElement, a]; }

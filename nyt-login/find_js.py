@@ -416,7 +416,7 @@ pr.innerHTML="<style>"+BIG_CSS+"</style><div class='c'><div class='e'>FIND OG Ø
 pr.querySelector("button").addEventListener("click",function(){open();});
 pr.querySelector(".fr").addEventListener("click",function(e){var c=e.target.closest&&e.target.closest("[data-a=t]");if(!c)return;open();title(c.getAttribute("data-k"),+c.getAttribute("data-id"));});
 setTimeout(function(){if(!FSF)api("forslag",{}).then(function(j){FSF=j;if(!FS)FS=j;paintFront();}).catch(function(){});},600);
-var wrap=m.querySelector(".hero .entry")||m.querySelector(".hero");if(wrap&&wrap.parentNode)wrap.parentNode.insertBefore(p,wrap.classList.contains("entry")?wrap:wrap.nextSibling);else h.parentNode.insertBefore(p,h.nextSibling);
+var slot=document.getElementById("s365-find-slot");var wrap=m.querySelector(".hero .entry")||m.querySelector(".hero");if(slot)slot.appendChild(p);else if(wrap&&wrap.parentNode)wrap.parentNode.insertBefore(p,wrap.classList.contains("entry")?wrap:wrap.nextSibling);else h.parentNode.insertBefore(p,h.nextSibling);
 var w=r.querySelector(".w");   // 2.15.0 (Jespers valg A): søgelinjen øverst vises først, når det store felt er rullet væk
 if(window.IntersectionObserver){new IntersectionObserver(function(es){w.classList.toggle("on",!es[0].isIntersecting&&es[0].boundingClientRect.top<0);},{threshold:0}).observe(p);}else w.classList.add("on");
 tickerSetup(r);}
@@ -444,5 +444,5 @@ var n=0;(function an(){g.clearRect(0,0,c.width,c.height);P.forEach(function(p){p
 function bgPoll(){if(document.hidden||ov)return;if(!MINE.some(function(x){return x.phase!=="klar";}))return;refreshMine().catch(function(){});}
 var bgN=0;setInterval(function(){var soon=MINE.some(function(x){return x.phase!=="klar"&&(x.phase==="plex"||(x.eta!=null&&x.eta<90));});if(soon||!(++bgN%6))bgPoll();},5000);document.addEventListener("visibilitychange",function(){if(!document.hidden)bgPoll();});
 api("mine").then(function(j){if(j.open===false)return;setMine(j.wishes);LEFT=j.left;bar();updateLeft();}).catch(function(e){if(e.status!==401&&e.status!==404)bar();});
-window.S365Find={open:open};
+window.S365Find={open:open,title:function(k,id){open();title(k,+id);}};
 })();"""
