@@ -368,14 +368,41 @@ def details(kind, tmdb, seerr_id=None):
 
 # ---------------------------------------------------------------- Prowlarr: kan vi skaffe den?
 
-def _psearch(query, kind):
+_IDX = {"at": 0.0, "groups": None}
+
+
+def _groups():
+    """2.18.0: Prowlarrs indexere i to hold – først de nordiske (SuperBits/NordicBytes), så TorrentLeech. Kunden skal ikke
+    vente på TL, når titlen findes på de nordiske (Jesper 30. nov.). [None] = alle på én gang (som før), hvis listen ikke
+    kan hentes."""
+    if _IDX["groups"] is not None and time.time() - _IDX["at"] < 3600:
+        return _IDX["groups"]
+    try:
+        r = httpx.get(PROWLARR_URL + "/api/v1/indexer", headers={"X-Api-Key": PROWLARR_APIKEY}, timeout=10)
+        r.raise_for_status()
+        first, last = [], []
+        for x in r.json() or []:
+            if x.get("enable") is False or x.get("id") is None:
+                continue
+            (last if "torrentleech" in str(x.get("name") or "").lower() else first).append(int(x["id"]))
+        groups = [g for g in (first, last) if g] if first and last else [None]
+    except Exception:
+        groups = [None]
+    _IDX.update(at=time.time(), groups=groups)
+    return groups
+
+
+def _psearch(query, kind, ids=None):
+    params = {"query": query, "type": "tvsearch" if kind == "tv" else "movie", "limit": 100}
+    if ids:
+        params["indexerIds"] = list(ids)
     with _plock:
         wait = 2.0 - (time.time() - _plast[0])
         if wait > 0:
             time.sleep(wait)
         try:
             r = httpx.get(PROWLARR_URL + "/api/v1/search", headers={"X-Api-Key": PROWLARR_APIKEY},
-                          params={"query": query, "type": "tvsearch" if kind == "tv" else "movie", "limit": 100}, timeout=40)
+                          params=params, timeout=40)
         finally:
             _plast[0] = time.time()
     if r.status_code == 429:
@@ -409,7 +436,8 @@ def _summ(rel):
 
 
 def _search_title(kind, ids, title_year):
-    """Søg på id først (Prowlarrs {ImdbId:…}/{TvdbId:…}), ellers titel + år."""
+    """Søg på id først (Prowlarrs {ImdbId:…}/{TvdbId:…}), ellers titel + år. 2.18.0: først kun SuperBits/NordicBytes –
+    finder de titlen, svares der med det samme uden at vente på TorrentLeech."""
     s = settings()
     tries = []
     if kind == "movie" and ids.get("imdb"):
@@ -418,12 +446,23 @@ def _search_title(kind, ids, title_year):
         tries.append("{TvdbId:%s}" % ids["tvdb"])
     t, y = title_year
     tries.append(f"{t} {y}" if kind == "movie" and y else t)
-    for q in tries:
-        rels = [x for x in _psearch(q, kind) if _usable(x, s)]
-        if q == tries[-1] and kind == "movie" and y:
-            rels = [x for x in rels if y in (x.get("title") or "")]
-        if rels:
-            return rels
+    err = None
+    for grp in _groups():
+        for q in tries:
+            try:
+                res = _psearch(q, kind, grp)
+            except Exception as e:
+                if grp is None:
+                    raise
+                err = e        # ét hold svarer ikke (fx TL-timeout) – prøv videre
+                continue
+            rels = [x for x in res if _usable(x, s)]
+            if q == tries[-1] and kind == "movie" and y:
+                rels = [x for x in rels if y in (x.get("title") or "")]
+            if rels:
+                return rels
+    if err:
+        raise err
     return []
 
 

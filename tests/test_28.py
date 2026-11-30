@@ -37,6 +37,8 @@ def setup(client, monkeypatch):
     monkeypatch.setattr(find, "PROWLARR_URL", main.os.environ["UPTIME_URL"].replace("/uptime", "/prowlarr"))
     monkeypatch.setattr(find, "PROWLARR_APIKEY", "test")
     monkeypatch.setattr(find, "_plast", [0.0])
+    monkeypatch.setattr(find, "_IDX", {"at": 0.0, "groups": None})
+    efterligning.PROWLARR["indexers"] = []
     monkeypatch.setattr(find.time, "sleep", lambda s: None)
     monkeypatch.setattr(oensker, "kick", lambda *a, **k: None)   # ingen rigtig synkronisering med Seerr i testen
     run = kunder.run
@@ -259,3 +261,24 @@ def test_tl_sidst():
     assert max([tl, sb], key=find._score) is sb
     assert max([tl_eng, sb], key=find._score) is sb
     assert max([tl_eng, nb_eng], key=find._score) is nb_eng
+
+
+def test_tl_venter_ikke(client):
+    """2.18.0: findes titlen på SuperBits/NordicBytes, svares der uden at søge på TorrentLeech."""
+    efterligning.PROWLARR["indexers"] = [{"id": 1, "name": "SuperBits"}, {"id": 2, "name": "NordicBytes"},
+                                         {"id": 3, "name": "TorrentLeech"}, {"id": 4, "name": "Slukket", "enable": False}]
+    efterligning.PROWLARR["results"] = {"{ImdbId:tt0000001}": [dict(REL, indexerId=2)]}
+    assert post(client, "check", {"type": "movie", "id": 701}).json()["found"]
+    assert find._best_for("movie", 701)["indexer"] == "NordicBytes"
+    assert efterligning.PROWLARR["queries"] == [("{ImdbId:tt0000001}", "movie", (1, 2))], "TL søges ikke"
+
+
+def test_tl_bagefter(client):
+    """2.18.0: kun på TorrentLeech → først begge nordiske søgninger (id og titel), så TL."""
+    efterligning.PROWLARR["indexers"] = [{"id": 1, "name": "SuperBits"}, {"id": 3, "name": "TorrentLeech"}]
+    tl = {"title": "Gamle.Gaard.1998.1080p.BluRay.x264-GRP", "size": 9 * 10**9, "seeders": 40, "indexer": "TorrentLeech", "indexerId": 3}
+    efterligning.PROWLARR["results"] = {"{ImdbId:tt0000001}": [tl]}
+    assert post(client, "check", {"type": "movie", "id": 701}).json()["found"]
+    assert find._best_for("movie", 701)["indexer"] == "TorrentLeech"
+    assert efterligning.PROWLARR["queries"] == [("{ImdbId:tt0000001}", "movie", (1,)), ("Gamle Gård 1998", "movie", (1,)),
+                                                ("{ImdbId:tt0000001}", "movie", (3,))]
