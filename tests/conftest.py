@@ -63,3 +63,16 @@ def client():
     from fastapi.testclient import TestClient
     with TestClient(main.app) as c:
         yield c
+
+
+@pytest.fixture(autouse=True)
+def _ingen_youtube(monkeypatch, request):
+    """Testene spørger aldrig YouTube om en trailer må afspilles i guiden."""
+    if request.node.get_closest_marker("youtube"):
+        return
+    from app import find
+    monkeypatch.setattr(find, "_yt_embed", lambda key: True)
+
+
+def pytest_configure(config):
+    config.addinivalue_line("markers", "youtube: testen styrer selv YouTube-tjekket")

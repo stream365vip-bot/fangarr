@@ -71,6 +71,7 @@ var CSS=":host{all:initial}*{box-sizing:border-box}"+
 ".wi b{display:block}.cl{font:800 20px/1 "+FT+";font-variant-numeric:tabular-nums;color:#58D9AE;white-space:nowrap}"+
 ".hero{position:relative;margin:0 -16px;min-height:200px;background:var(--surface,#15171B) center/cover;display:flex;align-items:flex-end}"+
 ".hero:after{content:'';position:absolute;inset:0;background:linear-gradient(transparent 20%,var(--bg,#0B0C0E))}"+
+".tp{all:unset;cursor:pointer;box-sizing:border-box;position:absolute;z-index:2;top:12px;right:14px;width:46px;height:46px;border-radius:50%;display:grid;place-items:center;color:#fff;background:rgba(0,0,0,.42);border:1.5px solid rgba(255,255,255,.7);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);transition:background .15s,border-color .15s,transform .15s}"+".tp svg{margin-left:3px}.tp:hover,.tp:focus-visible{background:#FF0000;border-color:#FF0000;transform:scale(1.06)}.tp:focus-visible{outline:2px solid #fff;outline-offset:2px}"+".tv{position:relative;margin:0 -16px;aspect-ratio:16/9;background:#000}.tv iframe{position:absolute;inset:0;width:100%;height:100%;border:0}"+".tvx{all:unset;cursor:pointer;position:absolute;z-index:2;top:8px;right:8px;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;color:#fff;background:rgba(0,0,0,.6)}.tvx:focus-visible{outline:2px solid #fff}"+".tvf{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:16px;text-align:center;color:#fff;font-size:14px}"+".yt{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:7px;min-height:44px;padding:0 18px;border-radius:999px;background:#FF0000;color:#fff;font-weight:700;font-size:14px}"+
 ".hi{position:relative;z-index:1;display:flex;gap:14px;align-items:flex-end;padding:0 16px 4px}.hi .po{width:92px;height:138px;border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,.5)}"+
 "h1{margin:0;font:800 26px/1.1 "+FT+"}.meta{font-size:13px;color:var(--muted,#A3ABA8);margin-top:4px}.rt{color:#F5C518;font-weight:800}"+
 ".bx{margin:16px 0;padding:16px;border-radius:18px;background:var(--surface,#15171B);border:1px solid var(--line,#262A30)}"+
@@ -333,10 +334,17 @@ if(need&&!w.shop&&!L.family)h+="<button type='button' class='go' data-a='shop'><
 else h+="<button type='button' class='go' data-a='wish'"+(tv&&!n?" disabled":"")+"><b>"+(need?lbl+" · "+kr(need*price):lbl)+"</b><span>"+ic("clock",13)+" "+esc(sub)+"</span></button>";
 h+="<p class='mu' style='text-align:center'>"+esc(foot)+"</p>"+(need&&w.shop?"<div class='bts'><button type='button' class='bt' data-a='shop'>Se pakker – fra 1,40 kr. pr. ønske</button></div>":"")+"<div class='err' id='werr' role='alert'></div>"+followBtn(d,true)+"</div>";
 return h;}
+function ytFail(){if(!ov||!T)return;var tv=root.querySelector(".tv");if(!tv)return;tv.innerHTML="<div class='tvf'><span>Denne trailer må kun ses på YouTube.</span><a class='yt' href='"+esc(T.trailer)+"' target='_blank' rel='noopener'>"+ic("play",16)+" Se den på YouTube</a></div><button type='button' class='tvx' data-a='trx' aria-label='Luk trailer'>"+ic("x",18)+"</button>";var a=tv.querySelector(".yt");if(a)a.focus();}
+window.addEventListener("message",function(e){if(!/^https:\/\/www\.youtube(-nocookie)?\.com$/.test(e.origin))return;var m;try{m=typeof e.data==="string"?JSON.parse(e.data):e.data;}catch(_){return;}if(m&&m.event==="onError")ytFail();});
+function playTrailer(b){var d=T;if(!d||!d.trailer_key)return;var hero=b.closest(".hero");if(!hero)return;var tv=document.createElement("div");tv.className="tv";
+var src="https://www.youtube-nocookie.com/embed/"+encodeURIComponent(d.trailer_key)+"?autoplay=1&playsinline=1&rel=0&modestbranding=1&enablejsapi=1&hl=da&cc_lang_pref=da&origin="+encodeURIComponent(location.origin);
+tv.innerHTML="<iframe title='Trailer: "+esc(d.title)+"' src='"+src+"' allow='autoplay; encrypted-media; picture-in-picture; fullscreen' allowfullscreen referrerpolicy='strict-origin-when-cross-origin'></iframe><button type='button' class='tvx' data-a='trx' aria-label='Luk trailer'>"+ic("x",18)+"</button>";
+hero.parentNode.replaceChild(tv,hero);var f=tv.querySelector("iframe");f.addEventListener("load",function(){try{f.contentWindow.postMessage(JSON.stringify({event:"listening",id:"s365",channel:"widget"}),"*");}catch(_){}});
+var bdx=root.querySelector(".bd");if(bdx)bdx.scrollTop=0;}
 function renderTitle(){var d=T;if(!d)return;var meta=[d.year,d.runtime?Math.floor(d.runtime/60)+" t "+(d.runtime%60)+" min":"",d.type==="tv"?"Serie":"",(d.genres||[]).join(", ")].filter(Boolean).join(" · ");
-var h="<div class='hero' style=\"background-image:url('"+esc(d.backdrop)+"')\"><div class='hi'><span class='po' style=\"background-image:url('"+esc(d.poster)+"')\"></span><div><h1>"+esc(d.title)+"</h1><div class='meta'>"+esc(meta)+
+var tp=!d.trailer?"":d.trailer_embed?"<button type='button' class='tp' data-a='tr' aria-label='Se trailer'>"+ic("play",20)+"</button>":"<a class='tp' href='"+esc(d.trailer)+"' target='_blank' rel='noopener' aria-label='Se trailer på YouTube'>"+ic("play",20)+"</a>";
+var h="<div class='hero' style=\"background-image:url('"+esc(d.backdrop)+"')\">"+tp+"<div class='hi'><span class='po' style=\"background-image:url('"+esc(d.poster)+"')\"></span><div><h1>"+esc(d.title)+"</h1><div class='meta'>"+esc(meta)+
 (d.rating?" · <span class='rt'>★ "+String(d.rating).replace(".",",")+"</span>":"")+"</div></div></div></div>"+stateBox(d);
-if(d.trailer)h+="<div class='bts'><a class='bt' href='"+esc(d.trailer)+"' target='_blank' rel='noopener'>"+ic("play",16)+" Se trailer</a></div>";
 if(d.overview)h+="<h2>Handling</h2><p class='mu' style='font-size:14.5px'>"+esc(d.overview)+"</p>";
 if(d.collection)h+="<p class='mu'>Del af <b>"+esc(d.collection)+"</b></p>";
 if(d.cast&&d.cast.length){h+="<h2>Medvirkende</h2><div class='cast'>";d.cast.forEach(function(c){h+="<div class='ca'><div style=\"background-image:url('"+esc(c.photo)+"')\"></div><b>"+esc(c.name)+"</b><br><span class='mu'>"+esc(c.role)+"</span></div>";});h+="</div>";}
@@ -396,7 +404,7 @@ function tick(){if(!ov)return;var now=Date.now();if(++TICKN%8===0)rotateFact();r
 el.textContent=s>0?clock(s):"00:00:00";if(s<=0)el.classList.add("zero");});}
 function onChange(e){var c=e.target;if(c.hasAttribute&&c.hasAttribute("data-sn")&&T){var n=+c.getAttribute("data-sn"),s=T.sel||[];s=s.filter(function(x){return x!==n;});if(c.checked)s.push(n);T.sel=s.sort(function(a,b){return a-b;});renderTitle();}}
 function onClick(e){if(e.target===ov){close();return;}var b=e.target.closest&&e.target.closest("[data-a]");if(!b)return;var a=b.getAttribute("data-a");
-if(a==="close")close();else if(a==="back")back();else if(a==="t")title(b.getAttribute("data-k"),+b.getAttribute("data-id"));
+if(a==="tr")playTrailer(b);else if(a==="trx")renderTitle();else if(a==="close")close();else if(a==="back")back();else if(a==="t")title(b.getAttribute("data-k"),+b.getAttribute("data-id"));
 else if(a==="wl")addWl(b);
 else if(a==="flw"&&T){var on=!T.following,d0=T;b.disabled=true;api("follow",{type:T.type,id:T.id,title:T.title,on:on}).then(function(j){d0.following=j.following;KAL=null;loadKal();if(T===d0)renderTitle();}).catch(function(e){b.disabled=false;b.textContent=e.message;});}
 else if(a==="person")personView(+b.getAttribute("data-id"));
