@@ -232,6 +232,62 @@ def save_accept(uid, name):
     log.info("Reglerne (version %s) er accepteret af Plex-kontoen %s", r.get("version") or 1, name or uid)
 
 
+# ---------------------------------------------------------------- kundens valg i guiden (2.20.0)
+# Udseende, "Ny bruger" skjult, lukkede/læste nyheder og hvornår klokken sidst blev åbnet – gemt pr. Plex-konto,
+# så valgene følger med på alle kundens enheder. Ingen persondata ud over Plex-id.
+PREFS_FILE = os.path.join(DATA_DIR, "indstillinger.json")
+_prefs_lock = threading.Lock()
+
+
+def _prefs_all():
+    try:
+        with open(PREFS_FILE, encoding="utf-8") as f:
+            d = json.load(f)
+        return d if isinstance(d, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def prefs_for(uid):
+    with _prefs_lock:
+        return dict(_prefs_all().get(str(uid)) or {})
+
+
+def prefs_update(uid, b):
+    with _prefs_lock:
+        d = _prefs_all()
+        p = dict(d.get(str(uid)) or {})
+        if b.get("theme") in ("mork", "varm", "lys"):
+            p["theme"] = b["theme"]
+        if isinstance(b.get("start_off"), bool):
+            p["start_off"] = b["start_off"]
+        for key, src in (("news_closed", "news_close"), ("news_read", "news_read")):
+            v = b.get(src)
+            ids = [v] if isinstance(v, str) else v if isinstance(v, list) else []
+            ids = [str(x)[:40] for x in ids if isinstance(x, (str, int))][:30]
+            if ids:
+                old = [x for x in p.get(key) or [] if x not in ids]
+                p[key] = (old + ids)[-80:]
+        if b.get("bell_seen") is True:
+            p["bell_seen"] = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        d[str(uid)] = p
+        tmp = PREFS_FILE + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(d, f, ensure_ascii=False)
+        os.replace(tmp, PREFS_FILE)
+        return p
+
+
+def prefs_head(uid):
+    """Lille script i <head>: kundens valg er klar, før siden tegnes (tema og "Ny bruger" uden blink)."""
+    p = prefs_for(uid)
+    js = json.dumps(p, ensure_ascii=False).replace("<", "\\u003c")
+    return ("<script>window.S365P=" + js + ";(function(){try{var P=window.S365P;"
+            "if(P.theme)localStorage.setItem('s365tema',P.theme);"
+            "if(P.start_off||(P.start_off!==false&&localStorage.getItem('s365start')==='off'))document.documentElement.classList.add('s365-start-off');"
+            "}catch(e){}})();</script>")
+
+
 def safe_next(path):
     """Kun stier på denne side (ikke adresser til andre sider)."""
     path = str(path or "/")
@@ -530,6 +586,20 @@ def status_data():
 
 
 STATUS_JS = r"""(function(){
+var TOOLS_CSS="#s365-tools{display:flex;gap:8px;align-items:center}#s365-tools.m{margin-left:auto}.gbar #s365-tools+[data-s365-konto]{margin-left:0!important}"+
+"#s365-tools.d{margin:14px 18px 0}#s365-tools.f{position:fixed;top:12px;right:130px;z-index:50}#s365-tools [data-s365-tool=status]{order:1}#s365-tools [data-s365-tool=bell]{order:2}";
+function s365tools(){var t=document.getElementById("s365-tools");if(t)return t;
+ t=document.createElement("div");t.id="s365-tools";var st=document.createElement("style");st.textContent=TOOLS_CSS;document.head.appendChild(st);
+ var mq=window.matchMedia("(max-width: 960px)");
+ function place(){var bar=document.querySelector(".gbar"),br=document.querySelector(".gnav .brand");
+  if(mq.matches&&bar){var k=bar.querySelector("[data-s365-konto]");if(k)bar.insertBefore(t,k);else bar.appendChild(t);t.className="m";}
+  else if(br){var k2=null;[].forEach.call(br.parentNode.children,function(c){if(c.hasAttribute("data-s365-konto"))k2=c;});br.parentNode.insertBefore(t,(k2||br).nextSibling);t.className="d";}
+  else{document.body.appendChild(t);t.className="f";}}
+ place();if(mq.addEventListener)mq.addEventListener("change",place);else if(mq.addListener)mq.addListener(place);
+ setTimeout(place,1500);return t;}
+var TOOL_BTN="button{all:unset;box-sizing:border-box;cursor:pointer;position:relative;display:inline-flex;align-items:center;justify-content:center;min-width:44px;min-height:44px;padding:0 12px;border-radius:10px;"+
+"border:1px solid var(--line,#262A30);background:var(--surface,#15171B);color:var(--fg,#F4F5F6)}button:hover{border-color:var(--mint,#58D9AE)}button:focus-visible{outline:2px solid var(--mint,#58D9AE);outline-offset:2px}";
+function gbarBottom(){var g=document.querySelector(".gbar");if(!g||getComputedStyle(g).display==="none")return null;return Math.max(0,g.getBoundingClientRect().bottom);}
 var L={up:"Kører",down:"Nede",pending:"Ustabil",maintenance:"Vedligehold",unknown:"Ukendt"};
 var css="#w{background:var(--d-bg,#0F1C18);border-bottom:2px solid var(--d-line,rgba(88,217,174,.55));color:var(--d-fg,#ECEEF1);font:15px/1.45 system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;position:relative;z-index:50}"+
 "#w.down{background:var(--d-down,#3A1C1B);border-bottom-color:#F27D77}#w.pending{background:var(--d-pend,#33290F);border-bottom-color:#F2C14E}"+
@@ -560,6 +630,22 @@ var root=host.attachShadow?host.attachShadow({mode:"open"}):host;
 var st=document.createElement("style");st.textContent=":host{all:initial;display:block}"+css;root.appendChild(st);
 var box=document.createElement("div");box.id="w";box.setAttribute("role","region");box.setAttribute("aria-label","Driftstatus");root.appendChild(box);
 var userToggled=false,lastOpen=null;
+// 2.20.0 (Jespers valg B): ingen linje øverst, når alt kører – en prik i topbjælken åbner status. Ved problemer vises linjen.
+var ST={cls:"na",problem:false,txt:""},PANEL=false;host.style.display="none";
+var dh=document.createElement("span");dh.setAttribute("data-s365-tool","status");var dr=dh.attachShadow?dh.attachShadow({mode:"open"}):dh;
+dr.innerHTML="<style>"+TOOL_BTN+".d{width:11px;height:11px;border-radius:50%;background:#6B7280}.ok .d{background:var(--d-updot,#58D9AE);box-shadow:0 0 0 3px rgba(88,217,174,.2)}"+
+".down .d{background:#F27D77;box-shadow:0 0 0 3px rgba(242,125,119,.3)}.pending .d{background:#F2C14E}.maintenance .d,.info .d{background:#7AA7FF}</style><button type='button' aria-expanded='false'><span class='d' aria-hidden='true'></span></button>";
+var db=dr.querySelector("button");s365tools().appendChild(dh);
+function paintDot(){db.className=ST.cls;db.setAttribute("aria-label","Driftstatus: "+(ST.txt||"henter")+" – tryk for adresser og oppetid");db.title="Driftstatus: "+(ST.txt||"");db.setAttribute("aria-expanded",PANEL?"true":"false");}
+function layout(){var d=box.querySelector("details");
+ if(PANEL){var gb=gbarBottom();var rc=db.getBoundingClientRect();host.style.cssText="display:block;position:fixed;z-index:2147483000;top:"+((gb==null?rc.bottom+2:gb)+6)+"px;"+(gb==null?"left:"+Math.max(8,rc.left-10)+"px;width:min(640px,92vw);":"left:8px;right:8px;")+
+  "max-height:76vh;overflow:auto;border-radius:14px;box-shadow:0 18px 40px rgba(0,0,0,.55)";if(d&&!d.open)d.open=true;}
+ else if(ST.problem)host.style.cssText="display:block;position:relative;z-index:50";
+ else host.style.cssText="display:none";db.setAttribute("aria-expanded",PANEL?"true":"false");}
+db.addEventListener("click",function(e){e.stopPropagation();PANEL=!PANEL;if(!PANEL){userToggled=false;var d=box.querySelector("details");if(d&&!ST.problem)d.open=false;}layout();});
+document.addEventListener("click",function(e){if(PANEL&&!host.contains(e.target)&&e.composedPath().indexOf(dh)<0){PANEL=false;layout();}});
+document.addEventListener("keydown",function(e){if(PANEL&&e.key==="Escape"){PANEL=false;layout();db.focus();}});
+paintDot();
 function esc(t){var d=document.createElement("div");d.textContent=t==null?"":String(t);return d.innerHTML;}
 function pct(u){return u==null?"":(u>=99.995?"100":u.toFixed(u>=99?2:1).replace(".",","))+" %";}
 function render(s){
@@ -580,14 +666,16 @@ function render(s){
    (i.link?'<span class="lk"><code>'+esc(i.link)+'</code><button type="button" data-c="'+esc(i.link)+'">Kopiér</button></span>':'')+
    '<span class="u">Oppetid seneste 24 timer: '+(i.uptime==null?"–":pct(i.uptime))+'</span></li>';}).join("");
  var problem=!!(bad.length||s.notice||(s.maintenance||[]).length);
- var open=userToggled?lastOpen:(problem||window.matchMedia("(min-width: 900px)").matches);
+ ST.cls=cls;ST.problem=problem;ST.txt=txt;
+ var open=PANEL||(userToggled?lastOpen:false);
  var links=items.some(function(i){return i.link;});
  box.className=cls;
  box.innerHTML='<details'+(open?" open":"")+'><summary><span class="hd"><span class="d '+dot+'" aria-hidden="true"></span><b>Driftstatus</b><span class="sum">'+esc(txt)+
   '</span></span>'+(items.length||note?'<span class="more"><span class="lg">'+(links?"Adresser og oppetid":"Oppetid")+'</span><span class="sm">'+(links?"Adresser":"Oppetid")+'</span> <span class="chev" aria-hidden="true">▾</span></span>':'')+
   (chips?'<span class="chips">'+chips+'</span>':'')+'</summary><div class="body">'+note+
   (items.length?'<ul>'+li+'</ul>':'')+'<p class="upd">Opdateret kl. '+esc(s.updated||"")+' – opdateres hvert minut</p></div></details>';
- var d=box.querySelector("details");d.addEventListener("toggle",function(){userToggled=true;lastOpen=d.open;});
+ var d=box.querySelector("details");d.addEventListener("toggle",function(){userToggled=true;lastOpen=d.open;if(PANEL&&!d.open){PANEL=false;layout();}});
+ paintDot();layout();
  box.querySelectorAll("button[data-c]").forEach(function(b){b.addEventListener("click",function(){
   var t=b.getAttribute("data-c");(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(function(){b.textContent="Kopieret";},function(){b.textContent="Markér og kopiér";});
   setTimeout(function(){b.textContent="Kopiér";},2000);});});
@@ -609,6 +697,90 @@ def api_status(req: Request):
     if not status_allowed(req):
         return JSONResponse({"detail": "log ind først"}, status_code=401)
     return JSONResponse(status_data(), headers={"Cache-Control": "no-store"})
+
+
+BELL_JS = r"""(function(){
+if(window.S365Bell)return;
+var TOOLS_CSS="#s365-tools{display:flex;gap:8px;align-items:center}#s365-tools.m{margin-left:auto}.gbar #s365-tools+[data-s365-konto]{margin-left:0!important}"+
+"#s365-tools.d{margin:14px 18px 0}#s365-tools.f{position:fixed;top:12px;right:130px;z-index:50}#s365-tools [data-s365-tool=status]{order:1}#s365-tools [data-s365-tool=bell]{order:2}";
+function s365tools(){var t=document.getElementById("s365-tools");if(t)return t;
+ t=document.createElement("div");t.id="s365-tools";var st=document.createElement("style");st.textContent=TOOLS_CSS;document.head.appendChild(st);
+ var mq=window.matchMedia("(max-width: 960px)");
+ function place(){var bar=document.querySelector(".gbar"),br=document.querySelector(".gnav .brand");
+  if(mq.matches&&bar){var k=bar.querySelector("[data-s365-konto]");if(k)bar.insertBefore(t,k);else bar.appendChild(t);t.className="m";}
+  else if(br){var k2=null;[].forEach.call(br.parentNode.children,function(c){if(c.hasAttribute("data-s365-konto"))k2=c;});br.parentNode.insertBefore(t,(k2||br).nextSibling);t.className="d";}
+  else{document.body.appendChild(t);t.className="f";}}
+ place();if(mq.addEventListener)mq.addEventListener("change",place);else if(mq.addListener)mq.addListener(place);
+ setTimeout(place,1500);return t;}
+var TOOL_BTN="button{all:unset;box-sizing:border-box;cursor:pointer;position:relative;display:inline-flex;align-items:center;justify-content:center;min-width:44px;min-height:44px;padding:0 12px;border-radius:10px;"+
+"border:1px solid var(--line,#262A30);background:var(--surface,#15171B);color:var(--fg,#F4F5F6)}button:hover{border-color:var(--mint,#58D9AE)}button:focus-visible{outline:2px solid var(--mint,#58D9AE);outline-offset:2px}";
+function gbarBottom(){var g=document.querySelector(".gbar");if(!g||getComputedStyle(g).display==="none")return null;return Math.max(0,g.getBoundingClientRect().bottom);}
+var P=window.S365P||{};var MSG=[],NEWS=[],CONTACT=null,OPEN=false,PREV="";
+function esc(t){var d=document.createElement("div");d.textContent=t==null?"":String(t);return d.innerHTML;}
+var IC='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg>';
+var CSS=TOOL_BTN+".b{position:absolute;top:-7px;right:-7px;min-width:19px;height:19px;padding:0 5px;border-radius:999px;background:#E0457B;color:#fff;font:700 11.5px/19px 'DM Sans',system-ui,sans-serif;text-align:center}.b[hidden]{display:none}"+
+".p{position:fixed;z-index:61;max-height:78vh;overflow:auto;background:var(--surface,#15171B);color:var(--fg,#F4F5F6);border:1px solid var(--line,#262A30);border-radius:16px;box-shadow:0 18px 44px rgba(0,0,0,.6);padding:14px;font:15px/1.4 'DM Sans','Segoe UI',system-ui,sans-serif}.p[hidden]{display:none}"+
+".p h3{margin:4px 2px 6px;font-size:15px;font-weight:700}.p h3+.e{color:var(--muted,#A3ABA8);font-size:14px;margin:0 2px 8px}.it{all:unset;box-sizing:border-box;cursor:pointer;display:flex;gap:10px;align-items:flex-start;width:100%;padding:10px 8px;border-radius:10px}"+
+".it:hover{background:rgba(var(--acc-rgb,88,217,174),.08)}.it:focus-visible{outline:2px solid var(--mint,#58D9AE)}.it b{display:block;font-weight:700}.it small{display:block;color:var(--muted,#A3ABA8);font-size:13px;margin-top:2px}"+
+".k{flex:none;width:30px;height:30px;border-radius:9px;display:grid;place-items:center;font-size:15px;background:rgba(var(--acc-rgb,88,217,174),.14);color:var(--mint,#58D9AE)}.k.svar{background:rgba(139,124,255,.16);color:#B9A2FF}.k.foelg{background:rgba(247,195,95,.16);color:#F7C35F}"+
+".nw{font-weight:700}.old{opacity:.62}.dt{flex:none;width:9px;height:9px;border-radius:50%;margin-top:6px}.hd{display:flex;align-items:center;justify-content:space-between;margin-bottom:4px}"+
+".x{all:unset;cursor:pointer;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;font-size:20px;color:var(--muted,#A3ABA8)}.x:hover{color:var(--fg,#F4F5F6)}";
+var h=document.createElement("span");h.setAttribute("data-s365-tool","bell");var r=h.attachShadow?h.attachShadow({mode:"open"}):h;
+r.innerHTML="<style>"+CSS+"</style><button type='button' class='bb' aria-haspopup='dialog' aria-expanded='false' aria-label='Beskeder og nyheder'>"+IC+"<span class='b' hidden></span></button>";
+var ph=document.createElement("div");ph.setAttribute("data-s365-bell-panel","");ph.style.cssText="position:relative;z-index:2147483000";document.body.appendChild(ph);
+var pr=ph.attachShadow?ph.attachShadow({mode:"open"}):ph;pr.innerHTML="<style>:host{all:initial}"+CSS+"</style><div class='p' role='dialog' aria-label='Beskeder og nyheder' hidden></div>";
+var bb=r.querySelector(".bb"),badge=r.querySelector(".b"),panel=pr.querySelector(".p");s365tools().appendChild(h);
+function unread(){var seen=P.bell_seen||"",rd=P.news_read||[],cl=P.news_closed||[];
+ return MSG.filter(function(m){return m.at>seen;}).length+NEWS.filter(function(n){return rd.indexOf(n.id)<0&&cl.indexOf(n.id)<0;}).length;}
+var navA=null;
+function paint(){var n=unread();badge.hidden=!n;badge.textContent=n>9?"9+":String(n);bb.setAttribute("aria-label","Beskeder og nyheder"+(n?" – "+n+" nye":""));
+ if(navA)navA.querySelector("i").textContent=n?String(n):"";}
+var KI={klar:"✓",svar:"✉",foelg:"★"};
+function when(iso){var d=new Date(iso);if(isNaN(d))return "";var now=new Date(),t=("0"+d.getHours()).slice(-2)+":"+("0"+d.getMinutes()).slice(-2);
+ if(d.toDateString()===now.toDateString())return "i dag "+t;var y=new Date(now);y.setDate(y.getDate()-1);if(d.toDateString()===y.toDateString())return "i går "+t;
+ return d.getDate()+". "+["jan.","feb.","mar.","apr.","maj","jun.","jul.","aug.","sep.","okt.","nov.","dec."][d.getMonth()];}
+function render(){var seen=PREV,rd=P.news_read_prev||[],cl=P.news_closed||[];
+ var o="<div class='hd'><h3 style='margin:0'>Beskeder</h3><button type='button' class='x' data-a='x' aria-label='Luk'>×</button></div>";
+ if(!MSG.length)o+="<p class='e' style='color:var(--muted,#A3ABA8);font-size:14px;margin:0 2px 10px'>Ingen beskeder de seneste 14 dage. Her ser du, når et ønske er klar, når vi har svaret dig, og nyt om titler, du følger.</p>";
+ MSG.forEach(function(m,i){o+="<button type='button' class='it' data-m='"+i+"'><span class='k "+esc(m.kind)+"' aria-hidden='true'>"+(KI[m.kind]||"•")+"</span><span><span class='"+(m.at>seen?"nw":"")+"'>"+esc(m.title)+"</span><small>"+esc(m.text||"")+(m.at?" · "+esc(when(m.at)):"")+"</small></span></button>";});
+ if(NEWS.length){o+="<h3 style='margin-top:12px'>Nyheder</h3>";
+  NEWS.forEach(function(n,i){var c=cl.indexOf(n.id)>=0,nw=rd.indexOf(n.id)<0&&!c;o+="<button type='button' class='it"+(c?" old":"")+"' data-n='"+i+"'><span class='dt' style='background:"+esc((n.colors&&n.colors.bg)||"#58D9AE")+"' aria-hidden='true'></span><span><span class='"+(nw?"nw":"")+"'>"+esc(n.title)+"</span>"+(n.text?"<small>"+esc(n.text)+"</small>":"")+"</span></button>";});}
+ panel.innerHTML=o;}
+function place(){var gb=gbarBottom(),rc=bb.getBoundingClientRect();panel.style.cssText=gb==null?"top:"+(rc.bottom+8)+"px;left:"+Math.max(8,rc.left-60)+"px;width:min(420px,92vw)":"top:"+(gb+6)+"px;left:8px;right:8px";}
+function save(b){try{return fetch("/api/prefs",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify(b)}).then(function(r){return r.ok?r.json():null;}).then(function(j){if(j){var keep=P.news_read_prev;P=j;window.S365P=j;P.news_read_prev=keep;paint();}}).catch(function(){});}catch(e){}}
+function open(){if(OPEN)return;OPEN=true;PREV=P.bell_seen||"";P.news_read_prev=(P.news_read||[]).slice();render();place();panel.hidden=false;bb.setAttribute("aria-expanded","true");
+ var f=panel.querySelector(".x");if(f)f.focus();P.bell_seen=new Date().toISOString().replace(/\.\d+Z$/,"Z");P.news_read=(P.news_read||[]).concat(NEWS.map(function(n){return n.id;}));paint();
+ save({bell_seen:true,news_read:NEWS.map(function(n){return n.id;})});}
+function close(){if(!OPEN)return;OPEN=false;panel.hidden=true;bb.setAttribute("aria-expanded","false");}
+function go(id){var el=document.getElementById(id);if(el)el.scrollIntoView({behavior:"smooth",block:"start"});}
+bb.addEventListener("click",function(e){e.stopPropagation();OPEN?close():open();});
+panel.addEventListener("click",function(e){e.stopPropagation();var b=e.target.closest("[data-a],[data-m],[data-n]");if(!b)return;
+ if(b.getAttribute("data-a")==="x"){close();bb.focus();return;}
+ if(b.hasAttribute("data-m")){var m=MSG[+b.getAttribute("data-m")]||{},a=m.act||{};close();
+  if(a.konto&&window.S365Konto)S365Konto.open();else if(a.type&&window.S365Find&&S365Find.title)S365Find.title(a.type,a.id);else if(window.S365Find)S365Find.open();return;}
+ var n=NEWS[+b.getAttribute("data-n")];if(!n)return;close();
+ if(n.popup&&window.S365News&&S365News.popup)S365News.popup(n,CONTACT,{goSection:go});else if(n.action==="shop"&&window.S365News&&S365News.shop)S365News.shop({});else if(n.section)go(n.section);});
+document.addEventListener("click",function(e){var pa=e.composedPath();if(OPEN&&pa.indexOf(h)<0&&pa.indexOf(ph)<0)close();});
+document.addEventListener("keydown",function(e){if(OPEN&&e.key==="Escape"){close();bb.focus();}});
+window.addEventListener("resize",function(){if(OPEN)place();});
+// menupunkt i burgermenuen (Jespers valg 3a)
+(function(){var gs=document.querySelector(".gnav #hits")||document.querySelector(".gnav .gsearch");if(!gs)return;navA=document.createElement("a");navA.href="#";navA.setAttribute("data-nav","klokke");
+ navA.innerHTML='<svg class="gi" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg><span>Beskeder og nyheder</span><i style="margin-left:auto;font-style:normal;background:#E0457B;color:#fff;border-radius:999px;padding:0 7px;font-size:12px;line-height:19px"></i>';
+ navA.addEventListener("click",function(e){e.preventDefault();setTimeout(open,60);});gs.parentNode.insertBefore(navA,gs.nextSibling);
+ var st=document.createElement("style");st.textContent='.gnav a[data-nav=klokke] i:empty{display:none}';document.head.appendChild(st);})();
+function load(){var a=fetch("/api/find/klokke",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:"{}"}).then(function(r){return r.ok?r.json():null;}).then(function(j){if(j&&j.items)MSG=j.items;}).catch(function(){});
+ var b=fetch("/api/nyheder",{credentials:"same-origin",cache:"no-store"}).then(function(r){return r.ok?r.json():null;}).then(function(d){if(d){NEWS=d.news||[];CONTACT=d.contact;}}).catch(function(){});
+ Promise.all([a,b]).then(function(){paint();if(OPEN)render();});}
+load();setInterval(function(){if(!document.hidden)load();},120000);
+window.S365Bell={open:open,refresh:load};
+})();"""
+
+
+@app.get("/api/klokke.js")
+def api_klokke_js(req: Request):
+    if not konto_allowed(req):
+        return HTMLResponse("", status_code=401, media_type="application/javascript")
+    return HTMLResponse(BELL_JS, media_type="application/javascript", headers={"Cache-Control": "private, max-age=300"})
 
 
 @app.get("/api/status.js")
@@ -1031,7 +1203,7 @@ TEMA_CSS = (
     "html[data-tema] :is(.poster,.chip,.player){" + _DARK_VARS + "}"
     "html[data-tema=lys] .poster{box-shadow:0 14px 30px -16px rgba(20,32,43,.45)}"
 )
-TEMA_HEAD = ("<style id=\"s365-tema\">" + TEMA_CSS + "</style><script>(function(){try{var t=localStorage.getItem(\"s365tema\");"
+TEMA_HEAD = ("<style id=\"s365-tema\">" + TEMA_CSS + "</style><script>(function(){try{var t=(window.S365P&&S365P.theme)||localStorage.getItem(\"s365tema\");"
              "if(t===\"varm\"||t===\"lys\"){document.documentElement.setAttribute(\"data-tema\",t);"
              "var m=document.querySelector('meta[name=\"theme-color\"]');if(m)m.content=t===\"lys\"?\"#EEF2F5\":\"#24201C\";}}catch(e){}})();</script>")
 # Faste farver i guidens stilark, der laves om til variabler (standardværdien er den gamle farve, så Mørk er uændret).
@@ -1081,14 +1253,32 @@ function paint(){var t=cur();all.forEach(function(w){w.querySelectorAll("button"
 function set(t){
  if(t==="mork")document.documentElement.removeAttribute("data-tema");else document.documentElement.setAttribute("data-tema",t);
  try{localStorage.setItem("s365tema",t);}catch(e){}
+ try{fetch("/api/prefs",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({theme:t})});}catch(e){}
  var m=document.querySelector('meta[name="theme-color"]');if(m)m.content=META[t];
  paint();
 }
-var hero=document.querySelector(".hero")||document.querySelector("main")||document.body;
-if(hero){var h=make("hr","Udseende:");h.style.cssText="display:block;margin:0 0 4px";hero.insertBefore(h,hero.firstChild);}
+// 2.20.0 (Jesper 30. nov.): Udseende står i Min konto og gemmes på kundens konto (/api/prefs) – ikke længere på forsiden.
 paint();
-window.S365Tema={set:set,get:cur};
+window.S365Tema={set:set,get:cur,widget:function(){var h=make("hr","");paint();return h;}};
 })();"""
+
+
+@app.post("/api/prefs")
+async def api_prefs(req: Request):
+    s = session(req)
+    if s is None or not has_accepted(s[0]):
+        return JSONResponse({"detail": "Log ind først."}, status_code=401)
+    origin = (req.headers.get("origin") or "").rstrip("/")
+    if origin and origin != PUBLIC_URL:
+        return JSONResponse({"detail": "Ugyldig forespørgsel."}, status_code=400)
+    try:
+        raw = await req.body()
+        b = json.loads(raw) if len(raw) <= 3000 else None
+    except Exception:
+        b = None
+    if not isinstance(b, dict):
+        return JSONResponse({"detail": "Ugyldig forespørgsel."}, status_code=400)
+    return JSONResponse(prefs_update(s[0], b), headers={"Cache-Control": "no-store"})
 
 
 @app.get("/api/tema.js")
@@ -1285,8 +1475,10 @@ function card(t,inner){return '<section class="c"><h2>'+esc(t)+'</h2>'+inner+'</
 function row(k,v,b){return '<div class="r"><span>'+esc(k)+'</span><span'+(b?' class="b"':'')+'>'+esc(v)+'</span></div>';}
 function contactBtns(c){if(!c)return "";var o="";if(c.messenger)o+='<a class="bt" href="'+esc(c.messenger)+'" target="_blank" rel="noopener">Messenger</a>';
 if(c.telegram)o+='<a class="bt" href="'+esc(c.telegram)+'" target="_blank" rel="noopener">Telegram</a>';return o?'<div class="btns">'+o+'</div>':"";}
+function mountTema(){var hs=document.querySelectorAll("[data-s365-konto-ark]"),hh=hs[hs.length-1],rr=hh&&(hh.shadowRoot||hh),sl=rr&&rr.querySelector("[data-tema-slot]");if(sl&&!sl.firstChild&&window.S365Tema&&S365Tema.widget)sl.appendChild(S365Tema.widget());}
 function render(d){
-if(d.status!=="kunde")return card("Vi kan ikke finde din konto",'<p class="mu" style="margin:0;font-size:15px">Din Plex-konto er ikke koblet til et abonnement hos os endnu. Skriv til os, så ordner vi det.</p>'+contactBtns(d.contact));
+var UD=card("Udseende",'<p class="mu" style="margin:0 0 10px;font-size:14px">Vælg, hvordan guiden ser ud. Valget gemmes på din konto, så det følger med på alle dine enheder.</p><div data-tema-slot></div>');setTimeout(mountTema,0);
+if(d.status!=="kunde")return card("Vi kan ikke finde din konto",'<p class="mu" style="margin:0;font-size:15px">Din Plex-konto er ikke koblet til et abonnement hos os endnu. Skriv til os, så ordner vi det.</p>'+contactBtns(d.contact))+UD;
 var s=d.subscription,p=d.payments,o="";
 var st={"aktiv":"Aktiv","prøve":"Prøveperiode","pause":"På pause","stoppet":"Stoppet"}[d.customer_status]||d.customer_status;
 var sv=s.services.map(function(x){return row(x.name,kr(x.price)+"/md.");}).join("");
@@ -1323,6 +1515,7 @@ var rv=d.inbox&&d.inbox.ven&&d.inbox.ven.length;
 if(r&&(r.active||r.count||rv))o+=card("Henvis en ven",(r.active?'<p class="mu" style="margin:0;font-size:14px">Din ven får første måned gratis. Du får en måned gratis, når din ven har betalt første gang.</p>':'')+
 (r.count?row("Blevet kunde",r.count+(r.count===1?" ven":" venner"))+row("Rabat optjent",kr(r.earned)):"")+inbox(d.inbox&&d.inbox.ven,"Dine henvisninger")+
 (r.active&&d.options&&d.options.referral?'<div class="btns"><button type="button" class="bt pri" data-act="form" data-f="ven">Henvis en ven</button></div>':''));
+o+=UD;
 o+=card("Husets regler",(d.rules_at?'<div class="mu" style="font-size:14px;color:inherit">'+ic("ok",16)+' Forstået '+esc(fmtDate(d.rules_at))+'</div>':'')+'<a href="#konto" data-act="go">Læs reglerne</a>');
 var cb=contactBtns(d.contact);o+=card("Brug for hjælp?",'<p class="mu" style="margin:0;font-size:14px">Virker noget ikke, så meld det her. Så kan vi se det hele med det samme.</p>'+inbox(d.inbox&&d.inbox.fejl,"Dine fejlmeldinger")+
 (d.options?'<div class="btns"><button type="button" class="bt pri" data-act="form" data-f="fejl">Meld en fejl</button></div>':'')+(cb||'')+'<a href="#fejl" data-act="go">Når noget driller</a>');
@@ -1427,7 +1620,7 @@ window.S365Konto={open:open};
 
 # ---------------------------------------------------------------- Find og ønsk (Fangarr 2.8.0)
 FIND_ON = (os.environ.get("FIND") or "on").strip().lower() not in ("off", "0", "nej", "no")
-FIND_SIZE = {"search": 300, "title": 200, "check": 200, "wish": 400, "mine": 50, "extra": 200, "season": 200, "forslag": 100, "ligner": 200, "person": 100, "follow": 300, "kalender": 50}
+FIND_SIZE = {"search": 300, "title": 200, "check": 200, "wish": 400, "mine": 50, "extra": 200, "season": 200, "forslag": 100, "ligner": 200, "person": 100, "follow": 300, "kalender": 50, "klokke": 50}
 
 
 @app.post("/api/find/{what}")
@@ -1718,10 +1911,12 @@ def site(path: str, req: Request):
            ('<script src="/api/nyheder.js" defer></script>' if NEWS_ON else "") + \
            ('<script src="/api/konto.js" defer></script>' if KONTO_ON and has_accepted(s[0]) else "") + \
            ('<script src="/api/find.js" defer></script>' if KONTO_ON and FIND_ON and has_accepted(s[0]) else "") + \
+           ('<script src="/api/klokke.js" defer></script>' if KONTO_ON and has_accepted(s[0]) else "") + \
            ('<script src="/api/stat.js" defer></script>' if not stat_excluded(s[0], s[1]) else "")
     if is_html and tags:
         with open(full, encoding="utf-8", errors="replace") as f:
             doc = f.read()
+        doc = doc.replace("</head>", prefs_head(s[0]) + "</head>", 1) if "</head>" in doc else prefs_head(s[0]) + doc
         if TEMA_ON:
             doc = tema_doc(doc)
         doc = doc.replace("</body>", tags + "</body>", 1) if "</body>" in doc else doc + tags

@@ -892,6 +892,62 @@ async def r_mine(req: Request):
     return {"wishes": out, "left": _left(c, acc), "open": bool(settings()["open"])}
 
 
+def _utc(v):
+    """ISO-tid (med eller uden zone – uden zone = serverens tid) → UTC."""
+    try:
+        dt = datetime.datetime.fromisoformat(str(v).replace("Z", "+00:00"))
+    except (TypeError, ValueError):
+        return None
+    return (dt if dt.tzinfo else dt.astimezone()).astimezone(datetime.timezone.utc)
+
+
+def bell(c, acc, days=14):
+    """2.20.0 – klokken i guiden (Jespers valg a, c, d): ønsker klar i Plex, svar på henvendelser og nyt fra kalenderen.
+    Kun kundens egne ting. Nyhederne lægger guiden selv til."""
+    from . import foelg, henvend
+    pid = acc["plex_user_id"]
+    cut = _now() - datetime.timedelta(days=days)
+    out = []
+    for w in kunder.rows("SELECT request_id, kind, tmdb, ready_at FROM f_wish WHERE plex_user_id=? AND ready_at IS NOT NULL"
+                         " ORDER BY ready_at DESC LIMIT 20", (pid,)):
+        at = _utc(w["ready_at"])
+        if not at or at < cut:
+            continue
+        try:
+            t = beskeder._title(w["kind"], w["tmdb"]) or ""
+        except Exception:
+            t = ""
+        out.append({"kind": "klar", "title": (t or "Dit ønske") + " er klar i Plex", "text": "Dit ønske", "at": _iso(at),
+                    "act": {"wish": w["request_id"]}})
+    what = {"fejl": "fejlmelding", "ven": "henvisning", "aendring": "ønskede ændring"}
+    for r in kunder.rows("SELECT * FROM g_msg WHERE customer_id=? AND handled_at IS NOT NULL ORDER BY handled_at DESC LIMIT 20", (c["id"],)):
+        at = _utc(r["handled_at"])
+        if not at or at < cut or r["kind"] not in what:
+            continue
+        st = henvend.STATUS[r["kind"]].get(r["status"], ("", ""))[1]
+        try:
+            d = json.loads(r["data"] or "{}")
+        except ValueError:
+            d = {}
+        sub = d.get("title") or d.get("name") or d.get("label") or ""
+        out.append({"kind": "svar", "title": ("Svar på din " if r["reply"] else "Status på din ") + what[r["kind"]],
+                    "text": (r["reply"] or st) + (f" · {sub}" if sub and not r["reply"] else ""), "at": _iso(at), "act": {"konto": 1}})
+    try:
+        out += foelg.events(pid, days)
+    except Exception:
+        pass
+    out.sort(key=lambda x: x["at"], reverse=True)
+    return out[:20]
+
+
+@router.post("/klokke")
+async def r_klokke(req: Request):
+    kob._check(req)
+    b = await req.json()
+    c, acc = _cust(b)
+    return {"items": bell(c, acc)}
+
+
 # ---------------------------------------------------------------- Fangarr: Guide › Find og ønsk
 
 def _admin_row(x):

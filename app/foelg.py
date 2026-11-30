@@ -18,6 +18,10 @@ _ST = {}
 def init():
     kunder.run("CREATE TABLE IF NOT EXISTS f_follow (uid INTEGER, kind TEXT, tmdb INTEGER, title TEXT, created TEXT, plex_since TEXT,"
                " PRIMARY KEY (uid, kind, tmdb))")
+    try:   # 2.20.0: hvornår titlen kunne ønskes – til klokken i guiden
+        kunder.run("ALTER TABLE f_follow ADD COLUMN ready_since TEXT")
+    except Exception:
+        pass
 
 
 def following(uid, kind, tmdb):
@@ -90,6 +94,8 @@ def items(uid):
             s = status(r["kind"], r["tmdb"])
         except Exception:
             s = {"title": r["title"], "year": "", "poster": "", "text": "Kan ikke hentes lige nu", "ready": False, "plex": False, "date": None}
+        if s["ready"] and not r["ready_since"]:
+            kunder.run("UPDATE f_follow SET ready_since=? WHERE uid=? AND kind=? AND tmdb=?", (find._iso(now), int(uid), r["kind"], r["tmdb"]))
         if s["plex"]:
             since = find._parse(r["plex_since"])
             if not since:
@@ -99,4 +105,21 @@ def items(uid):
                 continue
         out.append({"type": r["kind"], "id": r["tmdb"], **s})
     out.sort(key=lambda x: (0 if x["ready"] or x["plex"] else 1, x["date"] or "9999"))
+    return out
+
+
+def events(uid, days=14):
+    """2.20.0: til klokken – fulgte titler, der er blevet til at ønske eller er kommet i Plex (seneste 14 dage)."""
+    items(uid)   # opdaterer ready_since/plex_since
+    cut = find._now() - datetime.timedelta(days=days)
+    out = []
+    for r in kunder.rows("SELECT * FROM f_follow WHERE uid=?", (int(uid),)):
+        t = r["title"] or "En titel, du følger"
+        p, rd = find._parse(r["plex_since"]), find._parse(r["ready_since"])
+        if p and p > cut:
+            out.append({"kind": "foelg", "title": f"{t} ligger nu i Plex", "text": "Fra din kalender", "at": find._iso(p),
+                        "act": {"type": r["kind"], "id": r["tmdb"]}})
+        elif rd and rd > cut:
+            out.append({"kind": "foelg", "title": f"{t} kan ønskes nu", "text": "Fra din kalender", "at": find._iso(rd),
+                        "act": {"type": r["kind"], "id": r["tmdb"]}})
     return out
