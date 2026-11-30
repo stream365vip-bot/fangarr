@@ -36,7 +36,7 @@ def test_build_og_raekker(client, monkeypatch):
     assert {(x["kind"], x["tmdb"]) for x in forslag._queue(10)} == got
     for k, t in (("movie", 901), ("movie", 902), ("tv", 950)):
         kunder.run("INSERT OR REPLACE INTO f_avail (key, found, data, checked, next_check, tries) VALUES (?,?,?,?,?,0)",
-                   (f"{k}:{t}", 1, json.dumps({"best": find._summ(REL)}), "2026-11-29T00:00:00Z", "2099-01-01T00:00:00Z"))
+                   (f"{k}:{t}", 1, json.dumps({"best": find._summ(REL), **({"complete": True} if k == "tv" else {})}), "2026-11-29T00:00:00Z", "2099-01-01T00:00:00Z"))
     r = forslag.rows_for(PID)
     assert [x["title"] for x in r["rows"]] == ["Fordi du så Gamle Gård"]   # serien har kun ét forslag → ingen række
     assert [x["id"] for x in r["rows"][0]["items"]] == [901, 902] and r["rows"][0]["items"][0]["eta"] > 0
@@ -97,7 +97,7 @@ def test_del2_raekker(client, monkeypatch):
     assert rows == {"fs", "serie", "actor", "klassik"}
     for r in kunder.rows("SELECT DISTINCT kind, tmdb FROM f_sugg WHERE uid=?", (PID,)):
         kunder.run("INSERT OR REPLACE INTO f_avail (key, found, data, checked, next_check, tries) VALUES (?,?,?,?,?,0)",
-                   (f"{r['kind']}:{r['tmdb']}", 1, json.dumps({"best": find._summ(REL)}), "2026-11-29T00:00:00Z", "2099-01-01T00:00:00Z"))
+                   (f"{r['kind']}:{r['tmdb']}", 1, json.dumps({"best": find._summ(REL), **({"complete": True} if r["kind"] == "tv" else {})}), "2026-11-29T00:00:00Z", "2099-01-01T00:00:00Z"))
     out = forslag.rows_for(PID)["rows"]
     t = {r["title"]: [x["id"] for x in r["items"]] for r in out}
     assert t["Gør din filmserie færdig"] == [702] and out[0]["items"][0]["sub"] == "Del 2 af Gård-filmene"
@@ -118,3 +118,28 @@ def test_ligner(client, monkeypatch):
     assert [x["id"] for x in forslag.ligner("movie", 701)["items"]] == [902]
     assert [x["id"] for x in post(client, "ligner", {"type": "movie", "id": 701}).json()["items"]] == [902]
     assert forslag.status()["customers"] == 0
+
+
+def test_serie_kun_hvis_komplet(client, monkeypatch):
+    """2.22.7: en serie foreslås kun, når alle udkomne sæsoner kan skaffes; gamle svar uden "complete" tjekkes igen."""
+    _mock(monkeypatch)
+    forslag.build(PID)
+    for k, t, d in (("movie", 901, {}), ("movie", 902, {}), ("tv", 950, {"complete": False, "missing": [2]})):
+        kunder.run("INSERT OR REPLACE INTO f_avail (key, found, data, checked, next_check, tries) VALUES (?,?,?,?,?,0)",
+                   (f"{k}:{t}", 1, json.dumps({"best": find._summ(REL), **d}), "2026-11-29T00:00:00Z", "2099-01-01T00:00:00Z"))
+    assert 950 not in [x["id"] for x in forslag.rows_for(PID)["front"]["items"]] if forslag.rows_for(PID)["front"] else True
+    kunder.run("UPDATE f_avail SET data=? WHERE key='tv:950'", (json.dumps({"best": find._summ(REL)}),))
+    forslag.rows_for(PID)
+    assert ("tv", 950) in {(x["kind"], x["tmdb"]) for x in forslag._queue(10)}, "gammelt svar uden complete tjekkes igen"
+
+
+def test_complete_beregnes():
+    """Sæsonpakker S01-S03 dækker alle imellem; manglende sæsoner giver complete False."""
+    d = {"seasons": [{"n": 1, "state": "kan"}, {"n": 2, "state": "kan"}, {"n": 3, "state": "kan"}, {"n": 4, "state": "ikke_udkommet"}]}
+    seas = set()
+    for t in ("Show.S01-S03.1080p.WEB", ):
+        seas |= {int(m.group(1)) for m in find.SEASON_RE.finditer(t)}
+        for m in find.RANGE_RE.finditer(t):
+            seas |= set(range(int(m.group(1)), int(m.group(2)) + 1))
+    assert seas == {1, 2, 3}
+    assert find.COMPLETE_RE.search("Show Complete Series 1080p")

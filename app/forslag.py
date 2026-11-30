@@ -22,8 +22,8 @@ GENRES = {28: "Action", 12: "Eventyr", 16: "Animation", 35: "Komedie", 80: "Krim
           10751: "Familie", 14: "Fantasy", 36: "Historie", 27: "Gyser", 10402: "Musik", 9648: "Mysterium", 10749: "Romantik",
           878: "Sci-fi", 53: "Thriller", 10752: "Krig", 37: "Western", 10759: "Action og eventyr", 10762: "Børn",
           10764: "Reality", 10765: "Sci-fi og fantasy", 10766: "Sæbeopera", 10767: "Talkshow", 10768: "Krig og politik"}
-SEEDS = 6               # så mange titler, kunden har set for nylig, bruges som udgangspunkt
-KEEP = 60               # forslag pr. kunde
+SEEDS = 5               # 2.22.7: de 5 seneste forskellige titler (en serie tæller én gang) bruges som udgangspunkt
+KEEP = 50               # 2.22.7: højst 50 "Fordi du så"-forslag pr. kunde, fordelt ligeligt på titlerne
 ROW_MAX = 12
 _lock = threading.Lock()
 _busy = set()
@@ -151,6 +151,12 @@ def build(uid):
     today = datetime.date.today()
     hist, allset = seen(uid)
     seeds = hist[:SEEDS]
+    # 2.22.7: både film og serier – har kunden kun set én slags for nylig, kommer den nyeste af den anden slags med
+    kinds = {k for k, _, _ in seeds}
+    if len(seeds) == SEEDS and len(kinds) == 1:
+        other = next((h for h in hist[SEEDS:] if h[0] not in kinds), None)
+        if other:
+            seeds = seeds[:-1] + [other]
     out = []      # (row, seed, score, item)
 
     # 1) Fordi du så …
@@ -173,8 +179,19 @@ def build(uid):
                     c[1] += sc * 0.6       # foreslået ud fra flere titler, kunden har set
                 else:
                     cand[key] = [title, sc, _item(k, r)]
-    for key, (seed, sc, it) in sorted(cand.items(), key=lambda t: -t[1][1])[:KEEP]:
-        out.append(("seed", seed, sc, it))
+    # 2.22.7: fordelt ligeligt – på skift fra hver titel (bedste først), så én titel ikke fylder det hele
+    groups = {}
+    for key, (seed, sc, it) in sorted(cand.items(), key=lambda t: -t[1][1]):
+        groups.setdefault(seed, []).append((sc, it))
+    order = [t for _, _, t in seeds if t in groups] + [g for g in groups if g not in {t for _, _, t in seeds}]
+    picked, i = 0, 0
+    while picked < KEEP and any(i < len(groups[g]) for g in order):
+        for g in order:
+            if i < len(groups[g]) and picked < KEEP:
+                sc, it = groups[g][i]
+                out.append(("seed", g, sc, it))
+                picked += 1
+        i += 1
 
     dets = []
     for kind, tmdb, title in hist[:SEEN_DETAILS]:
@@ -298,10 +315,19 @@ def build_async(uid):
 
 
 def _avail(kind, tmdb):
-    row = kunder.one("SELECT found, data, next_check FROM f_avail WHERE key=?", (f"{kind}:{int(tmdb)}",))
+    """Prowlarr-svaret for et forslag. 2.22.7: serier tæller kun som fundet, når alle udkomne sæsoner kan skaffes
+    (Jesper 30. nov.). Svar fra før 2.22.7 (uden "complete") tjekkes igen af køen."""
+    key = f"{kind}:{int(tmdb)}"
+    row = kunder.one("SELECT found, data, next_check FROM f_avail WHERE key=?", (key,))
     if not row:
         return None
-    return {"found": bool(row["found"]), **json.loads(row["data"] or "{}")}
+    av = {"found": bool(row["found"]), **json.loads(row["data"] or "{}")}
+    if kind == "tv" and av["found"] and "complete" not in av:
+        kunder.run("UPDATE f_avail SET next_check=? WHERE key=? AND next_check>?", (find._iso(find._now()), key, find._iso(find._now())))
+        av["found"] = False
+    elif kind == "tv" and not av.get("complete"):
+        av["found"] = False
+    return av
 
 
 def rows_for(uid, genre=None):
@@ -363,7 +389,11 @@ def rows_for(uid, genre=None):
     for x, gs, av in items:
         if x["row"] == "seed":
             by_seed.setdefault(x["seed"], []).append((x, av))
-    for seed, lst in sorted(by_seed.items(), key=lambda t: -len(t[1]))[:2]:
+    try:
+        order = json.loads((run or {})["seeds"] or "[]") if run else []
+    except Exception:
+        order = []
+    for seed, lst in sorted(by_seed.items(), key=lambda t: order.index(t[0]) if t[0] in order else 99)[:SEEDS]:   # 2.22.7: en række pr. titel, nyeste først
         got = take(lst)
         if len(got) >= 2:
             shown.update(k for k, _ in got)
@@ -379,16 +409,12 @@ def rows_for(uid, genre=None):
             shown.update(k for k, _ in got)
             seed = next((x["seed"] for x, _ in lst), "")
             rows.append({"title": titles[row].format(seed=seed), "items": [c for _, c in got]})
-    # 2.15.0: forsidens kørende række – blandet fra de 3 titler, kunden senest har set (nyeste først)
+    # 2.15.0: forsidens kørende række – blandet på skift fra de titler, kunden senest har set (2.22.7: alle 5)
     front = []
-    try:
-        order = json.loads((run or {})["seeds"] or "[]") if run else []
-    except Exception:
-        order = []
     if not order:
         r2 = kunder.one("SELECT seeds FROM f_sugg_run WHERE uid=?", (int(uid),))
         order = json.loads(r2["seeds"] or "[]") if r2 else []
-    lists = [[(x, av) for x, av in by_seed.get(seed, [])] for seed in order[:3]]
+    lists = [[(x, av) for x, av in by_seed.get(seed, [])] for seed in order[:SEEDS]]
     used = set()
     for i in range(ROW_MAX * 2):
         for lst in lists:

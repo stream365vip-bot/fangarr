@@ -1,6 +1,7 @@
 """2.8.0: Find og ønsk – søg, titelkort, Prowlarr-tjek med hukommelse, ønske i kundens navn. Alt er opdigtet."""
 
 import pytest
+import json
 
 import efterligning
 from app import beskeder, find, kob, kunder, main, oensker
@@ -285,3 +286,15 @@ def test_tl_bagefter(client):
     assert find._best_for("movie", 701)["indexer"] == "TorrentLeech"
     assert efterligning.PROWLARR["queries"] == [("{ImdbId:tt0000001}", "movie", (1,)), ("Gamle Gård 1998", "movie", (1,)),
                                                 ("{ImdbId:tt0000001}", "movie", (3,))]
+
+
+def test_serie_komplet_i_tjekket(client):
+    """2.22.7: tjekket gemmer, om alle manglende udkomne sæsoner kan skaffes (sæson 1 i Plex, 2 fundet, 3 ikke udkommet)."""
+    post(client, "check", {"type": "tv", "id": 801})
+    d = json.loads(kunder.one("SELECT data FROM f_avail WHERE key='tv:801'")["data"])
+    assert d["complete"] is True and d["missing"] == []
+    efterligning.PROWLARR["results"] = {"{TvdbId:555}": [{"title": "Kystbyen.S03E01.SWEDiSH.1080p.WEB", "size": 2 * 10**9, "seeders": 12}]}
+    kunder.run("DELETE FROM f_avail")
+    post(client, "check", {"type": "tv", "id": 801})
+    d = json.loads(kunder.one("SELECT data FROM f_avail WHERE key='tv:801'")["data"])
+    assert d["complete"] is False and d["missing"] == [2]

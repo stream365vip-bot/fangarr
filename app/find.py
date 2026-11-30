@@ -69,6 +69,8 @@ BAD_RE = re.compile(r"\b(cam|hdcam|ts|telesync|hdts|tc|telecine|scr|screener|wor
 # Udgivelser, profilerne altid afviser (REMUX/hele diske) – tæller ikke som "kan skaffes" (2.17.0, Sherlock 30. nov.)
 DISC_RE = re.compile(r"\b(remux|bdmv|bdiso|iso|complete[ .]blu-?ray|full[ .]blu-?ray|avc[ .]?remux|disc ?\d)\b", re.I)
 SEASON_RE = re.compile(r"\bS(\d{1,2})(?:E\d{1,3})?\b", re.I)
+RANGE_RE = re.compile(r"\bS(\d{1,2})\s*-\s*S?(\d{1,2})\b", re.I)
+COMPLETE_RE = re.compile(r"\b(complete[ _-]?series|the[ _-]complete|complete[ _-]collection|komplet)\b", re.I)
 _plock = threading.Lock()
 _plast = [0.0]
 _live = []
@@ -536,12 +538,24 @@ def check(kind, tmdb, d=None, live=True, fresh=None):
         data["best"] = _summ(best)
         if kind == "tv":
             seas = {}
+            aired = [int(x["n"]) for x in d.get("seasons") or [] if x.get("state") != "ikke_udkommet"]
             for x in rels:
-                for m in SEASON_RE.finditer(x.get("title") or ""):
-                    n = int(m.group(1))
+                t = x.get("title") or ""
+                ns = {int(m.group(1)) for m in SEASON_RE.finditer(t)}
+                for m in RANGE_RE.finditer(t):           # 2.22.7: sæsonpakker "S01-S05" dækker alle imellem
+                    a, b = int(m.group(1)), int(m.group(2))
+                    if a <= b <= a + 40:
+                        ns.update(range(a, b + 1))
+                if not ns and COMPLETE_RE.search(t.replace(".", " ")):
+                    ns.update(aired)                      # "Complete Series" uden sæsonnumre
+                for n in ns:
                     if n not in seas or _score(x) > _score(seas[n]):
                         seas[n] = x
             data["seasons"] = {str(n): _summ(x) for n, x in seas.items()}
+            # 2.22.7 (Jesper 30. nov.): serier foreslås kun, hvis alle udkomne sæsoner, der ikke ligger i Plex, kan skaffes
+            need = [int(x["n"]) for x in d.get("seasons") or [] if x.get("state") not in ("ikke_udkommet", "plex")]
+            data["missing"] = [n for n in need if n not in seas]
+            data["complete"] = bool(need) and not data["missing"]
     tries = 0 if rels else (row["tries"] + 1 if row else 1)
     nxt = now + datetime.timedelta(days=FOUND_DAYS if rels else BACKOFF_DAYS[min(tries, len(BACKOFF_DAYS)) - 1])
     kunder.run("INSERT OR REPLACE INTO f_avail (key, found, data, checked, next_check, tries) VALUES (?,?,?,?,?,?)",
