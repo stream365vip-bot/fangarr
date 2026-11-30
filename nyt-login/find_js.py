@@ -423,7 +423,7 @@ var g=document.querySelector(".gbar");function top(){var cs=g&&getComputedStyle(
 top();window.addEventListener("resize",top);
 m.insertBefore(h,m.firstChild);
 var p=document.createElement("div");p.setAttribute("data-s365-find-bar","");var pr=p.attachShadow({mode:"open"});
-pr.innerHTML="<style>"+BIG_CSS+"</style><div class='c'><div class='e'>FIND OG ØNSK</div><h3>Hvad vil du se i aften?</h3>"+
+pr.innerHTML="<style>"+BIG_CSS+"</style><div class='c'><div class='e' id='hi'>"+esc(greet().e)+"</div><h3 id='hq'>"+esc(greet().q)+"</h3>"+
 "<span class='rb'><button type='button' class='f' aria-haspopup='dialog'>"+ic("s",22)+"<span class='t'><b>Find enhver film eller serie</b> – ligger den ikke i Plex, ønsker du den her</span><span class='l'></span></button></span>"+
 "<ul class='u'><li>Typisk klar på få minutter</li><li>Altid danske tekster</li><li>Følg den trin for trin</li></ul><div class='fr'></div></div>";
 pr.querySelector("button").addEventListener("click",function(){open();});
@@ -433,6 +433,12 @@ var slot=document.getElementById("s365-find-slot");var wrap=m.querySelector(".he
 var w=r.querySelector(".w");   // 2.15.0 (Jespers valg A): søgelinjen øverst vises først, når det store felt er rullet væk
 if(window.IntersectionObserver){new IntersectionObserver(function(es){w.classList.toggle("on",!es[0].isIntersecting&&es[0].boundingClientRect.top<0);},{threshold:0}).observe(p);}else w.classList.add("on");
 tickerSetup(r);}
+// 2.22.6 (Jespers valg A): hilsen med fornavn efter tidspunktet i den lille overskrift – fylder intet ekstra
+var FIRST="";
+function greet(){var h=new Date().getHours(),g=h<5?"Godnat":h<10?"God morgen":h<12?"God formiddag":h<18?"God eftermiddag":"God aften";
+return {e:(g+(FIRST?", "+FIRST:"")).toUpperCase(),q:"Hvad vil du se "+(h<5?"i nat":h<18?"i dag":"i aften")+"?"};}
+function paintGreet(){document.querySelectorAll("[data-s365-find-bar]").forEach(function(x){var r=x.shadowRoot;if(!r)return;var a=r.getElementById("hi"),b=r.getElementById("hq"),g=greet();if(a)a.textContent=g.e;if(b)b.textContent=g.q;});}
+setInterval(paintGreet,60000);
 var AC=null;document.addEventListener("pointerdown",function(){try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();if(AC.state==="suspended")AC.resume();}catch(e){}},{passive:true});
 function tone(seq){try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();if(AC.state==="suspended")AC.resume();var t=AC.currentTime;seq.forEach(function(n){var o=AC.createOscillator(),g=AC.createGain();o.type="triangle";o.frequency.value=n[0];
 g.gain.setValueAtTime(0,t+n[1]);g.gain.linearRampToValueAtTime(.18,t+n[1]+.02);g.gain.exponentialRampToValueAtTime(.001,t+n[1]+n[2]);o.connect(g);g.connect(AC.destination);o.start(t+n[1]);o.stop(t+n[1]+n[2]+.05);});}catch(e){}}
@@ -456,6 +462,6 @@ var cols=["#58D9AE","#8B7CFF","#FF6FB1","#F5C518"],P=[];for(var i=0;i<180;i++)P.
 var n=0;(function an(){g.clearRect(0,0,c.width,c.height);P.forEach(function(p){p.x+=p.vx;p.y+=p.vy;p.vy+=.3;p.vx*=.99;p.a+=.12;g.save();g.translate(p.x,p.y);g.rotate(p.a);g.fillStyle=p.c;g.fillRect(-p.s/2,-p.s/4,p.s,p.s/2);g.restore();});if(++n<200)requestAnimationFrame(an);else g.clearRect(0,0,c.width,c.height);})();}
 function bgPoll(){if(document.hidden||ov)return;if(!MINE.some(function(x){return x.phase!=="klar";}))return;refreshMine().catch(function(){});}
 var bgN=0;setInterval(function(){var soon=MINE.some(function(x){return x.phase!=="klar"&&(x.phase==="plex"||(x.eta!=null&&x.eta<90));});if(soon||!(++bgN%6))bgPoll();},5000);document.addEventListener("visibilitychange",function(){if(!document.hidden)bgPoll();});
-api("mine").then(function(j){if(j.open===false)return;setMine(j.wishes);LEFT=j.left;bar();updateLeft();}).catch(function(e){if(e.status!==401&&e.status!==404)bar();});
+api("mine").then(function(j){if(j.open===false)return;setMine(j.wishes);LEFT=j.left;FIRST=String(j.first_name||"").slice(0,24);bar();updateLeft();paintGreet();}).catch(function(e){if(e.status!==401&&e.status!==404)bar();});
 window.S365Find={open:open,title:function(k,id){open();title(k,+id);}};
 })();"""

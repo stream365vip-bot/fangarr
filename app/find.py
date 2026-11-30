@@ -908,7 +908,8 @@ async def r_mine(req: Request):
                         # 2.19.0: "Fortryd ønsket" kun før hentningen (Jespers valg A) – Fangarr tjekker igen ved fjern
                         "can_cancel": m.get("status") not in (4, 5) and (p.get("phase") in ("finder", "soeger") or
                                       (p.get("phase") == "hentes" and (p.get("noseed") or not p.get("percent"))))})
-    return {"wishes": out, "left": _left(c, acc), "open": bool(settings()["open"])}
+    return {"wishes": out, "left": _left(c, acc), "open": bool(settings()["open"]),
+            "first_name": beskeder.first_name(c["name"]) or ""}   # 2.22.6: hilsenen på forsiden
 
 
 def _utc(v):
