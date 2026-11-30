@@ -290,7 +290,7 @@ def _nudge(row, kind):
     _set(row["request_id"], info=json.dumps(info, ensure_ascii=False))
 
 
-PUSH_AFTER = 150        # sek. efter ønsket: har radarr/sonarr2 ikke selv fundet noget, giver Fangarr dem udgaven (2.17.0)
+PUSH_AFTER = 60         # sek. efter ønsket: har radarr/sonarr2 ikke selv fundet noget, giver Fangarr dem udgaven (2.17.0; 60 sek. fra 2.17.1)
 PUSH_TRIES = 3          # forsøg (med ca. 5 min. imellem)
 PUSH_GAP = 300
 DELAY_AFTER = 20 * 60   # derefter "forsinket" + én besked til Jesper
