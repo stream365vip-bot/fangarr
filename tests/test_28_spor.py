@@ -203,3 +203,19 @@ def test_disc_udgivelser_brugbare_ikke():
     s = find.settings()
     assert not find._usable({"title": "Sherlock The Abominable Bride 2016 1080p BluRay REMUX AVC TrueHD 7 1 Atmos-SweetY", "seeders": 8, "size": 22 * 10**9}, s)
     assert find._usable({"title": "Sherlock.The.Abominable.Bride.2016.1080p.BluRay.x264-GRP", "seeders": 8, "size": 4 * 10**9}, s)
+
+
+def test_fortryd_oensket(client, spor):
+    """2.19.0: "Fortryd ønsket" vises før hentningen; fortrydes det, stopper sporingen, og efter "hentes ikke" kommer én
+    afsluttende besked."""
+    r = wish(client)
+    r["media"].pop("externalServiceId")
+    w = mine(client)
+    assert w["can_cancel"] and w["phase"] in ("finder", "soeger")
+    info = find_spor._info({"request_id": r["id"]})
+    info["stuck_at"] = "2026-11-30T14:22:46Z"
+    kunder.run("UPDATE f_wish SET info=? WHERE request_id=?", (find_spor.json.dumps(info), r["id"]))
+    assert find_spor.cancelled(r["id"], "Gamle Gård")
+    assert not kunder.one("SELECT 1 FROM f_wish WHERE request_id=?", (r["id"],))
+    assert spor["tg"][-1].startswith("✅ I orden igen: Gamle Gård – kunden har fortrudt")
+    assert not find_spor.cancelled(r["id"], "Gamle Gård") and len([t for t in spor["tg"] if "fortrudt" in t]) == 1

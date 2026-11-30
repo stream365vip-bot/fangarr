@@ -886,7 +886,9 @@ async def r_mine(req: Request):
                 p = progress(r, s)
             out.append({"id": r.get("id"), "title": beskeder._title(r.get("type"), m.get("tmdbId")) or "Ukendt titel",
                         "what": "Serie" + beskeder._season_text(r) if r.get("type") == "tv" else "Film",
-                        "type": "tv" if r.get("type") == "tv" else "movie", "tmdb": m.get("tmdbId"), **p})
+                        "type": "tv" if r.get("type") == "tv" else "movie", "tmdb": m.get("tmdbId"), **p,
+                        # 2.19.0: "Fortryd ønsket" kun før hentningen (Jespers valg A) – Fangarr tjekker igen ved fjern
+                        "can_cancel": p.get("phase") in ("finder", "soeger") and m.get("status") not in (4, 5)})
     return {"wishes": out, "left": _left(c, acc), "open": bool(settings()["open"])}
 
 

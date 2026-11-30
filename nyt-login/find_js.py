@@ -97,7 +97,7 @@ var CSS=":host{all:initial}*{box-sizing:border-box}"+
 ".kal{display:flex;flex-direction:column;gap:6px;margin:6px 0 8px}.kr{all:unset;cursor:pointer;box-sizing:border-box;display:flex;gap:12px;align-items:center;padding:10px 12px;border-radius:14px;background:var(--surface,#15171B);border:1px solid var(--line,#262A30)}"+
 ".kr:focus-visible{outline:2px solid #58D9AE}.kr b{display:block;font-size:14.5px}.kr .mu{font-size:12.5px}.kc{flex:none;min-width:62px;text-align:center;padding:7px 8px;border-radius:10px;background:var(--surface-2,#1C1F24);font:800 11px/1.1 "+FB+";letter-spacing:.05em}"+
 ".kr.hot{border-color:rgba(88,217,174,.55)}.kr.hot .kc{background:#58D9AE;color:#062219}"+
-".wlok{color:#58D9AE!important;border-color:rgba(88,217,174,.5)!important;opacity:1!important}.bt{all:unset;cursor:pointer;box-sizing:border-box;flex:1;min-height:44px;display:flex;align-items:center;justify-content:center;gap:7px;padding:0 14px;border-radius:999px;font-weight:700;font-size:14px;border:1px solid var(--line,#262A30);text-align:center}"+
+".cxb{flex:none!important;margin-top:8px;min-height:38px!important;font-weight:600!important;font-size:13px!important;opacity:.75;background:transparent!important;border:1px solid rgba(255,255,255,.18)!important}.cxb:hover{opacity:1}.cxl{margin-top:10px;padding:12px;border-radius:14px;background:rgba(255,138,138,.08);border:1px solid rgba(255,138,138,.35);font-size:14px}.cxl [data-a=cxy]{background:#E5484D!important;color:#fff!important;border-color:#E5484D!important}.wlok{color:#58D9AE!important;border-color:rgba(88,217,174,.5)!important;opacity:1!important}.bt{all:unset;cursor:pointer;box-sizing:border-box;flex:1;min-height:44px;display:flex;align-items:center;justify-content:center;gap:7px;padding:0 14px;border-radius:999px;font-weight:700;font-size:14px;border:1px solid var(--line,#262A30);text-align:center}"+
 ".bts{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px}.ov p{margin:8px 0}.err{color:#FF8A80;font-weight:600;font-size:14px;margin-top:8px}"+
 ".ss{display:flex;flex-direction:column;gap:6px;margin:10px 0}.se{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;background:var(--surface-2,#1C1F24);font-size:14px}"+
 ".se input{width:20px;height:20px;accent-color:#58D9AE}.se .mu{margin-left:auto;text-align:right}"+
@@ -206,9 +206,18 @@ set("err",ic("p",16)+" Prøv igen – "+esc(typeof o.j.detail==="string"?o.j.det
 function plexBtn(x){return x.plex&&x.plex.url?"<a class='go' style='margin-top:10px' href='"+esc(x.plex.url)+"' target='_blank' rel='noopener'><b>Se den nu i Plex</b><span>"+(x.plex.library?"Ligger i biblioteket "+esc(x.plex.library):"")+"</span></a>":"";}
 function etaHtml(x,big){if(x.phase==="klar")return "<span class='tag g'>KLAR</span>";if(x.delayed)return "<span class='tag late'>FORSINKET</span>";
 return ENDS[x.id]?"<span class='"+(big?"big":"cl")+"' data-end='"+ENDS[x.id]+"'>"+clock((ENDS[x.id]-Date.now())/1000)+"</span>":"";}
+var CXL=null,CXE={};
+function cxlHtml(x){if(!x.can_cancel||x.phase==="klar")return "";
+if(CXL===x.id)return "<div class='cxl'><span>Vil du fortryde <b>"+esc(x.title)+"</b>? Du får ønsket tilbage.</span><div class='row' style='margin-top:8px;gap:8px'><button type='button' class='bt' data-a='cxy' data-id='"+x.id+"'>Ja, fortryd</button><button type='button' class='bt' data-a='cxn'>Nej</button></div></div>";
+return "<button type='button' class='bt cxb' data-a='cx' data-id='"+x.id+"'>Fortryd ønsket</button>"+(CXE[x.id]?"<p class='mu' style='color:#FF8A8A;margin:6px 0 0'>"+esc(CXE[x.id])+"</p>":"");}
+function cancelWish(b){var id=+b.getAttribute("data-id");b.disabled=true;b.textContent="Fortryder …";
+fetch("/api/konto/fjern",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({id:id})}).then(function(r){return r.json().catch(function(){return{};}).then(function(j){return{r:r,j:j};});}).then(function(o){
+CXL=null;if(!o.r.ok)CXE[id]=typeof o.j.detail==="string"?o.j.detail:"Det lykkedes ikke. Prøv igen om lidt.";else delete CXE[id];
+if(o.r.ok&&typeof KAL!=="undefined"){KAL=null;try{loadKal();}catch(e){}}
+return refreshMine();}).catch(function(){CXL=null;CXE[id]="Det lykkedes ikke. Prøv igen om lidt.";}).then(function(){if(VIEW==="start")startView();});}
 function wishesHtml(){if(!MINE.length)return "";var h="<h2>Dine ønsker</h2><div class='wl'>";
 MINE.forEach(function(x){h+="<div class='wi' style='flex-direction:column;align-items:stretch'><div class='row' style='justify-content:space-between'><div><b>"+esc(x.title)+"</b><span class='mu'>"+esc(x.what)+" · "+esc(phaseText(x))+"</span></div>"+etaHtml(x)+"</div>"+
-(x.steps&&x.phase!=="klar"?stepsHtml(x)+"<button type='button' class='bt' style='margin-top:8px' data-a='follow' data-id='"+x.id+"'>Følg ønsket og se mens du venter</button>":"")+(x.phase==="klar"?totHtml(x)+plexBtn(x)+wlFor(x):"")+"</div>";});
+(x.steps&&x.phase!=="klar"?stepsHtml(x)+"<button type='button' class='bt' style='margin-top:8px' data-a='follow' data-id='"+x.id+"'>Følg ønsket og se mens du venter</button>"+cxlHtml(x):"")+(x.phase==="klar"?totHtml(x)+plexBtn(x)+wlFor(x):"")+"</div>";});
 return h+"</div><p class='mu'>Tiden kommer direkte fra vores servere og rettes løbende. Du får besked her og i Min konto, når den ligger i Plex.</p>";}
 function personView(id){show("p","<div class='ld'>Henter …</div>",true);
 api("person",{id:id}).then(function(d){if(!ov||VIEW!=="p")return;var h="<div class='phd'><span class='pph' style=\"background-image:url('"+esc(d.photo)+"')\"></span><div><div class='mu'>"+esc(d.job.toUpperCase())+"</div><h1>"+esc(d.name)+"</h1>"+
@@ -383,6 +392,9 @@ else if(a==="fejl"){var tt=T?T.title+(T.year?" ("+T.year+")":""):"";close();if(w
 else if(a==="fg"){FS_G=b.getAttribute("data-g")||null;loadFs();}
 else if(a==="eps"){e.preventDefault();toggleEps(+b.getAttribute("data-sn"));}
 else if(a==="follow")follow(+b.getAttribute("data-id"));
+else if(a==="cx"){CXL=+b.getAttribute("data-id");delete CXE[CXL];startView();var y=root.querySelector("[data-a=cxy]");if(y)y.focus();}
+else if(a==="cxn"){CXL=null;startView();}
+else if(a==="cxy")cancelWish(b);
 else if(a==="rul"){var wt=root.getElementById("waitTop")||root.getElementById("wait");if(wt)wt.scrollIntoView({behavior:"smooth",block:"start"});}
 else if(a==="check")check();else if(a==="wish")wish();
 else if(a==="shop"){close();setTimeout(function(){window.S365News&&window.S365News.shop&&window.S365News.shop({});},200);}

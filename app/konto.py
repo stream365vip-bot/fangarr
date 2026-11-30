@@ -395,7 +395,13 @@ async def fjern(req: Request):
     kunder.run("DELETE FROM s_used WHERE request_id=?", (rid,))
     title = beskeder._title(r.get("type"), m.get("tmdbId")) or "Ukendt titel"
     what = title + (beskeder._season_text(r) if tv else "")
-    beskeder.event(c["id"], "guide", f"Fjernede sit Seerr-ønske {what} i guiden" + (f" – {back['units']} købt ønske givet tilbage" if back else ""))
+    try:
+        from . import find_spor
+        find_spor.cancelled(rid, what)
+    except Exception:
+        if D.get("log"):
+            D["log"].warning("Min konto: kunne ikke rydde op efter ønsket %s", rid)
+    beskeder.event(c["id"], "guide", f"Fjernede sit ønske {what} i guiden" + (f" – {back['units']} købt ønske givet tilbage" if back else ""))
     if D.get("log"):
         D["log"].info("Min konto: %s fjernede ønsket %s (%s)%s", acc["name"], what, done, " – købt ønske givet tilbage" if back else "")
     try:

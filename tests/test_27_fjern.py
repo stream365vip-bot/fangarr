@@ -71,7 +71,7 @@ def test_remove_movie_deletes_in_seerr_and_radarr_and_refunds(client, setup):
     assert ("DELETE", "radarr", "movie/201", {"deleteFiles": "false", "addImportExclusion": "false"}, None) in efterligning.ARR["calls"]
     assert not kunder.one("SELECT 1 x FROM s_used WHERE request_id=911"), "det købte ønske er givet tilbage"
     ev = [e["text"] for e in kunder.rows("SELECT text FROM k_events WHERE customer_id=?", (setup,))]
-    assert any("Fjernede sit Seerr-ønske Den Opdigtede Film" in t and "købt ønske givet tilbage" in t for t in ev)
+    assert any("Fjernede sit ønske Den Opdigtede Film" in t and "købt ønske givet tilbage" in t for t in ev)
 
 
 def test_cannot_remove_when_downloading_or_others(client):
