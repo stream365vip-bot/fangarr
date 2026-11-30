@@ -1301,6 +1301,20 @@ async def api_prefs(req: Request):
     return JSONResponse(prefs_update(s[0], b), headers={"Cache-Control": "no-store"})
 
 
+OENSK_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "oensk")
+
+
+@app.get("/oensk/{name}")
+def oensk_img(name: str, req: Request):
+    """2.23.1: billederne til guiden "Sådan ønsker du" (ligger i repoet, nyt-login/oensk/)."""
+    if not logged_in(req) or not re.fullmatch(r"[0-9a-z-]+\.webp", name):
+        return JSONResponse({"detail": "Siden findes ikke."}, status_code=404)
+    path = os.path.join(OENSK_DIR, name)
+    if not os.path.isfile(path):
+        return JSONResponse({"detail": "Siden findes ikke."}, status_code=404)
+    return FileResponse(path, media_type="image/webp", headers={"Cache-Control": "private, max-age=86400"})
+
+
 @app.get("/api/tema.js")
 def api_tema_js(req: Request):
     if not TEMA_ON or not logged_in(req):
