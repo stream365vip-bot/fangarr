@@ -112,6 +112,10 @@ def init():
                     " film INTEGER DEFAULT 0, tv INTEGER DEFAULT 0, amount REAL DEFAULT 0, text TEXT DEFAULT '', adjust_id INTEGER,"
                     " charge_id INTEGER, created TEXT)")
         con.execute("CREATE TABLE IF NOT EXISTS s_used (request_id INTEGER PRIMARY KEY, plex_user_id INTEGER, kind TEXT, units INTEGER, created TEXT)")
+        try:   # 2.22.8: ønsker givet som gave (uden beløb)
+            con.execute("ALTER TABLE s_buy ADD COLUMN gift INTEGER DEFAULT 0")
+        except Exception:
+            pass
         con.execute("CREATE TABLE IF NOT EXISTS s_seen (request_id INTEGER PRIMARY KEY, plex_user_id INTEGER, ts TEXT)")
         con.execute("CREATE TABLE IF NOT EXISTS s_log (id INTEGER PRIMARY KEY AUTOINCREMENT, ts TEXT, customer_id INTEGER, plex_user_id INTEGER, text TEXT)")
     con.close()
@@ -509,6 +513,36 @@ def buy(cid, pid, film, tv, source="Fangarr"):
     return f"{_units(q['film'], q['tv'])} er lagt på – virker nu."
 
 
+def give(cid, pid, film, tv, by="Jesper", sync=True):
+    """2.22.8: giv ønsker gratis (fx som undskyldning eller gave) – virker med det samme, uden beløb og uden at røre
+    opkrævningen. Kan fortrydes som et køb, så længe ønskerne ikke er brugt."""
+    c = _customer(cid)
+    acc = _account(cid, pid)
+    film, tv = _count(film), _count(tv)
+    if not film and not tv:
+        raise HTTPException(400, "vælg mindst én film eller sæson")
+    if c["kind"] == "egen":
+        raise HTTPException(400, "familie kan allerede ønske ubegrænset")
+    txt = f"Gave: {_units(film, tv)}"
+    with _lock:
+        con = D["db"]()
+        try:
+            with con:
+                con.execute("INSERT INTO s_buy (customer_id, plex_user_id, film, tv, amount, text, adjust_id, charge_id, created, gift)"
+                            " VALUES (?,?,?,?,0,?,NULL,NULL,?,1)", (cid, acc["plex_user_id"], film, tv, txt, iso(now())))
+                _log(f"{acc['name']}: fik {_units(film, tv)} som gave ({by})", cid, acc["plex_user_id"], con)
+        finally:
+            con.close()
+    try:
+        from . import beskeder
+        beskeder.event(cid, "kunde", f"Fik {_units(film, tv)} som gave ({by})")
+    except Exception:
+        pass
+    if sync:
+        kick()
+    return f"{_units(film, tv)} er givet – virker nu, og kunden får besked i guidens klokke."
+
+
 def undo_buy(bid):
     """Fortryd et enkeltkøb – kun når ønskerne ikke er brugt, og beløbet ikke er anmodet eller betalt."""
     b = one("SELECT * FROM s_buy WHERE id=?", (bid,))
@@ -539,7 +573,8 @@ def undo_buy(bid):
                         raise HTTPException(400, "beløbet er allerede lagt på en opkrævning – lav i stedet et fradrag på kundekortet")
                     con.execute("DELETE FROM k_adjust WHERE id=?", (b["adjust_id"],))
                 con.execute("DELETE FROM s_buy WHERE id=?", (bid,))
-                _log(f"Enkeltkøb fortrudt: {_units(b['film'], b['tv'])} ({_kr(b['amount'])})", b["customer_id"], b["plex_user_id"], con)
+                _log(f"Gave fortrudt: {_units(b['film'], b['tv'])}" if b["gift"] else
+                     f"Enkeltkøb fortrudt: {_units(b['film'], b['tv'])} ({_kr(b['amount'])})", b["customer_id"], b["plex_user_id"], con)
         finally:
             con.close()
     kick()
@@ -952,7 +987,8 @@ def customer_out(cid):
         cr = credits(pid)
         buys = []
         for b in rows("SELECT * FROM s_buy WHERE plex_user_id=? ORDER BY id DESC LIMIT 20", (pid,)):
-            buys.append({"id": b["id"], "film": b["film"], "tv": b["tv"], "amount": kunder.num(b["amount"]), "created": b["created"]})
+            buys.append({"id": b["id"], "film": b["film"], "tv": b["tv"], "amount": kunder.num(b["amount"]), "created": b["created"],
+                         "gift": bool(b["gift"])})
         p = pk.get(row["package"]) if row else None
         pend = None
         if row and row["pending"] is not None:
@@ -1046,6 +1082,49 @@ async def buy_post(req: Request):
     b = await req.json()
     cid = int(b.get("customer_id") or 0)
     msg = buy(cid, b.get("plex_user_id"), b.get("film"), b.get("tv"))
+    return {"message": msg, "customer": customer_out(cid)}
+
+
+def give_list():
+    """2.22.8: alle Plex-konti, der kan få en gave: aktive kunder og prøveperioder, ikke familie."""
+    out = []
+    for c in rows("SELECT * FROM k_customers WHERE status IN ('aktiv','prøve') AND kind != 'egen' ORDER BY name COLLATE NOCASE"):
+        for a in _accounts(c["id"]):
+            out.append({"customer_id": c["id"], "plex_user_id": a["plex_user_id"], "customer": c["name"], "account": a["name"], "status": c["status"]})
+    return out
+
+
+@router.get("/give_list")
+def give_list_get():
+    return give_list()
+
+
+@router.post("/give_all")
+async def give_all_post(req: Request):
+    b = await req.json()
+    film, tv = _count(b.get("film")), _count(b.get("tv"))
+    if not film and not tv:
+        raise HTTPException(400, "vælg mindst én film eller sæson")
+    ok, bad = 0, []
+    for a in b.get("accounts") or []:
+        try:
+            give(int(a.get("customer_id") or 0), a.get("plex_user_id"), film, tv, sync=False)
+            ok += 1
+        except HTTPException as e:
+            bad.append(str(e.detail))
+        except Exception as e:
+            bad.append(e.__class__.__name__)
+    _log(f"Gave til {ok} konti: {_units(film, tv)} hver")
+    if ok:
+        kick()   # én gennemgang af Seerr bagefter i stedet for én pr. konto
+    return {"message": f"{_units(film, tv)} givet til {ok} " + ("konto" if ok == 1 else "konti") + (f" – {len(bad)} fejlede: " + "; ".join(bad[:3]) if bad else "") + "."}
+
+
+@router.post("/give")
+async def give_post(req: Request):
+    b = await req.json()
+    cid = int(b.get("customer_id") or 0)
+    msg = give(cid, b.get("plex_user_id"), b.get("film"), b.get("tv"))
     return {"message": msg, "customer": customer_out(cid)}
 
 

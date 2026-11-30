@@ -70,3 +70,29 @@ async function oeSync(quiet) {
   catch (e) { toast(e.message, true); }
   finally { b.disabled = false; b.textContent = "Gennemgå Seerr nu"; }
 }
+
+
+// ---------- 2.22.8: giv ønsker til alle på én gang (fravælg dem, der ikke skal have)
+async function oeGiveAll() {
+  let L;
+  try { L = await api("/api/oensker/give_list"); } catch (e) { toast(e.message, true); return; }
+  const rowsHtml = L.map((x, i) => `<label style="display:flex;gap:8px;align-items:center;padding:3px 0"><input type="checkbox" class="oeg" data-i="${i}" checked>
+      <span><b>${esc(x.customer)}</b>${x.account && x.account !== x.customer ? ` <span class="small">· ${esc(x.account)}</span>` : ""}${x.status !== "aktiv" ? ` <span class="small">(${esc(x.status)})</span>` : ""}</span></label>`).join("");
+  giveDlg("Giv ønsker til alle", GIVE_NUM + `
+      <div class="row" style="justify-content:space-between;margin:12px 0 4px"><b id="oegN"></b>
+        <span class="small"><a href="#" id="oegAll">Vælg alle</a> · <a href="#" id="oegNone">Fravælg alle</a></span></div>
+      <div style="max-height:45vh;overflow:auto;border:1px solid var(--line);border-radius:10px;padding:6px 10px">${rowsHtml || '<div class="small">Ingen aktive kunder uden familiepakke.</div>'}</div>
+      <div class="small" style="margin-top:6px">Kun aktive kunder og kunder i prøveperiode. Familie (ubegrænset) er ikke med.</div>`, "Giv",
+    async () => {
+      const pick = [...document.querySelectorAll(".oeg")].filter(c => c.checked).map(c => L[+c.dataset.i]);
+      if (!pick.length) throw new Error("Vælg mindst én kunde.");
+      const r = await api("/api/oensker/give_all", {method: "POST", body: JSON.stringify({film: $("kgf").value, tv: $("kgt").value,
+        accounts: pick.map(x => ({customer_id: x.customer_id, plex_user_id: x.plex_user_id}))})});
+      toast(r.message); loadOensker();
+    });
+  const count = () => { const n = [...document.querySelectorAll(".oeg")].filter(c => c.checked).length; $("oegN").textContent = `${n} af ${L.length} valgt`; $("edSave").textContent = `Giv til ${n}`; };
+  document.querySelectorAll(".oeg").forEach(c => c.addEventListener("change", count));
+  $("oegAll").onclick = e => { e.preventDefault(); document.querySelectorAll(".oeg").forEach(c => c.checked = true); count(); };
+  $("oegNone").onclick = e => { e.preventDefault(); document.querySelectorAll(".oeg").forEach(c => c.checked = false); count(); };
+  count();
+}

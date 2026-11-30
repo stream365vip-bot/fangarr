@@ -748,7 +748,7 @@ function unread(){var seen=P.bell_seen||"",rd=strs(P.news_read),cl=strs(P.news_c
 var navA=null;
 function paint(){var n=unread();badge.hidden=!n;badge.textContent=n>9?"9+":String(n);bb.setAttribute("aria-label","Beskeder og nyheder"+(n?" – "+n+" nye":""));
  if(navA)navA.querySelector("i").textContent=n?String(n):"";}
-var KI={klar:"✓",svar:"✉",foelg:"★"};
+var KI={klar:"✓",svar:"✉",foelg:"★",gave:"🎁"};
 function when(iso){var d=new Date(iso);if(isNaN(d))return "";var now=new Date(),t=("0"+d.getHours()).slice(-2)+":"+("0"+d.getMinutes()).slice(-2);
  if(d.toDateString()===now.toDateString())return "i dag "+t;var y=new Date(now);y.setDate(y.getDate()-1);if(d.toDateString()===y.toDateString())return "i går "+t;
  return d.getDate()+". "+["jan.","feb.","mar.","apr.","maj","jun.","jul.","aug.","sep.","okt.","nov.","dec."][d.getMonth()];}

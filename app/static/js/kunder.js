@@ -223,11 +223,11 @@ function kSeerrRender() {
     const nowTxt = a.seerr ? esc(a.seerr.limits) : a.in_seerr === false ? '<span style="color:var(--warn)">findes ikke i Seerr (har ikke logget ind i Seerr endnu)</span>' : "kan ikke ønske";
     const use = a.usage ? ` · brugt de sidste 30 dage: ${ksUnits(a.usage.film, a.usage.tv) || "intet"}` : "";
     const pend = a.pending ? `<div class="small" style="color:var(--info)">${a.pending.to ? "Skifter til " + esc(a.pending.name) : "Pakken stopper"} fra ${kDay(a.pending.date)}</div>` : "";
-    const buys = a.buys.length ? `<div class="small">Køb: ${a.buys.slice(0, 5).map(b => `${kDay(b.created)} ${ksUnits(b.film, b.tv)} (${kkr(b.amount)}) <a href="#" onclick="kSeerrUndo(${b.id});return false">fortryd</a>`).join(" · ")}</div>` : "";
+    const buys = a.buys.length ? `<div class="small">Køb og gaver: ${a.buys.slice(0, 5).map(b => `${kDay(b.created)} ${ksUnits(b.film, b.tv)} (${b.gift ? "gave" : kkr(b.amount)}) <a href="#" onclick="kSeerrUndo(${b.id}, ${b.gift ? 1 : 0});return false">fortryd</a>`).join(" · ")}</div>` : "";
     return `<div class="kitem"><div class="who"><b>${esc(a.name)}</b>${p ? ` · ${esc(p.name)} <span class="small">(${ksUnits(p.film, p.tv)} pr. 30 dage)</span>` : fam ? "" : ' · <span class="small">ingen pakke</span>'}
         <div class="small">I Seerr nu: ${nowTxt}${use}</div>${pend}${left ? `<div class="small">Købte ønsker tilbage: ${left}</div>` : ""}${buys}</div>
       ${p ? `<div class="amt">${kkr(p.price)}<span class="small"> /md.</span></div>` : ""}
-      ${fam || !KSE.next ? "" : `<div class="btns"><button class="b sm" onclick="kSeerrPkg(${a.plex_user_id})">${p ? "Skift pakke" : "Vælg pakke"}</button><button class="b sm" onclick="kSeerrBuy(${a.plex_user_id})">Køb ønsker</button></div>`}</div>`;
+      ${fam ? "" : `<div class="btns">${KSE.next ? `<button class="b sm" onclick="kSeerrPkg(${a.plex_user_id})">${p ? "Skift pakke" : "Vælg pakke"}</button><button class="b sm" onclick="kSeerrBuy(${a.plex_user_id})">Køb ønsker</button>` : ""}<button class="b sm" onclick="kSeerrGive(${a.plex_user_id})">Giv ønsker</button></div>`}</div>`;
   }).join("");
   box.innerHTML = h;
 }
@@ -269,8 +269,27 @@ function kSeerrBuy(pid) {
     async () => { const r = await api("/api/oensker/buy", {method: "POST", body: JSON.stringify({customer_id: KCUR.id, plex_user_id: pid, film: $("ksf").value, tv: $("kst").value})}); toast(r.message); await kAfterSeerr(); },
     () => api("/api/oensker/quote", {method: "POST", body: JSON.stringify({what: "buy", customer_id: KCUR.id, plex_user_id: pid, film: $("ksf").value, tv: $("kst").value})}));
 }
-async function kSeerrUndo(bid) {
-  if (!confirm("Fortryd købet?\n\nØnskerne fjernes, og beløbet tages af næste betaling. Det kan kun lade sig gøre, når ønskerne ikke er brugt, og beløbet ikke er anmodet.")) return;
+function giveDlg(title, body, saveText, onSave) {   // 2.22.8: enkel dialog uden prisberegning (gaver)
+  $("edTitle").textContent = title; $("edErr").textContent = ""; $("edSave").textContent = saveText; $("edSave").disabled = false;
+  $("edBody").innerHTML = body;
+  $("edSave").onclick = async () => {
+    try { $("edSave").disabled = true; await onSave(); edlg.close(); }
+    catch (e) { $("edErr").textContent = e.message; $("edSave").disabled = false; }
+  };
+  edlg.showModal();
+}
+const GIVE_NUM = `<div class="grid">
+      <div class="field"><label for="kgf">Film</label><input type="number" id="kgf" min="0" max="99" value="1" inputmode="numeric"></div>
+      <div class="field"><label for="kgt">Sæsoner</label><input type="number" id="kgt" min="0" max="99" value="0" inputmode="numeric"></div></div>
+      <div class="small">Gratis – intet lægges på betalingen. Ønskerne virker med det samme, udløber aldrig og kan fortrydes på kundekortet, så længe de ikke er brugt. Kunden får besked i guidens klokke.</div>`;
+function kSeerrGive(pid) {   // 2.22.8: gratis ønsker (gave/undskyldning) – intet beløb, besked i guidens klokke
+  const a = KSE.accounts.find(x => x.plex_user_id === pid);
+  giveDlg(`Giv ønsker til ${a.name}`, GIVE_NUM, "Giv",
+    async () => { const r = await api("/api/oensker/give", {method: "POST", body: JSON.stringify({customer_id: KCUR.id, plex_user_id: pid, film: $("kgf").value, tv: $("kgt").value})}); toast(r.message); await kAfterSeerr(); });
+}
+async function kSeerrUndo(bid, gift) {
+  if (!confirm(gift ? "Fortryd gaven?\n\nØnskerne fjernes igen. Det kan kun lade sig gøre, når de ikke er brugt." :
+      "Fortryd købet?\n\nØnskerne fjernes, og beløbet tages af næste betaling. Det kan kun lade sig gøre, når ønskerne ikke er brugt, og beløbet ikke er anmodet.")) return;
   try { const r = await api("/api/oensker/buy/" + bid, {method: "DELETE"}); toast(r.message); await kAfterSeerr(); } catch (e) { toast(e.message, true); }
 }
 

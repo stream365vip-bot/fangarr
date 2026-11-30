@@ -953,6 +953,14 @@ def bell(c, acc, days=14):
             t = ""
         out.append({"id": f"klar:{w['request_id']}", "kind": "klar", "title": (t or "Dit ønske") + " er klar i Plex", "text": "Dit ønske", "at": _iso(at),
                     "act": {"wish": w["request_id"]}})
+    for g in kunder.rows("SELECT id, film, tv, created FROM s_buy WHERE plex_user_id=? AND gift=1 ORDER BY id DESC LIMIT 10", (pid,)):
+        at = _utc(g["created"])
+        if not at or at < cut:
+            continue
+        n = int(g["film"] or 0) + int(g["tv"] or 0)
+        parts = [f"{g['film']} film"] * bool(g["film"]) + [f"{g['tv']} sæson{'er' if g['tv'] != 1 else ''}"] * bool(g["tv"])
+        out.append({"id": f"gave:{g['id']}", "kind": "gave", "title": f"Du har fået {n} ekstra ønske{'r' if n != 1 else ''} 🎁",
+                    "text": " og ".join(parts) + " – fra Stream365", "at": _iso(at), "act": {"find": 1}})
     what = {"fejl": "fejlmelding", "ven": "henvisning", "aendring": "ønskede ændring"}
     for r in kunder.rows("SELECT * FROM g_msg WHERE customer_id=? AND handled_at IS NOT NULL ORDER BY handled_at DESC LIMIT 20", (c["id"],)):
         at = _utc(r["handled_at"])
