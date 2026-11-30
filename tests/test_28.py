@@ -98,6 +98,9 @@ def test_check_is_remembered_and_wish(client, setup):
     assert w.status_code == 200, w.text
     assert efterligning.SEERR["posted"][-1] == {"mediaType": "movie", "mediaId": 701, "userId": SID}
     assert w.json()["eta"] > 0
+    # 2.22.4: hvornår det brugte ønske kommer tilbage (30 dage efter ønsket)
+    left = post(client, "mine", {}).json()["left"]
+    assert left["film"] == 2 and left["quota"]["film"] >= 1 and left["renew"]["film"] == "2026-12-29"
     ev = [e["text"] for e in kunder.rows("SELECT text FROM k_events WHERE customer_id=?", (setup,))]
     assert any("Ønskede Gamle Gård (1998) i guiden" in t for t in ev)
     assert post(client, "title", {"type": "movie", "id": 701}).json()["state"] == "mine"

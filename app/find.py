@@ -689,12 +689,15 @@ def _left(c, acc):
     cr = oensker.credits(pid)
     sid = konto._seerr_id(pid)
     used = {"film": 0, "tv": 0}
+    first = {"film": None, "tv": None}   # 2.22.4: ældste brugte ønske i vinduet – det kommer først tilbage
     if sid:
         try:
             start = oensker.utcnow() - datetime.timedelta(days=oensker.WINDOW_DAYS)
             for r in oensker._requests(sid):
                 if r["t"] > start:
                     used[r["kind"]] += r["units"]
+                    if first[r["kind"]] is None or r["t"] < first[r["kind"]]:
+                        first[r["kind"]] = r["t"]
         except Exception:
             pass
     out = {}
@@ -702,6 +705,9 @@ def _left(c, acc):
         q = (int(p[k]) if p else 0) + cr[k]["unused"] + cr[k]["window"]
         out[k] = max(0, q - used[k])
     out["package"] = p["name"] if p else None
+    out["quota"] = {k: (int(p[k]) if p else 0) for k in ("film", "tv")}
+    out["renew"] = {k: (first[k] + datetime.timedelta(days=oensker.WINDOW_DAYS)).date().isoformat()
+                    for k in ("film", "tv") if first[k] is not None}
     return out
 
 
