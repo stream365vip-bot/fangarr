@@ -287,6 +287,43 @@ def person(pid):
             "rows": [r for r in out if r["items"]]}
 
 
+
+# ---------------------------------------------------------------- trailer
+# Guiden afspiller traileren i titelkortet. Nogle filmselskaber tillader kun afspilning på youtube.com;
+# det afslører YouTubes oEmbed (401/403). 404 betyder at videoen er fjernet, så den springes over.
+_YT = {}
+_YT_TTL = 7 * 86400
+
+
+def _yt_embed(key):
+    hit = _YT.get(key)
+    if hit and time.time() - hit[0] < _YT_TTL:
+        return hit[1]
+    try:
+        r = httpx.get("https://www.youtube.com/oembed", params={"url": "https://www.youtube.com/watch?v=" + key, "format": "json"}, timeout=3)
+        val = True if r.status_code == 200 else None if r.status_code == 404 else False if r.status_code in (401, 403) else True
+    except Exception:
+        return True  # kan vi ikke tjekke, prøver guiden at afspille og falder selv tilbage til YouTube
+    _YT[key] = (time.time(), val)
+    return val
+
+
+def _trailer(d):
+    vids = [v for v in d.get("relatedVideos") or [] if v.get("site") == "YouTube" and v.get("key") and v.get("type") in ("Trailer", "Teaser")]
+    vids.sort(key=lambda v: v.get("type") != "Trailer")
+    first = None
+    for v in vids[:4]:
+        ok = _yt_embed(v["key"])
+        if ok is None:
+            continue
+        if ok:
+            return {"trailer": "https://www.youtube.com/watch?v=" + v["key"], "trailer_key": v["key"], "trailer_embed": True}
+        first = first or v["key"]
+    if first:
+        return {"trailer": "https://www.youtube.com/watch?v=" + first, "trailer_key": first, "trailer_embed": False}
+    return {"trailer": "", "trailer_key": "", "trailer_embed": False}
+
+
 def details(kind, tmdb, seerr_id=None):
     """Kortet: alt om titlen og hvad kunden kan gøre. Ingen oplysninger om andre brugere."""
     if kind not in ("movie", "tv"):
@@ -304,9 +341,8 @@ def details(kind, tmdb, seerr_id=None):
            "year": (d.get("releaseDate") or d.get("firstAirDate") or "")[:4],
            "cast": [{"name": c.get("name"), "role": c.get("character") or "", "photo": (IMG + "w185" + c["profilePath"]) if c.get("profilePath") else ""}
                     for c in ((d.get("credits") or {}).get("cast") or [])[:8]],
-           "trailer": next(("https://www.youtube.com/watch?v=" + v["key"] for v in d.get("relatedVideos") or []
-                            if v.get("site") == "YouTube" and v.get("type") == "Trailer" and v.get("key")), ""),
            "collection": (d.get("collection") or {}).get("name") or "", "lang": d.get("originalLanguage") or ""}
+    out.update(_trailer(d))
     own = _own_requests(mi, seerr_id) if seerr_id else []
     auto = _is_auto(kind, d, s)
     today = datetime.date.today()
