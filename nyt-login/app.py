@@ -774,7 +774,11 @@ panel.addEventListener("click",function(e){e.stopPropagation();var b=e.target.cl
  if(b.hasAttribute("data-m")){var mid=b.getAttribute("data-m"),m=MSG.filter(function(x){return (x.id||x.at+x.title)===mid;})[0]||{},a=m.act||{};close();
   if(a.konto&&window.S365Konto)S365Konto.open();else if(a.type&&window.S365Find&&S365Find.title)S365Find.title(a.type,a.id);else if(window.S365Find)S365Find.open();return;}
  var nid=b.getAttribute("data-n"),n=NEWS.filter(function(x){return x.id===nid;})[0];if(!n)return;close();
- if(n.popup&&window.S365News&&S365News.popup)S365News.popup(n,CONTACT,{goSection:go});else if(n.action==="shop"&&window.S365News&&S365News.shop)S365News.shop({});else if(n.section)go(n.section);});
+ if(n.action==="shop"&&window.S365News&&S365News.shop){S365News.shop({});return;}
+ // 2.22.1: nyheder uden egen pop-up (knap til et afsnit eller ingen knap) vises også som pop-up med titel og tekst
+ var pn=n.popup?n:Object.assign({},n,{popup:{title:n.title,intro:n.text||"",steps:[],price:"",price_sub:"",contact:false,close:"Luk",art:n.art||"",
+  read:n.section?{id:n.section,title:n.section_title||n.btn||n.section}:null}});
+ if(window.S365News&&S365News.popup)S365News.popup(pn,CONTACT,{goSection:go});else if(n.section)go(n.section);});
 document.addEventListener("click",function(e){var pa=e.composedPath();if(OPEN&&pa.indexOf(h)<0&&pa.indexOf(ph)<0)close();});
 document.addEventListener("keydown",function(e){if(OPEN&&e.key==="Escape"){close();bb.focus();}});
 window.addEventListener("resize",function(){if(OPEN)place();});
