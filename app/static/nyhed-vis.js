@@ -501,7 +501,7 @@ function spot() {
 function guide() {
   fetch("/api/nyheder", {credentials: "same-origin", cache: "no-store"}).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
     if (!d) return;
-    if (d.shop && d.shop.open) shopCta({section: d.shop.section, label: d.shop.label, contact: d.contact});
+    if (d.shop && d.shop.open) { window.S365ShopOpen = true; shopCta({section: d.shop.section, label: d.shop.label, contact: d.contact}); }
     if (!d.news || !d.news.length) return;
     var closed = closedList(), items = d.news.filter(function (n) { return closed.indexOf(String(n.id)) < 0; });
     if (!items.length) return;
