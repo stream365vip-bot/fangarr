@@ -143,3 +143,18 @@ def test_complete_beregnes():
             seas |= set(range(int(m.group(1)), int(m.group(2)) + 1))
     assert seas == {1, 2, 3}
     assert find.COMPLETE_RE.search("Show Complete Series 1080p")
+
+
+def test_tjek_foerst(client, monkeypatch):
+    """2.23.0: kunder på "Tjek forslag først"-listen kommer forrest i Prowlarr-køen; ukendte navne vises."""
+    from test_28 import NAME
+    _mock(monkeypatch)
+    forslag.build(PID)
+    kunder.run("INSERT OR REPLACE INTO f_sugg (uid, row, kind, tmdb, title, year, poster, genres, seed, score, sub) VALUES (999,'seed','movie',4242,'Anden','2000','','[]','x',99,'')")
+    assert forslag._queue(1)[0]["tmdb"] == 4242, "uden liste: højeste score først"
+    s = find.settings(); s["forslag_foerst"] = NAME + "\nFindes Ikke"; find.D["kv_set"](find.SETTINGS_KEY, s)
+    assert forslag._queue(1)[0]["tmdb"] != 4242, "kunden på listen først"
+    st = forslag.status()["first"]
+    assert st["customers"] == 1 and st["unknown"] == ["Findes Ikke"] and st["waiting"] >= 3
+    s["forslag_foerst"] = ""; find.D["kv_set"](find.SETTINGS_KEY, s)
+    kunder.run("DELETE FROM f_sugg WHERE uid=999")

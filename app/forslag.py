@@ -10,6 +10,7 @@ Regler (Jesper, 29. nov. 2026):
 """
 import datetime
 import json
+import re
 import threading
 import time
 
@@ -491,12 +492,52 @@ def _budget():
     return max(0, min(int(s["forslag_per_time"]) * 3 - len(_state["checks"]), int(s["forslag_nat_max"]) - _state["night_n"]))
 
 
+def first_list():
+    """2.23.0: kunderne i "Tjek forslag først for" – ([(navn, [plex-id])], [ukendte navne]). Navne adskilt af linjeskift eller komma."""
+    raw = find.settings().get("forslag_foerst") or ""
+    names = [n.strip() for n in re.split(r"[\n,;]+", raw) if n.strip()]
+    found, unknown = [], []
+    for n in names:
+        c = kunder.one("SELECT id, name FROM k_customers WHERE lower(trim(name))=lower(?)", (n,))
+        if not c:
+            unknown.append(n)
+            continue
+        pids = [r["plex_user_id"] for r in kunder.rows("SELECT plex_user_id FROM k_services WHERE customer_id=? AND service='plex'"
+                                                       " AND active=1 AND plex_user_id IS NOT NULL", (c["id"],))]
+        found.append((c["name"], pids))
+    return found, unknown
+
+
+def _first_uids():
+    return sorted({p for _, ps in first_list()[0] for p in ps})
+
+
+def build_first():
+    """Beregn forslagene for kunderne på listen nu (i baggrunden, én ad gangen)."""
+    uids = _first_uids()
+
+    def run():
+        for u in uids:
+            try:
+                build(u)
+            except Exception as e:
+                _state["last_err"] = f"{e.__class__.__name__}"
+            time.sleep(2)
+    if uids and D.get("tautulli_enabled", lambda: False)():
+        threading.Thread(target=run, daemon=True, name="forslag-foerst").start()
+
+
 def _queue(limit):
-    """Forslag, der mangler et Prowlarr-svar (eller hvis svar er for gammelt), bedste først."""
+    """Forslag, der mangler et Prowlarr-svar (eller hvis svar er for gammelt): kunderne på "Tjek forslag først"-listen
+    først (2.23.0), derefter ikke-tjekkede, bedste først."""
     now = find._iso(find._now())
+    first = _first_uids()
+    pr = f"MAX(CASE WHEN s.uid IN ({','.join('?' * len(first))}) THEN 1 ELSE 0 END)" if first else "0"
     return kunder.rows(
-        "SELECT kind, tmdb, MAX(score) sc FROM f_sugg s LEFT JOIN f_avail a ON a.key = s.kind || ':' || s.tmdb"
-        " WHERE a.key IS NULL OR a.next_check <= ? GROUP BY kind, tmdb ORDER BY (a.key IS NULL) DESC, sc DESC LIMIT ?", (now, limit))
+        f"SELECT kind, tmdb, MAX(score) sc, {pr} pr FROM f_sugg s LEFT JOIN f_avail a ON a.key = s.kind || ':' || s.tmdb"
+        " WHERE a.key IS NULL OR a.next_check <= ? OR (s.kind = 'tv' AND a.found = 1 AND a.data NOT LIKE '%\"complete\"%')"
+        " GROUP BY kind, tmdb ORDER BY pr DESC, (a.key IS NULL) DESC, sc DESC LIMIT ?",
+        (*first, now, limit))
 
 
 def check_some():
@@ -560,6 +601,13 @@ def status():
     t = kunder.one("SELECT COUNT(*) n, COALESCE(SUM(a.found),0) f FROM (SELECT DISTINCT kind, tmdb FROM f_sugg) s"
                    " JOIN f_avail a ON a.key = s.kind || ':' || s.tmdb")
     u = kunder.one("SELECT COUNT(*) n FROM (SELECT DISTINCT kind, tmdb FROM f_sugg)")
-    return {"customers": n["k"], "suggestions": u["n"], "checked": t["n"], "found": t["f"],
+    fl, unknown = first_list()
+    fu = _first_uids()
+    fq = 0
+    if fu:
+        fq = kunder.one(f"SELECT COUNT(*) n FROM (SELECT DISTINCT s.kind, s.tmdb FROM f_sugg s LEFT JOIN f_avail a ON a.key = s.kind || ':' || s.tmdb"
+                        f" WHERE s.uid IN ({','.join('?' * len(fu))}) AND (a.key IS NULL OR a.next_check <= ?))", (*fu, find._iso(find._now())))["n"]
+    return {"first": {"customers": len(fl), "unknown": unknown, "waiting": fq},
+            "customers": n["k"], "suggestions": u["n"], "checked": t["n"], "found": t["f"],
             "checks_last_hour": len(_state["checks"]), "budget_now": _budget(), "last_run": _state["last_run"],
             "last_check": _state["last_check"], "last_err": _state["last_err"]}
