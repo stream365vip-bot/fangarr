@@ -49,3 +49,26 @@ def test_prefs(monkeypatch):
     head = A.prefs_head("77")
     assert head.startswith("<script>window.S365P=") and "s365-start-off" in head and "<script" not in head[8:]
     assert A.prefs_for("78") == {}
+
+
+def test_giv_oensker(client, monkeypatch, setup):
+    """2.22.8: gratis ønsker – enkeltvis og til alle (med fravalg), uden beløb, med besked i klokken, kan fortrydes."""
+    from app import oensker
+    cid = setup
+    monkeypatch.setattr(oensker, "kick", lambda *a, **k: None)
+    kunder.run("DELETE FROM s_buy WHERE plex_user_id=?", (PID,))
+    before = post(client, "mine", {}).json()["left"]["film"]
+    r = client.post("/api/oensker/give", json={"customer_id": cid, "plex_user_id": PID, "film": 2, "tv": 0})
+    assert r.status_code == 200, r.text
+    assert post(client, "mine", {}).json()["left"]["film"] == before + 2
+    g = kunder.one("SELECT * FROM s_buy WHERE plex_user_id=? AND gift=1", (PID,))
+    assert g["amount"] == 0 and g["adjust_id"] is None and g["charge_id"] is None
+    bell = [x for x in post(client, "klokke", {}).json()["items"] if x["kind"] == "gave"]
+    assert bell and bell[0]["title"] == "Du har fået 2 ekstra ønsker 🎁" and bell[0]["text"].startswith("2 film")
+    lst = client.get("/api/oensker/give_list").json()
+    assert any(x["plex_user_id"] == PID for x in lst)
+    r = client.post("/api/oensker/give_all", json={"film": 0, "tv": 1, "accounts": [{"customer_id": cid, "plex_user_id": PID}]})
+    assert "1 sæson givet til 1 konto" in r.json()["message"]
+    assert client.post("/api/oensker/give_all", json={"film": 1, "tv": 0, "accounts": []}).json()["message"].startswith("1 film givet til 0")
+    assert client.delete(f"/api/oensker/buy/{g['id']}").status_code == 200
+    kunder.run("DELETE FROM s_buy WHERE plex_user_id=?", (PID,))
