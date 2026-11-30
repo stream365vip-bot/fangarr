@@ -215,9 +215,10 @@ fetch("/api/konto/fjern",{method:"POST",credentials:"same-origin",headers:{"Cont
 CXL=null;if(!o.r.ok)CXE[id]=typeof o.j.detail==="string"?o.j.detail:"Det lykkedes ikke. Prøv igen om lidt.";else delete CXE[id];
 if(o.r.ok&&typeof KAL!=="undefined"){KAL=null;try{loadKal();}catch(e){}}
 return refreshMine();}).catch(function(){CXL=null;CXE[id]="Det lykkedes ikke. Prøv igen om lidt.";}).then(function(){if(VIEW==="start")startView();});}
-function wishesHtml(){if(!MINE.length)return "";var h="<h2>Dine ønsker</h2><div class='wl'>";
-MINE.forEach(function(x){h+="<div class='wi' style='flex-direction:column;align-items:stretch'><div class='row' style='justify-content:space-between'><div><b>"+esc(x.title)+"</b><span class='mu'>"+esc(x.what)+" · "+esc(phaseText(x))+"</span></div>"+etaHtml(x)+"</div>"+
-(x.steps&&x.phase!=="klar"?stepsHtml(x)+"<button type='button' class='bt' style='margin-top:8px' data-a='follow' data-id='"+x.id+"'>Følg ønsket og se mens du venter</button>"+cxlHtml(x):"")+(x.phase==="klar"?totHtml(x)+plexBtn(x)+wlFor(x):"")+"</div>";});
+function wHid(){return (window.S365P&&S365P.wish_hidden)||[];}
+function wishesHtml(){var L=MINE.filter(function(x){return !(x.phase==="klar"&&wHid().indexOf(String(x.id))>=0);});if(!L.length)return "";var h="<h2>Dine ønsker</h2><div class='wl'>";
+L.forEach(function(x){h+="<div class='wi' style='flex-direction:column;align-items:stretch'><div class='row' style='justify-content:space-between'><div><b>"+esc(x.title)+"</b><span class='mu'>"+esc(x.what)+" · "+esc(phaseText(x))+"</span></div>"+etaHtml(x)+"</div>"+
+(x.steps&&x.phase!=="klar"?stepsHtml(x)+"<button type='button' class='bt' style='margin-top:8px' data-a='follow' data-id='"+x.id+"'>Følg ønsket og se mens du venter</button>"+cxlHtml(x):"")+(x.phase==="klar"?totHtml(x)+plexBtn(x)+wlFor(x)+"<button type='button' class='bt cxb' data-a='wh' data-id='"+x.id+"'>Fjern fra listen</button>":"")+"</div>";});
 return h+"</div><p class='mu'>Tiden kommer direkte fra vores servere og rettes løbende. Du får besked her og i Min konto, når den ligger i Plex.</p>";}
 function personView(id){show("p","<div class='ld'>Henter …</div>",true);
 api("person",{id:id}).then(function(d){if(!ov||VIEW!=="p")return;var h="<div class='phd'><span class='pph' style=\"background-image:url('"+esc(d.photo)+"')\"></span><div><div class='mu'>"+esc(d.job.toUpperCase())+"</div><h1>"+esc(d.name)+"</h1>"+
@@ -395,6 +396,8 @@ else if(a==="follow")follow(+b.getAttribute("data-id"));
 else if(a==="cx"){CXL=+b.getAttribute("data-id");delete CXE[CXL];startView();var y=root.querySelector("[data-a=cxy]");if(y)y.focus();}
 else if(a==="cxn"){CXL=null;startView();}
 else if(a==="cxy")cancelWish(b);
+else if(a==="wh"){var wid=String(b.getAttribute("data-id"));window.S365P=window.S365P||{};S365P.wish_hidden=wHid().concat([wid]);startView();
+ try{fetch("/api/prefs",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({wish_hide:[wid]})});}catch(e){}}
 else if(a==="rul"){var wt=root.getElementById("waitTop")||root.getElementById("wait");if(wt)wt.scrollIntoView({behavior:"smooth",block:"start"});}
 else if(a==="check")check();else if(a==="wish")wish();
 else if(a==="shop"){close();setTimeout(function(){window.S365News&&window.S365News.shop&&window.S365News.shop({});},200);}

@@ -26,7 +26,7 @@ def test_klokke(client, monkeypatch, setup):
     kinds = [x["kind"] for x in items]
     assert kinds == ["svar", "klar", "foelg"], items
     assert items[0]["title"] == "Svar på din fejlmelding" and items[0]["text"] == "Lyden er rettet"
-    assert items[1]["title"] == "Gamle Gård (1998) er klar i Plex" and items[1]["act"] == {"wish": 9901}
+    assert items[1]["title"] == "Gamle Gård (1998) er klar i Plex" and items[1]["act"] == {"wish": 9901} and items[1]["id"] == "klar:9901"
     assert items[2]["title"] == "Fjeldet 2 kan ønskes nu" and items[2]["act"] == {"type": "movie", "id": 703}
     assert not any("Fjeldet er klar" in x["title"] for x in items), "over 14 dage gammelt vises ikke"
     kunder.run("DELETE FROM f_follow WHERE uid=?", (PID,))
@@ -42,10 +42,10 @@ def test_prefs(monkeypatch):
     c = TestClient(A.app, base_url="https://nyt.stream365.vip")
     assert c.post("/api/prefs", json={"theme": "lys", "start_off": True}).json()["theme"] == "lys"
     c.post("/api/prefs", json={"news_close": "n1"})
-    c.post("/api/prefs", json={"theme": "pink", "news_close": "n2", "bell_seen": True, "news_read": ["n1", "n3"]})
+    c.post("/api/prefs", json={"theme": "pink", "news_close": "n2", "bell_seen": True, "news_read": ["n1", "n3"], "bell_hide": ["klar:1"], "wish_hide": ["901"]})
     p = A.prefs_for("77")
     assert p["theme"] == "lys" and p["start_off"] is True and p["news_closed"] == ["n1", "n2"] and p["news_read"] == ["n1", "n3"]
-    assert p["bell_seen"].endswith("Z")
+    assert p["bell_seen"].endswith("Z") and p["bell_hidden"] == ["klar:1"] and p["wish_hidden"] == ["901"]
     head = A.prefs_head("77")
     assert head.startswith("<script>window.S365P=") and "s365-start-off" in head and "<script" not in head[8:]
     assert A.prefs_for("78") == {}

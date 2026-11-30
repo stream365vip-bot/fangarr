@@ -258,3 +258,22 @@ def test_kan_skaffes_tjekkes_igen(client, spor):
     r = post(client, "wish", {"type": "movie", "id": 701})
     assert r.status_code == 409 and "ingen, der deler den" in r.json()["detail"]
     assert post(client, "check", {"type": "movie", "id": 701}).json()["found"] is False
+
+
+def test_fortryd_ved_0_bytes(client, spor, monkeypatch):
+    """2.22.0: står ønsket i køen med 0 B hentet, kan det fortrydes – hentningen fjernes uden blokering. Er der hentet
+    noget, røres intet."""
+    r = wish(client)
+    efterligning.ARR["queue"] = {"radarr": [{"id": 77, "movieId": 333, "size": 5, "sizeleft": 5, "downloadId": "ZERO", "title": "x"}]}
+    efterligning.ARR["calls"] = []
+    t = {"hash": "zero", "downloaded": 0, "progress": 0, "num_seeds": 0, "total_size": 5 * 10**9, "amount_left": 5 * 10**9}
+    monkeypatch.setattr(find_spor, "_qbit", lambda hashes: {"zero": dict(t)})
+    try:
+        w0 = mine(client); assert w0["can_cancel"], (w0["phase"], w0.get("percent"), w0.get("noseed"))
+        monkeypatch.setattr(find_spor, "_qbit", lambda hashes: {"zero": dict(t, downloaded=1024, progress=0.001)})
+        assert not find_spor.drop_unstarted(r) and not efterligning.ARR["calls"]
+        monkeypatch.setattr(find_spor, "_qbit", lambda hashes: {"zero": dict(t)})
+        assert find_spor.drop_unstarted(r)
+        assert efterligning.ARR["calls"][-1] == ("DELETE queue", "radarr", 77, {"removeFromClient": "true", "blocklist": "false", "skipRedownload": "true"})
+    finally:
+        efterligning.ARR["queue"] = {}
