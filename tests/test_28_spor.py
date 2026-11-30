@@ -219,3 +219,42 @@ def test_fortryd_oensket(client, spor):
     assert not kunder.one("SELECT 1 FROM f_wish WHERE request_id=?", (r["id"],))
     assert spor["tg"][-1].startswith("✅ I orden igen: Gamle Gård – kunden har fortrudt")
     assert not find_spor.cancelled(r["id"], "Gamle Gård") and len([t for t in spor["tg"] if "fortrudt" in t]) == 1
+
+
+def test_ingen_seedere_naeste_udgave(client, spor, monkeypatch):
+    """2.21.0: 0 B hentet og ingen seedere i doed_min → udgaven blokeres i radarr, og Fangarr må give den næste."""
+    r = wish(client)
+    efterligning.ARR["queue"] = {"radarr": [{"id": 55, "movieId": 333, "size": 7 * 10**9, "sizeleft": 7 * 10**9, "timeleft": "00:00:00",
+                                             "downloadId": "DEAD", "title": "Gamle.Gaard.1998.1080p.WEB-DL.DDP5.1-GRP"}]}
+    efterligning.ARR["calls"] = []
+    t = {"hash": "dead", "dlspeed": 0, "total_size": 7 * 10**9, "amount_left": 7 * 10**9, "progress": 0, "downloaded": 0, "num_seeds": 0}
+    monkeypatch.setattr(find_spor, "_qbit", lambda hashes: {"dead": dict(t)})
+    try:
+        w = mine(client)
+        assert w["phase"] == "hentes", "det første minut ventes der bare"
+        info = find_spor._info({"request_id": r["id"]})
+        info["noseed_since"] = "2026-01-01T00:00:00Z"
+        kunder.run("UPDATE f_wish SET info=? WHERE request_id=?", (find_spor.json.dumps(info), r["id"]))
+        w = mine(client)
+        assert w["phase"] == "finder" and "prøver en anden" in step(w, "finder")["detail"]
+        assert efterligning.ARR["calls"][-1] == ("DELETE queue", "radarr", 55, {"removeFromClient": "true", "blocklist": "true", "skipRedownload": "false"})
+        info = find_spor._info({"request_id": r["id"]})
+        assert info["dead"] == ["Gamle.Gaard.1998.1080p.WEB-DL.DDP5.1-GRP"] and not info.get("pushed") and not info.get("noseed_since")
+        # seedere igen → intet fjernes
+        efterligning.ARR["queue"] = {"radarr": [{"id": 56, "movieId": 333, "size": 4 * 10**9, "sizeleft": 4 * 10**9, "downloadId": "OK", "title": "x"}]}
+        monkeypatch.setattr(find_spor, "_qbit", lambda hashes: {"ok": dict(t, hash="ok", num_seeds=4)})
+        n = len(efterligning.ARR["calls"])
+        assert mine(client)["phase"] == "hentes" and len(efterligning.ARR["calls"]) == n
+    finally:
+        efterligning.ARR["queue"] = {}
+
+
+def test_kan_skaffes_tjekkes_igen(client, spor):
+    """2.21.0: et gammelt "kan skaffes" tjekkes igen, før kunden kan ønske – ingen seedere nu → kan ikke ønskes."""
+    post(client, "check", {"type": "movie", "id": 701})
+    kunder.run("UPDATE f_avail SET checked='2026-01-01T00:00:00Z' WHERE key='movie:701'")
+    assert post(client, "title", {"type": "movie", "id": 701}).json()["avail"]["found"] is None, "kortet beder om et nyt tjek"
+    efterligning.PROWLARR["results"] = {}
+    r = post(client, "wish", {"type": "movie", "id": 701})
+    assert r.status_code == 409 and "ingen, der deler den" in r.json()["detail"]
+    assert post(client, "check", {"type": "movie", "id": 701}).json()["found"] is False

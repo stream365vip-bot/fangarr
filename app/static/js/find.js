@@ -6,6 +6,8 @@ const FI_FIELDS = [
   ["post_oversaet_min", "Import + oversættelse af tekster (min)", "Når Oversætteren skal lave de danske tekster."],
   ["scan_min", "Plex-scanning (min)", ""],
   ["min_seeders", "Mindst antal seedere", "Udgivelser med færre tæller ikke som \"kan skaffes\"."],
+  ["frisk_min", "Tjek seedere igen efter (min)", "\"Kan skaffes\" huskes højst så længe – derefter tjekker kortet seederne igen, før kunden kan ønske."],
+  ["doed_min", "Ingen delere: prøv næste udgave efter (min)", "Har hentningen hentet 0 B uden seedere så længe, blokeres udgaven, og den næste prøves."],
   ["auto_months", "Kommer automatisk: udkommet inden for (måneder)", "Nyere titler på sprogene herunder kan ikke ønskes – de kommer af sig selv."],
   ["auto_langs", "Kommer automatisk: sprog", "Sprogkoder adskilt med komma, fx da,en"],
   ["live_per_hour", "Højst søgninger i Prowlarr pr. time", "Bremse, så trackerne ikke belastes."],

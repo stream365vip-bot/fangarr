@@ -166,7 +166,7 @@ function show(v,html,push){if(push&&VIEW!==v)hist.push({v:VIEW,h:bd.innerHTML,s:
 root.querySelector("[data-a=back]").hidden=!hist.length;}
 function back(){var x=hist.pop();if(!x)return;VIEW=x.v;bd.innerHTML=x.h;bd.scrollTop=x.s;root.querySelector("[data-a=back]").hidden=!hist.length;if(VIEW==="start")startView();}
 
-function phaseText(x){if(x.delayed)return "Forsinket";return{klar:"Ligger i Plex nu",finder:"Vi finder den bedste udgave",server:"Lægges på serveren",plex:"Lægges i Plex",hentes:"Hentes nu"+(x.percent!=null?" · "+x.percent+" %":""),importeres:"Hentet – lægges i Plex",tekster:"Får danske tekster",soeger:"Vi finder den bedste udgave"}[x.phase]||"På vej";}
+function phaseText(x){if(x.delayed)return "Forsinket";return{klar:"Ligger i Plex nu",finder:"Vi finder den bedste udgave",server:"Lægges på serveren",plex:"Lægges i Plex",hentes:x.noseed?"Venter på nogen at hente fra":"Hentes nu"+(x.percent!=null?" · "+x.percent+" %":""),importeres:"Hentet – lægges i Plex",tekster:"Får danske tekster",soeger:"Vi finder den bedste udgave"}[x.phase]||"På vej";}
 function foundTxt(t){return t==null?"":t<60?"Fundet på "+Math.max(1,Math.round(t))+" sek.":"Fundet på "+totDur(t);}
 function richHtml(r){if(!r)return "";return "<span class='rt'>"+esc(r.title)+"</span><span class='rs'>"+esc([r.year].concat(r.tags||[]).filter(Boolean).join(" · "))+"</span>"+(r.found!=null?"<span class='fp'>"+esc(foundTxt(r.found))+"</span>":"");}
 function barHtml(x){var now=Date.now();return "<span class='pb' data-pct='"+(x.percent||0)+"' data-rate='"+(x.rate||0)+"' data-at='"+now+"'><span class='pbt'><span class='pbf' style='width:"+(x.percent||0)+"%'></span></span><span class='pbl'><span class='mu'>Hentes</span><b class='pbn'>"+Math.floor(x.percent||0)+" %</b></span></span>";}
@@ -176,7 +176,7 @@ return "<span class='sbs'>"+st.subs.map(function(u){return "<span class='sb "+u.
 function mmss(v){v=Math.max(0,Math.floor(v));return Math.floor(v/60)+":"+p2(v%60);}
 function stepsHtml(x){if(!x||!x.steps)return "";var h="<ol class='steps'>";x.steps.forEach(function(st,i){
 var cls=st.state==="done"?"on":st.state==="active"?"act":"";var mark=st.state==="done"?"✓":st.state==="active"?(x.delayed?"!":"<span class='spin sm'></span>"):(i+1);
-var body=st.id==="finder"&&st.rich?richHtml(st.rich):st.id==="hentes"&&st.state==="active"?barHtml(x):(st.detail&&st.state!=="todo"&&!st.subs?"<span class='mu' style='display:block'>"+esc(st.detail)+"</span>":"");
+var body=st.id==="finder"&&st.rich?richHtml(st.rich):st.id==="hentes"&&st.state==="active"&&x.noseed?"<span class='mu' style='display:block'>Venter på nogen at hente fra. Kommer der ingen inden for få minutter, prøver vi en anden udgave.</span>":st.id==="hentes"&&st.state==="active"?barHtml(x):(st.detail&&st.state!=="todo"&&!st.subs?"<span class='mu' style='display:block'>"+esc(st.detail)+"</span>":"");
 if(st.subs)body+=subsHtml(st);
 h+="<li class='"+cls+(x.delayed&&st.state==="active"?" late":"")+"'><i>"+mark+"</i><span><b>"+esc(st.label)+"</b>"+body+"</span></li>";});return h+"</ol>";}
 function totDur(t){t=Math.max(0,Math.round(t||0));if(t<60)return "under 1 min";if(t<3600)return Math.floor(t/60)+" min";
