@@ -552,6 +552,20 @@ body { margin: 0; }
 .entry-x:hover { background: rgba(var(--acc-rgb,88,217,174),.26); }
 .entry-x:focus-visible { outline: 2px solid var(--mint); outline-offset: 2px; }
 html.s365-start-off #s365-start { display: none; }
+.gn-out { position: sticky; bottom: -28px; margin: 18px -14px -28px; padding: 12px 14px 16px; background: var(--nav,#0E1012); border-top: 1px solid var(--line); }
+.gn-out button { all: unset; box-sizing: border-box; cursor: pointer; display: flex; align-items: center; gap: 10px; width: 100%; min-height: 42px; padding: 6px 10px; border-radius: 9px; color: var(--soft2,#D3D8D6); font: 500 15px/1.2 var(--body); }
+.gn-out button:hover { background: var(--surface); color: var(--coral,#FF8A80); }
+.gn-out button:focus-visible { outline: 2px solid var(--mint); }
+.s365-lo { position: fixed; inset: 0; z-index: 2147483600; background: rgba(4,5,6,.7); display: grid; place-items: center; padding: 20px; }
+.s365-lo > div { width: min(380px, 100%); background: var(--surface); border: 1px solid var(--line); border-radius: 20px; padding: 22px; color: var(--fg); }
+.s365-lo h2 { font-size: 21px; font-weight: 800; margin: 0 0 6px; }
+.s365-lo p { color: var(--muted); margin: 0 0 18px; font-size: 15px; }
+.s365-lo .r { display: flex; gap: 10px; }
+.s365-lo a, .s365-lo button { all: unset; box-sizing: border-box; cursor: pointer; flex: 1; min-height: 46px; display: grid; place-items: center; border-radius: 999px; font: 700 15px/1 var(--body); }
+.s365-lo a { background: var(--coral,#FF8A80); color: #2A0A07; }
+.s365-lo button { border: 1px solid var(--line); color: var(--fg); }
+.s365-lo a:focus-visible, .s365-lo button:focus-visible { outline: 2px solid var(--mint); outline-offset: 2px; }
+
 #s365-find-slot, #s365-news-slot, .hero > * { min-width: 0; max-width: 100%; }
 #s365-news-slot:empty { display: none; }
 .sr { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
@@ -1623,6 +1637,26 @@ section[id] { scroll-margin-top: 84px; }
     try { localStorage.setItem('s365start', 'off'); } catch (e) {}
     try { fetch('/api/prefs', {method: 'POST', credentials: 'same-origin', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({start_off: true})}); } catch (e) {}
   });
+})();
+</script>
+<script>
+(function () {   // 2.22.5: Log ud – fast nederst i menuen og øverst i Min konto, med kontroltrin
+  function ask() {
+    if (document.querySelector('.s365-lo')) return;
+    var o = document.createElement('div'); o.className = 's365-lo'; o.setAttribute('role', 'dialog'); o.setAttribute('aria-modal', 'true'); o.setAttribute('aria-labelledby', 's365-lo-t');
+    o.innerHTML = '<div><h2 id="s365-lo-t">Vil du logge ud?</h2><p>Du skal logge ind med Plex igen næste gang. Dine valg i guiden er gemt på din konto.</p><div class="r"><button type="button">Annuller</button><a href="/logout">Log ud</a></div></div>';
+    function shut() { o.remove(); document.removeEventListener('keydown', key, true); }
+    function key(e) { if (e.key === 'Escape') shut(); }
+    o.addEventListener('click', function (e) { if (e.target === o || e.target.tagName === 'BUTTON') shut(); });
+    document.addEventListener('keydown', key, true);
+    document.body.appendChild(o); o.querySelector('a').focus();
+  }
+  window.S365Logout = ask;
+  var nav = document.querySelector('.gnav'); if (!nav) return;
+  var w = document.createElement('div'); w.className = 'gn-out';
+  w.innerHTML = '<button type="button"><svg class="gi" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l5-5-5-5M15 12H4"/></svg>Log ud</button>';
+  w.querySelector('button').addEventListener('click', function (e) { e.stopPropagation(); document.body.classList.remove('nav-open'); ask(); });
+  nav.appendChild(w);
 })();
 </script>
 </body>

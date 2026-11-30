@@ -1448,7 +1448,7 @@ if(window.S365Konto)return;
 var FT="Outfit,'DM Sans',system-ui,sans-serif",FB="'DM Sans',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif";
 function esc(v){return String(v==null?"":v).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
 function kr(v){v=Number(v)||0;var s=Math.abs(Math.round(v)).toString().replace(/\B(?=(\d{3})+(?!\d))/g,".");return(v<0?"−":"")+s+" kr.";}
-var I={user:'<path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c0-4 4-6 8-6s8 2 8 6"/>',x:'<path d="M6 6l12 12M18 6L6 18"/>',
+var I={out:'<path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l5-5-5-5M15 12H4"/>',user:'<path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c0-4 4-6 8-6s8 2 8 6"/>',x:'<path d="M6 6l12 12M18 6L6 18"/>',
 copy:'<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/>',ok:'<path d="M5 12l5 5 9-10"/>'};
 function ic(n,s){return '<svg width="'+(s||18)+'" height="'+(s||18)+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+I[n]+'</svg>';}
 var BTN_CSS=":host{all:initial;display:inline-flex}*{box-sizing:border-box}"+
@@ -1466,7 +1466,7 @@ var CSS=":host{all:initial}*{box-sizing:border-box}"+
 "@media(min-width:760px){.ov{align-items:center}.sh{border-radius:24px;max-height:calc(100% - 64px)}}"+
 ".hd{flex:none;display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:18px 18px 10px}"+
 ".ey{font-size:12px;letter-spacing:.14em;font-weight:700;color:var(--mint,#58D9AE)}h1{margin:2px 0 0;font:700 26px/1.15 "+FT+"}"+
-".x{all:unset;cursor:pointer;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;color:var(--muted,#A3ABA8);background:var(--surface,#15171B)}"+
+".out{all:unset;cursor:pointer;box-sizing:border-box;display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 14px;margin-left:auto;margin-right:8px;border-radius:999px;border:1px solid var(--line,#262A30);color:var(--fg,#F4F5F6);font-weight:700;font-size:14px}.out:hover{border-color:var(--coral,#FF8A80);color:var(--coral,#FF8A80)}.out:focus-visible{outline:2px solid var(--mint,#58D9AE);outline-offset:2px}.x{all:unset;cursor:pointer;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;color:var(--muted,#A3ABA8);background:var(--surface,#15171B)}"+
 ".bd{flex:1;min-height:0;overflow-y:auto;padding:4px 16px 22px;display:flex;flex-direction:column;gap:12px;overscroll-behavior:contain}"+
 ".c{background:var(--surface,#15171B);border:1px solid var(--line,#262A30);border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:10px}"+
 "h2{margin:0;font:700 18px/1.25 "+FT+"}.r{display:flex;justify-content:space-between;gap:12px;font-size:14px;line-height:1.4}.r>span:first-child{color:var(--muted,#A3ABA8)}.r>span:last-child{text-align:right}"+
@@ -1571,7 +1571,7 @@ window.S365Konto={open:function(from,opt){open(from||null,opt);}};
 function open(from,opt){
 if(cur)return;opt=opt||{};var host=document.createElement("div");host.setAttribute("data-s365-konto-ark","");document.body.appendChild(host);
 var root=host.attachShadow?host.attachShadow({mode:"open"}):host;
-root.innerHTML='<style>'+CSS+'</style><div class="ov"><div class="sh" role="dialog" aria-modal="true" aria-labelledby="kt"><div class="hd"><div><div class="ey">MIN KONTO</div><h1 id="kt">Din konto</h1></div><button type="button" class="x" data-act="close" aria-label="Luk">'+ic("x",20)+'</button></div><div class="bd"><div class="ld">Henter dine oplysninger …</div></div></div></div>';
+root.innerHTML='<style>'+CSS+'</style><div class="ov"><div class="sh" role="dialog" aria-modal="true" aria-labelledby="kt"><div class="hd"><div><div class="ey">MIN KONTO</div><h1 id="kt">Din konto</h1></div><button type="button" class="out" data-act="logout">'+ic("out",16)+'<span>Log ud</span></button><button type="button" class="x" data-act="close" aria-label="Luk">'+ic("x",20)+'</button></div><div class="bd"><div class="ld">Henter dine oplysninger …</div></div></div></div>';
 var ov=root.querySelector(".ov"),bd=root.querySelector(".bd"),doc=document.documentElement,prev=doc.style.overflow,codes={},D=null,sending=false;
 function show(html,top){bd.innerHTML=html;bd.scrollTop=0;var t=top&&root.getElementById(top);if(t)t.focus();}
 function venInput(){var m=val("method")||"fb",c=VEN_IN[m],i=root.getElementById("fv_val");root.getElementById("fv_lbl").textContent=c[0];i.placeholder=c[1];i.type=c[2]==="tel"?"tel":"text";i.setAttribute("inputmode",c[2]);root.getElementById("fv_help").textContent=c[3];}
@@ -1605,6 +1605,7 @@ if(a==="go"){close();return;}
 if(a==="shop"){close();setTimeout(function(){window.S365News.shop({});},200);return;}
 if(a==="form"){openForm(b.getAttribute("data-f"));return;}
 if(a==="find"){close();if(window.S365Find)window.S365Find.open();return;}
+if(a==="logout"){close();if(window.S365Logout)S365Logout();else location.href="/logout";return;}
 if(a==="back"){show(render(D));return;}
 if(a==="send"){send(b.getAttribute("data-f"),b);return;}
 if(a==="rm"){var wr=b.closest("[data-wish]"),wid=+wr.getAttribute("data-wish"),wt=wr.querySelector("div").firstChild.textContent;
