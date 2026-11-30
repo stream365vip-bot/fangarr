@@ -338,6 +338,35 @@ table.week { border-collapse: collapse; width: 100%; min-width: 760px; font-size
 .ico { width: 20px; height: 20px; vertical-align: -4px; color: var(--mint); background: var(--surface-2); border: 1px solid var(--line); border-radius: 6px; padding: 2px; box-sizing: content-box; }
 
 /* ---------- Telefon-tegninger ---------- */
+.asteps { display: grid; gap: 12px; }
+.astep { display: grid; grid-template-columns: 118px minmax(0, 1fr); gap: 14px; align-items: center; padding: 10px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface-2); }
+.astep .ph-screen { width: 112px; border-width: 4px; border-radius: 18px; }
+.atext h4 { font-size: 16.5px; font-weight: 700; margin: 6px 0 4px; }
+.atext p { font-size: 14.5px; color: var(--soft,#C9CFCD); margin: 0; }
+.atext .onum { width: 26px; height: 26px; font-size: 14px; }
+.hlb { outline: 2.5px solid var(--mint); outline-offset: 1px; box-shadow: 0 0 0 4px rgba(88,217,174,.25); }
+.ap-ico { display: block; width: 30px; height: 30px; border-radius: 8px; }
+.dlg-top { display: flex; justify-content: space-between; align-items: center; padding: 14px 8px 8px; font-size: 8.5px; color: #0A84FF; border-bottom: 1px solid #D8D8DE; background: #F9F9FB; }
+.dlg-top b { outline: 2.5px solid var(--mint); outline-offset: 2px; border-radius: 4px; padding: 0 2px; }
+.dlg-app { display: flex; gap: 5px; align-items: center; margin: 10px 6px; padding: 5px; background: #FFFFFF; border-radius: 8px; min-width: 0; }
+.dlg-app > div { min-width: 0; overflow: hidden; }
+.dlg-app .ap-ico { width: 22px; height: 22px; border-radius: 6px; flex: none; }
+.dlg-name { font-size: 8.5px; font-weight: 700; color: #1C1C1E; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dlg-url { font-size: 6.5px; color: #8E8E93; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.adlg { position: absolute; left: 4px; right: 4px; top: 30%; background: #FFFFFF; border-radius: 12px; padding: 8px 4px 8px; }
+.adlg-t { font-size: 9.5px; font-weight: 700; color: #202124; padding: 0 6px; }
+.adlg .dlg-app { margin: 6px 2px; background: #F1F3F4; }
+.adlg-b { display: flex; justify-content: flex-end; gap: 6px; padding: 2px 4px 0; font-size: 8px; color: #1A73E8; }
+.adlg-b b { outline: 2.5px solid var(--mint); outline-offset: 2px; border-radius: 4px; padding: 0 2px; }
+.ph-screen.hs { background: linear-gradient(160deg, #2C3E64, #4B2E5C); display: grid; align-content: center; justify-items: center; gap: 4px; }
+.hs-grid { display: grid; grid-template-columns: repeat(3, 18px); gap: 6px; }
+.hs-app { width: 18px; height: 18px; border-radius: 5px; opacity: .85; }
+.hs-me { padding: 1px; border-radius: 6px; }
+.hs-me .ap-ico { width: 18px; height: 18px; border-radius: 5px; }
+.hs-lbl { font-size: 8px; color: #FFFFFF; font-weight: 700; margin-left: 48px; }
+.hs-grid .hs-me { grid-column: 3; }
+.app-tip { font-size: 15px; color: var(--soft,#C9CFCD); padding: 12px 16px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); }
+@media (max-width: 680px) { .astep { grid-template-columns: 100px minmax(0, 1fr); } .astep .ph-screen { width: 96px; } }
 .phones { display: flex; gap: 14px; flex-wrap: wrap; }
 .phone { display: grid; gap: 8px; justify-items: center; }
 .ph-screen { position: relative; width: 132px; aspect-ratio: 9 / 18; border: 5px solid #2B2F36; border-radius: 22px; overflow: hidden; background: #F2F2F7; color: #1C1C1E; }
@@ -1160,116 +1189,54 @@ section[id] { scroll-margin-top: 84px; }
     </div>
 
     <div class="osteps" id="oensk-trin">
-      <div class="ostep"><figure class="ophone"><img src="/oensk/1-soegefelt.webp" alt="Tryk på søgefeltet" loading="lazy" width="390"></figure>
+      <div class="ostep"><figure class="ophone"><img src="/oensk/1-soegefelt.webp" alt="Tryk på søgefeltet" loading="lazy" width="390" height="560"></figure>
         <div class="otext"><span class="onum">1</span><h3>Tryk på søgefeltet</h3><p>Øverst på forsiden står <strong>Find enhver film eller serie</strong>. Tallet til højre i feltet viser, hvor mange ønsker du har tilbage.</p></div></div>
-      <div class="ostep"><figure class="ophone"><img src="/oensk/2-vinduet.webp" alt="Se dine ønsker" loading="lazy" width="390"></figure>
+      <div class="ostep"><figure class="ophone"><img src="/oensk/2-vinduet.webp" alt="Se dine ønsker" loading="lazy" width="390" height="340"></figure>
         <div class="otext"><span class="onum">2</span><h3>Se dine ønsker</h3><p>Når søgevinduet åbner, kan du se, hvor mange <strong>film</strong> og <strong>sæsoner</strong> du har tilbage, og hvornår du får et nyt ønske. Under står de film og serier, du allerede har ønsket.</p></div></div>
-      <div class="ostep"><figure class="ophone"><img src="/oensk/3-resultater.webp" alt="Søg efter titlen" loading="lazy" width="390"></figure>
+      <div class="ostep"><figure class="ophone"><img src="/oensk/3-resultater.webp" alt="Søg efter titlen" loading="lazy" width="390" height="560"></figure>
         <div class="otext"><span class="onum">3</span><h3>Søg efter titlen</h3><p>Skriv navnet på filmen eller serien. Ved hver titel står der, om den allerede ligger i Plex (<strong>PÅ PLEX</strong>), eller om du kan se mere og ønske den (<strong>SE MERE</strong>).</p></div></div>
-      <div class="ostep"><figure class="ophone"><img src="/oensk/4-oensk.webp" alt="Tryk Ønsk filmen" loading="lazy" width="390"></figure>
+      <div class="ostep"><figure class="ophone"><img src="/oensk/4-oensk.webp" alt="Tryk Ønsk filmen" loading="lazy" width="390" height="780"></figure>
         <div class="otext"><span class="onum">4</span><h3>Tryk Ønsk filmen</h3><p>Kortet viser, at vi har fundet en god udgave, at den får <strong>danske tekster</strong>, og hvor hurtigt den er i Plex. Tryk <strong>Ønsk filmen</strong>. Kan den ikke skaffes lige nu, så tryk <strong>Gem til senere i min kalender</strong> – så kan du se, når den kan ønskes.</p></div></div>
-      <div class="ostep"><figure class="ophone"><img src="/oensk/5-saesoner.webp" alt="Serier: vælg sæsoner" loading="lazy" width="390"></figure>
+      <div class="ostep"><figure class="ophone"><img src="/oensk/5-saesoner.webp" alt="Serier: vælg sæsoner" loading="lazy" width="390" height="780"></figure>
         <div class="otext"><span class="onum">5</span><h3>Serier: vælg sæsoner</h3><p>Sæt flueben ved de sæsoner, du vil have, og tryk <strong>Ønsk</strong>. Hver sæson er ét ønske. Sæsoner, der allerede ligger i Plex eller ikke er udkommet, er grå.</p></div></div>
-      <div class="ostep"><figure class="ophone"><img src="/oensk/6-foelg.webp" alt="Følg den trin for trin" loading="lazy" width="390"></figure>
+      <div class="ostep"><figure class="ophone"><img src="/oensk/6-foelg.webp" alt="Følg den trin for trin" loading="lazy" width="390" height="780"></figure>
         <div class="otext"><span class="onum">6</span><h3>Følg den trin for trin</h3><p>Du kan se, hvor langt den er nået – fundet, hentes, danske tekster og lagt i Plex – og uret tæller ned, til den er klar. Det går typisk på få minutter.</p></div></div>
-      <div class="ostep"><figure class="ophone"><img src="/oensk/7-fortryd.webp" alt="Fortryd, hvis du har ønsket forkert" loading="lazy" width="390"></figure>
+      <div class="ostep"><figure class="ophone"><img src="/oensk/7-fortryd.webp" alt="Fortryd, hvis du har ønsket forkert" loading="lazy" width="390" height="780"></figure>
         <div class="otext"><span class="onum">7</span><h3>Fortryd, hvis du har ønsket forkert</h3><p>Så længe vi ikke er begyndt at hente, kan du trykke <strong>Fortryd ønsket</strong>. Du bliver spurgt en ekstra gang, og så får du ønsket tilbage.</p></div></div>
-      <div class="ostep"><figure class="ophone"><img src="/oensk/8-klar.webp" alt="Se den i Plex" loading="lazy" width="390"></figure>
+      <div class="ostep"><figure class="ophone"><img src="/oensk/8-klar.webp" alt="Se den i Plex" loading="lazy" width="390" height="780"></figure>
         <div class="otext"><span class="onum">8</span><h3>Se den i Plex</h3><p>Når den er klar, trykker du <strong>Se den nu i Plex</strong> eller lægger den på din watchlist. Den ligger også i biblioteket Film, Serier, TV eller Animation. Med <strong>Fjern fra listen</strong> forsvinder den fra Dine ønsker.</p></div></div>
-      <div class="ostep"><figure class="ophone"><img src="/oensk/9-klokke.webp" alt="Klokken giver dig besked" loading="lazy" width="390"></figure>
+      <div class="ostep"><figure class="ophone"><img src="/oensk/9-klokke.webp" alt="Klokken giver dig besked" loading="lazy" width="390" height="420"></figure>
         <div class="otext"><span class="onum">9</span><h3>Klokken giver dig besked</h3><p>Klokken øverst viser, når et ønske er klar, når vi har svaret på en henvendelse, og når en titel, du følger, kan ønskes.</p></div></div>
     </div>
 
-    <div class="app-guide">
+    <div class="app-guide" id="app-telefon">
       <div class="app-head">
         <h3>Guiden som app på telefonen</h3>
-        <p>Guiden skal ikke hentes i App Store eller Google Play. Du lægger siden på hjemmeskærmen, og så har du den lige ved hånden med sit eget Stream365-ikon – klar til at søge og ønske.</p>
+        <p>Guiden skal ikke hentes i App Store eller Google Play. Du lægger siden på hjemmeskærmen i fem trin, og så har du den lige ved hånden med sit eget Stream365-ikon – klar til at søge og ønske.</p>
       </div>
       <div class="app-cols">
-        <div class="app-col">
-          <div class="app-os">iPhone og iPad</div>
-          <div class="phones" aria-hidden="true">
-            <div class="phone ios">
-              <div class="ph-screen">
-                <div class="ph-page"><span class="ph-logo"></span><span class="ph-line"></span><span class="ph-line s"></span></div>
-                <div class="ios-bar">
-                  <div class="ios-url">guide.stream365.vip</div>
-                  <div class="ios-tools">
-                    <svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
-                    <svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" opacity=".35"/></svg>
-                    <span class="hl-ring"><svg viewBox="0 0 24 24"><path d="M12 3v12M7.5 7.5 12 3l4.5 4.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M8 11H6a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-2" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></span>
-                    <svg viewBox="0 0 24 24"><path d="M5 4h14v17l-7-4-7 4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
-                    <svg viewBox="0 0 24 24"><rect x="4" y="4" width="11" height="11" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><rect x="9" y="9" width="11" height="11" rx="2" fill="none" stroke="currentColor" stroke-width="2"/></svg>
-                  </div>
-                </div>
-              </div>
-              <div class="ph-cap">1. Tryk på Del</div>
-            </div>
-            <div class="phone ios">
-              <div class="ph-screen dim">
-                <div class="sheet">
-                  <div class="sheet-row"><span class="si-ico"></span>Kopiér</div>
-                  <div class="sheet-row"><span class="si-ico"></span>Føj til læseliste</div>
-                  <div class="sheet-row"><span class="si-ico"></span>Tilføj bogmærke</div>
-                  <div class="sheet-row hl"><span class="si-ico plus">+</span>Føj til hjemmeskærm</div>
-                  <div class="sheet-row"><span class="si-ico"></span>Find på side</div>
-                </div>
-              </div>
-              <div class="ph-cap">2. Føj til hjemmeskærm</div>
-            </div>
-          </div>
-          <ol class="app-steps">
-            <li>Åbn <span class="code">guide.stream365.vip</span> i <strong>Safari</strong>. Det skal være Safari, ikke Chrome.</li>
-            <li>Tryk på <strong>Del</strong>-knappen
-              <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7.5 7.5 12 3l4.5 4.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M8 11H6a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-              nederst på skærmen (øverst på iPad).</li>
-            <li>Rul ned, og vælg <strong>Føj til hjemmeskærm</strong>.</li>
-            <li>Tryk <strong>Tilføj</strong> øverst til højre.</li>
-            <li>Åbn guiden fra det nye ikon. Du er stadig logget ind.</li>
-          </ol>
-        </div>
-        <div class="app-col">
-          <div class="app-os">Android</div>
-          <div class="phones" aria-hidden="true">
-            <div class="phone and">
-              <div class="ph-screen">
-                <div class="and-bar">
-                  <div class="and-url">guide.stream365.vip</div>
-                  <span class="hl-ring dots"><svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="2" fill="currentColor"/><circle cx="12" cy="12" r="2" fill="currentColor"/><circle cx="12" cy="19" r="2" fill="currentColor"/></svg></span>
-                </div>
-                <div class="ph-page"><span class="ph-logo"></span><span class="ph-line"></span><span class="ph-line s"></span></div>
-              </div>
-              <div class="ph-cap">1. Tryk på ⋮</div>
-            </div>
-            <div class="phone and">
-              <div class="ph-screen">
-                <div class="and-bar">
-                  <div class="and-url">guide.stream365.vip</div>
-                  <span class="dots-plain"><svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="2" fill="currentColor"/><circle cx="12" cy="12" r="2" fill="currentColor"/><circle cx="12" cy="19" r="2" fill="currentColor"/></svg></span>
-                </div>
-                <div class="and-menu">
-                  <div class="am-row">Ny fane</div>
-                  <div class="am-row">Historik</div>
-                  <div class="am-row">Downloads</div>
-                  <div class="am-row">Del …</div>
-                  <div class="am-row hl">Installer app</div>
-                  <div class="am-row">Indstillinger</div>
-                </div>
-              </div>
-              <div class="ph-cap">2. Installer app</div>
-            </div>
-          </div>
-          <ol class="app-steps">
-            <li>Åbn <span class="code">guide.stream365.vip</span> i <strong>Chrome</strong>.</li>
-            <li>Tryk på de tre prikker
-              <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="2" fill="currentColor"/><circle cx="12" cy="12" r="2" fill="currentColor"/><circle cx="12" cy="19" r="2" fill="currentColor"/></svg>
-              øverst til højre.</li>
-            <li>Vælg <strong>Installer app</strong>. Står den ikke der, så vælg <strong>Føj til startskærm</strong>.</li>
-            <li>Tryk <strong>Installer</strong> for at bekræfte.</li>
-            <li>Åbn guiden fra det nye ikon. Du er stadig logget ind.</li>
-          </ol>
+      <div class="app-col">
+        <div class="app-os">iPhone og iPad · Safari</div>
+        <div class="asteps">
+          <div class="astep"><div class="phone ios" aria-hidden="true"><div class="ph-screen"><div class="ph-page"><span class="ph-logo"></span><span class="ph-line"></span><span class="ph-line s"></span></div><div class="ios-bar"><div class="ios-url hlb">guide.stream365.vip</div><div class="ios-tools"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" opacity=".35"/></svg><svg viewBox="0 0 24 24"><path d="M12 3v12M7.5 7.5 12 3l4.5 4.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M8 11H6a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-2" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg><svg viewBox="0 0 24 24"><path d="M5 4h14v17l-7-4-7 4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><svg viewBox="0 0 24 24"><rect x="4" y="4" width="11" height="11" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><rect x="9" y="9" width="11" height="11" rx="2" fill="none" stroke="currentColor" stroke-width="2"/></svg></div></div></div></div><div class="atext"><span class="onum">1</span><h4>Åbn guiden i Safari</h4><p>Åbn <span class="code">guide.stream365.vip</span> i <strong>Safari</strong>. Det skal være Safari – på iPhone kan Chrome ikke altid lægge siden på hjemmeskærmen.</p></div></div>
+          <div class="astep"><div class="phone ios" aria-hidden="true"><div class="ph-screen"><div class="ph-page"><span class="ph-logo"></span><span class="ph-line"></span><span class="ph-line s"></span></div><div class="ios-bar"><div class="ios-url">guide.stream365.vip</div><div class="ios-tools"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" opacity=".35"/></svg><span class="hl-ring"><svg viewBox="0 0 24 24"><path d="M12 3v12M7.5 7.5 12 3l4.5 4.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M8 11H6a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-2" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></span><svg viewBox="0 0 24 24"><path d="M5 4h14v17l-7-4-7 4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><svg viewBox="0 0 24 24"><rect x="4" y="4" width="11" height="11" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><rect x="9" y="9" width="11" height="11" rx="2" fill="none" stroke="currentColor" stroke-width="2"/></svg></div></div></div></div><div class="atext"><span class="onum">2</span><h4>Tryk på Del</h4><p>Tryk på <strong>Del</strong>-knappen – firkanten med en pil op. Den står nederst på skærmen (øverst på iPad).</p></div></div>
+          <div class="astep"><div class="phone ios" aria-hidden="true"><div class="ph-screen dim"><div class="sheet"><div class="sheet-row"><span class="si-ico"></span>Kopiér</div><div class="sheet-row"><span class="si-ico"></span>Tilføj bogmærke</div><div class="sheet-row hl"><span class="si-ico plus">+</span>Føj til hjemmeskærm</div><div class="sheet-row"><span class="si-ico"></span>Find på side</div></div></div></div><div class="atext"><span class="onum">3</span><h4>Vælg Føj til hjemmeskærm</h4><p>Rul lidt ned i listen, hvis du ikke kan se <strong>Føj til hjemmeskærm</strong> med det samme.</p></div></div>
+          <div class="astep"><div class="phone ios" aria-hidden="true"><div class="ph-screen"><div class="dlg-top"><span>Annuller</span><b>Tilføj</b></div><div class="dlg-app"><img class="ap-ico" src="/apple-touch-icon.png" alt="" width="40" height="40"><div><div class="dlg-name">Stream365</div><div class="dlg-url">guide.stream365.vip</div></div></div></div></div><div class="atext"><span class="onum">4</span><h4>Tryk Tilføj</h4><p>Navnet <strong>Stream365</strong> er allerede udfyldt. Tryk <strong>Tilføj</strong> øverst til højre.</p></div></div>
+          <div class="astep"><div class="phone ios" aria-hidden="true"><div class="ph-screen hs ios"><div class="hs-grid"><span class="hs-app" style="background:#FF9F0A"></span><span class="hs-app" style="background:#30D158"></span><span class="hs-app" style="background:#0A84FF"></span><span class="hs-app" style="background:#FF375F"></span><span class="hs-app" style="background:#BF5AF2"></span><span class="hs-app" style="background:#64D2FF"></span><span class="hs-app" style="background:#FFD60A"></span><span class="hs-me hl-ring"><img class="ap-ico" src="/apple-touch-icon.png" alt="" width="40" height="40"></span></div><div class="hs-lbl">Stream365</div></div></div><div class="atext"><span class="onum">5</span><h4>Åbn guiden fra ikonet</h4><p>Stream365-ikonet ligger nu på hjemmeskærmen. Tryk på det – du er stadig logget ind.</p></div></div>
         </div>
       </div>
+      <div class="app-col">
+        <div class="app-os">Android · Chrome</div>
+        <div class="asteps">
+          <div class="astep"><div class="phone and" aria-hidden="true"><div class="ph-screen"><div class="and-bar"><div class="and-url hlb">guide.stream365.vip</div><span class="dots-plain"><svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="2" fill="currentColor"/><circle cx="12" cy="12" r="2" fill="currentColor"/><circle cx="12" cy="19" r="2" fill="currentColor"/></svg></span></div><div class="ph-page"><span class="ph-logo"></span><span class="ph-line"></span><span class="ph-line s"></span></div></div></div><div class="atext"><span class="onum">1</span><h4>Åbn guiden i Chrome</h4><p>Åbn <span class="code">guide.stream365.vip</span> i <strong>Chrome</strong>. Samsung Internet og de fleste andre browsere kan også.</p></div></div>
+          <div class="astep"><div class="phone and" aria-hidden="true"><div class="ph-screen"><div class="and-bar"><div class="and-url">guide.stream365.vip</div><span class="hl-ring dots"><svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="2" fill="currentColor"/><circle cx="12" cy="12" r="2" fill="currentColor"/><circle cx="12" cy="19" r="2" fill="currentColor"/></svg></span></div><div class="ph-page"><span class="ph-logo"></span><span class="ph-line"></span><span class="ph-line s"></span></div></div></div><div class="atext"><span class="onum">2</span><h4>Tryk på de tre prikker</h4><p>Tryk på <strong>⋮</strong> øverst til højre. I Samsung Internet er det <strong>≡</strong> nederst til højre.</p></div></div>
+          <div class="astep"><div class="phone and" aria-hidden="true"><div class="ph-screen"><div class="and-bar"><div class="and-url">guide.stream365.vip</div><span class="dots-plain"><svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="2" fill="currentColor"/><circle cx="12" cy="12" r="2" fill="currentColor"/><circle cx="12" cy="19" r="2" fill="currentColor"/></svg></span></div><div class="and-menu"><div class="am-row">Ny fane</div><div class="am-row">Historik</div><div class="am-row">Del …</div><div class="am-row hl">Installer app</div><div class="am-row">Indstillinger</div></div></div></div><div class="atext"><span class="onum">3</span><h4>Vælg Installer app</h4><p>Hedder den ikke det på din telefon, så se efter <strong>Føj til startskærm</strong> eller <strong>Tilføj til startskærm</strong>.</p></div></div>
+          <div class="astep"><div class="phone and" aria-hidden="true"><div class="ph-screen dim"><div class="adlg"><div class="adlg-t">Installer app?</div><div class="dlg-app"><img class="ap-ico" src="/apple-touch-icon.png" alt="" width="40" height="40"><div><div class="dlg-name">Stream365</div><div class="dlg-url">guide.stream365.vip</div></div></div><div class="adlg-b"><span>Annuller</span><b>Installer</b></div></div></div></div><div class="atext"><span class="onum">4</span><h4>Tryk Installer</h4><p>Bekræft med <strong>Installer</strong> (eller <strong>Tilføj</strong>).</p></div></div>
+          <div class="astep"><div class="phone and" aria-hidden="true"><div class="ph-screen hs and"><div class="hs-grid"><span class="hs-app" style="background:#FF9F0A"></span><span class="hs-app" style="background:#30D158"></span><span class="hs-app" style="background:#0A84FF"></span><span class="hs-app" style="background:#FF375F"></span><span class="hs-app" style="background:#BF5AF2"></span><span class="hs-app" style="background:#64D2FF"></span><span class="hs-app" style="background:#FFD60A"></span><span class="hs-me hl-ring"><img class="ap-ico" src="/apple-touch-icon.png" alt="" width="40" height="40"></span></div><div class="hs-lbl">Stream365</div></div></div><div class="atext"><span class="onum">5</span><h4>Åbn guiden fra ikonet</h4><p>Stream365-ikonet ligger nu på startskærmen eller i app-skuffen. Du er stadig logget ind.</p></div></div>
+        </div>
+      </div>
+      </div>
+      <div class="app-tip"><strong>Godt at vide:</strong> Appen er den samme guide som i browseren. Du er logget ind, kan søge og ønske, og klokken viser dine beskeder. Logger du ud, skal du logge ind med Plex igen – også i appen.</div>
     </div>
 
     <div class="why">
