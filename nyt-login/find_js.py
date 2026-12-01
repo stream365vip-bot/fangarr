@@ -107,7 +107,7 @@ var CSS=":host{all:initial}*{box-sizing:border-box}"+
 ".kal{display:flex;flex-direction:column;gap:6px;margin:6px 0 8px}.kr{all:unset;cursor:pointer;box-sizing:border-box;display:flex;gap:12px;align-items:center;padding:10px 12px;border-radius:14px;background:var(--surface,#15171B);border:1px solid var(--line,#262A30)}"+
 ".kr:focus-visible{outline:2px solid #58D9AE}.kr b{display:block;font-size:14.5px}.kr .mu{font-size:12.5px}.kc{flex:none;min-width:62px;text-align:center;padding:7px 8px;border-radius:10px;background:var(--surface-2,#1C1F24);font:800 11px/1.1 "+FB+";letter-spacing:.05em}"+
 ".kr.hot{border-color:rgba(88,217,174,.55)}.kr.hot .kc{background:#58D9AE;color:#062219}"+
-".qi{display:flex;align-items:center;gap:12px;margin-top:8px;padding:12px 14px;border-radius:14px;border:1px solid var(--line,#262A30);background:var(--surface,#15171B)}.qi b{display:block;font-size:15px}.qi small{display:block;color:var(--muted,#A3ABA8);font-size:13px;margin-top:1px}.qp{flex:none;display:flex;flex-direction:column;align-items:center;min-width:44px}.qp small{margin-top:3px!important;font-size:12px!important}.qn{flex:none;min-width:30px;text-align:center;font-size:26px;font-weight:800;line-height:1;color:var(--mint,#58D9AE)}.ql{all:unset;cursor:pointer;margin-left:auto;white-space:nowrap;color:var(--mint,#58D9AE);font-weight:700;font-size:14px;padding:8px 4px}.ql:hover{text-decoration:underline}.ql:focus-visible{outline:2px solid var(--mint,#58D9AE);outline-offset:2px}.cxb{flex:none!important;margin-top:8px;min-height:38px!important;font-weight:600!important;font-size:13px!important;opacity:.75;background:transparent!important;border:1px solid rgba(255,255,255,.18)!important}.cxb:hover{opacity:1}.cxl{margin-top:10px;padding:12px;border-radius:14px;background:rgba(255,138,138,.08);border:1px solid rgba(255,138,138,.35);font-size:14px}.cxl [data-a=cxy]{background:#E5484D!important;color:#fff!important;border-color:#E5484D!important}.wlok{color:#58D9AE!important;border-color:rgba(88,217,174,.5)!important;opacity:1!important}.bt{all:unset;cursor:pointer;box-sizing:border-box;flex:1;min-height:44px;display:flex;align-items:center;justify-content:center;gap:7px;padding:0 14px;border-radius:999px;font-weight:700;font-size:14px;border:1px solid var(--line,#262A30);text-align:center}"+
+".qi{display:flex;align-items:center;gap:12px;margin-top:8px;padding:12px 14px;border-radius:14px;border:1px solid var(--line,#262A30);background:var(--surface,#15171B)}.qi b{display:block;font-size:15px}.qi small{display:block;color:var(--muted,#A3ABA8);font-size:13px;margin-top:1px}.qp{flex:none;display:flex;flex-direction:column;align-items:center;min-width:44px}.qp small{margin-top:3px!important;font-size:12px!important}.qn{flex:none;min-width:30px;text-align:center;font-size:26px;font-weight:800;line-height:1;color:var(--mint,#58D9AE)}.ql{all:unset;cursor:pointer;margin-left:auto;white-space:nowrap;color:var(--mint,#58D9AE);font-weight:700;font-size:14px;padding:8px 4px}.ql:hover{text-decoration:underline}.ql:focus-visible{outline:2px solid var(--mint,#58D9AE);outline-offset:2px}.cxb{flex:none!important;display:flex!important;justify-content:center;align-items:center;width:100%!important;box-sizing:border-box;margin-top:10px;min-height:44px!important;font-weight:700!important;font-size:15px!important;opacity:1;color:#FF8A8A!important;background:rgba(255,138,138,.10)!important;border:1.5px solid rgba(255,138,138,.55)!important;border-radius:999px!important}.cxb:hover{background:rgba(255,138,138,.18)!important}.cxh{margin:6px 0 0;text-align:center;font-size:12.5px;color:var(--muted,#A3ABA8)}.cxl{margin-top:10px;padding:12px;border-radius:14px;background:rgba(255,138,138,.08);border:1px solid rgba(255,138,138,.35);font-size:14px}.cxl [data-a=cxy]{background:#E5484D!important;color:#fff!important;border-color:#E5484D!important}.wlok{color:#58D9AE!important;border-color:rgba(88,217,174,.5)!important;opacity:1!important}.bt{all:unset;cursor:pointer;box-sizing:border-box;flex:1;min-height:44px;display:flex;align-items:center;justify-content:center;gap:7px;padding:0 14px;border-radius:999px;font-weight:700;font-size:14px;border:1px solid var(--line,#262A30);text-align:center}"+
 ".coin{display:inline-block;vertical-align:-3px;flex:none}.qi .coin{flex:none}.pp{display:inline-flex;align-items:center;gap:5px}"+
 ".pkl{display:flex;flex-direction:column;gap:8px;margin:10px 0}.pk{all:unset;cursor:pointer;box-sizing:border-box;display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 14px;border-radius:14px;background:var(--surface,#15171B);border:1px solid var(--line,#262A30)}"+
 ".pk.on,.pk:hover{border-color:#8B7CFF}.pk:focus-visible{outline:2px solid #58D9AE;outline-offset:2px}.pkp{display:flex;align-items:center;gap:8px;font-size:14px}.pkp b{font:800 19px/1 "+FT+"}"+
@@ -236,13 +236,14 @@ function etaHtml(x,big){if(x.phase==="klar")return "<span class='tag g'>KLAR</sp
 return ENDS[x.id]?"<span class='"+(big?"big":"cl")+"' data-end='"+ENDS[x.id]+"'>"+clock((ENDS[x.id]-Date.now())/1000)+"</span>":"";}
 var CXL=null,CXE={};
 function cxlHtml(x){if(!x.can_cancel||x.phase==="klar")return "";
-if(CXL===x.id)return "<div class='cxl'><span>Vil du fortryde <b>"+esc(x.title)+"</b>? Du får ønsket tilbage.</span><div class='row' style='margin-top:8px;gap:8px'><button type='button' class='bt' data-a='cxy' data-id='"+x.id+"'>Ja, fortryd</button><button type='button' class='bt' data-a='cxn'>Nej</button></div></div>";
-return "<button type='button' class='bt cxb' data-a='cx' data-id='"+x.id+"'>Fortryd ønsket</button>"+(CXE[x.id]?"<p class='mu' style='color:#FF8A8A;margin:6px 0 0'>"+esc(CXE[x.id])+"</p>":"");}
+if(CXL===x.id)return "<div class='cxl'><span>Vil du fortryde <b>"+esc(x.title)+"</b>? "+(PTon()?"Du får dine point tilbage.":"Du får ønsket tilbage.")+"</span><div class='row' style='margin-top:8px;gap:8px'><button type='button' class='bt' data-a='cxy' data-id='"+x.id+"'>Ja, fortryd</button><button type='button' class='bt' data-a='cxn'>Nej</button></div></div>";
+return "<button type='button' class='bt cxb' data-a='cx' data-id='"+x.id+"'>✕ Fortryd ønsket</button><p class='cxh'>Du kan fortryde, indtil vi begynder at hente.</p>"+(CXE[x.id]?"<p class='mu' style='color:#FF8A8A;margin:6px 0 0'>"+esc(CXE[x.id])+"</p>":"");}
 function cancelWish(b){var id=+b.getAttribute("data-id");b.disabled=true;b.textContent="Fortryder …";
 fetch("/api/konto/fjern",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({id:id})}).then(function(r){return r.json().catch(function(){return{};}).then(function(j){return{r:r,j:j};});}).then(function(o){
 CXL=null;if(!o.r.ok)CXE[id]=typeof o.j.detail==="string"?o.j.detail:"Det lykkedes ikke. Prøv igen om lidt.";else delete CXE[id];
 if(o.r.ok&&typeof KAL!=="undefined"){KAL=null;try{loadKal();}catch(e){}}
-return refreshMine();}).catch(function(){CXL=null;CXE[id]="Det lykkedes ikke. Prøv igen om lidt.";}).then(function(){if(VIEW==="start")startView();});}
+return refreshMine();}).catch(function(){CXL=null;CXE[id]="Det lykkedes ikke. Prøv igen om lidt.";}).then(function(){if(VIEW==="start")startView();else if(VIEW==="done"){if(MINE.some(function(m){return m.id===id;}))refreshLive();else{hist=[];startView();}}});}
+function reCx(){if(VIEW==="done")refreshLive();else startView();}
 function wHid(){return (window.S365P&&S365P.wish_hidden)||[];}
 function wishesHtml(){var L=MINE.filter(function(x){return !(x.phase==="klar"&&wHid().indexOf(String(x.id))>=0);});if(!L.length)return "";var h="<h2>Dine ønsker</h2><div class='wl'>";
 L.forEach(function(x){h+="<div class='wi' style='flex-direction:column;align-items:stretch'><div class='row' style='justify-content:space-between'><div><b>"+esc(x.title)+"</b><span class='mu'>"+esc(x.what)+" · "+esc(phaseText(x))+"</span></div>"+etaHtml(x)+"</div>"+
@@ -307,7 +308,7 @@ show("res",h+"</div>");}).catch(function(e){if(my===sid&&ov)show("res","<div cla
 
 var T=null;
 function title(k,id){show("t","<div class='ld'>Henter …</div>",true);
-api("title",{type:k,id:id}).then(function(d){if(!ov)return;T=d;
+api("title",{type:k,id:id}).then(function(d){if(!ov)return;T=d;WCF=false;PCF=null;
 api("ligner",{type:k,id:id}).then(function(j){if(T===d&&j.items&&j.items.length){d.ligner=j.items;if(VIEW==="t")renderTitle();}}).catch(function(){});if(d.wish&&d.wish.left)updateLeft(d.wish.left);renderTitle();
 if(d.state==="kan"&&(!d.avail||d.avail.found==null||(d.avail.found&&!d.wish.eta&&d.type==="movie")))check();}).catch(function(e){show("t","<div class='ld'>"+esc(e.message)+"</div>");});}
 function check(){T.checking=true;renderTitle();api("check",{type:T.type,id:T.id}).then(function(j){if(!ov||!T)return;T.checking=false;T.avail={found:j.found,busy:j.busy};
@@ -372,9 +373,13 @@ var h="<div class='bx k'><h3>"+(part?"Delvist på Stream365 – resten kan ønsk
 if(!tv)h+="<div class='g3'><div><i>KVALITET</i><b>"+esc(w.quality||"HD")+"</b></div><div><i>TEKSTER</i><b>Dansk</b></div><div><i>I PLEX</i><b>"+esc(eta!=null?about(eta).replace("ca. ",""):"i dag")+"</b></div></div>";
 h+=selAllHdr(d)+ss;
 if(need&&!w.shop&&!L.family)h+="<button type='button' class='go' data-a='shop'><b>Få flere ønsker</b><span>Se pakkerne</span></button>";
-else h+="<button type='button' class='go' data-a='wish'"+(tv&&!n?" disabled":"")+"><b>"+(need?lbl+" · "+kr(need*price):lbl)+"</b><span>"+ic("clock",13)+" "+esc(sub)+"</span></button>";
-h+="<p class='mu' style='text-align:center'>"+esc(foot)+"</p>"+(need&&w.shop?"<div class='bts'><button type='button' class='bt' data-a='shop'>Se pakker – fra 1,40 kr. pr. ønske</button></div>":"")+"<div class='err' id='werr' role='alert'></div>"+followBtn(d,true)+"</div>";
+else{var wb="<button type='button' class='go' data-a='wish'"+(tv&&!n?" disabled":"")+"><b>"+(need?lbl+" · "+kr(need*price):lbl)+"</b><span>"+ic("clock",13)+" "+esc(sub)+"</span></button>";
+h+=(tv&&!n)?wb:wcf(esc(tv?n+" sæson"+(n===1?"":"er")+" af "+d.title:d.title),need?kr(need*price):"",wb);}
+h+=(WCF?"":"<p class='mu' style='text-align:center'>"+esc(foot)+"</p>")+(need&&w.shop?"<div class='bts'><button type='button' class='bt' data-a='shop'>Se pakker – fra 1,40 kr. pr. ønske</button></div>":"")+"<div class='err' id='werr' role='alert'></div>"+followBtn(d,true)+"</div>";
 return h;}
+function wcf(what,cost,btn){   // 3.3.6: "Ønsk …?" med Ja / Annuller, så man kan nå at ombestemme sig
+if(!WCF)return btn.replace("data-a='wish'","data-a='wcf'");
+return "<div class='ocf' style='margin-top:12px'><span>Ønsk <b>"+what+"</b>"+(cost?" for "+cost:"")+"? Du kan fortryde, indtil vi begynder at hente.</span><div class='row' style='gap:8px;margin-top:10px'><button type='button' class='bt og' data-a='wish'>Ja, ønsk</button><button type='button' class='bt' data-a='wcfno'>Annuller</button></div></div>";}
 function ptPrice(d){var P=(d.wish||{}).points||{};if(d.type!=="tv")return {p:P.film||0,before:P.film||0,disc:0};
 var sel=d.sel||[],before=0,eps=0;sel.forEach(function(n){var x=(P.seasons||{})[String(n)];if(x){before+=x.points;eps+=x.missing||0;}});var disc=0;
 (P.season_disc||[]).forEach(function(r){if(sel.length>=r[0])disc=Math.max(disc,+r[1]);});
@@ -387,7 +392,8 @@ go(0,0,0);return best;}
 /* 3.3.5: Vælg alle / Fravælg alle over sæsonlisten – også for familie (ubegrænset) og uden point */
 function selAllHdr(d){if(d.type!=="tv")return "";var can=(d.seasons||[]).filter(function(s){return s.state==="kan"&&s.found;});if(can.length<2)return "";
 var allOn=can.every(function(s){return (d.sel||[]).indexOf(s.n)>=0;});return "<div class='sah'><b>Vælg sæsoner</b><button type='button' class='sall' data-a='selall'>"+(allOn?"Fravælg alle":"✓ Vælg alle")+"</button></div>";}
-var PCF=null;   // åben bekræftelse i pointkortet: "pk" (køb og ønsk) eller "single"
+var PCF=null,WCF=false;   // 3.3.6: WCF = åben bekræftelse af et almindeligt ønske
+   // åben bekræftelse i pointkortet: "pk" (køb og ønsk) eller "single"
 function pointBox(d,w,tv,n,eta,ss){var P=w.points,q=ptPrice(d),bal=P.balance||0,ok=bal>=q.p;   // 3.0.0 / 3.1.0: Stream-point
 var sub=eta!=null?"klar ca. "+about(eta).replace("ca. ",""):"klar typisk samme dag";
 var part=tv&&(d.seasons||[]).some(function(s){return s.inplex>0;});
@@ -409,7 +415,7 @@ if(tv){var rest=(d.seasons||[]).filter(function(s){return s.state==="kan"&&s.fou
 if(nx&&rest>=nx[0]-n)r+="<div class='tip'>Tip: vælg "+(nx[0]-n)+" sæson"+(nx[0]-n===1?"":"er")+" mere, og få "+String(nx[1]).replace(".",",")+" % rabat</div>";}
 h+=r+"</div>";
 var what=tv?(n===1?"sæsonen":n+" sæsoner"):"filmen";
-if(ok){h+="<button type='button' class='go' data-a='wish'><b>Ønsk "+(tv?n+" sæson"+(n===1?"":"er"):"filmen")+" · "+pn(q.p)+" point</b><span>"+ic("clock",13)+" Klar i Plex "+esc(sub.replace("klar ",""))+"</span></button>";
+if(ok){h+=wcf(esc(tv?n+" sæson"+(n===1?"":"er")+" af "+d.title:d.title),pn(q.p)+" point","<button type='button' class='go' data-a='wish'><b>Ønsk "+(tv?n+" sæson"+(n===1?"":"er"):"filmen")+" · "+pn(q.p)+" point</b><span>"+ic("clock",13)+" Klar i Plex "+esc(sub.replace("klar ",""))+"</span></button>");
 h+="<p class='mu' style='text-align:center'>Du har "+pn(bal)+" point – bagefter "+pn(bal-q.p)+". Kan fortrydes, indtil vi begynder at hente.</p>";}
 else{var need=q.p-bal,bb=bestBuy(need,P.packages||[]),one=singleKr(q.p,P);
 h+="<div class='miss'>Du har "+pn(bal)+" point – du mangler "+pn(need)+"</div>";
@@ -471,16 +477,16 @@ var sc=VIEW==="t"?bd.scrollTop:0;bd.innerHTML=h;bd.scrollTop=sc;}
 
 function wish(buy,pay,pk){var d=T,b=root.querySelector(pk?"[data-a=pkwish]":pay?"[data-a=single]":"[data-a=wish]"),er=root.getElementById("werr");if(!b||b.disabled)return;b.disabled=true;(b.querySelector("b")||b).textContent="Sender ønsket …";
 var w=d.wish||{},L=w.left||{},tv=d.type==="tv",n=tv?(d.sel||[]).length:1,need=L.family?0:Math.max(0,n-(L[tv?"tv":"film"]||0));
-api("wish",{type:d.type,id:d.id,seasons:tv?d.sel:undefined,buy:need>0||!!buy,pay:pay||undefined,pk:pk||undefined}).then(function(j){PCF=null;updateLeft(j.left);if(j.points!=null)loadPT();
+api("wish",{type:d.type,id:d.id,seasons:tv?d.sel:undefined,buy:need>0||!!buy,pay:pay||undefined,pk:pk||undefined}).then(function(j){PCF=null;WCF=false;updateLeft(j.left);if(j.points!=null)loadPT();
 if(j.request_id&&j.eta!=null)ENDS[j.request_id]=Date.now()+j.eta*1000;done(j);refreshMine().then(refreshLive).catch(function(){});})
-.catch(function(e){b.disabled=false;PCF=null;if(pk)loadPT();renderTitle();var x=root.getElementById("werr");if(x)x.textContent=e.status===402?(e.data&&e.data.points!=null?"Du mangler "+pn(e.data.need)+" point.":"Dine ønsker er brugt. Prøv igen – så køber du ønsket samtidig."):e.message;});}
+.catch(function(e){b.disabled=false;PCF=null;WCF=false;if(pk)loadPT();renderTitle();var x=root.getElementById("werr");if(x)x.textContent=e.status===402?(e.data&&e.data.points!=null?"Du mangler "+pn(e.data.need)+" point.":"Dine ønsker er brugt. Prøv igen – så køber du ønsket samtidig."):e.message;});}
 var DONE_ID=null,EXTRA={},FACT=0;
 function readyAt(x){if(x.eta==null||x.phase==="klar")return "";var t=new Date(Date.now()+x.eta*1000),hh=t.getHours();
 return "<span class='rdy'>Klar til kl. "+p2(hh)+":"+p2(t.getMinutes())+(hh>=16&&hh<=23?" – perfekt til aftenens film":"")+"</span>";}
 function liveHtml(){var x=MINE.filter(function(m){return m.id===DONE_ID;})[0];if(!x)return "";
 var wait=x.phase!=="klar";
 return "<div class='mu' style='letter-spacing:.12em;font-weight:700;margin-top:18px;text-align:center'>"+(x.phase==="klar"?"KLAR I PLEX":x.delayed?"FORSINKET":x.eta===0?"LIGE OM LIDT":"I PLEX OM CA.")+"</div><div style='text-align:center'>"+(x.phase==="klar"||x.delayed?"":etaHtml(x,true))+"</div>"+
-"<div style='text-align:center;display:flex;flex-direction:column;align-items:center;gap:8px;margin-top:6px'>"+readyAt(x)+(wait?"<button type='button' class='rul' data-a='rul'>Mens du venter – rul ned ↓</button>":"")+"</div>"+
+"<div style='text-align:center;display:flex;flex-direction:column;align-items:center;gap:8px;margin-top:6px'>"+readyAt(x)+(wait?"<button type='button' class='rul' data-a='rul'>Mens du venter – rul ned ↓</button>":"")+"</div>"+(wait?"<div style='margin-top:12px'>"+cxlHtml(x)+"</div>":"")+
 (x.phase==="klar"?totHtml(x):"")+stepsHtml(x)+(x.phase==="klar"?plexBtn(x)+wlFor(x):"");}
 function refreshLive(){var el=root&&root.getElementById("live");if(el&&VIEW==="done")el.innerHTML=liveHtml();var x=MINE.filter(function(m){return m.id===DONE_ID;})[0];if(x)loadExtra(x);}
 function loadExtra(x){if(!x||!x.tmdb)return;var k=x.type+":"+x.tmdb,w=root&&root.getElementById("wait");if(!w||w.getAttribute("data-k")===k)return;w.setAttribute("data-k",k);
@@ -503,7 +509,7 @@ show("done","<div class='hero2' id='hero'><span class='hs'></span><span class='h
 "<div style='text-align:center'><h1 style='margin-top:6px'>"+(j.fresh?"Den er på vej!":esc(x.title||j.title||""))+"</h1><p class='mu'>"+(j.fresh?esc(j.title)+" er ønsket"+(j.bought?" – og ønsket er købt og lagt på din næste betaling":"")+".":"Følg den trin for trin – tiden kommer direkte fra vores servere.")+"</p></div>"+
 "<div id='live'></div><div id='wait'></div>"+
 "<div class='bts' style='margin-top:18px'><button type='button' class='bt' data-a='again'>"+ic("p",16)+" Ønsk en til</button><button type='button' class='bt' data-a='home'>Dine ønsker</button></div>"+
-"<p class='mu' style='text-align:center'>Du kan fortryde i Min konto, indtil vi begynder at hente.</p>",true);
+"",true);
 if(j.fresh){hist=[];root.querySelector("[data-a=back]").hidden=true;}
 var el=root.getElementById("live");if(el)el.innerHTML=liveHtml()||(end?"<div style='text-align:center'><span class='big' data-end='"+end+"'>"+clock((end-Date.now())/1000)+"</span></div>":"");if(x.id)loadExtra(x);}
 function done(j){follow(j.request_id,{fresh:true,title:j.title,bought:j.bought});}
@@ -520,7 +526,7 @@ var TICKN=0;setInterval(function(){if(!ov)return;var now=Date.now();root.querySe
 var v=Math.min(p<100?99.9:100,p+r*(now-a)/1000);var f=b.querySelector(".pbf"),n=b.querySelector(".pbn");if(f)f.style.width=v+"%";if(n)n.textContent=Math.floor(v)+" %";});},200);
 function tick(){if(!ov)return;var now=Date.now();if(++TICKN%8===0)rotateFact();root.querySelectorAll("[data-since]").forEach(function(el){el.textContent=mmss((now-+el.getAttribute("data-since"))/1000);});root.querySelectorAll("[data-end]").forEach(function(el){var s=(+el.getAttribute("data-end")-now)/1000;
 el.textContent=s>0?clock(s):"00:00:00";if(s<=0)el.classList.add("zero");});}
-function onChange(e){var c=e.target;if(c.hasAttribute&&c.hasAttribute("data-sn")&&T){var n=+c.getAttribute("data-sn"),s=T.sel||[];s=s.filter(function(x){return x!==n;});if(c.checked)s.push(n);T.sel=s.sort(function(a,b){return a-b;});PCF=null;renderTitle();}}
+function onChange(e){var c=e.target;if(c.hasAttribute&&c.hasAttribute("data-sn")&&T){var n=+c.getAttribute("data-sn"),s=T.sel||[];s=s.filter(function(x){return x!==n;});if(c.checked)s.push(n);T.sel=s.sort(function(a,b){return a-b;});PCF=null;WCF=false;renderTitle();}}
 function onClick(e){if(e.target===ov){close();return;}var b=e.target.closest&&e.target.closest("[data-a]");if(!b)return;var a=b.getAttribute("data-a");
 if(a==="tr")playTrailer(b);else if(a==="trx")renderTitle();else if(a==="close")close();else if(a==="back")back();else if(a==="t")title(b.getAttribute("data-k"),+b.getAttribute("data-id"));
 else if(a==="wl")addWl(b);
@@ -530,14 +536,16 @@ else if(a==="fejl"){var tt=T?T.title+(T.year?" ("+T.year+")":""):"";close();if(w
 else if(a==="fg"){FS_G=b.getAttribute("data-g")||null;loadFs();}
 else if(a==="eps"){e.preventDefault();toggleEps(+b.getAttribute("data-sn"));}
 else if(a==="follow")follow(+b.getAttribute("data-id"));
-else if(a==="cx"){CXL=+b.getAttribute("data-id");delete CXE[CXL];startView();var y=root.querySelector("[data-a=cxy]");if(y)y.focus();}
-else if(a==="cxn"){CXL=null;startView();}
+else if(a==="cx"){CXL=+b.getAttribute("data-id");delete CXE[CXL];reCx();var y=root.querySelector("[data-a=cxy]");if(y)y.focus();}
+else if(a==="cxn"){CXL=null;reCx();}
 else if(a==="cxy")cancelWish(b);
 else if(a==="howto"){e.preventDefault();close();setTimeout(function(){var g=document.getElementById("oensk-trin");if(g){g.scrollIntoView({behavior:"smooth",block:"start"});history.replaceState(null,"","#oensk-trin");}},200);}
 else if(a==="wh"){var wid=String(b.getAttribute("data-id"));window.S365P=window.S365P||{};S365P.wish_hidden=wHid().concat([wid]);startView();
  try{fetch("/api/prefs",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({wish_hide:[wid]})});}catch(e){}}
 else if(a==="rul"){var wt=root.getElementById("waitTop")||root.getElementById("wait");if(wt)wt.scrollIntoView({behavior:"smooth",block:"start"});}
 else if(a==="check")check();else if(a==="wish")wish();
+else if(a==="wcf"&&T){WCF=true;PCF=null;renderTitle();var y=root.querySelector(".ocf [data-a=wish]");if(y){y.focus();y.scrollIntoView({block:"center",behavior:"smooth"});}}
+else if(a==="wcfno"&&T){WCF=false;renderTitle();}
 else if(a==="shop"){if(PTon()){buyView();return;}close();setTimeout(function(){window.S365News&&window.S365News.shop&&window.S365News.shop({});},200);}
 else if(a==="buyp")buyView();
 else if(a==="pk"){PKSEL=+b.getAttribute("data-n");bd.innerHTML=buyHtml();var g=root.querySelector("[data-a=pkgo]");if(g)g.focus();}
@@ -545,10 +553,10 @@ else if(a==="pkno"){PKSEL=null;bd.innerHTML=buyHtml();}
 else if(a==="pkgo")buyNow(b);
 else if(a==="single"&&T)wish(false,"single");
 else if(a==="pcf"&&T){PCF=b.getAttribute("data-v");renderTitle();var y=root.querySelector(PCF==="pk"?"[data-a=pkwish]":"[data-a=single]");if(y)y.focus();}
-else if(a==="pcfno"&&T){PCF=null;renderTitle();}
+else if(a==="pcfno"&&T){PCF=null;WCF=false;renderTitle();}
 else if(a==="pkwish"&&T)wish(false,null,b.getAttribute("data-pk").split(",").map(Number));
 else if(a==="selall"&&T){var cn=(T.seasons||[]).filter(function(x){return x.state==="kan"&&x.found;}).map(function(x){return x.n;});
-T.sel=cn.every(function(x){return (T.sel||[]).indexOf(x)>=0;})?[]:cn;PCF=null;renderTitle();}
+T.sel=cn.every(function(x){return (T.sel||[]).indexOf(x)>=0;})?[]:cn;PCF=null;WCF=false;renderTitle();}
 else if(a==="again"){qi.value="";hist=[];VIEW="start";startView();qi.focus();}
 else if(a==="home"){hist=[];VIEW="start";qi.value="";startView();refreshMine().then(function(){if(VIEW==="start")startView();}).catch(function(){});}}
 
