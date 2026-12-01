@@ -184,3 +184,15 @@ def test_fjern_besked_fra_klokken(client, points):
     assert not point.bell(points, cut)
     client.put("/api/point/settings", json={"bell_hide": []})
     assert point.bell(points, cut)
+
+
+def test_kan_oenske_viser_point(client, points):
+    """3.3.2: i pointtilstand viser tabellen "Kan ønske nu" saldo og brugte point."""
+    _on()
+    point.give(points, PID, 120, "Gave")
+    main.kv_set("oensker_state", {"can": [{"seerr_id": 1, "name": "Test", "plex_user_id": PID, "customer_id": points,
+                                           "basis": "Stream-point (ønsker via guiden)", "limits": "ubegrænset"}]})
+    d = client.get("/api/oensker/state").json()
+    assert d["points_on"] is True
+    x = d["state"]["can"][0]
+    assert x["points"] == 120 and x["pused"] == {"n": 0, "points": 0}
