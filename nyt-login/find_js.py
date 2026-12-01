@@ -129,6 +129,7 @@ var CSS=":host{all:initial}*{box-sizing:border-box}"+
 ".ss{display:flex;flex-direction:column;gap:6px;margin:10px 0}.se{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;background:var(--surface-2,#1C1F24);font-size:14px}"+
 ".se input{width:20px;height:20px;accent-color:#58D9AE}.se .mu{margin-left:auto;text-align:right}"+
 ".cast{display:flex;gap:10px;overflow-x:auto;padding-bottom:6px}.ca{flex:none;width:76px;font-size:11.5px;line-height:1.3}.ca div{width:76px;height:76px;border-radius:50%;background:var(--surface-2,#1C1F24) center/cover;margin-bottom:6px}"+
+".cab{all:unset;box-sizing:border-box;cursor:pointer;color:inherit;text-align:left}.cab div{transition:box-shadow .15s}.cab:hover div,.cab:focus-visible div{box-shadow:0 0 0 2px #58D9AE}.cab:focus-visible{outline:none}"+
 ".spin{width:22px;height:22px;border-radius:50%;border:3px solid rgba(88,217,174,.25);border-top-color:#58D9AE;animation:r 1s linear infinite;flex:none}@keyframes r{to{transform:rotate(360deg)}}"+
 ".row{display:flex;gap:10px;align-items:center}.big{font:800 44px/1 "+FT+";font-variant-numeric:tabular-nums;color:#58D9AE;margin:6px 0}"+
 ".steps li{align-items:flex-start!important}.steps b{display:block}.steps li i{flex:none;margin-top:1px}.steps li span{line-height:1.35}"+".spin.sm{width:14px;height:14px;border-width:2px}.steps li.act{color:var(--fg,#F4F5F6)}.steps li.act i{background:transparent;border:2px solid #58D9AE}.steps li.late i{background:#FF8A80;color:#2a0b08;border:0}.steps li span .mu{font-weight:500}"+
@@ -462,7 +463,7 @@ var h="<div class='hero' style=\"background-image:url('"+esc(d.backdrop)+"')\">"
 (d.rating?" · <span class='rt'>★ "+String(d.rating).replace(".",",")+"</span>":"")+"</div></div></div></div>"+stateBox(d);
 if(d.overview)h+="<h2>Handling</h2><p class='mu' style='font-size:14.5px'>"+esc(d.overview)+"</p>";
 if(d.collection)h+="<p class='mu'>Del af <b>"+esc(d.collection)+"</b></p>";
-if(d.cast&&d.cast.length){h+="<h2>Medvirkende</h2><div class='cast'>";d.cast.forEach(function(c){h+="<div class='ca'><div style=\"background-image:url('"+esc(c.photo)+"')\"></div><b>"+esc(c.name)+"</b><br><span class='mu'>"+esc(c.role)+"</span></div>";});h+="</div>";}
+if(d.cast&&d.cast.length){h+="<h2>Medvirkende</h2><div class='cast'>";d.cast.forEach(function(c){var inner="<div style=\"background-image:url('"+esc(c.photo)+"')\"></div><b>"+esc(c.name)+"</b><br><span class='mu'>"+esc(c.role)+"</span>";h+=c.id?"<button type='button' class='ca cab' data-a='person' data-id='"+c.id+"' aria-label='Se alt med "+esc(c.name)+"'>"+inner+"</button>":"<div class='ca'>"+inner+"</div>";});h+="</div>";}
 if(d.ligner&&d.ligner.length)h+="<h2>Ligner – og kan ønskes</h2><div class='prow'>"+d.ligner.map(pcard).join("")+"</div>";
 var sc=VIEW==="t"?bd.scrollTop:0;bd.innerHTML=h;bd.scrollTop=sc;}
 
