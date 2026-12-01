@@ -819,7 +819,7 @@ _news = {"data": None, "ok": False, "fails": 0, "sections": None, "site_mtime": 
 
 
 # 3.2.1: ingen orddeling ved bindestreg ("Plex-/konto") og ingen enlige ord på sidste linje (Jesper 1. dec.)
-_NW_SKIP = ("script", "style", "code", "pre", "textarea", "svg")
+_NW_SKIP = ("head", "title", "script", "style", "code", "pre", "textarea", "svg", "option")
 _NW_WORD = re.compile(r"(?<![\w\-])([0-9A-Za-zÆØÅæøåÉéÜüÖöÄä]+(?:-[0-9A-Za-zÆØÅæøåÉéÜüÖöÄä']+)+)(?![\w\-])")
 NW_CSS = "<style>.nw{white-space:nowrap}p,li,dd,figcaption,.lead{text-wrap:pretty}h1,h2,h3,h4{text-wrap:balance}</style>"
 _nw_cache = {"key": None, "doc": None}
