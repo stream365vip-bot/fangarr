@@ -638,6 +638,49 @@ async def a_give_all(req: Request):
     return {"message": f"{_n(int(b.get('points')))} point givet til {len(ids)} kunder – de får besked i guidens klokke."}
 
 
+@admin.get("/take_list")
+def a_take_list():
+    """3.3.0: alle kunder med point (også inaktive) – til "Træk point fra alle"."""
+    out = []
+    for c in kunder.rows("SELECT * FROM k_customers ORDER BY name"):
+        b = balance(c["id"])
+        if b > 0:
+            out.append({"customer_id": c["id"], "customer": c["name"], "balance": b, "status": c["status"]})
+    return out
+
+
+def take_all(ids, points=None, everything=False, text=""):
+    """3.3.0: træk point fra flere kunder. Har en kunde færre point end antallet, trækkes kun saldoen (aldrig under 0).
+    Hver kunde får sin egen bevægelse ("ret"), som kan fortrydes på kundekortet. Ingen besked til kunden."""
+    if not ids:
+        raise HTTPException(400, "vælg mindst én kunde")
+    if not everything:
+        try:
+            points = int(points)
+        except (TypeError, ValueError):
+            raise HTTPException(400, "antal point skal være et helt tal") from None
+        if points <= 0 or points > 100000:
+            raise HTTPException(400, "skriv et antal point over 0")
+    text = (text or "").strip()[:200] or "Rettelse fra Stream365"
+    n, total = 0, 0
+    for cid in ids:
+        b = balance(cid)
+        t = b if everything else min(points, b)
+        if t <= 0:
+            continue
+        give(cid, None, -t, text, kind="ret")
+        n += 1
+        total += t
+    return {"message": f"{_n(total)} point trukket fra {n} kunde{'' if n == 1 else 'r'}. Kan fortrydes pr. kunde på kundekortet.",
+            "customers": n, "points": total}
+
+
+@admin.post("/take_all")
+async def a_take_all(req: Request):
+    b = await req.json()
+    return take_all([int(x) for x in b.get("customers") or []], b.get("points"), bool(b.get("all")), b.get("text") or "")
+
+
 @admin.delete("/ledger/{lid}")
 def a_undo(lid: int):
     return {"message": undo(lid)}
