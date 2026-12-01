@@ -21,6 +21,8 @@ var CG=0;function coin(n){n=n||16;var id="s365cg"+(++CG);   // 3.0.0: Stream-poi
 return "<svg class='coin' width='"+n+"' height='"+n+"' viewBox='0 0 34 34' aria-hidden='true'><defs><linearGradient id='"+id+"' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='#58D9AE'/><stop offset='.5' stop-color='#8B7CFF'/><stop offset='1' stop-color='#E86AA6'/></linearGradient></defs><circle cx='17' cy='17' r='15.5' fill='url(#"+id+")'/><circle cx='17' cy='17' r='12' fill='#0B0C0E'/><text x='17' y='22.5' text-anchor='middle' font-size='15' font-weight='800' fill='#F4F5F6' font-family='Outfit,DM Sans,system-ui,sans-serif'>S</text></svg>";}
 function pn(n){return Number(n||0).toLocaleString("da-DK");}
 function krs(v){return Number(v||0).toLocaleString("da-DK",{minimumFractionDigits:2,maximumFractionDigits:2})+" kr.";}
+/* 3.2.5: på telefon/tablet åbner tastaturet først, når kunden trykker i søgefeltet */
+function TOUCH(){try{return matchMedia("(hover:none) and (pointer:coarse)").matches;}catch(e){return false;}}
 var PT=null;function PTon(){return !!(LEFT&&LEFT.points!=null);}
 function loadPT(){return api("point",{}).then(function(j){PT=j;return j;}).catch(function(){return null;});}
 
@@ -183,7 +185,7 @@ timer=setInterval(tick,1000);var pollN=0;poll=setInterval(function(){pollN++;var
 if(!dl&&!(soon&&pollN%2===0)&&pollN%5)return;refreshMine().then(function(){if(VIEW==="start")startView();else if(VIEW==="done")refreshLive();});},2000);
 FS_G=null;FS=FSF;loadFs();loadKal();
 if(q){qi.value=q;doSearch();}else{startView();refreshMine().then(function(){if(VIEW==="start")startView();}).catch(function(){});}
-setTimeout(function(){qi.focus();},60);}
+setTimeout(function(){if(!TOUCH())qi.focus();},60);}
 function close(){if(!ov)return;clearInterval(timer);clearInterval(poll);var h=ov._host;ov.classList.remove("in");ov=null;hist=[];
 document.documentElement.style.overflow="";setTimeout(function(){h.remove();},200);}
 var VIEW="start";
