@@ -1,7 +1,7 @@
 """Stream-point (Fangarr 3.0.0) – ønsker koster point i stedet for pakker med et antal ønsker pr. 30 dage.
 
 Jespers beslutninger 1. dec. 2026 (se claude/pointmodel.md i projektet):
-- 1 point = 10 øre. Film 0,565 point pr. minut, serier 0,282 point pr. minut (kun manglende afsnit), rundet op til helt point.
+- 1 point = 10 øre. Film 0,565 point pr. minut, serier 0,141 point pr. minut (fra 3.1.0 – før 0,282) (kun manglende afsnit), rundet op til helt point.
 - Højst 250 point pr. sæson. Flere sæsoner i samme ønske: 2 sæsoner 5 %, 3 sæsoner 8 %, 4 eller flere 12 %.
 - Pakker: 250 point 25 kr., 500 point 45 kr., 1.000 point 85 kr., 2.000 point 150 kr. Pointene udløber aldrig og kan ikke
   veksles til penge.
@@ -33,7 +33,7 @@ DEFAULTS = {
     "on": False,                 # Stream-point i guiden (slås til af skiftet)
     "point_kr": 0.10,            # 1 point = 10 øre
     "film_ppm": 0.565,           # point pr. minut film (1,41 øre × faktor 4 ÷ 10 øre)
-    "tv_ppm": 0.282,             # point pr. minut serie (1,41 øre × faktor 2 ÷ 10 øre)
+    "tv_ppm": 0.141,             # point pr. minut serie (1,41 øre × faktor 1 ÷ 10 øre – Jesper 1. dec. kl. 10:44: "sæt ned med en faktor")
     "season_cap": 250,           # højst så mange point pr. sæson
     "season_disc": [[2, 5], [3, 8], [4, 12]],   # [antal sæsoner, rabat %] – den højeste, der passer, gælder
     "packages": [{"points": 250, "price": 25}, {"points": 500, "price": 45}, {"points": 1000, "price": 85}, {"points": 2000, "price": 150}],
@@ -69,6 +69,15 @@ def init():
                " adjust_id INTEGER, charge_id INTEGER, created TEXT, undone INTEGER DEFAULT 0, points INTEGER DEFAULT 0)")
     kunder.run("CREATE INDEX IF NOT EXISTS p_ledger_c ON p_ledger (customer_id)")
     kunder.run("CREATE INDEX IF NOT EXISTS p_ledger_r ON p_ledger (request_id)")
+    try:     # 3.1.0: serier fra faktor 2 til faktor 1 (Jesper 1. dec.) – også hvis prisen er gemt i Fangarr
+        cur = D["kv_get"]("point_settings", {}) or {}
+        if not cur.get("v310"):
+            if abs(float(cur.get("tv_ppm", 0.141)) - 0.282) < 1e-9:
+                cur["tv_ppm"] = 0.141
+            cur["v310"] = True
+            D["kv_set"]("point_settings", cur)
+    except Exception:
+        pass
 
 
 def settings():
