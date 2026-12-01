@@ -27,8 +27,10 @@ function renderOensker() {
         <td class="small">${esc(x.from)}</td><td>${x.remove ? '<span class="pill bad">kan ikke ønske</span>' : esc(x.to)}${x.auto_off ? ' <span class="small">· Auto-anmod slås fra</span>' : ""}</td><td class="small hs">${esc(x.basis)}</td></tr>`).join("")}</tbody></table></div>`
     : '<div class="small">Seerr passer med Fangarr – der er intet at ændre.</div>';
   const can = st.can || [];
+  if ($("oeCanH")) $("oeCanH").textContent = d.points_on ? "Point" : "Kan ønske";   // 3.3.2
   $("oeCan").innerHTML = can.length ? can.map(x => `<tr><td><b>${x.customer_id ? `<a href="#" onclick="kOpen(${x.customer_id});return false" style="color:inherit">${esc(x.name)}</a>` : esc(x.name)}</b></td>
-      <td>${esc(x.limits)}</td><td class="small hs">${esc(x.basis)}</td><td class="small hs">${x.usage ? ksUnits(x.usage.film, x.usage.tv) || "intet" : "–"}</td></tr>`).join("")
+      <td>${x.points != null ? `<b>${x.points.toLocaleString("da-DK")}</b> point` : esc(/familie|egen/i.test(x.basis) && x.limits === "ubegrænset" ? "ubegrænset (familie)" : x.limits)}</td><td class="small hs">${esc(x.points != null ? "Stream-point" : x.basis)}</td>
+      <td class="small hs">${x.pused ? (x.pused.n ? `${x.pused.points.toLocaleString("da-DK")} point · ${x.pused.n} ønske${x.pused.n === 1 ? "" : "r"}` : "intet") : x.usage ? ksUnits(x.usage.film, x.usage.tv) || "intet" : "–"}</td></tr>`).join("")
     : '<tr><td colspan="4" class="empty">Ingen.</td></tr>';
   $("oeAcc").innerHTML = d.accounts.length ? d.accounts.map(x => `<tr><td><a href="#" onclick="kOpen(${x.customer_id});return false" style="color:inherit"><b>${esc(x.customer)}</b></a></td><td>${esc(x.account)}</td>
       <td>${x.package ? `${esc(x.package)} <span class="small">${kkr(x.price)}/md.</span>` : '<span class="small">ingen</span>'}${x.pending ? `<div class="small" style="color:var(--info)">${x.pending.name ? "skifter til " + esc(x.pending.name) : "stopper"} ${kDay(x.pending.date)}</div>` : ""}</td>

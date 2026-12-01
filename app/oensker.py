@@ -1046,6 +1046,30 @@ def brief():
 
 # ---------------------------------------------------------------- web
 
+def _point_columns(st):
+    """3.3.2: i pointtilstand viser "Kan ønske nu" kundens saldo og brugte point (30 dage) i stedet for Seerrs grænse."""
+    try:
+        from . import point
+        if not point.on():
+            return False
+    except Exception:
+        return False
+    since = (datetime.datetime.now() - datetime.timedelta(days=30)).isoformat(timespec="seconds")
+    bal = {}
+    for x in st.get("can") or []:
+        cid = x.get("customer_id")
+        if not cid or "Stream-point" not in str(x.get("basis") or ""):
+            continue
+        if cid not in bal:
+            bal[cid] = point.balance(cid)
+        x["points"] = bal[cid]
+        u = one("SELECT COUNT(*) n, COALESCE(SUM(CASE WHEN kind='brug' THEN -delta ELSE points END),0) p FROM p_ledger "
+                "WHERE customer_id=? AND plex_user_id=? AND undone=0 AND kind IN ('brug','enkeltkoeb') AND created>=?",
+                (cid, x.get("plex_user_id"), since)) or {}
+        x["pused"] = {"n": int(u.get("n") or 0), "points": int(u.get("p") or 0)}
+    return True
+
+
 @router.get("/state")
 def state():
     out, fam = overview()
@@ -1055,7 +1079,9 @@ def state():
             extra[k.replace("_info", "")] = D[k]() if D.get(k) else None
         except Exception:
             extra[k.replace("_info", "")] = None
-    return {"enabled": enabled(), "settings": settings(), "state": D["kv_get"]("oensker_state", {}) or {}, "accounts": out, "family": fam,
+    st = D["kv_get"]("oensker_state", {}) or {}
+    pt = _point_columns(st)
+    return {"enabled": enabled(), "settings": settings(), "state": st, "accounts": out, "family": fam, "points_on": pt,
             "log": rows("SELECT * FROM s_log ORDER BY id DESC LIMIT 80"), **extra}
 
 
