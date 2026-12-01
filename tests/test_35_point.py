@@ -153,3 +153,20 @@ def test_koeb_og_oensk(client, points):
     kunder.run("DELETE FROM p_ledger"); kunder.run("DELETE FROM k_adjust WHERE customer_id=?", (points,))
     efterligning.SEERR["requests"] = []
     assert post(client, "wish", {"type": "movie", "id": 701, "pk": [9]}).status_code == 400
+
+
+def test_traek_point_fra_alle(client, points):
+    """3.3.0: træk et antal eller hele saldoen – aldrig under 0, kan fortrydes pr. kunde."""
+    point.give(points, PID, 80, "Gave")
+    L = client.get("/api/point/take_list").json()
+    assert [x["balance"] for x in L if x["customer_id"] == points] == [80]
+    r = client.post("/api/point/take_all", json={"customers": [points], "points": 100}).json()
+    assert r["points"] == 80 and point.balance(points) == 0          # kun det, kunden havde
+    assert client.post("/api/point/take_all", json={"customers": [points], "points": 10}).json()["customers"] == 0
+    lid = [h for h in point.history(points, 10) if h["kind"] == "ret"][0]["id"]
+    client.delete(f"/api/point/ledger/{lid}")
+    assert point.balance(points) == 80                                  # fortrudt
+    client.post("/api/point/take_all", json={"customers": [points], "all": True})
+    assert point.balance(points) == 0
+    assert client.post("/api/point/take_all", json={"customers": [], "points": 5}).status_code == 400
+    assert client.post("/api/point/take_all", json={"customers": [points], "points": 0}).status_code == 400

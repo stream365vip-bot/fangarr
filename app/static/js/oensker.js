@@ -177,3 +177,40 @@ async function ptGiveAll() {
   $("ptgNone").onclick = e => { e.preventDefault(); document.querySelectorAll(".ptg").forEach(c => c.checked = false); count(); };
   count();
 }
+
+async function ptTakeAll() {   // 3.3.0: træk point fra alle (fra/tilvælg kunder)
+  let L; try { L = await api("/api/point/take_list"); } catch (e) { toast(e.message, true); return; }
+  const rowsHtml = L.map((x, i) => `<label style="display:flex;gap:8px;align-items:center;padding:3px 0"><input type="checkbox" class="ptk" data-i="${i}" checked>
+      <span><b>${esc(x.customer)}</b> <span class="small">· ${x.balance} point${x.status !== "aktiv" ? " · " + esc(x.status) : ""} · <span class="ptkA" data-i="${i}"></span></span></span></label>`).join("");
+  giveDlg("Træk Stream-point fra alle", `<div class="grid"><div class="field"><label for="kkp">Point</label><input type="number" id="kkp" value="100" min="1"></div>
+      <div class="field"><label for="kkt">Note (vises i kundens bevægelser)</label><input type="text" id="kkt" value="Rettelse fra Stream365" maxlength="200"></div></div>
+      <label style="display:flex;gap:8px;align-items:center;margin-top:8px"><input type="checkbox" id="kkAll"> Træk <b>alle</b> deres point (saldoen går til 0)</label>
+      <div class="row" style="justify-content:space-between;margin:12px 0 4px"><b id="ptkN"></b><span class="small"><a href="#" id="ptkSel">Vælg alle</a> · <a href="#" id="ptkNone">Fravælg alle</a></span></div>
+      <div style="max-height:45vh;overflow:auto;border:1px solid var(--line);border-radius:10px;padding:6px 10px">${rowsHtml || '<div class="small">Ingen kunder har point.</div>'}</div>
+      <div class="small" style="margin-top:6px">Alle kunder med point (også inaktive). Har en kunde færre point, trækkes kun det, kunden har – aldrig under 0. Kunden får ingen besked. Kan fortrydes pr. kunde på kundekortet (Fortryd ved bevægelsen).</div>
+      <div id="ptkWarn" class="small" style="margin-top:8px;color:var(--bad,#e5534b)"></div>`, "Træk",
+    async () => {
+      const pick = [...document.querySelectorAll(".ptk")].filter(c => c.checked).map(c => L[+c.dataset.i].customer_id);
+      if (!pick.length) throw new Error("Vælg mindst én kunde.");
+      const all = $("kkAll").checked, p = parseInt($("kkp").value, 10);
+      if (!all && !(p > 0)) throw new Error("Skriv et antal point over 0.");
+      if (!confirm(`Træk ${all ? "ALLE point" : p + " point"} fra ${pick.length} kunde${pick.length === 1 ? "" : "r"} – i alt ${sum()} point?\n\nKunderne får ingen besked. Kan fortrydes pr. kunde på kundekortet.`)) throw new Error("Annulleret.");
+      const r = await api("/api/point/take_all", {method: "POST", body: JSON.stringify({points: p, all: all, text: $("kkt").value, customers: pick})});
+      toast(r.message); ptLoad();
+    });
+  const take = x => $("kkAll").checked ? x.balance : Math.min(Math.max(parseInt($("kkp").value, 10) || 0, 0), x.balance);
+  const sum = () => [...document.querySelectorAll(".ptk")].filter(c => c.checked).reduce((a, c) => a + take(L[+c.dataset.i]), 0);
+  const count = () => {
+    const k = [...document.querySelectorAll(".ptk")].filter(c => c.checked).length;
+    document.querySelectorAll(".ptkA").forEach(el => { const x = L[+el.dataset.i]; el.textContent = `−${take(x)} → ${x.balance - take(x)}`; });
+    $("kkp").disabled = $("kkAll").checked;
+    $("ptkN").textContent = `${k} af ${L.length} valgt · i alt ${sum()} point`;
+    $("edSave").textContent = `Træk fra ${k}`;
+    $("ptkWarn").textContent = $("kkAll").checked && k ? "Alle valgte kunders point fjernes." : "";
+  };
+  document.querySelectorAll(".ptk").forEach(c => c.addEventListener("change", count));
+  $("kkp").addEventListener("input", count); $("kkAll").addEventListener("change", count);
+  $("ptkSel").onclick = e => { e.preventDefault(); document.querySelectorAll(".ptk").forEach(c => c.checked = true); count(); };
+  $("ptkNone").onclick = e => { e.preventDefault(); document.querySelectorAll(".ptk").forEach(c => c.checked = false); count(); };
+  count();
+}
