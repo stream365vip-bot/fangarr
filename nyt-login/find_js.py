@@ -370,7 +370,7 @@ var foot=L.family?"Du kan fortryde, indtil vi begynder at hente.":need?(w.shop?"
 var part=tv&&(d.seasons||[]).some(function(s){return s.inplex>0;});
 var h="<div class='bx k'><h3>"+(part?"Delvist på Stream365 – resten kan ønskes":"Ligger ikke på Stream365 – endnu")+"</h3><p class='mu'>Vi har fundet en god udgave"+(part?" af det, der mangler,":"")+(w.dansk?" med danske tekster":"")+" hos vores kilder. Ønsker du den nu, er den i Plex "+(eta!=null?"om "+about(eta):"typisk samme dag")+".</p>";
 if(!tv)h+="<div class='g3'><div><i>KVALITET</i><b>"+esc(w.quality||"HD")+"</b></div><div><i>TEKSTER</i><b>Dansk</b></div><div><i>I PLEX</i><b>"+esc(eta!=null?about(eta).replace("ca. ",""):"i dag")+"</b></div></div>";
-h+=ss;
+h+=selAllHdr(d)+ss;
 if(need&&!w.shop&&!L.family)h+="<button type='button' class='go' data-a='shop'><b>Få flere ønsker</b><span>Se pakkerne</span></button>";
 else h+="<button type='button' class='go' data-a='wish'"+(tv&&!n?" disabled":"")+"><b>"+(need?lbl+" · "+kr(need*price):lbl)+"</b><span>"+ic("clock",13)+" "+esc(sub)+"</span></button>";
 h+="<p class='mu' style='text-align:center'>"+esc(foot)+"</p>"+(need&&w.shop?"<div class='bts'><button type='button' class='bt' data-a='shop'>Se pakker – fra 1,40 kr. pr. ønske</button></div>":"")+"<div class='err' id='werr' role='alert'></div>"+followBtn(d,true)+"</div>";
@@ -384,14 +384,16 @@ function bestBuy(need,L){var best=null,cur=[];   // 3.1.0: billigste pakker, der
 function go(i,pts,kr){if(best&&kr>=best.kr)return;if(pts>=need){best={pts:pts,kr:Math.round(kr*100)/100,list:cur.slice()};return;}if(i>=L.length)return;
 var mx=Math.min(12,Math.ceil((need-pts)/L[i].points));for(var k=mx;k>=0;k--){for(var j=0;j<k;j++)cur.push(i);go(i+1,pts+k*L[i].points,kr+k*L[i].price);cur.length-=k;}}
 go(0,0,0);return best;}
+/* 3.3.5: Vælg alle / Fravælg alle over sæsonlisten – også for familie (ubegrænset) og uden point */
+function selAllHdr(d){if(d.type!=="tv")return "";var can=(d.seasons||[]).filter(function(s){return s.state==="kan"&&s.found;});if(can.length<2)return "";
+var allOn=can.every(function(s){return (d.sel||[]).indexOf(s.n)>=0;});return "<div class='sah'><b>Vælg sæsoner</b><button type='button' class='sall' data-a='selall'>"+(allOn?"Fravælg alle":"✓ Vælg alle")+"</button></div>";}
 var PCF=null;   // åben bekræftelse i pointkortet: "pk" (køb og ønsk) eller "single"
 function pointBox(d,w,tv,n,eta,ss){var P=w.points,q=ptPrice(d),bal=P.balance||0,ok=bal>=q.p;   // 3.0.0 / 3.1.0: Stream-point
 var sub=eta!=null?"klar ca. "+about(eta).replace("ca. ",""):"klar typisk samme dag";
 var part=tv&&(d.seasons||[]).some(function(s){return s.inplex>0;});
 var h="<div class='bx k'><h3>"+(part?"Delvist på Stream365 – resten kan ønskes":"Ligger ikke på Stream365 – endnu")+"</h3><p class='mu'>Vi har fundet en god udgave"+(part?" af det, der mangler,":"")+(w.dansk?" med danske tekster":"")+" hos vores kilder. Ønsker du den nu, er den i Plex "+(eta!=null?"om "+about(eta):"typisk samme dag")+".</p>";
 if(!tv)h+="<div class='g3'><div><i>KVALITET</i><b>"+esc(w.quality||"HD")+"</b></div><div><i>TEKSTER</i><b>Dansk</b></div><div><i>I PLEX</i><b>"+esc(eta!=null?about(eta).replace("ca. ",""):"i dag")+"</b></div></div>";
-if(tv){var can=(d.seasons||[]).filter(function(s){return s.state==="kan"&&s.found;});
-if(can.length>1){var allOn=can.every(function(s){return (d.sel||[]).indexOf(s.n)>=0;});h+="<div class='sah'><b>Vælg sæsoner</b><button type='button' class='sall' data-a='selall'>"+(allOn?"Fravælg alle":"✓ Vælg alle")+"</button></div>";}}
+if(tv)h+=selAllHdr(d);
 h+=ss;
 if(tv&&!n)return h+"<button type='button' class='go' disabled><b>Vælg sæsoner</b><span>Prisen står ved hver sæson</span></button>"+followBtn(d,true)+"</div>";
 // kvitteringen
