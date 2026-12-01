@@ -331,13 +331,23 @@ if(!rows.length)return "";var h="<h2>Din kalender</h2><div class='kal'>";rows.fo
 return h+"</div><p class='mu' style='font-size:12.5px'>Kun dine egne ønsker og de titler, du følger. Tryk Giv mig besked på en titel for at følge den.</p>";}
 function kalDate(t){var m=/^(\d{4})-(\d{2})-(\d{2})/.exec(t||"");return m?(+m[3])+". "+["JAN","FEB","MAR","APR","MAJ","JUN","JUL","AUG","SEP","OKT","NOV","DEC"][+m[2]-1]:"";}
 function fejlBtn(){return window.S365Konto?"<button type='button' class='fejl' data-a='fejl'>"+ic("warn",14)+" Meld en fejl ved titlen</button>":"";}
+/* 3.2.0: "På vej" efter hvor filmen er (digital udgivelse) + hint om Giv mig besked */
+function isoToday(){var t=new Date();return t.getFullYear()+"-"+p2(t.getMonth()+1)+"-"+p2(t.getDate());}
+function flwHint(d,what){if(d.following)return "";return "<p class='mu' style='margin-top:8px'>Tryk <b>Giv mig besked</b>, så får du besked i klokken her i guiden, "+(what==="kan"?"når den kan ønskes.":"når den ligger i Plex.")+"</p>";}
+function paavejBox(d){var dd=d.dates||{},td=isoToday(),old=new Date(Date.now()-120*864e5).toISOString().slice(0,10),h3,p,dl="";
+var base="Den er ønsket og hentes automatisk, ";
+if(dd.digital&&dd.digital>td){h3="Venter på digital udgivelse";p=base+"når den udkommer digitalt – du skal ikke gøre noget.";
+dl=(dd.theatrical?"🎬 Biografpremiere <b>"+dk(dd.theatrical)+"</b> · ":"")+"💻 Digital udgivelse ca. <b>"+dk(dd.digital)+"</b>";}
+else if(!dd.digital&&dd.theatrical&&dd.theatrical>old){h3="Venter på digital udgivelse";p=base+"når den udkommer digitalt – du skal ikke gøre noget. Datoen er ikke annonceret endnu, men film kommer typisk 2–3 måneder efter biografpremieren ("+dk(dd.theatrical)+").";}
+else{h3="På vej til Stream365";p=base+"så snart der er en udgave i god kvalitet – du skal ikke gøre noget.";if(dd.digital)dl="💻 Udkom digitalt <b>"+dk(dd.digital)+"</b>";}
+return "<div class='bx'><h3>"+h3+"</h3><p class='mu'>"+p+(dl?"<br>"+dl:"")+"</p>"+flwHint(d,"plex")+followBtn(d)+"</div>";}
 function stateBox(d){var w=d.wish||{},L=w.left||{};
 if(d.state==="plex")return "<div class='bx'><h3>"+ic("ok")+" Ligger på Stream365</h3><p class='mu'>Åbn Plex og søg efter "+esc(d.title)+". God fornøjelse!</p>"+wlBtn(d.type,d.id,d.title,d.year)+seasonsRO(d)+fejlBtn()+"</div>";
 if(d.state==="mine")return "<div class='bx k'><h3>Du har ønsket den</h3><p class='mu'>Den er på vej. Se nedtællingen under Dine ønsker.</p><div class='bts'><button type='button' class='bt' data-a='home'>Se dine ønsker</button></div></div>";
-if(d.state==="paavej")return "<div class='bx'><h3>På vej til Stream365</h3><p class='mu'>Den bliver hentet allerede – du skal ikke gøre noget. Den ligger i Plex inden længe.</p>"+followBtn(d)+"</div>";
-if(d.state==="auto")return "<div class='bx'><h3>Kommer automatisk</h3><p class='mu'>Nye film og serier som denne henter vi selv"+(d.dates&&d.dates.digital?", når den udkommer digitalt "+dk(d.dates.digital):"")+". Du skal ikke bruge et ønske på den.</p>"+followBtn(d)+"</div>";
+if(d.state==="paavej")return paavejBox(d);
+if(d.state==="auto")return "<div class='bx'><h3>Kommer automatisk</h3><p class='mu'>Nye film og serier som denne henter vi selv"+(d.dates&&d.dates.digital?", når den udkommer digitalt "+dk(d.dates.digital):"")+". Du skal ikke bruge et ønske på den.</p>"+flwHint(d,"plex")+followBtn(d)+"</div>";
 if(d.state==="ikke_udkommet"){var dd=d.dates||{};return "<div class='bx'><h3>Ikke udkommet endnu</h3><p class='mu'>"+(dd.theatrical?"Biografpremiere: <b>"+dk(dd.theatrical)+"</b><br>":"")+(dd.digital?"Udkommer digitalt: <b>"+dk(dd.digital)+"</b><br>":"")+
-(d.next?"Næste afsnit: <b>"+dk(d.next.date)+"</b><br>":"")+"Den kan ønskes, når den er udkommet digitalt.</p>"+followBtn(d)+"</div>";}
+(d.next?"Næste afsnit: <b>"+dk(d.next.date)+"</b><br>":"")+"Den kan ønskes, når den er udkommet digitalt.</p>"+flwHint(d,"kan")+followBtn(d)+"</div>";}
 if(d.state==="delvist")return "<div class='bx'><h3>Delvist på Stream365</h3><p class='mu'>Nogle sæsoner ligger i Plex. De øvrige er ikke udkommet endnu eller kommer automatisk.</p>"+seasonsRO(d)+fejlBtn()+"</div>";
 if(d.checking)return "<div class='bx k'><div class='row'><span class='spin'></span><div><h3>Tjekker om vi kan skaffe den …</h3><span class='mu'>Vi kigger hos vores kilder. Det tager typisk 5–30 sekunder.</span></div></div></div>";
 var av=d.avail||{};
