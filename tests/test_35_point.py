@@ -211,3 +211,15 @@ def test_nulstil_konto(client, points, capsys):
     h = point.history(points, 50)
     assert point.balance(points) == 200 and len(h) == 1 and h[0]["text"] == "Startsaldo"
     assert "Kopi af databasen" in capsys.readouterr().out
+
+
+def test_nulstil_beholder_forslag(client, points):
+    """3.3.8: anbefalingerne bliver stående."""
+    from app import nulstil, kunder as K
+    K.run("CREATE TABLE IF NOT EXISTS f_sugg (uid INTEGER, row TEXT, kind TEXT, tmdb INTEGER, title TEXT, year TEXT, poster TEXT,"
+          " genres TEXT, seed TEXT, score REAL, sub TEXT, PRIMARY KEY (uid, row, kind, tmdb))")
+    K.run("INSERT INTO f_sugg (uid, row, kind, tmdb, title) VALUES (?, 'fordi', 'movie', 1, 'X')", (PID,))
+    c = K.one("SELECT name FROM k_customers WHERE id=?", (points,))
+    before = K.one("SELECT COUNT(*) n FROM f_sugg WHERE uid=?", (PID,))["n"]
+    nulstil.cli([c["name"], "--udfoer"])
+    assert before >= 1 and K.one("SELECT COUNT(*) n FROM f_sugg WHERE uid=?", (PID,))["n"] == before
