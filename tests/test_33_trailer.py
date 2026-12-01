@@ -42,3 +42,16 @@ def test_netfejl_proever_afspilning(monkeypatch):
 def test_trailer_foer_teaser_og_ingen():
     assert find._trailer({})["trailer"] == ""
     assert find._trailer(_d(("Teaser", "t"), ("Trailer", "a")))["trailer_key"] == "a"
+
+
+def test_plex_knap(monkeypatch):
+    """3.3.3: titler i Plex får adressen til titlen i vores Plex."""
+    from app import find, find_spor
+    find._POPEN.clear()
+    monkeypatch.setattr(find_spor, "plex_find", lambda kind, tmdb, n: {"key": "123", "library": "Film"} if n == "The Odyssey" else None)
+    monkeypatch.setattr(find_spor, "plex_link", lambda key: f"https://app.plex.tv/desktop/#!/server/x/details?key=%2Flibrary%2Fmetadata%2F{key}")
+    r = find.plex_open("movie", 1, ["Odysseen", "The Odyssey"])
+    assert r["library"] == "Film" and r["url"].endswith("%2F123")
+    monkeypatch.setattr(find_spor, "plex_find", lambda *a: None)
+    assert find.plex_open("movie", 1, ["x"])["library"] == "Film"     # gemt
+    assert find.plex_open("movie", 2, ["x"]) == {}

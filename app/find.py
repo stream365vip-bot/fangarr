@@ -403,9 +403,34 @@ def details(kind, tmdb, seerr_id=None):
                                                "mine" if any(x["state"] == "mine" for x in seasons) else
                                                "auto" if any(x["state"] == "auto" for x in seasons) else
                                                "delvist" if st == 4 or any(x["state"] == "plex" for x in seasons) else "ikke_udkommet")
+    if out.get("state") in ("plex", "delvist"):
+        out["plex"] = plex_open(kind, tmdb, _title_names(d))   # 3.3.3: knappen "Se den nu i Plex"
     out["_ids"] = _ids(kind, d)
     out["_title_year"] = (out["original"] or out["title"], out["year"])
     return out
+
+
+_POPEN = {}
+
+
+def plex_open(kind, tmdb, names):
+    """3.3.3: adressen til titlen i vores Plex (app.plex.tv) og biblioteket – {} hvis Plex ikke finder den. Gemt 10 min."""
+    k = (kind, int(tmdb))
+    hit = _POPEN.get(k)
+    if hit and time.time() - hit[0] < 600:
+        return hit[1]
+    res = {}
+    try:
+        for n in names:
+            h = find_spor.plex_find(kind, int(tmdb), n)
+            if h:
+                url = find_spor.plex_link(h["key"])
+                res = {"url": url, "library": h.get("library") or ""} if url else {}
+                break
+    except Exception:
+        res = {}
+    _POPEN[k] = (time.time(), res)
+    return res
 
 
 # ---------------------------------------------------------------- Prowlarr: kan vi skaffe den?
