@@ -301,7 +301,18 @@ def overview(uid):
     return {"status": "kunde", "first_name": beskeder.first_name(c["name"]), "customer_status": c["status"], "kind": c["kind"],
             "subscription": _subscription(c, sv), "payments": _payments(c), "seerr": _seerr(c, pid), "wishes": _wishes(pid),
             "logins": _logins(c), "referral": _referral(c), "inbox": henvend.mine(c["id"]), "options": henvend.options(c),
-            "follows": _follows(pid)}
+            "follows": _follows(pid), "points": _points(c)}
+
+
+def _points(c):
+    """3.0.0: Stream-point i Min konto (saldo og seneste bevægelser)."""
+    from . import point
+    if not point.on() or c["kind"] == "egen":
+        return None
+    try:
+        return point.guide_info(c)
+    except Exception:
+        return None
 
 
 def _follows(pid):
@@ -402,17 +413,24 @@ async def fjern(req: Request):
     kunder.run("DELETE FROM s_used WHERE request_id=?", (rid,))
     title = beskeder._title(r.get("type"), m.get("tmdbId")) or "Ukendt titel"
     what = title + (beskeder._season_text(r) if tv else "")
+    pback = ""
+    try:      # 3.0.0: Stream-point gives tilbage (enkeltkøb fjernes fra næste betaling)
+        from . import point
+        pback = point.refund(rid, what)
+    except Exception as e:
+        if D.get("log"):
+            D["log"].error("Stream-point: kunne ikke give point tilbage for ønsket %s (%s)", rid, e)
     try:
         from . import find_spor
         find_spor.cancelled(rid, what)
     except Exception:
         if D.get("log"):
             D["log"].warning("Min konto: kunne ikke rydde op efter ønsket %s", rid)
-    beskeder.event(c["id"], "guide", f"Fjernede sit ønske {what} i guiden" + (f" – {back['units']} købt ønske givet tilbage" if back else ""))
+    beskeder.event(c["id"], "guide", f"Fjernede sit ønske {what} i guiden" + (f" – {pback}" if pback else f" – {back['units']} købt ønske givet tilbage" if back else ""))
     if D.get("log"):
         D["log"].info("Min konto: %s fjernede ønsket %s (%s)%s", acc["name"], what, done, " – købt ønske givet tilbage" if back else "")
     try:
         oensker.kick()
     except Exception:
         pass
-    return {"ok": True, "refunded": bool(back), "wishes": _wishes(pid), "seerr": _seerr(c, pid)}
+    return {"ok": True, "refunded": bool(back or pback), "points_back": pback, "wishes": _wishes(pid), "seerr": _seerr(c, pid)}

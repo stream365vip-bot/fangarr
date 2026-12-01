@@ -2,7 +2,7 @@
 // ---------- siden Seerr-ønsker (1.23.0)
 let OE = null;
 const OE_MODES = [["fra", "Fra", "Fangarr rører ikke Seerr."], ["prove", "Prøvetilstand", "Fangarr viser kun, hvad den ville ændre i Seerr."], ["til", "Til", "Fangarr retter Seerr for alvor."]];
-async function loadOensker() { try { OE = await api("/api/oensker/state"); } catch (e) { toast(e.message, true); return; } renderOensker(); }
+async function loadOensker() { ptLoad(); try { OE = await api("/api/oensker/state"); } catch (e) { toast(e.message, true); return; } renderOensker(); }
 function renderOensker() {
   const d = OE, st = d.state || {}, s = d.settings, mode = s.mode;
   if (!d.enabled) {
@@ -94,5 +94,86 @@ async function oeGiveAll() {
   document.querySelectorAll(".oeg").forEach(c => c.addEventListener("change", count));
   $("oegAll").onclick = e => { e.preventDefault(); document.querySelectorAll(".oeg").forEach(c => c.checked = true); count(); };
   $("oegNone").onclick = e => { e.preventDefault(); document.querySelectorAll(".oeg").forEach(c => c.checked = false); count(); };
+  count();
+}
+
+
+// ---------- 3.0.0: Stream-point – status, indstillinger, giv point og skiftet fra pakker
+let PT = null;
+async function ptLoad() { try { PT = await api("/api/point/state"); } catch (e) { $("ptBox").innerHTML = `<div class="warn">${esc(e.message)}</div>`; return; } ptRender(); }
+function ptRender() {
+  const s = PT.settings, n = v => Number(v).toLocaleString("da-DK");
+  const pk = s.packages.map((p, i) => `<tr><td><input type="number" id="ptp${i}" value="${p.points}" style="width:90px"></td><td><input type="text" inputmode="decimal" id="ptk${i}" value="${p.price}" style="width:90px"></td>
+      <td class="small">${(p.price / p.points * 100).toFixed(1).replace(".", ",")} øre pr. point${p.points * s.point_kr > p.price ? " · " + Math.round((1 - p.price / (p.points * s.point_kr)) * 100) + " % rabat" : ""}</td></tr>`).join("");
+  const dc = s.season_disc.map((d, i) => `<span style="white-space:nowrap">${d[0]}+ sæsoner <input type="text" inputmode="decimal" id="ptd${i}" value="${d[1]}" style="width:60px"> %</span>`).join(" &nbsp; ");
+  $("ptBox").innerHTML = `<div class="card"><div class="row" style="justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap">
+      <div><b>Stream-point</b> ${s.on ? '<span class="pill ok">slået til</span>' : '<span class="pill">slået fra</span>'}
+        <div class="small">${s.on ? `Skiftet ${s.switched_at ? fmt(s.switched_at) : ""}. Kunderne har i alt <b>${n(PT.outstanding)}</b> ubrugte point (${kkr(PT.outstanding * s.point_kr)}). Solgt: ${PT.sold.n} køb, ${kkr(PT.sold.kr)}.`
+          : "Kunderne bruger stadig de gamle pakker. Skiftet stopper pakkerne, omregner ubrugte ønsker til point + " + s.convert_pct + " % og giver " + s.welcome + " velkomstpoint."}
+          Typisk: film ${n(PT.typical.film)} point, afsnit ${String(PT.typical.ep).replace(".", ",")} point.</div></div>
+      <div class="btns">${s.on ? "" : '<button class="b pri" onclick="ptPreview()">Vis skiftet …</button>'}</div></div>
+    <details style="margin-top:10px"><summary>Priser og indstillinger</summary>
+      <div class="grid" style="margin-top:10px">
+        <div class="field"><label for="pt_point_kr">1 point = kr.</label><input type="text" inputmode="decimal" id="pt_point_kr" value="${s.point_kr}"></div>
+        <div class="field"><label for="pt_film_ppm">Film: point pr. minut</label><input type="text" inputmode="decimal" id="pt_film_ppm" value="${s.film_ppm}"></div>
+        <div class="field"><label for="pt_tv_ppm">Serier: point pr. minut (manglende afsnit)</label><input type="text" inputmode="decimal" id="pt_tv_ppm" value="${s.tv_ppm}"></div>
+        <div class="field"><label for="pt_season_cap">Loft pr. sæson (point)</label><input type="number" id="pt_season_cap" value="${s.season_cap}"></div>
+        <div class="field"><label for="pt_single_pct">Enkeltkøb: tillæg i %</label><input type="number" id="pt_single_pct" value="${s.single_pct}"></div>
+        <div class="field"><label for="pt_welcome">Velkomstpoint ved skiftet</label><input type="number" id="pt_welcome" value="${s.welcome}"></div>
+      </div>
+      <div class="small" style="margin:8px 0 4px">Rabat ved flere sæsoner i samme ønske:</div><div>${dc}</div>
+      <div style="overflow-x:auto;margin-top:10px"><table><thead><tr><th>Point</th><th>Pris (kr.)</th><th></th></tr></thead><tbody>${pk}</tbody></table></div>
+      <div class="btns" style="margin-top:10px"><button class="b pri" onclick="ptSave()">Gem priser</button></div>
+      <div class="small">Analysen bag priserne: <code>docker exec fangarr python -m app.pointanalyse</code> (se claude/pointmodel.md).</div>
+    </details></div>`;
+}
+async function ptSave() {
+  const s = PT.settings;
+  const body = {point_kr: $("pt_point_kr").value, film_ppm: $("pt_film_ppm").value, tv_ppm: $("pt_tv_ppm").value, season_cap: $("pt_season_cap").value,
+    single_pct: $("pt_single_pct").value, welcome: $("pt_welcome").value,
+    season_disc: s.season_disc.map((d, i) => [d[0], $("ptd" + i).value]),
+    packages: s.packages.map((p, i) => ({points: $("ptp" + i).value, price: $("ptk" + i).value}))};
+  try { PT = await api("/api/point/settings", {method: "PUT", body: JSON.stringify(body)}); ptRender(); toast("Gemt"); } catch (e) { toast(e.message, true); }
+}
+async function ptPreview() {
+  let P; try { P = await api("/api/point/preview"); } catch (e) { toast(e.message, true); return; }
+  const n = v => Number(v).toLocaleString("da-DK"), rows = P.rows.filter(r => !r.done);
+  giveDlg("Skift til Stream-point", `<div class="small">Det her sker, når du trykker <b>Skift nu</b>. Fangarr tager først en kopi af databasen.</div>
+      <ul class="small" style="margin:8px 0 8px 18px"><li><b>${P.total.stop}</b> gamle pakker stoppes fra kundens næste betaling (betalt periode er omregnet til point).</li>
+        <li>Ubrugte ønsker bliver til point + ${P.settings.convert_pct} % (film ${P.settings.convert_film}, sæson ${P.settings.convert_tv}): i alt <b>${n(P.total.convert)}</b> point.</li>
+        <li><b>${rows.length}</b> aktive kunder får ${P.settings.welcome} velkomstpoint (i alt ${n(P.total.welcome)}). Familie får ingen – de ønsker fortsat gratis.</li>
+        <li>Kunderne får besked i guidens klokke. Seerr giver alle aktive kunder ubegrænsede ønsker – <b>derfor skal Seerr være lukket for kunderne</b>.</li></ul>
+      ${P.errors.length ? `<div class="warn">${P.errors.map(esc).join("<br>")}</div>` : ""}
+      <div style="max-height:40vh;overflow:auto;border:1px solid var(--line);border-radius:10px"><table><thead><tr><th>Kunde</th><th class="num">Film</th><th class="num">Sæsoner</th><th class="num">Omregnet</th><th class="num">Velkomst</th><th>Pakke stoppes</th></tr></thead>
+        <tbody>${rows.map(r => `<tr><td>${esc(r.name)}</td><td class="num">${r.film || ""}</td><td class="num">${r.tv || ""}</td><td class="num">${r.convert ? n(r.convert) : ""}</td><td class="num">${r.welcome}</td>
+          <td class="small">${r.stop.map(x => esc(x.package)).join(", ")}</td></tr>`).join("")}</tbody></table></div>
+      <label class="check" style="margin-top:10px"><input type="checkbox" id="ptClosed"> Seerr er lukket for kunderne (bag Authelia), så de kun kan ønske i guiden</label>`, "Skift nu",
+    async () => {
+      if (!$("ptClosed").checked) throw new Error("Luk Seerr for kunderne først, og sæt fluebenet.");
+      const r = await api("/api/point/switch", {method: "POST", body: JSON.stringify({seerr_closed: true})});
+      toast(`Skiftet er lavet: ${r.customers} kunder, ${r.stopped} pakker stoppet.`);
+      if (r.problems.length) alert("Tjek disse:\n\n" + r.problems.join("\n"));
+      ptLoad(); loadOensker();
+    });
+}
+async function ptGiveAll() {
+  let L; try { L = await api("/api/point/give_list"); } catch (e) { toast(e.message, true); return; }
+  const rowsHtml = L.map((x, i) => `<label style="display:flex;gap:8px;align-items:center;padding:3px 0"><input type="checkbox" class="ptg" data-i="${i}" checked>
+      <span><b>${esc(x.customer)}</b> <span class="small">· ${x.balance} point</span></span></label>`).join("");
+  giveDlg("Giv Stream-point til alle", `<div class="grid"><div class="field"><label for="kpp">Point</label><input type="number" id="kpp" value="100" min="1"></div>
+      <div class="field"><label for="kpt">Tekst til kunden</label><input type="text" id="kpt" value="Gave fra Stream365" maxlength="200"></div></div>
+      <div class="row" style="justify-content:space-between;margin:12px 0 4px"><b id="ptgN"></b><span class="small"><a href="#" id="ptgAll">Vælg alle</a> · <a href="#" id="ptgNone">Fravælg alle</a></span></div>
+      <div style="max-height:45vh;overflow:auto;border:1px solid var(--line);border-radius:10px;padding:6px 10px">${rowsHtml || '<div class="small">Ingen aktive kunder.</div>'}</div>
+      <div class="small" style="margin-top:6px">Kun aktive kunder. Familie (gratis ønsker) er ikke med. Kunderne får besked i guidens klokke.</div>`, "Giv",
+    async () => {
+      const pick = [...document.querySelectorAll(".ptg")].filter(c => c.checked).map(c => L[+c.dataset.i].customer_id);
+      if (!pick.length) throw new Error("Vælg mindst én kunde.");
+      const r = await api("/api/point/give_all", {method: "POST", body: JSON.stringify({points: $("kpp").value, text: $("kpt").value, customers: pick})});
+      toast(r.message); ptLoad();
+    });
+  const count = () => { const k = [...document.querySelectorAll(".ptg")].filter(c => c.checked).length; $("ptgN").textContent = `${k} af ${L.length} valgt`; $("edSave").textContent = `Giv til ${k}`; };
+  document.querySelectorAll(".ptg").forEach(c => c.addEventListener("change", count));
+  $("ptgAll").onclick = e => { e.preventDefault(); document.querySelectorAll(".ptg").forEach(c => c.checked = true); count(); };
+  $("ptgNone").onclick = e => { e.preventDefault(); document.querySelectorAll(".ptg").forEach(c => c.checked = false); count(); };
   count();
 }

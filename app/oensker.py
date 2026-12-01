@@ -775,6 +775,9 @@ def _want(c, pid, pkg_rows, buyers, seerr_id, pk, usage):
         return 0, None, None, f"kunden står som {({'pause': 'Pause', 'prøve': 'Prøve'}).get(c['status'], 'Stoppet')}", False
     if c["kind"] == "egen":
         return REQ, UNLIMITED, UNLIMITED, "familie", True
+    from . import point
+    if point.on():   # 3.0.0: ønsker betales med Stream-point i guiden – Seerr er lukket for kunderne (bag Authelia)
+        return REQ, UNLIMITED, UNLIMITED, "Stream-point (ønsker via guiden)", False
     row = pkg_rows.get(pid)
     pkg = pk.get(row["package"]) if row else None
     if pid in buyers or pkg:

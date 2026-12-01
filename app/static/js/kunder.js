@@ -133,6 +133,7 @@ function renderCard() {
       <div class="amt">${kkr(s.price)}<span class="small"> /md.</span></div>
       <div class="btns">${s.has_password ? `<button class="b sm" onclick="kShow('service', ${s.id}, this)">Vis kode</button>` : ""}<button class="b sm" onclick="kSvcEdit(${s.id})">Ret</button></div></div>`).join("") : '<div class="small">Ingen tjenester endnu.</div>'}
 
+    <div id="kPoint"></div>
     <div id="kSeerr"></div>
 
     <div class="ksec"><h3>Fradrag og tillæg</h3><button class="b sm" onclick="kAdjAdd()">Tilføj</button></div>
@@ -152,6 +153,7 @@ function renderCard() {
 
     <div id="kTimeline"></div>`;
   $("kdFoot").innerHTML = `<button class="b" onclick="fsOpen(${c.id})">Fejlsøg</button>${nkCardButtons(c)}<button class="b danger" onclick="kDelete()">Slet</button><button class="b" onclick="kMerge()">Flet ind i anden kunde</button><button class="b pri" onclick="kSaveCard()">Gem</button>`;
+  kPointLoad(c.id);
   kSeerrLoad(c.id);
   kTimelineLoad(c.id);   // 2.2: tidslinje og noter (udsendelse.js)
 }
@@ -291,6 +293,35 @@ async function kSeerrUndo(bid, gift) {
   if (!confirm(gift ? "Fortryd gaven?\n\nØnskerne fjernes igen. Det kan kun lade sig gøre, når de ikke er brugt." :
       "Fortryd købet?\n\nØnskerne fjernes, og beløbet tages af næste betaling. Det kan kun lade sig gøre, når ønskerne ikke er brugt, og beløbet ikke er anmodet.")) return;
   try { const r = await api("/api/oensker/buy/" + bid, {method: "DELETE"}); toast(r.message); await kAfterSeerr(); } catch (e) { toast(e.message, true); }
+}
+
+
+// ---------- 3.0.0: Stream-point på kundekortet
+const KP_TXT = {koeb: "Køb", enkeltkoeb: "Enkeltkøb", brug: "Ønske", fortryd: "Fortrudt ønske", gave: "Gave", velkomst: "Velkomstpoint", omregning: "Ønsker omregnet", ret: "Rettelse"};
+async function kPointLoad(cid) {
+  const box = $("kPoint"); if (!box) return;
+  let d; try { d = await api("/api/point/customer/" + cid); } catch (e) { box.innerHTML = ""; return; }
+  if (!KCUR || KCUR.id !== cid) return;
+  if (!d.on && !d.history.length) { box.innerHTML = ""; return; }
+  const fam = KCUR.kind === "egen";
+  box.innerHTML = `<div class="ksec"><h3>Stream-point <span class="small">· saldo <b>${d.balance.toLocaleString("da-DK")}</b> point${fam ? " · familie ønsker gratis" : ""}</span></h3>
+      <button class="b sm" onclick="kPointGive(${cid})">Giv eller træk point</button></div>
+    ${d.history.length ? d.history.slice(0, 12).map(x => `<div class="kitem" style="${x.undone ? "opacity:.5;text-decoration:line-through" : ""}"><div class="who"><b>${esc(KP_TXT[x.kind] || x.kind)}</b>
+        <div class="small">${kDay(x.created)} · ${esc(x.text)}${x.amount ? " · " + kkr(x.amount) : ""}</div></div>
+      <div class="amt">${x.kind === "enkeltkoeb" ? kkr(x.amount) : x.kind === "fortryd" ? "+" + x.points : (x.delta > 0 ? "+" : "") + x.delta}</div>
+      <div class="btns">${!x.undone && ["koeb", "gave", "velkomst", "omregning", "ret"].includes(x.kind) ? `<button class="b sm" onclick="kPointUndo(${x.id}, ${cid})">Fortryd</button>` : ""}</div></div>`).join("")
+      : '<div class="small">Ingen bevægelser endnu.</div>'}`;
+}
+function kPointGive(cid) {
+  giveDlg("Giv eller træk Stream-point", `<div class="grid">
+      <div class="field"><label for="kpp">Point (minus for at trække)</label><input type="number" id="kpp" value="100" inputmode="numeric"></div>
+      <div class="field"><label for="kpt">Tekst til kunden</label><input type="text" id="kpt" value="Gave fra Stream365" maxlength="200"></div></div>
+      <div class="small">Gratis – intet lægges på betalingen. 100 point = 10 kr. Ved plus får kunden besked i guidens klokke.</div>`, "Gem",
+    async () => { const r = await api("/api/point/give", {method: "POST", body: JSON.stringify({customer_id: cid, points: $("kpp").value, text: $("kpt").value})}); toast(r.message); kPointLoad(cid); });
+}
+async function kPointUndo(lid, cid) {
+  if (!confirm("Fortryd bevægelsen?\n\nEt køb fjernes også fra næste betaling – kun hvis beløbet ikke er anmodet, og pointene ikke er brugt.")) return;
+  try { const r = await api("/api/point/ledger/" + lid, {method: "DELETE"}); toast(r.message); kPointLoad(cid); } catch (e) { toast(e.message, true); }
 }
 
 
