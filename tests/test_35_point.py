@@ -23,6 +23,7 @@ def _on():
 
 
 def test_priser():
+    main.kv_set("point_settings", {"tv_ppm": 0.282})       # regnestykkerne herunder er med faktor 2 for serier
     assert point.film_points(112) == 64            # 112 × 0,565 = 63,3 → 64
     assert point.film_points(96) == 55
     assert point.single_kr(55) == 6.05             # 5,50 kr. + 10 %
@@ -135,3 +136,20 @@ def test_admin_giv_og_indstillinger(client, points):
     s = client.put("/api/point/settings", json={"film_ppm": "0,6", "packages": [{"points": 100, "price": 10}]}).json()
     assert s["settings"]["film_ppm"] == 0.6 and s["settings"]["packages"] == [{"points": 100, "price": 10.0}]
     assert client.get(f"/api/point/customer/{points}").json()["balance"] == 25
+
+
+def test_serier_faktor_1_som_standard():
+    assert point.season_points({"episodes": 16, "inplex": 0}, 44)[0] == 100     # 16 × 44 × 0,141 = 99,3
+
+
+def test_koeb_og_oensk(client, points):
+    _on()
+    post(client, "check", {"type": "movie", "id": 701})
+    r = post(client, "wish", {"type": "movie", "id": 701, "pk": [0]})       # 250 point (25 kr.) og ønsk filmen (64 point)
+    assert r.status_code == 200, r.text
+    assert point.balance(points) == 250 - 64
+    a = kunder.one("SELECT * FROM k_adjust WHERE customer_id=?", (points,))
+    assert a["amount"] == 25 and a["text"] == "Stream-point 250 point"
+    kunder.run("DELETE FROM p_ledger"); kunder.run("DELETE FROM k_adjust WHERE customer_id=?", (points,))
+    efterligning.SEERR["requests"] = []
+    assert post(client, "wish", {"type": "movie", "id": 701, "pk": [9]}).status_code == 400

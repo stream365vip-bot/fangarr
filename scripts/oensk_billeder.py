@@ -14,7 +14,7 @@ def P(k): return f"https://image.tmdb.org/t/p/w342/{k}.jpg"
 LEFT = {"points": 412, "film": 0, "tv": 0}     # 3.0.0: Stream-point
 PK = [{"points": 250, "price": 25}, {"points": 500, "price": 45}, {"points": 1000, "price": 85}, {"points": 2000, "price": 150}]
 PT = {"balance": 412, "point_kr": 0.1, "single_pct": 10, "season_disc": [[2, 5], [3, 8], [4, 12]], "season_cap": 250, "packages": PK}
-INFO = {"on": True, "balance": 412, "packages": PK, "single_pct": 10, "point_kr": 0.1, "typical": {"film": 55, "ep": 12.4},
+INFO = {"on": True, "balance": 412, "packages": PK, "single_pct": 10, "point_kr": 0.1, "typical": {"film": 55, "ep": 6.2},
         "season_disc": [[2, 5], [3, 8], [4, 12]], "season_cap": 250, "history": []}
 SEARCH = {"results": [{"type": "movie", "id": 1, "title": "Gamle Gård", "year": "1998", "poster": P("gaard"), "label": ""},
                       {"type": "movie", "id": 2, "title": "Gamle Gård 2", "year": "2001", "poster": P("gaard2"), "label": "På Plex"},
@@ -25,7 +25,7 @@ TITLE = {"type": "movie", "id": 1, "title": "Gamle Gård", "year": "1998", "runt
 CHECK = {"found": True, "wish": {"left": LEFT, "eta": 540, "dansk": True, "quality": "1080p", "shop": False, "points": dict(PT, film=64)}}
 TV = dict(TITLE, type="tv", id=3, title="Gamle Gård – serien", year="2010", poster=P("serie"), runtime=None, state="kan",
   seasons=[{"n":1,"episodes":8,"state":"plex","inplex":8},{"n":2,"episodes":8,"state":"kan","found":True,"eta":900,"inplex":0},{"n":3,"episodes":8,"state":"kan","found":True,"eta":1100,"inplex":0},{"n":4,"episodes":6,"state":"ikke_udkommet","year":"2027"}],
-  wish={"left": LEFT, "eta": 900, "dansk": True, "points": dict(PT, seasons={"2": {"points": 100, "per_ep": 12.5, "missing": 8}, "3": {"points": 100, "per_ep": 12.5, "missing": 8}})})
+  wish={"left": LEFT, "eta": 900, "dansk": True, "points": dict(PT, seasons={"2": {"points": 50, "per_ep": 6.2, "missing": 8}, "3": {"points": 50, "per_ep": 6.2, "missing": 8}})})
 def steps(cur, det):
     ids=[("oensket","Ønsket"),("finder","Vi finder den bedste udgave"),("hentes","Hentes"),("server","Lægges på serveren"),("tekster","Danske tekster"),("plex","Lægges i Plex"),("klar","Klar i Plex")]
     i=[k for k,_ in ids].index(cur)

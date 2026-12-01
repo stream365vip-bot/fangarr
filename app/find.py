@@ -885,6 +885,19 @@ async def r_wish(req: Request):
     single = b.get("pay") == "single"
     if point.on() and c["kind"] != "egen":      # 3.0.0: Stream-point – betal med point eller som enkeltkøb
         pq = point.price(d, seasons)
+        pk = b.get("pk")
+        if pk and not single:      # 3.1.0: "Køb og ønsk" – de billigste pakker købes først, så ønskes der
+            try:
+                pk = [int(x) for x in pk][:12]
+            except (TypeError, ValueError):
+                raise HTTPException(400, "Ugyldig forespørgsel.") from None
+            pks = point.settings()["packages"]
+            if any(i < 0 or i >= len(pks) for i in pk):
+                raise HTTPException(400, "Vælg en pakke.")
+            if point.balance(c["id"]) + sum(int(pks[i]["points"]) for i in pk) < pq["points"]:
+                raise HTTPException(409, "Pakkerne dækker ikke prisen. Prøv igen.")
+            for i in pk:
+                point.buy_package(c, acc, i, source="guiden – køb og ønsk")
         point.can_pay(c, pq, single)
         left = {kind: units}
     else:
