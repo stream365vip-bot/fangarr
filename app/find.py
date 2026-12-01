@@ -29,7 +29,7 @@ import urllib.parse
 import httpx
 from fastapi import APIRouter, HTTPException, Request
 
-from . import beskeder, find_spor, kob, konto, kunder, oensker
+from . import beskeder, find_spor, kob, konto, kunder, oensker, point
 
 router = APIRouter(prefix="/api/konto/find")   # til guiden (med nøglen)
 admin = APIRouter(prefix="/api/find")          # til Fangarr (bag Authelia)
@@ -396,6 +396,7 @@ def details(kind, tmdb, seerr_id=None):
         nxt = d.get("nextEpisodeToAir") or {}
         out["next"] = {"date": nxt.get("airDate"), "season": nxt.get("seasonNumber"), "episode": nxt.get("episodeNumber")} if nxt.get("airDate") else None
         out["status_tv"] = d.get("status") or ""
+        out["ep_runtime"] = (d.get("episodeRunTime") or [None])[0] or (d.get("lastEpisodeToAir") or {}).get("runtime") or None
         all_plex = bool(seasons) and all(x["state"] == "plex" for x in seasons if x["state"] != "ikke_udkommet") and \
             any(x["state"] == "plex" for x in seasons)
         out["state"] = "plex" if st == 5 or all_plex else ("kan" if any(x["state"] == "kan" for x in seasons) else
@@ -734,6 +735,8 @@ def _left(c, acc):
     pid = acc["plex_user_id"]
     if c["kind"] == "egen":
         return {"film": 999, "tv": 999, "family": True}
+    if point.on():      # 3.0.0: Stream-point i stedet for ønsker pr. 30 dage
+        return {"points": point.balance(c["id"]), "film": 0, "tv": 0}
     pk = oensker.packages()
     row = oensker.one("SELECT * FROM s_pkg WHERE plex_user_id=?", (pid,))
     p = pk.get(row["package"]) if row else None
@@ -793,6 +796,8 @@ def _wish_info(c, acc, d, av):
     s = settings()
     info = {"left": _left(c, acc), "price_film": oensker.settings()["price_film"], "price_tv": oensker.settings()["price_tv"],
             "shop": kob.is_open()}
+    if point.on() and c["kind"] != "egen":
+        info["points"] = point.card_info(c, d)
     if av.get("found") and d["type"] == "movie":
         info["eta"] = estimate(av.get("best"), s)
         info["dansk"] = (av.get("best") or {}).get("dansk", False)
@@ -875,8 +880,15 @@ async def r_wish(req: Request):
             raise HTTPException(400, "Vælg de sæsoner, du vil ønske.")
     kind = "tv" if d["type"] == "tv" else "film"
     units = len(seasons) if seasons else 1
-    left = _left(c, acc)
     bought = False
+    pq = None
+    single = b.get("pay") == "single"
+    if point.on() and c["kind"] != "egen":      # 3.0.0: Stream-point – betal med point eller som enkeltkøb
+        pq = point.price(d, seasons)
+        point.can_pay(c, pq, single)
+        left = {kind: units}
+    else:
+        left = _left(c, acc)
     if left[kind] < units:
         need = units - left[kind]
         if not b.get("buy"):
@@ -897,6 +909,15 @@ async def r_wish(req: Request):
             D["log"].warning("Find og ønsk: Seerr afviste ønsket fra %s (%s %s)", acc["name"], e.response.status_code, txt)
         raise HTTPException(409, "Ønsket blev ikke modtaget – måske er dine ønsker brugt op. Prøv igen om lidt.") from None
     rid = r.get("id")
+    what0 = d["title"] + (f" ({d['year']})" if d.get("year") else "") + (" – sæson " + ", ".join(map(str, seasons)) if seasons else "")
+    if pq is not None:
+        try:
+            point.charge(c, acc, pq, rid, what0, single)
+            bought = single
+        except Exception as e:      # ønsket er modtaget – pointene skal rettes i hånden
+            if D.get("log"):
+                D["log"].error("Stream-point: kunne ikke trække point for ønsket %s (%s)", rid, e)
+            point._tg(f"⚠️ Stream-point: {c['name']} ønskede {what0}, men pointene blev ikke trukket ({str(e)[:120]}). Ret det på kundekortet.")
     s = settings()
     if d["type"] == "movie":
         eta = estimate(av.get("best"), s)
@@ -907,11 +928,14 @@ async def r_wish(req: Request):
         kunder.run("INSERT OR REPLACE INTO f_wish (request_id, plex_user_id, customer_id, kind, tmdb, seasons, created, est_seconds) VALUES (?,?,?,?,?,?,?,?)",
                    (rid, pid, c["id"], d["type"], d["id"], json.dumps(seasons), _iso(_now()), eta))
     what = d["title"] + (f" ({d['year']})" if d.get("year") else "") + (" – sæson " + ", ".join(map(str, seasons)) if seasons else "")
-    beskeder.event(c["id"], "guide", f"Ønskede {what} i guiden (Find og ønsk)" + (" – købte ønsket samtidig" if bought else ""))
+    beskeder.event(c["id"], "guide", f"Ønskede {what} i guiden (Find og ønsk)" +
+                   (f" – {pq['points']} Stream-point" + (f" (enkeltkøb {kunder._amount(pq['single_kr'])} kr.)" if single else "") if pq else
+                    " – købte ønsket samtidig" if bought else ""))
     if D.get("log"):
         D["log"].info("Find og ønsk: %s ønskede %s%s", acc["name"], what, " (købt)" if bought else "")
     oensker.kick()
-    return {"ok": True, "request_id": rid, "title": what, "eta": eta, "bought": bought, "left": _left(c, acc)}
+    return {"ok": True, "request_id": rid, "title": what, "eta": eta, "bought": bought, "left": _left(c, acc),
+            "points": pq["points"] if pq else None, "single": bool(pq and single)}
 
 
 @router.post("/mine")
@@ -998,6 +1022,10 @@ def bell(c, acc, days=14):
         parts = [f"{g['film']} film"] * bool(g["film"]) + [f"{g['tv']} sæson{'er' if g['tv'] != 1 else ''}"] * bool(g["tv"])
         out.append({"id": f"gave:{g['id']}", "kind": "gave", "title": f"Du har fået {n} ekstra ønske{'r' if n != 1 else ''} 🎁",
                     "text": " og ".join(parts) + " – fra Stream365", "at": _iso(at), "act": {"find": 1}})
+    try:
+        out += point.bell(c["id"], cut)      # 3.0.0: omregning, velkomstpoint, gaver og køb af Stream-point
+    except Exception:
+        pass
     what = {"fejl": "fejlmelding", "ven": "henvisning", "aendring": "ønskede ændring"}
     for r in kunder.rows("SELECT * FROM g_msg WHERE customer_id=? AND handled_at IS NOT NULL ORDER BY handled_at DESC LIMIT 20", (c["id"],)):
         at = _utc(r["handled_at"])

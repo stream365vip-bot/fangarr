@@ -40,6 +40,9 @@ def token_ok():
 
 
 def is_open():
+    from . import point
+    if point.on():      # 3.0.0: de gamle pakker og enkeltkøb er erstattet af Stream-point
+        return False
     s = oensker.settings()
     return bool(token_ok() and s.get("shop") and s.get("mode") == "til" and oensker.enabled())
 

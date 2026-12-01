@@ -1527,18 +1527,24 @@ p.next.adjust.map(function(a){return '<div class="note"><b>'+esc(kr(a.amount))+'
 else if(!p.open)pi+='<div class="mu">Der er ingen kommende betaling.</div>';
 o+=card("Næste betaling",pi);
 if(p.history.length)o+=card("Betalinger",p.history.map(function(h){return '<div class="r"><span><span style="color:var(--fg,#F4F5F6);text-transform:capitalize">'+esc(h.period)+'</span><small style="display:block;font-size:12px">Betalt '+esc(h.paid)+'</small></span><span class="b">'+esc(kr(h.amount))+'</span></div>';}).join(""));
-var se=d.seerr,si="";
-if(se.package){si+='<div class="mu">Din pakke: <b style="color:inherit">'+esc(se.package.name)+'</b></div><div class="g2"><div class="tile"><span class="mu">Film tilbage</span><b>'+esc(se.package.film_left)+' <i>af '+esc(se.package.film)+'</i></b></div>'+
+var se=d.seerr,si="",PTC=!!d.points;
+if(PTC){var P=d.points,ty=P.typical||{film:55,ep:12};   // 3.0.0: Stream-point
+si+='<div class="g2"><div class="tile"><span class="mu">Stream-point</span><b>'+esc(Number(P.balance||0).toLocaleString("da-DK"))+'</b></div><div class="tile"><span class="mu">Typisk pris</span><b style="font-size:15px">Film ca. '+esc(ty.film)+' · afsnit ca. '+esc(Math.round(ty.ep))+'</b></div></div>';
+si+='<div class="mu">Pointene udløber aldrig. Købte point kan ikke returneres eller veksles til penge.</div>';
+(P.history||[]).slice(0,5).forEach(function(x){var v=x.kind==="enkeltkoeb"?kr(x.amount):x.kind==="fortryd"?"+"+x.points:(x.delta>0?"+":"")+x.delta;si+='<div class="r"><span>'+esc(x.label)+'<small style="display:block;font-size:12px">'+esc(x.text)+'</small></span><span class="b">'+esc(v)+'</span></div>';});
+si+='<div class="btns">'+(window.S365Find?'<button type="button" class="bt pri" data-act="buyp">Køb Stream-point</button><button type="button" class="bt" data-act="find">Find og ønsk</button>':'')+'</div>';
+o+=card("Dine Stream-point",si);}
+if(PTC){}else if(se.package){si+='<div class="mu">Din pakke: <b style="color:inherit">'+esc(se.package.name)+'</b></div><div class="g2"><div class="tile"><span class="mu">Film tilbage</span><b>'+esc(se.package.film_left)+' <i>af '+esc(se.package.film)+'</i></b></div>'+
 '<div class="tile"><span class="mu">Sæsoner tilbage</span><b>'+esc(se.package.tv_left)+' <i>af '+esc(se.package.tv)+'</i></b></div></div><div class="mu">Ønskerne gælder pr. 30 dage.</div>';}
 else si+='<div class="mu">Du har ingen pakke. Med en pakke kan du ønske film og serier her i guiden.</div>';
-if(se.credits.film||se.credits.tv)si+='<div class="mu">Købte ønsker, der aldrig udløber: '+[se.credits.film?se.credits.film+" film":"",se.credits.tv?se.credits.tv+" sæsoner":""].filter(Boolean).join(" og ")+'</div>';
-if(se.pending)si+='<div class="mu">Skifter til '+esc(se.pending.name||"ingen pakke")+' '+esc(se.pending.date)+'.</div>';
-si+='<div class="btns">'+(se.shop&&window.S365News&&window.S365News.shop?'<button type="button" class="bt pri" data-act="shop">Få flere ønsker</button>':'')+(window.S365Find?'<button type="button" class="bt" data-act="find">Find og ønsk</button>':'')+'</div>';
-o+=card("Dine ønsker",si);
+if(!PTC&&(se.credits.film||se.credits.tv))si+='<div class="mu">Købte ønsker, der aldrig udløber: '+[se.credits.film?se.credits.film+" film":"",se.credits.tv?se.credits.tv+" sæsoner":""].filter(Boolean).join(" og ")+'</div>';
+if(!PTC&&se.pending)si+='<div class="mu">Skifter til '+esc(se.pending.name||"ingen pakke")+' '+esc(se.pending.date)+'.</div>';
+if(!PTC)si+='<div class="btns">'+(se.shop&&window.S365News&&window.S365News.shop?'<button type="button" class="bt pri" data-act="shop">Få flere ønsker</button>':'')+(window.S365Find?'<button type="button" class="bt" data-act="find">Find og ønsk</button>':'')+'</div>';
+if(!PTC)o+=card("Dine ønsker",si);
 if(d.follows&&d.follows.length)o+=card("Titler du følger",d.follows.map(function(f){return '<div class="w"><div>'+esc(f.title)+(f.year?' ('+esc(f.year)+')':'')+'<small>'+esc(f.text)+'</small></div>'+(f.ready||f.plex?'<span class="st ok">'+(f.ready?'Kan ønskes':'I Plex')+'</span>':'')+'</div>';}).join("")+
 (window.S365Find?'<div class="btns"><button type="button" class="bt" data-act="find">Åbn Find og ønsk</button></div>':''));
 if(d.wishes&&d.wishes.length)o+=card("Mine ønsker",d.wishes.map(function(w){return '<div class="w" data-wish="'+esc(w.id)+'"><div>'+esc(w.title)+'<small>'+esc(w.what)+' · ønsket '+esc(w.date)+'</small></div><span class="st '+esc(w.kind)+'">'+esc(w.status)+'</span>'+(w.can_remove?'<button type="button" class="sm" data-act="rm" aria-label="Fjern ønsket '+esc(w.title)+'">Fjern</button>':'')+'</div>';}).join("")+
-(d.wishes.some(function(w){return w.can_remove;})?'<div class="mu">Du kan fjerne et ønske, indtil vi er begyndt at hente det. Så får du ønsket tilbage.</div>':''));
+(d.wishes.some(function(w){return w.can_remove;})?'<div class="mu">Du kan fjerne et ønske, indtil vi er begyndt at hente det. Så får du '+(PTC?'pointene':'ønsket')+' tilbage.</div>':''));
 var L=d.logins,li="";
 L.plex.forEach(function(x){li+='<div class="sub">Plex</div>'+(x.username?line("Brugernavn",x.username):"")+(x.email?line("E-mail",x.email):"")+(x.has_password?secret("Kodeord","plex",x.id):"");});
 if(L.plex.some(function(x){return x.has_password;}))li+='<div class="mu">Har du selv skiftet kodeord på plex.tv, er det dit nye, der gælder.</div>';
@@ -1619,6 +1625,7 @@ if(a==="go"){close();return;}
 if(a==="shop"){close();setTimeout(function(){window.S365News.shop({});},200);return;}
 if(a==="form"){openForm(b.getAttribute("data-f"));return;}
 if(a==="find"){close();if(window.S365Find)window.S365Find.open();return;}
+if(a==="buyp"){close();if(window.S365Find&&window.S365Find.buy)window.S365Find.buy();return;}
 if(a==="logout"){close();if(window.S365Logout)S365Logout();else location.href="/logout";return;}
 if(a==="back"){show(render(D));return;}
 if(a==="send"){send(b.getAttribute("data-f"),b);return;}
@@ -1655,7 +1662,7 @@ window.S365Konto={open:open};
 
 # ---------------------------------------------------------------- Find og ønsk (Fangarr 2.8.0)
 FIND_ON = (os.environ.get("FIND") or "on").strip().lower() not in ("off", "0", "nej", "no")
-FIND_SIZE = {"search": 300, "title": 200, "check": 200, "wish": 400, "mine": 50, "extra": 200, "season": 200, "forslag": 100, "ligner": 200, "person": 100, "follow": 300, "kalender": 50, "klokke": 50}
+FIND_SIZE = {"search": 300, "title": 200, "check": 200, "wish": 400, "mine": 50, "extra": 200, "season": 200, "forslag": 100, "ligner": 200, "person": 100, "follow": 300, "kalender": 50, "klokke": 50, "point": 50, "pointkoeb": 50}
 
 
 @app.post("/api/find/{what}")
@@ -1680,7 +1687,7 @@ async def api_find(what: str, req: Request):
         b = None
     if not isinstance(b, dict):
         return JSONResponse({"detail": "Ugyldig forespørgsel."}, status_code=400)
-    body = {k: b[k] for k in ("q", "page", "type", "id", "seasons", "buy", "n", "genre", "on", "title") if k in b}
+    body = {k: b[k] for k in ("q", "page", "type", "id", "seasons", "buy", "n", "genre", "on", "title", "pay") if k in b}
     body.update(uid=s[0], name=s[1])
     try:
         async with httpx.AsyncClient(timeout=60 if what == "check" else 25) as cl:
@@ -1700,6 +1707,8 @@ async def api_find(what: str, req: Request):
                             status_code=r.status_code if r.status_code in (400, 404, 409, 429, 503) else 502)
     if what == "wish":
         log.info("Find og ønsk: Plex-kontoen %s ønskede en titel", s[1] or s[0])
+    if what == "pointkoeb":
+        log.info("Stream-point: Plex-kontoen %s købte point", s[1] or s[0])
     return JSONResponse(data, headers={"Cache-Control": "no-store"})
 
 

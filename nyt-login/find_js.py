@@ -17,6 +17,12 @@ function clock(s){s=Math.max(0,Math.round(s));return p2(Math.floor(s/3600))+":"+
 function about(s){if(s==null)return "";s=Math.max(60,s);if(s<3600)return "ca. "+Math.round(s/60)+" min";var h=s/3600;if(h<24){var m=Math.round((s%3600)/600)*10;return "ca. "+Math.floor(h)+" t"+(m&&h<6?" "+m+" min":"");}return "ca. "+Math.round(h/24)+" dage";}
 function dk(d){if(!d)return "";var t=new Date(d+"T12:00:00");return t.toLocaleDateString("da-DK",{day:"numeric",month:"long",year:"numeric"});}
 var LEFT=null,MINE=[],ENDS={};
+var CG=0;function coin(n){n=n||16;var id="s365cg"+(++CG);   // 3.0.0: Stream-point – S-mønten (ikon D)
+return "<svg class='coin' width='"+n+"' height='"+n+"' viewBox='0 0 34 34' aria-hidden='true'><defs><linearGradient id='"+id+"' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='#58D9AE'/><stop offset='.5' stop-color='#8B7CFF'/><stop offset='1' stop-color='#E86AA6'/></linearGradient></defs><circle cx='17' cy='17' r='15.5' fill='url(#"+id+")'/><circle cx='17' cy='17' r='12' fill='#0B0C0E'/><text x='17' y='22.5' text-anchor='middle' font-size='15' font-weight='800' fill='#F4F5F6' font-family='Outfit,DM Sans,system-ui,sans-serif'>S</text></svg>";}
+function pn(n){return Number(n||0).toLocaleString("da-DK");}
+function krs(v){return Number(v||0).toLocaleString("da-DK",{minimumFractionDigits:2,maximumFractionDigits:2})+" kr.";}
+var PT=null;function PTon(){return !!(LEFT&&LEFT.points!=null);}
+function loadPT(){return api("point",{}).then(function(j){PT=j;return j;}).catch(function(){return null;});}
 
 var BAR_CSS=":host{all:initial;display:block;position:sticky;z-index:40;top:0;height:0}*{box-sizing:border-box}"+
 ".w{position:absolute;left:0;right:0;top:0;padding:10px 0 12px;background:linear-gradient(var(--bg,#0B0C0E) 78%,transparent);transform:translateY(-110%);opacity:0;pointer-events:none;transition:transform .25s ease,opacity .25s ease}"+
@@ -99,6 +105,13 @@ var CSS=":host{all:initial}*{box-sizing:border-box}"+
 ".kr:focus-visible{outline:2px solid #58D9AE}.kr b{display:block;font-size:14.5px}.kr .mu{font-size:12.5px}.kc{flex:none;min-width:62px;text-align:center;padding:7px 8px;border-radius:10px;background:var(--surface-2,#1C1F24);font:800 11px/1.1 "+FB+";letter-spacing:.05em}"+
 ".kr.hot{border-color:rgba(88,217,174,.55)}.kr.hot .kc{background:#58D9AE;color:#062219}"+
 ".qi{display:flex;align-items:center;gap:12px;margin-top:8px;padding:12px 14px;border-radius:14px;border:1px solid var(--line,#262A30);background:var(--surface,#15171B)}.qi b{display:block;font-size:15px}.qi small{display:block;color:var(--muted,#A3ABA8);font-size:13px;margin-top:1px}.qp{flex:none;display:flex;flex-direction:column;align-items:center;min-width:44px}.qp small{margin-top:3px!important;font-size:12px!important}.qn{flex:none;min-width:30px;text-align:center;font-size:26px;font-weight:800;line-height:1;color:var(--mint,#58D9AE)}.ql{all:unset;cursor:pointer;margin-left:auto;white-space:nowrap;color:var(--mint,#58D9AE);font-weight:700;font-size:14px;padding:8px 4px}.ql:hover{text-decoration:underline}.ql:focus-visible{outline:2px solid var(--mint,#58D9AE);outline-offset:2px}.cxb{flex:none!important;margin-top:8px;min-height:38px!important;font-weight:600!important;font-size:13px!important;opacity:.75;background:transparent!important;border:1px solid rgba(255,255,255,.18)!important}.cxb:hover{opacity:1}.cxl{margin-top:10px;padding:12px;border-radius:14px;background:rgba(255,138,138,.08);border:1px solid rgba(255,138,138,.35);font-size:14px}.cxl [data-a=cxy]{background:#E5484D!important;color:#fff!important;border-color:#E5484D!important}.wlok{color:#58D9AE!important;border-color:rgba(88,217,174,.5)!important;opacity:1!important}.bt{all:unset;cursor:pointer;box-sizing:border-box;flex:1;min-height:44px;display:flex;align-items:center;justify-content:center;gap:7px;padding:0 14px;border-radius:999px;font-weight:700;font-size:14px;border:1px solid var(--line,#262A30);text-align:center}"+
+".coin{display:inline-block;vertical-align:-3px;flex:none}.qi .coin{flex:none}.pp{display:inline-flex;align-items:center;gap:5px}"+
+".pkl{display:flex;flex-direction:column;gap:8px;margin:10px 0}.pk{all:unset;cursor:pointer;box-sizing:border-box;display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 14px;border-radius:14px;background:var(--surface,#15171B);border:1px solid var(--line,#262A30)}"+
+".pk.on,.pk:hover{border-color:#8B7CFF}.pk:focus-visible{outline:2px solid #58D9AE;outline-offset:2px}.pkp{display:flex;align-items:center;gap:8px;font-size:14px}.pkp b{font:800 19px/1 "+FT+"}"+
+".pkr{text-align:right;font-size:12.5px;color:var(--muted,#A3ABA8)}.pkr b{display:block;font:800 17px/1.1 "+FT+";color:var(--fg,#F4F5F6)}.pkr i{font-style:normal;color:#58D9AE;font-weight:800}"+
+".cmp{margin:10px 0;border-radius:12px;background:var(--bg,#0B0C0E);padding:8px 12px}.cmp div{display:flex;justify-content:space-between;gap:10px;font-size:13.5px;padding:3px 0;color:var(--muted,#A3ABA8)}"+
+".pu{margin:14px 0 8px;padding-left:18px;font-size:13.5px;line-height:1.5;color:var(--muted,#A3ABA8)}.pu li{margin:2px 0}"+
+".cmp div.me{color:var(--fg,#F4F5F6);font-weight:700}.cmp div.best{color:#58D9AE;font-weight:700}"+
 ".bts{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px}.ov p{margin:8px 0}.err{color:#FF8A80;font-weight:600;font-size:14px;margin-top:8px}"+
 ".ss{display:flex;flex-direction:column;gap:6px;margin:10px 0}.se{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;background:var(--surface-2,#1C1F24);font-size:14px}"+
 ".se input{width:20px;height:20px;accent-color:#58D9AE}.se .mu{margin-left:auto;text-align:right}"+
@@ -131,11 +144,11 @@ var CSS=":host{all:initial}*{box-sizing:border-box}"+
 ".steps li i{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-size:12px;background:var(--surface-2,#1C1F24)}.steps li.on i{background:#58D9AE;color:#062219}";
 
 var ov=null,root,bd,qi,hist=[],timer=null,poll=null,sid=0;
-function leftText(){if(!LEFT)return "";if(LEFT.family)return "Ubegrænset";var f=LEFT.film||0,t=LEFT.tv||0;
+function leftText(){if(!LEFT)return "";if(LEFT.family)return "Ubegrænset";if(PTon())return pn(LEFT.points)+" Stream-point";var f=LEFT.film||0,t=LEFT.tv||0;
 return f+" film"+(t?" · "+t+" sæson"+(t===1?"":"er"):"")+" tilbage";}
-function leftPill(){if(!LEFT)return "";if(LEFT.family)return "<strong>∞</strong><span>ubegrænset</span>";var n=(LEFT.film||0)+(LEFT.tv||0);
+function leftPill(){if(!LEFT)return "";if(LEFT.family)return "<strong>∞</strong><span>ubegrænset</span>";if(PTon())return "<strong style='display:inline-flex;align-items:center;gap:4px'>"+coin(16)+pn(LEFT.points)+"</strong><span>point</span>";var n=(LEFT.film||0)+(LEFT.tv||0);
 return n?"<strong>"+n+"</strong><span>ønske"+(n===1?"":"r")+"</span>":"<strong>+</strong><span>få flere</span>";}
-function updateLeft(l){if(l)LEFT=l;document.querySelectorAll("[data-s365-find-bar]").forEach(function(h){h.shadowRoot&&h.shadowRoot.querySelectorAll(".l").forEach(function(x){x.innerHTML=leftPill();x.title=leftText();});});}
+function updateLeft(l){if(l)LEFT=l;if(PTon()&&!PT)loadPT().then(function(){if(ov&&VIEW==="start")startView();});document.querySelectorAll("[data-s365-find-bar]").forEach(function(h){h.shadowRoot&&h.shadowRoot.querySelectorAll(".l").forEach(function(x){x.innerHTML=leftPill();x.title=leftText();});});}
 function setMine(w){var old={};MINE.forEach(function(x){old[x.id]=x.phase;});MINE=w||[];var now=Date.now();
 MINE.forEach(function(x){if(x.eta!=null){var e=now+x.eta*1000;if(!ENDS[x.id]||Math.abs(ENDS[x.id]-e)>20000||x.eta<120)ENDS[x.id]=e;}else delete ENDS[x.id];
 if(x.phase==="klar"&&old[x.id]&&old[x.id]!=="klar"&&!seen(x.id))fanfare(x);});}
@@ -256,6 +269,7 @@ function shopOk(){return !!(LEFT&&!LEFT.family&&window.S365ShopOpen&&window.S365
 function dkDay(iso){var d=new Date(iso+"T12:00:00");if(isNaN(d))return "";return d.getDate()+". "+["jan.","feb.","mar.","apr.","maj","jun.","jul.","aug.","sep.","okt.","nov.","dec."][d.getMonth()];}
 function quotaHtml(){if(!LEFT)return "";   // 2.22.4/2.22.7: ønsker tilbage (film og sæsoner) og hvornår de fornyes
 if(LEFT.family)return "<div class='qi'><span class='qn'>∞</span><span><b>Ubegrænsede ønsker</b><small>Ønsk lige så mange film og serier, du vil.</small></span></div>";
+if(PTon()){var ty=(PT&&PT.typical)||{film:55,ep:12.4};return "<div class='qi'>"+coin(34)+"<span style='min-width:0'><b>"+pn(LEFT.points)+" Stream-point</b><small>En film koster typisk ca. "+pn(ty.film)+" point, et serieafsnit ca. "+String(Math.round(ty.ep))+" point</small></span><button type='button' class='ql' data-a='buyp'>Køb point →</button></div>";}
 var f=LEFT.film||0,t=LEFT.tv||0,R=LEFT.renew||{},Q=LEFT.quota||{},sub;
 var nx=[R.film,R.tv].filter(Boolean).sort()[0];
 if(nx)sub="Næste ønske tilbage "+dkDay(nx);
@@ -289,6 +303,8 @@ function epsHtml(x){if(x==="loading")return "<div class='eps'><span class='mu'>H
 var h="<div class='eps'>";(x.episodes||[]).forEach(function(e){h+="<div class='ep"+(e.plex?" in":"")+"'><i>"+(e.plex?ic("ok",14):"–")+"</i><b>"+e.n+"</b><span>"+esc(e.title||("Afsnit "+e.n))+"</span><em>"+(e.plex?"I Plex":"Mangler")+"</em></div>";});return h+"</div>";}
 function seasonRow(s,o){var st=ST_TXT[s.state]||(o.on?"Klar "+about(s.eta):"Kan ikke skaffes");
 if(s.state!=="plex"&&s.inplex)st=s.inplex+" af "+s.episodes+" i Plex · "+st;
+var wp=T&&T.wish&&T.wish.points&&T.wish.points.seasons&&T.wish.points.seasons[String(s.n)];
+if(wp&&o.on)st=pn(wp.points)+" point · ca. "+String(wp.per_ep).replace(".",",")+" pr. afsnit"+(wp.points>=(T.wish.points.season_cap||250)?" (loft)":"")+" · "+st;
 var op=T&&T.open&&T.open[s.n],can=s.inplex>0;
 return "<div class='sw'><label class='se'>"+(o.box?"<input type='checkbox' data-sn='"+s.n+"'"+(o.on?"":" disabled")+(o.checked?" checked":"")+">":"")+"<span>Sæson "+s.n+(s.episodes?" · "+s.episodes+" afsnit":"")+"</span><span class='mu'>"+esc(st)+"</span>"+
 (can?"<button type='button' class='sx"+(op?" op":"")+"' data-a='eps' data-sn='"+s.n+"' aria-expanded='"+(op?"true":"false")+"' aria-label='Vis afsnit i sæson "+s.n+"'>"+ic("b",16)+"</button>":"")+"</label>"+(op?epsHtml(op):"")+"</div>";}
@@ -322,6 +338,7 @@ var anyOn=false;if(tv){var sel=d.sel||[];n=sel.length;eta=null;ss="<div class='s
 if(on&&sel.indexOf(s.n)>=0&&s.eta!=null)eta=Math.max(eta||0,s.eta);
 ss+=seasonRow(s,{box:true,on:on,checked:sel.indexOf(s.n)>=0});});ss+="</div>";}
 if(tv&&!anyOn)return "<div class='bx'><h3>Kan ikke skaffes lige nu</h3><p class='mu'>Vi har ikke fundet en god udgave af "+((d.seasons||[]).length>1?"de manglende sæsoner":"serien")+" hos vores kilder. Vi leder igen af os selv – tryk Giv mig besked, så kan du se det i din kalender, når den kan ønskes.</p>"+ss.replace(/<input /g,"<input disabled ")+followBtn(d)+"</div>";
+if(w.points)return pointBox(d,w,tv,n,eta,ss);
 var have=L.family?999:(L[kind]||0),need=Math.max(0,n-have),lbl=tv?(n?"Ønsk "+n+" sæson"+(n===1?"":"er"):"Vælg sæsoner"):"Ønsk filmen";
 var sub=eta!=null?"Klar i Plex "+about(eta):"Klar i Plex typisk samme dag";
 var foot=L.family?"Du kan fortryde, indtil vi begynder at hente.":need?(w.shop?"Dine ønsker er brugt – du køber "+need+" ønske"+(need===1?"":"r")+" for "+kr(need*price)+" i samme tryk":"Dine ønsker er brugt op denne måned"):
@@ -334,6 +351,52 @@ if(need&&!w.shop&&!L.family)h+="<button type='button' class='go' data-a='shop'><
 else h+="<button type='button' class='go' data-a='wish'"+(tv&&!n?" disabled":"")+"><b>"+(need?lbl+" · "+kr(need*price):lbl)+"</b><span>"+ic("clock",13)+" "+esc(sub)+"</span></button>";
 h+="<p class='mu' style='text-align:center'>"+esc(foot)+"</p>"+(need&&w.shop?"<div class='bts'><button type='button' class='bt' data-a='shop'>Se pakker – fra 1,40 kr. pr. ønske</button></div>":"")+"<div class='err' id='werr' role='alert'></div>"+followBtn(d,true)+"</div>";
 return h;}
+function ptPrice(d){var P=(d.wish||{}).points||{};if(d.type!=="tv")return {p:P.film||0,before:P.film||0,disc:0};
+var sel=d.sel||[],before=0;sel.forEach(function(n){var x=(P.seasons||{})[String(n)];if(x)before+=x.points;});var disc=0;
+(P.season_disc||[]).forEach(function(r){if(sel.length>=r[0])disc=Math.max(disc,+r[1]);});
+return {p:before?Math.max(1,Math.ceil(+(before*(1-disc/100)).toFixed(6))):0,before:before,disc:disc};}
+function singleKr(p,P){return Math.round(p*(P.point_kr||0.1)*(1+(P.single_pct||10)/100)*100)/100;}
+function pointBox(d,w,tv,n,eta,ss){var P=w.points,q=ptPrice(d),bal=P.balance||0,ok=bal>=q.p;   // 3.0.0: Stream-point
+var sub=eta!=null?"Klar i Plex "+about(eta):"Klar i Plex typisk samme dag";
+var part=tv&&(d.seasons||[]).some(function(s){return s.inplex>0;});
+var h="<div class='bx k'><h3>"+(part?"Delvist på Stream365 – resten kan ønskes":"Ligger ikke på Stream365 – endnu")+"</h3><p class='mu'>Vi har fundet en god udgave"+(part?" af det, der mangler,":"")+(w.dansk?" med danske tekster":"")+" hos vores kilder. Ønsker du den nu, er den i Plex "+(eta!=null?"om "+about(eta):"typisk samme dag")+".</p>";
+if(!tv)h+="<div class='g3'><div><i>KVALITET</i><b>"+esc(w.quality||"HD")+"</b></div><div><i>TEKSTER</i><b>Dansk</b></div><div><i>PRIS</i><b class='pp'>"+coin(15)+pn(q.p)+"</b></div></div>";
+h+=ss;
+if(tv&&!n)h+="<button type='button' class='go' disabled><b>Vælg sæsoner</b><span>"+ic("clock",13)+" "+esc(sub)+"</span></button>";
+else if(ok)h+="<button type='button' class='go' data-a='wish'><b>"+(tv?"Ønsk "+n+" sæson"+(n===1?"":"er"):"Ønsk filmen")+" · "+pn(q.p)+" point</b><span>"+ic("clock",13)+" "+esc(sub)+"</span></button>";
+else h+="<button type='button' class='go' data-a='buyp'><b>Køb Stream-point</b><span>Du mangler "+pn(q.p-bal)+" point</span></button>";
+var foot=(q.disc?"Inkl. "+String(q.disc).replace(".",",")+" % rabat for "+n+" sæsoner (før "+pn(q.before)+" point). ":"")+
+(ok?"Du har "+pn(bal)+" point – bagefter "+pn(bal-q.p)+". Kan fortrydes, indtil vi begynder at hente.":"Du har "+pn(bal)+" point.");
+h+="<p class='mu' style='text-align:center'>"+esc(foot)+"</p>";
+if(!ok&&q.p)h+="<div class='bts'><button type='button' class='bt' data-a='single'>Køb kun "+(tv?(n===1?"denne sæson":"disse sæsoner"):"denne film")+" – "+krs(singleKr(q.p,P))+"</button></div><p class='mu' style='text-align:center;font-size:12.5px'>Enkeltkøb koster "+(P.single_pct||10)+" % ekstra – en pakke kan bedre betale sig.</p>";
+return h+"<div class='err' id='werr' role='alert'></div>"+followBtn(d,true)+"</div>";}
+var PKSEL=null;
+function buyHtml(){var P=PT||{},L=P.packages||[],base=P.point_kr||0.1;
+var h="<h2 style='display:flex;align-items:center;gap:8px'>"+coin(26)+" Køb Stream-point</h2><p class='mu'>Ønsker koster point efter spilletid. Du har <b>"+pn(P.balance||(LEFT&&LEFT.points)||0)+" point</b>.</p><div class='pkl'>";
+L.forEach(function(x,i){var full=x.points*base,pc=full>x.price?Math.round((1-x.price/full)*100):0;
+h+="<button type='button' class='pk"+(PKSEL===i?" on":"")+"' data-a='pk' data-n='"+i+"'><span class='pkp'>"+coin(22)+"<b>"+pn(x.points)+"</b> point</span><span class='pkr'>"+(pc?"<s>"+krs(full)+"</s> <i>−"+pc+" %</i>":"")+"<b>"+krs(x.price)+"</b></span></button>";});
+h+="</div>";
+if(PKSEL!=null&&L[PKSEL]){var x=L[PKSEL];h+="<div class='cxl' style='background:rgba(139,124,255,.08);border-color:rgba(139,124,255,.45)'><b>Køb "+pn(x.points)+" point for "+krs(x.price)+"?</b><br><span class='mu'>Beløbet lægges på din næste betaling. Pointene virker med det samme.</span><div class='row' style='margin-top:10px;gap:8px'><button type='button' class='bt' data-a='pkgo' style='background:#58D9AE;color:#062219;border-color:#58D9AE'>Ja, køb</button><button type='button' class='bt' data-a='pkno'>Annuller</button></div><div class='err' id='perr' role='alert'></div></div>";}
+var ty=P.typical||{film:55,ep:12.4};
+h+="<ul class='pu'><li>En film koster typisk ca. "+pn(ty.film)+" point, et serieafsnit ca. "+String(Math.round(ty.ep))+" point</li><li>Højst "+pn(P.season_cap||250)+" point pr. sæson – rabat ved flere sæsoner</li><li>Pointene udløber aldrig</li></ul>";
+h+="<p class='mu' style='font-size:12.5px'>Købte point kan ikke returneres eller veksles til penge. Fortryder du et ønske, før vi begynder at hente, får du pointene tilbage.</p>";
+if(P.history&&P.history.length){h+="<h2>Dine point</h2><div class='wl'>";P.history.slice(0,8).forEach(function(x){var dl=x.delta||(x.kind==="enkeltkoeb"?0:0);
+h+="<div class='wi'><span><b>"+esc(x.label)+"</b><span class='mu' style='font-size:12.5px;display:block'>"+esc(x.text)+"</span></span><span class='cl' style='font-size:16px'>"+(x.kind==="enkeltkoeb"?krs(x.amount):x.kind==="fortryd"?"+"+pn(x.points):(dl>0?"+":"")+pn(dl))+"</span></div>";});h+="</div>";}
+return h;}
+function buyView(){PKSEL=null;show("buy",buyHtml(),true);loadPT().then(function(){if(VIEW==="buy")bd.innerHTML=buyHtml();});}
+function buyNow(b){var x=(PT.packages||[])[PKSEL];if(!x)return;b.disabled=true;b.textContent="Køber …";
+api("pointkoeb",{n:PKSEL}).then(function(j){PT=j.info||PT;updateLeft({points:j.balance,film:0,tv:0});PKSEL=null;
+if(hist.length&&T){back();if(T){T.wish=T.wish||{};if(T.wish.points)T.wish.points.balance=j.balance;renderTitle();}}else startView();})
+.catch(function(e){b.disabled=false;b.textContent="Ja, køb";var er=root.getElementById("perr");if(er)er.textContent=e.message;});}
+function singleHtml(){var d=T,P=(d.wish||{}).points||{},q=ptPrice(d),one=singleKr(q.p,P),L=P.packages||[],base=P.point_kr||0.1;
+var what=esc(d.title)+(d.type==="tv"?" – sæson "+(d.sel||[]).join(", "):"");
+var h="<div class='bx k'><h3>Køb "+what+" for "+krs(one)+"?</h3><p class='mu'>Enkeltkøb koster "+(P.single_pct||10)+" % ekstra. Med en pakke betaler du mindre for det samme:</p><div class='cmp'>";
+h+="<div class='me'><span>Enkeltkøb</span><b>"+krs(one)+"</b></div>";var best=null;
+L.forEach(function(x,i){var v=Math.round(q.p*x.price/x.points*100)/100;if(best==null||v<best.v)best={i:i,v:v};});
+L.forEach(function(x,i){var v=Math.round(q.p*x.price/x.points*100)/100;h+="<div"+(best&&best.i===i?" class='best'":"")+"><span>"+pn(x.points)+" point · "+krs(x.price)+"</span><span>"+krs(v)+"</span></div>";});
+h+="</div><p class='mu' style='font-size:12.5px'>Beløbet lægges på din næste betaling. Fortryder du ønsket, før vi begynder at hente, fjernes beløbet igen.</p>";
+h+="<div class='row' style='gap:8px;flex-wrap:wrap'><button type='button' class='bt' data-a='singlego' style='background:#58D9AE;color:#062219;border-color:#58D9AE'>Ja, køb for "+krs(one)+"</button><button type='button' class='bt' data-a='buyp'>Se pakker</button></div><div class='err' id='werr' role='alert'></div>";
+return h+"<p style='text-align:center;margin-top:10px'><button type='button' class='fejl' data-a='back' style='text-decoration:none'>Annuller</button></p></div>";}
 function ytFail(){if(!ov||!T)return;var tv=root.querySelector(".tv");if(!tv)return;tv.innerHTML="<div class='tvf'><span>Denne trailer må kun ses på YouTube.</span><a class='yt' href='"+esc(T.trailer)+"' target='_blank' rel='noopener'>"+ic("play",16)+" Se den på YouTube</a></div><button type='button' class='tvx' data-a='trx' aria-label='Luk trailer'>"+ic("x",18)+"</button>";var a=tv.querySelector(".yt");if(a)a.focus();}
 window.addEventListener("message",function(e){if(!/^https:\/\/www\.youtube(-nocookie)?\.com$/.test(e.origin))return;var m;try{m=typeof e.data==="string"?JSON.parse(e.data):e.data;}catch(_){return;}if(m&&m.event==="onError")ytFail();});
 function playTrailer(b){var d=T;if(!d||!d.trailer_key)return;var hero=b.closest(".hero");if(!hero)return;var tv=document.createElement("div");tv.className="tv";
@@ -351,11 +414,11 @@ if(d.cast&&d.cast.length){h+="<h2>Medvirkende</h2><div class='cast'>";d.cast.for
 if(d.ligner&&d.ligner.length)h+="<h2>Ligner – og kan ønskes</h2><div class='prow'>"+d.ligner.map(pcard).join("")+"</div>";
 var sc=VIEW==="t"?bd.scrollTop:0;bd.innerHTML=h;bd.scrollTop=sc;}
 
-function wish(buy){var d=T,b=root.querySelector("[data-a=wish]"),er=root.getElementById("werr");if(!b||b.disabled)return;b.disabled=true;b.querySelector("b").textContent="Sender ønsket …";
+function wish(buy,pay){var d=T,b=root.querySelector(pay?"[data-a=single]":"[data-a=wish]"),er=root.getElementById("werr");if(!b||b.disabled)return;b.disabled=true;(b.querySelector("b")||b).textContent="Sender ønsket …";
 var w=d.wish||{},L=w.left||{},tv=d.type==="tv",n=tv?(d.sel||[]).length:1,need=L.family?0:Math.max(0,n-(L[tv?"tv":"film"]||0));
-api("wish",{type:d.type,id:d.id,seasons:tv?d.sel:undefined,buy:need>0||!!buy}).then(function(j){updateLeft(j.left);
+api("wish",{type:d.type,id:d.id,seasons:tv?d.sel:undefined,buy:need>0||!!buy,pay:pay||undefined}).then(function(j){updateLeft(j.left);if(j.points!=null)loadPT();
 if(j.request_id&&j.eta!=null)ENDS[j.request_id]=Date.now()+j.eta*1000;done(j);refreshMine().then(refreshLive).catch(function(){});})
-.catch(function(e){b.disabled=false;renderTitle();var x=root.getElementById("werr");if(x)x.textContent=e.status===402?"Dine ønsker er brugt. Prøv igen – så køber du ønsket samtidig.":e.message;});}
+.catch(function(e){b.disabled=false;renderTitle();var x=root.getElementById("werr");if(x)x.textContent=e.status===402?(e.data&&e.data.points!=null?"Du mangler "+pn(e.data.need)+" point.":"Dine ønsker er brugt. Prøv igen – så køber du ønsket samtidig."):e.message;});}
 var DONE_ID=null,EXTRA={},FACT=0;
 function readyAt(x){if(x.eta==null||x.phase==="klar")return "";var t=new Date(Date.now()+x.eta*1000),hh=t.getHours();
 return "<span class='rdy'>Klar til kl. "+p2(hh)+":"+p2(t.getMinutes())+(hh>=16&&hh<=23?" – perfekt til aftenens film":"")+"</span>";}
@@ -420,7 +483,13 @@ else if(a==="wh"){var wid=String(b.getAttribute("data-id"));window.S365P=window.
  try{fetch("/api/prefs",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({wish_hide:[wid]})});}catch(e){}}
 else if(a==="rul"){var wt=root.getElementById("waitTop")||root.getElementById("wait");if(wt)wt.scrollIntoView({behavior:"smooth",block:"start"});}
 else if(a==="check")check();else if(a==="wish")wish();
-else if(a==="shop"){close();setTimeout(function(){window.S365News&&window.S365News.shop&&window.S365News.shop({});},200);}
+else if(a==="shop"){if(PTon()){buyView();return;}close();setTimeout(function(){window.S365News&&window.S365News.shop&&window.S365News.shop({});},200);}
+else if(a==="buyp")buyView();
+else if(a==="pk"){PKSEL=+b.getAttribute("data-n");bd.innerHTML=buyHtml();var g=root.querySelector("[data-a=pkgo]");if(g)g.focus();}
+else if(a==="pkno"){PKSEL=null;bd.innerHTML=buyHtml();}
+else if(a==="pkgo")buyNow(b);
+else if(a==="single"&&T)show("single",singleHtml(),true);
+else if(a==="singlego"&&T){back();wish(false,"single");}
 else if(a==="again"){qi.value="";hist=[];VIEW="start";startView();qi.focus();}
 else if(a==="home"){hist=[];VIEW="start";qi.value="";startView();refreshMine().then(function(){if(VIEW==="start")startView();}).catch(function(){});}}
 
@@ -473,5 +542,5 @@ var n=0;(function an(){g.clearRect(0,0,c.width,c.height);P.forEach(function(p){p
 function bgPoll(){if(document.hidden||ov)return;if(!MINE.some(function(x){return x.phase!=="klar";}))return;refreshMine().catch(function(){});}
 var bgN=0;setInterval(function(){var soon=MINE.some(function(x){return x.phase!=="klar"&&(x.phase==="plex"||(x.eta!=null&&x.eta<90));});if(soon||!(++bgN%6))bgPoll();},5000);document.addEventListener("visibilitychange",function(){if(!document.hidden)bgPoll();});
 api("mine").then(function(j){if(j.open===false)return;setMine(j.wishes);LEFT=j.left;FIRST=String(j.first_name||"").slice(0,24);bar();updateLeft();paintGreet();}).catch(function(e){if(e.status!==401&&e.status!==404)bar();});
-window.S365Find={open:open,title:function(k,id){open();title(k,+id);}};
+window.S365Find={open:open,title:function(k,id){open();title(k,+id);},buy:function(){open();setTimeout(buyView,60);}};
 })();"""

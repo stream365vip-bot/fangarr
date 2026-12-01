@@ -33,6 +33,7 @@ from . import kob
 from . import konto
 from . import henvend
 from . import find
+from . import point
 from . import forslag
 from . import foelg
 from . import find_spor
@@ -1578,6 +1579,8 @@ app.include_router(henvend.router)  # Fra guiden: henvisninger, fejl og ønsker 
 app.include_router(henvend.admin)   # Kunder › Fra guiden i Fangarr (2.7.0)
 app.include_router(find.router)     # Find og ønsk i guiden – kun med NYT_TOKEN (2.8.0) – se app/find.py
 app.include_router(find.admin)      # Guide › Find og ønsk i Fangarr (2.8.0)
+app.include_router(point.router)     # Stream-point i guiden – kun med NYT_TOKEN (3.0.0) – se app/point.py
+app.include_router(point.admin)      # Kunder › Seerr-ønsker › Stream-point i Fangarr (3.0.0)
 
 
 @app.on_event("startup")
@@ -1594,6 +1597,7 @@ def startup():
     nykunde.init()
     henvend.init()
     find.init()
+    point.init()
     find_spor.init()
     forslag.init()
     foelg.init()
@@ -3241,6 +3245,7 @@ def tautulli(cmd, **params):
 kunder.setup(db=db, telegram=telegram, tautulli=tautulli, tautulli_enabled=tautulli_enabled, now=now,
              kv_get=kv_get, kv_set=kv_set, log=log, before_charge=oensker.before_charge)
 oensker.setup(db=db, telegram=telegram, now=now, kv_get=kv_get, kv_set=kv_set, log=log)
+point.setup(db=db, telegram=telegram, now=now, kv_get=kv_get, kv_set=kv_set, log=log)
 nyheder.setup(db=db, now=now, kv_get=kv_get, kv_set=kv_set, log=log, stat_events=guide.events, stat_enabled=guide.enabled,
               shop_info=kob.info)
 kob.setup(telegram=telegram, log=log)
