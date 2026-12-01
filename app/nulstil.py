@@ -6,10 +6,10 @@ Bruges, når en kundes konto har været brugt til test. Uden --udfoer vises kun,
     docker exec fangarr python -m app.nulstil "Aja L. Larsen" --udfoer
 
 Med --udfoer tages først en kopi af databasen (/opt/fangarr/data/backup/foer-nulstil-<tid>.db), og derefter slettes:
-- guidens ønsker (f_wish), fulgte titler (f_follow), forslag (f_sugg, f_sugg_run) og henvendelser fra guiden (g_msg)
+- guidens ønsker (f_wish), fulgte titler (f_follow) og henvendelser fra guiden (g_msg)
 - Stream-point-bevægelserne – erstattes af én linje med den nuværende saldo ("Startsaldo"), så pointene bliver stående
 - med --fjern-koeb også Stream-point-køb, der ligger på næste betaling (k_adjust med teksten "Stream-point …")
-Rører IKKE: Seerr-ønsker, film og serier i Plex/radarr/sonarr, kundekortet, betalinger, tidslinjen.
+Rører IKKE: anbefalingerne ("Fordi du så …"), Seerr-ønsker, film og serier i Plex/radarr/sonarr, kundekortet, betalinger, tidslinjen.
 Guidens egne filer (regler accepteret, valg, statistik) nulstilles med nulstil.py i nyt-containeren.
 """
 import datetime
@@ -61,7 +61,7 @@ def report(con, c):
     print(f"Stream-point nu: {r['balance']} (bliver stående)")
     print(f"Ønsker fra guiden: {len(r['wish'])}" + "".join(f"\n  - {w['title']}" for w in r["wish"][:20]))
     print(f"Titler, kunden følger: {len(r['follow'])}" + "".join(f"\n  - {f['title']}" for f in r["follow"][:20]))
-    print(f"Forslag (\"Fordi du så …\"): {r['sugg']} – beregnes igen")
+    print(f"Anbefalinger (\"Fordi du så …\"): {r['sugg']} – bliver stående")
     print(f"Henvendelser fra guiden (fejlmeldinger m.m.): {len(r['msg'])}")
     print(f"Pointbevægelser: {len(r['ledger'])}" + "".join(f"\n  - {l['created'][:16]}  {l['delta']:+d}  {l['kind']}  {l['text']}" for l in r["ledger"][-15:]))
     print(f"Stream-point-køb på næste betaling: {len(r['koeb'])}" + "".join(f"\n  - {k['amount']:.2f} kr.  {k['text']}" for k in r["koeb"]))
@@ -84,8 +84,6 @@ def run(con, c, r, fjern_koeb):
         con.execute(f"DELETE FROM f_wish WHERE customer_id=? OR plex_user_id IN ({ph})", (cid, *pids))
         if pids:
             con.execute(f"DELETE FROM f_follow WHERE uid IN ({ph})", tuple(pids))
-            con.execute(f"DELETE FROM f_sugg WHERE uid IN ({ph})", tuple(pids))
-            _q(con, f"DELETE FROM f_sugg_run WHERE uid IN ({ph})", tuple(pids))
         con.execute(f"DELETE FROM g_msg WHERE customer_id=? OR plex_user_id IN ({ph})", (cid, *pids))
         con.execute("DELETE FROM p_ledger WHERE customer_id=?", (cid,))
         if r["balance"]:
@@ -94,7 +92,7 @@ def run(con, c, r, fjern_koeb):
         if fjern_koeb:
             for k in r["koeb"]:
                 con.execute("DELETE FROM k_adjust WHERE id=?", (k["id"],))
-    print(f"Nulstillet: {len(r['wish'])} ønsker, {len(r['follow'])} fulgte titler, {r['sugg']} forslag, {len(r['msg'])} henvendelser, "
+    print(f"Nulstillet: {len(r['wish'])} ønsker, {len(r['follow'])} fulgte titler, {len(r['msg'])} henvendelser, "
           f"{len(r['ledger'])} pointbevægelser → 1 linje \"Startsaldo\" {r['balance']} point"
           + (f", {len(r['koeb'])} køb fjernet fra næste betaling" if fjern_koeb and r["koeb"] else "") + ".")
     print("Fortryd: stop Fangarr, kopiér kopien tilbage til /opt/fangarr/data/fangarr.db, og start Fangarr igen.")
