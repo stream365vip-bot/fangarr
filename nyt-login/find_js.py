@@ -345,13 +345,13 @@ else if(!dd.digital&&dd.theatrical&&dd.theatrical>old){h3="Venter på digital ud
 else{h3="På vej til Stream365";p=base+"så snart der er en udgave i god kvalitet – du skal ikke gøre noget.";if(dd.digital)dl="💻 Udkom digitalt <b>"+dk(dd.digital)+"</b>";}
 return "<div class='bx'><h3>"+h3+"</h3><p class='mu'>"+p+(dl?"<br>"+dl:"")+"</p>"+flwHint(d,"plex")+followBtn(d)+"</div>";}
 function stateBox(d){var w=d.wish||{},L=w.left||{};
-if(d.state==="plex")return "<div class='bx'><h3>"+ic("ok")+" Ligger på Stream365</h3><p class='mu'>Åbn Plex og søg efter "+esc(d.title)+". God fornøjelse!</p>"+wlBtn(d.type,d.id,d.title,d.year)+seasonsRO(d)+fejlBtn()+"</div>";
+if(d.state==="plex")return "<div class='bx'><h3>"+ic("ok")+" Ligger på Stream365</h3><p class='mu'>"+(d.plex&&d.plex.url?"Tryk på knappen, så åbner "+esc(d.title)+" direkte i Plex. God fornøjelse!":"Åbn Plex og søg efter "+esc(d.title)+". God fornøjelse!")+"</p>"+plexBtn(d)+wlBtn(d.type,d.id,d.title,d.year)+seasonsRO(d)+fejlBtn()+"</div>";
 if(d.state==="mine")return "<div class='bx k'><h3>Du har ønsket den</h3><p class='mu'>Den er på vej. Se nedtællingen under Dine ønsker.</p><div class='bts'><button type='button' class='bt' data-a='home'>Se dine ønsker</button></div></div>";
 if(d.state==="paavej")return paavejBox(d);
 if(d.state==="auto")return "<div class='bx'><h3>Kommer automatisk</h3><p class='mu'>Nye film og serier som denne henter vi selv"+(d.dates&&d.dates.digital?", når den udkommer digitalt "+dk(d.dates.digital):"")+". Du skal ikke bruge et ønske på den.</p>"+flwHint(d,"plex")+followBtn(d)+"</div>";
 if(d.state==="ikke_udkommet"){var dd=d.dates||{};return "<div class='bx'><h3>Ikke udkommet endnu</h3><p class='mu'>"+(dd.theatrical?"Biografpremiere: <b>"+dk(dd.theatrical)+"</b><br>":"")+(dd.digital?"Udkommer digitalt: <b>"+dk(dd.digital)+"</b><br>":"")+
 (d.next?"Næste afsnit: <b>"+dk(d.next.date)+"</b><br>":"")+"Den kan ønskes, når den er udkommet digitalt.</p>"+flwHint(d,"kan")+followBtn(d)+"</div>";}
-if(d.state==="delvist")return "<div class='bx'><h3>Delvist på Stream365</h3><p class='mu'>Nogle sæsoner ligger i Plex. De øvrige er ikke udkommet endnu eller kommer automatisk.</p>"+seasonsRO(d)+fejlBtn()+"</div>";
+if(d.state==="delvist")return "<div class='bx'><h3>Delvist på Stream365</h3><p class='mu'>Nogle sæsoner ligger i Plex. De øvrige er ikke udkommet endnu eller kommer automatisk.</p>"+plexBtn(d)+seasonsRO(d)+fejlBtn()+"</div>";
 if(d.checking)return "<div class='bx k'><div class='row'><span class='spin'></span><div><h3>Tjekker om vi kan skaffe den …</h3><span class='mu'>Vi kigger hos vores kilder. Det tager typisk 5–30 sekunder.</span></div></div></div>";
 var av=d.avail||{};
 if(av.found===false)return "<div class='bx'><h3>Kan ikke skaffes lige nu</h3><p class='mu'>Vi har ikke fundet en god udgave hos vores kilder. Vi leder igen af os selv – tryk Giv mig besked, så kan du se det i din kalender, når den kan ønskes.</p>"+followBtn(d)+"</div>";
