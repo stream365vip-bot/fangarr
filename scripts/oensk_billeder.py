@@ -11,17 +11,21 @@ p = subprocess.Popen([sys.executable, "-m", "uvicorn", "app:app", "--port", "883
 time.sleep(3)
 from playwright.sync_api import sync_playwright
 def P(k): return f"https://image.tmdb.org/t/p/w342/{k}.jpg"
-LEFT = {"film": 2, "tv": 1, "quota": {"film": 3, "tv": 1}, "renew": {"film": "2026-12-12"}}
+LEFT = {"points": 412, "film": 0, "tv": 0}     # 3.0.0: Stream-point
+PK = [{"points": 250, "price": 25}, {"points": 500, "price": 45}, {"points": 1000, "price": 85}, {"points": 2000, "price": 150}]
+PT = {"balance": 412, "point_kr": 0.1, "single_pct": 10, "season_disc": [[2, 5], [3, 8], [4, 12]], "season_cap": 250, "packages": PK}
+INFO = {"on": True, "balance": 412, "packages": PK, "single_pct": 10, "point_kr": 0.1, "typical": {"film": 55, "ep": 12.4},
+        "season_disc": [[2, 5], [3, 8], [4, 12]], "season_cap": 250, "history": []}
 SEARCH = {"results": [{"type": "movie", "id": 1, "title": "Gamle Gård", "year": "1998", "poster": P("gaard"), "label": ""},
                       {"type": "movie", "id": 2, "title": "Gamle Gård 2", "year": "2001", "poster": P("gaard2"), "label": "På Plex"},
                       {"type": "tv", "id": 3, "title": "Gamle Gård – serien", "year": "2010", "poster": P("serie"), "label": ""}], "people": []}
 TITLE = {"type": "movie", "id": 1, "title": "Gamle Gård", "year": "1998", "runtime": 112, "genres": ["Komedie", "Drama"], "rating": 7.4, "poster": P("gaard"), "backdrop": P("back"),
          "overview": "Tre søskende arver en forfalden gård på Fyn og prøver at drive den sammen.", "state": "kan", "trailer": "https://youtube.com/x",
-         "cast": [], "avail": {"found": True}, "wish": {"left": LEFT, "eta": 540, "dansk": True, "quality": "1080p", "shop": False}, "following": False}
-CHECK = {"found": True, "wish": {"left": LEFT, "eta": 540, "dansk": True, "quality": "1080p", "shop": False}}
+         "cast": [], "avail": {"found": True}, "wish": {"left": LEFT, "eta": 540, "dansk": True, "quality": "1080p", "shop": False, "points": dict(PT, film=64)}, "following": False}
+CHECK = {"found": True, "wish": {"left": LEFT, "eta": 540, "dansk": True, "quality": "1080p", "shop": False, "points": dict(PT, film=64)}}
 TV = dict(TITLE, type="tv", id=3, title="Gamle Gård – serien", year="2010", poster=P("serie"), runtime=None, state="kan",
   seasons=[{"n":1,"episodes":8,"state":"plex","inplex":8},{"n":2,"episodes":8,"state":"kan","found":True,"eta":900,"inplex":0},{"n":3,"episodes":8,"state":"kan","found":True,"eta":1100,"inplex":0},{"n":4,"episodes":6,"state":"ikke_udkommet","year":"2027"}],
-  wish={"left": LEFT, "eta": 900, "dansk": True})
+  wish={"left": LEFT, "eta": 900, "dansk": True, "points": dict(PT, seasons={"2": {"points": 100, "per_ep": 12.5, "missing": 8}, "3": {"points": 100, "per_ep": 12.5, "missing": 8}})})
 def steps(cur, det):
     ids=[("oensket","Ønsket"),("finder","Vi finder den bedste udgave"),("hentes","Hentes"),("server","Lægges på serveren"),("tekster","Danske tekster"),("plex","Lægges i Plex"),("klar","Klar i Plex")]
     i=[k for k,_ in ids].index(cur)
@@ -33,16 +37,17 @@ W0 = {"id": 902, "type": "movie", "tmdb": 1, "title": "Gamle Gård (1998)", "wha
       "steps": steps("finder", {"oensket":"kl. 20:02","finder":"Vi leder efter den bedste udgave"})}
 WK = dict(W1, id=903, phase="klar", eta=0, total=780, plex={"url":"https://app.plex.tv/x","library":"Film"}, steps=[dict(x, rich=RICH, detail="") if x["id"]=="finder" else x for x in steps("klar", {"oensket":"kl. 20:02","klar":"I biblioteket Film"})])
 FORSLAG = {"front":{"title":"Til dig – ud fra det, du har set senest","items":[{"type":"movie","id":900+i,"title":t,"year":"201"+str(i),"poster":P(k),"sub":"Fordi du så Havnen","eta":[1800,3600,2400,5400,3000][i]} for i,(t,k) in enumerate([("Fyrtårnet","fyr"),("Skibsdrengen","skib"),("Kystvejen","kyst"),("Nordlys","nord"),("Isfjorden","is")])]},"rows":[],"genres":[],"ready":True}
-KLOKKE = {"items": [{"id":"klar:903","kind":"klar","title":"Gamle Gård (1998) er klar i Plex","text":"Dit ønske","at":"2026-11-30T19:15:00Z","act":{"wish":903}},
+KLOKKE = {"items": [{"id":"point:1","kind":"point","title":"Du har fået 100 velkomstpoint 🎁","text":"Ønsker koster nu Stream-point efter spilletid – se prisen på hver titel.","at":"2026-12-01T10:00:00Z","act":{"find":1}},
+                    {"id":"klar:903","kind":"klar","title":"Gamle Gård (1998) er klar i Plex","text":"Dit ønske","at":"2026-11-30T19:15:00Z","act":{"wish":903}},
                     {"id":"foelg:movie:5:kan","kind":"foelg","title":"Kystvejen kan ønskes nu","text":"Fra din kalender","at":"2026-11-29T10:00:00Z","act":{"type":"movie","id":5}}]}
 STATE = {"mine": []}
 def mk(pg):
     def h(route):
         w = route.request.url.rsplit("/", 1)[1]
         b = route.request.post_data or "{}"
-        d = {"search": SEARCH, "title": TV if '"tv"' in b else TITLE, "check": CHECK, "wish": {"ok": True, "request_id": 902, "title": "Gamle Gård (1998)", "eta": 540, "left": {"film": 1, "tv": 1}},
+        d = {"search": SEARCH, "title": TV if '"tv"' in b else TITLE, "check": CHECK, "wish": {"ok": True, "request_id": 902, "title": "Gamle Gård (1998)", "eta": 540, "left": {"points": 348, "film": 0, "tv": 0}, "points": 64},
              "mine": {"wishes": STATE["mine"], "left": LEFT, "first_name": "Mette"}, "extra": {"facts": ["Instrueret af Instruktør X.", "7,4 på IMDb."], "similar": [], "also": None, "collection": None, "backdrops": []},
-             "forslag": FORSLAG, "klokke": KLOKKE, "kalender": {"follows": []}, "ligner": {"items": []}, "season": {"season": 1, "inplex": 8, "episodes": []}}.get(w, {})
+             "forslag": FORSLAG, "klokke": KLOKKE, "point": INFO, "kalender": {"follows": []}, "ligner": {"items": []}, "season": {"season": 1, "inplex": 8, "episodes": []}}.get(w, {})
         route.fulfill(status=200, content_type="application/json", body=json.dumps(d))
     pg.route("**/api/find/*", h)
     pg.route("**/image.tmdb.org/**", lambda r: r.fulfill(status=200, content_type="image/jpeg", body=open("/tmp/posters/" + r.request.url.rsplit("/",1)[1], "rb").read()))
