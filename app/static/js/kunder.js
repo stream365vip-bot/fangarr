@@ -167,14 +167,19 @@ async function kDelete() {
   if (!confirm(`Slet ${KCUR.name}?\n\nKunden, tjenesterne og ubetalte opkrævninger slettes og kan ikke hentes tilbage. IPTV-linjer bevares under "Ingen kunde".\n\nVil du kun stoppe opkrævningen, så sæt Status til Stoppet i stedet.`)) return;
   try { await api("/api/kunder/customers/" + KCUR.id, {method: "DELETE"}); kdlg.close(); toast("Kunden er slettet"); kAfter(); } catch (e) { $("kdErr").textContent = e.message; }
 }
-function kMerge() {
-  const opts = KC.filter(x => x.id !== KCUR.id).map(x => [x.id, x.name]);
-  if (!opts.length) { toast("Åbn kundelisten først", true); return; }
+async function kNeedKC() {   // 3.3.9: kundelisten hentes, når kortet er åbnet fra Opkrævning (før: "Flet" gjorde intet)
+  if (!KC.length) { try { KC = await api("/api/kunder/customers"); } catch (e) { $("kdErr").textContent = e.message; } }
+}
+async function kMerge() {
+  await kNeedKC();
+  const opts = KC.filter(x => x.id !== KCUR.id).map(x => [x.id, x.name]).sort((a, b) => a[1].localeCompare(b[1], "da"));
+  if (!opts.length) { $("kdErr").textContent = "Kundelisten kunne ikke hentes – prøv igen."; return; }
   kForm(`Flet ${KCUR.name} ind i en anden kunde`, [{k: "into", label: "Kunden, der betaler", type: "select", options: [["", "– vælg –"], ...opts],
     hint: `Bruges, når en anden kunde betaler for denne konto. Tjenester, IPTV-linjer og fradrag flyttes over, og "${esc(KCUR.name)}" forsvinder som selvstændig kunde. Det kan ikke fortrydes.`}], {},
     async v => { if (!v.into) throw new Error("vælg en kunde"); KCUR = await api(`/api/kunder/customers/${KCUR.id}/merge`, {method: "POST", body: JSON.stringify({into: Number(v.into)})}); renderCard(); kAfter(); }, "Flet");
 }
-function kSvcEdit(id) {
+async function kSvcEdit(id) {
+  if (id) await kNeedKC();
   const s = id ? KCUR.services.find(x => x.id === id) : {service: "plex", price: "", active: true, plex_user_id: ""};
   const free = (K.plex_free || []).map(p => [p.user_id, `${p.friendly_name} (${p.username})`]);
   if (s.plex) free.unshift([s.plex_user_id, `${s.plex.friendly_name} (${s.plex.username})`]);
