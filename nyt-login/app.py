@@ -818,6 +818,44 @@ _news_lock = threading.Lock()
 _news = {"data": None, "ok": False, "fails": 0, "sections": None, "site_mtime": None}
 
 
+# 3.2.1: ingen orddeling ved bindestreg ("Plex-/konto") og ingen enlige ord på sidste linje (Jesper 1. dec.)
+_NW_SKIP = ("script", "style", "code", "pre", "textarea", "svg")
+_NW_WORD = re.compile(r"(?<![\w\-])([0-9A-Za-zÆØÅæøåÉéÜüÖöÄä]+(?:-[0-9A-Za-zÆØÅæøåÉéÜüÖöÄä']+)+)(?![\w\-])")
+NW_CSS = "<style>.nw{white-space:nowrap}p,li,dd,figcaption,.lead{text-wrap:pretty}h1,h2,h3,h4{text-wrap:balance}</style>"
+_nw_cache = {"key": None, "doc": None}
+
+
+def nobreak_hyphens(doc):
+    """Sætter ord med bindestreg (Plex-konto, Stream365-guiden) i <span class="nw">, så linjen aldrig deles ved stregen.
+    Kun i almindelig tekst – ikke i tags, attributter, script, style, code, pre eller svg."""
+    out, skip = [], []
+    for part in re.split(r"(<[^>]+>)", doc):
+        if part.startswith("<"):
+            m = re.match(r"<(/?)([a-zA-Z0-9]+)", part)
+            if m and m.group(2).lower() in _NW_SKIP and not part.endswith("/>"):
+                if m.group(1):
+                    if skip and skip[-1] == m.group(2).lower():
+                        skip.pop()
+                else:
+                    skip.append(m.group(2).lower())
+            out.append(part)
+        elif skip or "-" not in part:
+            out.append(part)
+        else:
+            out.append(_NW_WORD.sub(r'<span class="nw">\1</span>', part))
+    doc = "".join(out)
+    return doc.replace("</head>", NW_CSS + "</head>", 1) if "</head>" in doc else NW_CSS + doc
+
+
+def guide_doc(full):
+    """Guidens HTML med orddelings-rettelsen (gemt, til filen ændres)."""
+    key = (full, os.path.getmtime(full))
+    if _nw_cache["key"] != key:
+        with open(full, encoding="utf-8", errors="replace") as f:
+            _nw_cache.update(key=key, doc=nobreak_hyphens(f.read()))
+    return _nw_cache["doc"]
+
+
 def site_sections():
     """Guidens afsnit: [{"id": …, "title": …}] fra <section id="…"> og den første overskrift i afsnittet."""
     path = guide_index()
@@ -1958,8 +1996,7 @@ def site(path: str, req: Request):
            ('<script src="/api/klokke.js" defer></script>' if KONTO_ON and has_accepted(s[0]) else "") + \
            ('<script src="/api/stat.js" defer></script>' if not stat_excluded(s[0], s[1]) else "")
     if is_html and tags:
-        with open(full, encoding="utf-8", errors="replace") as f:
-            doc = f.read()
+        doc = guide_doc(full)
         doc = doc.replace("</head>", prefs_head(s[0]) + "</head>", 1) if "</head>" in doc else prefs_head(s[0]) + doc
         if TEMA_ON:
             doc = tema_doc(doc)

@@ -43,6 +43,7 @@ var BIG_CSS=":host{all:initial;display:block;margin:4px 0 22px;min-width:0;max-w
 ".c{color:var(--fg,#F4F5F6);font:15px/1.5 "+FB+"}.e{font:800 11.5px/1 "+FB+";letter-spacing:.16em;color:#58D9AE}h3{margin:8px 0 12px;font:800 clamp(22px,3vw,30px)/1.15 "+FT+"}"+
 ".rb{position:relative;display:block;border-radius:999px;padding:2.5px;overflow:hidden;isolation:isolate;box-shadow:0 10px 40px rgba(139,124,255,.25)}"+
 ".rb:before{content:'';position:absolute;left:50%;top:50%;width:2400px;height:2400px;margin:-1200px 0 0 -1200px;z-index:-1;background:conic-gradient(#58D9AE,#8B7CFF,#FF6FB1,#F5C518,#58D9AE);animation:rot 4s linear infinite}"+
+".rb .t,.u li,p{text-wrap:pretty}.u li{white-space:nowrap}"+
 "@keyframes rot{to{transform:rotate(360deg)}}@media(prefers-reduced-motion:reduce){.rb:before{animation:none}}"+
 ".f{all:unset;box-sizing:border-box;cursor:text;display:flex;align-items:center;gap:12px;width:100%;min-height:62px;padding:0 9px 0 20px;border-radius:999px;background:var(--surface,#15171B);font:500 15.5px/1.25 "+FB+";color:var(--muted,#A3ABA8)}"+
 ".f:focus-visible{outline:2px solid #fff;outline-offset:4px}.f svg{color:#58D9AE;flex:none}.t{flex:1;min-width:0}.t b{color:var(--fg,#F4F5F6);font-weight:700}"+
@@ -567,7 +568,7 @@ if(window.IntersectionObserver){new IntersectionObserver(function(es){w.classLis
 tickerSetup(r);}
 // 2.22.6 (Jespers valg A): hilsen med fornavn efter tidspunktet i den lille overskrift – fylder intet ekstra
 var FIRST="";
-function greet(){var h=new Date().getHours(),g=h<5?"Godnat":h<10?"God morgen":h<12?"God formiddag":h<18?"God eftermiddag":"God aften";
+function greet(){var h=new Date().getHours(),g=h<5?"Godnat":h<10?"Godmorgen":h<12?"Godformiddag":h<18?"Godeftermiddag":"Godaften";
 return {e:(g+(FIRST?", "+FIRST:"")).toUpperCase(),q:"Hvad vil du se "+(h<5?"i nat":h<18?"i dag":"i aften")+"?"};}
 function paintGreet(){document.querySelectorAll("[data-s365-find-bar]").forEach(function(x){var r=x.shadowRoot;if(!r)return;var a=r.getElementById("hi"),b=r.getElementById("hq"),g=greet();if(a)a.textContent=g.e;if(b)b.textContent=g.q;});}
 setInterval(paintGreet,60000);
