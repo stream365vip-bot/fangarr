@@ -196,3 +196,18 @@ def test_kan_oenske_viser_point(client, points):
     assert d["points_on"] is True
     x = d["state"]["can"][0]
     assert x["points"] == 120 and x["pused"] == {"n": 0, "points": 0}
+
+
+def test_nulstil_konto(client, points, capsys):
+    """3.3.7: nulstil en testkonto – saldoen bliver stående som én linje "Startsaldo"."""
+    from app import nulstil, kunder as K
+    _on()
+    point.give(points, PID, 300, "Gave")
+    point.give(points, PID, -100, "Brugt", kind="ret")
+    c = K.one("SELECT name FROM k_customers WHERE id=?", (points,))
+    assert nulstil.cli([c["name"]]) == 0
+    assert point.balance(points) == 200 and len(point.history(points, 50)) == 2     # kun vist
+    assert nulstil.cli([c["name"], "--udfoer"]) == 0
+    h = point.history(points, 50)
+    assert point.balance(points) == 200 and len(h) == 1 and h[0]["text"] == "Startsaldo"
+    assert "Kopi af databasen" in capsys.readouterr().out
