@@ -45,6 +45,7 @@ DEFAULTS = {
     "film_default": 100,         # minutter, når TMDB ikke kender spilletiden
     "ep_default": 45,
     "switched_at": None,
+    "bell_hide": [],             # 3.3.1: beskeder i guidens klokke, Jesper har fjernet (velkomst, omregning, gave, koeb)
 }
 KINDS = {"koeb": "Køb", "enkeltkoeb": "Enkeltkøb", "brug": "Ønske", "fortryd": "Fortrudt ønske", "gave": "Gave",
          "velkomst": "Velkomstpoint", "omregning": "Ønsker omregnet", "ret": "Rettelse"}
@@ -489,6 +490,7 @@ def switch(confirm_seerr_closed):
 
 def bell(cid, cut):
     out = []
+    hide = set(settings().get("bell_hide") or [])
     for r in kunder.rows("SELECT * FROM p_ledger WHERE customer_id=? AND undone=0 AND kind IN ('omregning','velkomst','gave','koeb')"
                          " ORDER BY id DESC LIMIT 10", (cid,)):
         try:
@@ -496,7 +498,7 @@ def bell(cid, cut):
             at = (at if at.tzinfo else at.astimezone()).astimezone(datetime.timezone.utc)
         except (TypeError, ValueError):
             continue
-        if at < cut:
+        if at < cut or r["kind"] in hide:
             continue
         if r["kind"] == "omregning":
             title, text = f"Din ønskepakke er lavet om til {_n(r['delta'])} Stream-point", r["text"] + ". Pointene udløber aldrig."
@@ -582,6 +584,8 @@ async def a_settings(req: Request):
                 cur[k] = max(0, int(b[k]))
             except (TypeError, ValueError):
                 raise HTTPException(400, f"{k} skal være et helt tal") from None
+    if "bell_hide" in b:
+        cur["bell_hide"] = [k for k in b["bell_hide"] or [] if k in ("velkomst", "omregning", "gave", "koeb")]
     if "season_disc" in b:
         try:
             cur["season_disc"] = sorted([[int(x[0]), float(str(x[1]).replace(",", "."))] for x in b["season_disc"] if int(x[0]) >= 2])

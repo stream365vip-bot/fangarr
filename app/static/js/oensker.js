@@ -124,6 +124,9 @@ function ptRender() {
       <div class="small" style="margin:8px 0 4px">Rabat ved flere sæsoner i samme ønske:</div><div>${dc}</div>
       <div style="overflow-x:auto;margin-top:10px"><table><thead><tr><th>Point</th><th>Pris (kr.)</th><th></th></tr></thead><tbody>${pk}</tbody></table></div>
       <div class="btns" style="margin-top:10px"><button class="b pri" onclick="ptSave()">Gem priser</button></div>
+      <div class="small" style="margin:14px 0 4px"><b>Beskeder i guidens klokke</b> – fjern fluebenet for at fjerne beskeden hos alle kunder (gemmes med det samme):</div>
+      <div>${[["velkomst","Du har fået … velkomstpoint"],["omregning","Din ønskepakke er lavet om til … point"],["gave","Du har fået … Stream-point (gaver)"],["koeb","… Stream-point er lagt på din konto (køb)"]].map(([k, t]) =>
+        `<label style="display:flex;gap:8px;align-items:center;padding:2px 0"><input type="checkbox" class="ptbell" data-k="${k}" ${(s.bell_hide || []).includes(k) ? "" : "checked"} onchange="ptBell()"> ${esc(t)}</label>`).join("")}</div>
       <div class="small">Analysen bag priserne: <code>docker exec fangarr python -m app.pointanalyse</code> (se claude/pointmodel.md).</div>
     </details></div>`;
 }
@@ -213,4 +216,9 @@ async function ptTakeAll() {   // 3.3.0: træk point fra alle (fra/tilvælg kund
   $("ptkSel").onclick = e => { e.preventDefault(); document.querySelectorAll(".ptk").forEach(c => c.checked = true); count(); };
   $("ptkNone").onclick = e => { e.preventDefault(); document.querySelectorAll(".ptk").forEach(c => c.checked = false); count(); };
   count();
+}
+
+async function ptBell() {   // 3.3.1: fjern/vis beskeder om point i guidens klokke for alle kunder
+  const hide = [...document.querySelectorAll(".ptbell")].filter(c => !c.checked).map(c => c.dataset.k);
+  try { PT = await api("/api/point/settings", {method: "PUT", body: JSON.stringify({bell_hide: hide})}); toast(hide.length ? "Gemt – beskederne er fjernet fra klokken" : "Gemt – alle beskeder vises"); } catch (e) { toast(e.message, true); }
 }

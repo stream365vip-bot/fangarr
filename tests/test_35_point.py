@@ -170,3 +170,17 @@ def test_traek_point_fra_alle(client, points):
     assert point.balance(points) == 0
     assert client.post("/api/point/take_all", json={"customers": [], "points": 5}).status_code == 400
     assert client.post("/api/point/take_all", json={"customers": [points], "points": 0}).status_code == 400
+
+
+def test_fjern_besked_fra_klokken(client, points):
+    """3.3.1: beskeden om velkomstpoint kan fjernes fra guidens klokke for alle kunder."""
+    import datetime
+    _on()
+    point.give(points, PID, 100, "Velkomst", kind="velkomst")
+    cut = datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(days=14)
+    assert any("velkomstpoint" in x["title"] for x in point.bell(points, cut))
+    client.put("/api/point/settings", json={"bell_hide": ["velkomst", "noget"]})
+    assert point.settings()["bell_hide"] == ["velkomst"]
+    assert not point.bell(points, cut)
+    client.put("/api/point/settings", json={"bell_hide": []})
+    assert point.bell(points, cut)
