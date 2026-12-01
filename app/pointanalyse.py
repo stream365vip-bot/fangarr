@@ -1,4 +1,4 @@
-"""Pointanalyse (Fangarr 2.25.0): tal til at sætte prisen på et point i den nye ønskemodel.
+"""Pointanalyse (Fangarr 2.25.0, del 5 fra 2.25.1): tal til at sætte prisen på et point i den nye ønskemodel.
 
 Kør på feeder:  docker exec fangarr python -m app.pointanalyse
 Læser kun (radarr/sonarr, Seerr, Oversætteren og Fangarrs database) – ændrer intet og sender intet til Telegram.
@@ -106,6 +106,7 @@ def library():
 
 # ---------------------------------------------------------------- 2. ønskerne i Seerr
 _cache = {}
+REQS = []
 
 
 def tmdb(kind, tid):
@@ -134,6 +135,7 @@ def wishes():
         if old or len(res) < 100:
             break
         skip += 100
+    REQS[:] = reqs
     say(f"  {len(reqs)} ønsker de seneste {DAYS} dage – slår spilletid op …")
     films, seasons, per_user, per_month = [], [], Counter(), defaultdict(lambda: {"film": 0, "saesoner": 0})
     for r in reqs:
@@ -236,6 +238,96 @@ def guide():
                      "gaver": sum(1 for b in buys if b.get("gift"))}}
 
 
+
+# ---------------------------------------------------------------- 5. blev ønskerne oversat? (2.25.1)
+STATUSES = ("faerdig", "fejlet", "forsoeg_igen", "i_gang", "sprunget_over", "ikke_muligt", "venter_paa_dansk",
+            "mangler_engelsk", "soeger", "soegt")
+
+
+def _inst(typ):
+    return next((i for i in main.INSTANCES.values() if i["type"] == typ and not i.get("extra")), None)
+
+
+def wished_translations():
+    """Slår hver ønsket film/sæson op i radarr/sonarr2 (via TMDB/TVDB-id) og i Oversætteren: hvor stor en del blev oversat,
+    og hvad kostede det? Kun antal og beløb – ingen titler i oversigten."""
+    if not (main.OVERSAETTER_URL and main.OVERSAETTER_TOKEN):
+        return {"fejl": "Oversætteren er ikke sat op i Fangarr"}
+    items, capped = {}, []
+    for stt in STATUSES:
+        d = main.ov_get("/api/items", {"status": stt, "limit": 1000, "days": min(400, DAYS + 30)})
+        rows = d.get("items") or []
+        if len(rows) >= 1000:
+            capped.append(stt)
+        for i in rows:
+            items[i["key"]] = i
+    rad, son = _inst("radarr"), _inst("sonarr")
+    film = {"oensket": 0, "hentet": 0, "oversat": 0, "usd": 0.0, "min_hentet": 0, "min_oversat": 0, "status": Counter()}
+    eps = {"saesoner": 0, "afsnit_hentet": 0, "afsnit_oversat": 0, "usd": 0.0, "min_hentet": 0, "min_oversat": 0,
+           "saesoner_med_oversaettelse": 0, "status": Counter()}
+    reason = Counter(i.get("reason") or "?" for i in items.values() if (i.get("cost_usd") or 0) > 0)
+    series_cache = {}
+    for r in REQS:
+        if (r.get("status") or 0) == 3:
+            continue
+        media = r.get("media") or {}
+        try:
+            if r.get("type") == "movie":
+                film["oensket"] += 1
+                if not rad:
+                    continue
+                m = (get(rad, "/movie", tmdbId=media.get("tmdbId")) or [None])[0]
+                if not m or not m.get("hasFile"):
+                    film["status"]["ikke hentet"] += 1
+                    continue
+                rt = m.get("runtime") or FILM_DEFAULT
+                film["hentet"] += 1
+                film["min_hentet"] += rt
+                it = items.get(f"movie:{m['id']}")
+                film["status"][(it or {}).get("status") or "ikke i oversætteren"] += 1
+                if it and (it.get("cost_usd") or 0) > 0:
+                    film["oversat"] += 1
+                    film["min_oversat"] += rt
+                    film["usd"] += it["cost_usd"]
+            else:
+                if not son:
+                    continue
+                tvdb = media.get("tvdbId")
+                if tvdb not in series_cache:
+                    s = (get(son, "/series", tvdbId=tvdb) or [None])[0] if tvdb else None
+                    series_cache[tvdb] = (s, get(son, "/episode", seriesId=s["id"]) if s else [])
+                s, allep = series_cache[tvdb]
+                rt = (s or {}).get("runtime") or EP_DEFAULT
+                for se in r.get("seasons") or []:
+                    eps["saesoner"] += 1
+                    n = se.get("seasonNumber")
+                    got = [e for e in allep if e.get("seasonNumber") == n and e.get("hasFile")]
+                    tr = 0
+                    for e in got:
+                        eps["afsnit_hentet"] += 1
+                        eps["min_hentet"] += rt
+                        it = items.get(f"episode:{e['id']}")
+                        eps["status"][(it or {}).get("status") or "ikke i oversætteren"] += 1
+                        if it and (it.get("cost_usd") or 0) > 0:
+                            tr += 1
+                            eps["afsnit_oversat"] += 1
+                            eps["min_oversat"] += rt
+                            eps["usd"] += it["cost_usd"]
+                    eps["saesoner_med_oversaettelse"] += bool(tr)
+        except Exception as e:  # noqa: BLE001
+            eps.setdefault("fejl", []).append(str(e)[:120])
+    for x in (film, eps):
+        x["usd"] = round(x["usd"], 2)
+        x["status"] = dict(x["status"])
+    film["andel_oversat"] = round(film["oversat"] / film["hentet"], 3) if film["hentet"] else None
+    eps["andel_oversat"] = round(eps["afsnit_oversat"] / eps["afsnit_hentet"], 3) if eps["afsnit_hentet"] else None
+    hrs = (film["min_hentet"] + eps["min_hentet"]) / 60
+    usd = film["usd"] + eps["usd"]
+    return {"film": film, "serier": eps, "timer_hentet": round(hrs, 1), "usd_i_alt": round(usd, 2),
+            "usd_pr_time_hentet": round(usd / hrs, 3) if hrs else None,
+            "oversaettelser_efter_grund": dict(reason), "oversaetter_lister_fyldt": capped}
+
+
 def human(r):
     L = []
     L.append(f"POINTANALYSE – {NOW:%d.%m.%Y %H:%M} UTC – seneste {DAYS} dage")
@@ -291,6 +383,25 @@ def human(r):
         k = g["koeb"]
         L.append(f"  Køb: {k['antal']} ({k['kr']} kr., {k['film']} film, {k['saesoner']} sæsoner), gaver {k['gaver']}")
     L.append("")
+    L.append("5) BLEV ØNSKERNE OVERSAT?")
+    o = r.get("oensker_oversat") or {}
+    if "fejl" in o and isinstance(o["fejl"], str):
+        L.append(f"  fejl – {o['fejl']}")
+    elif o:
+        f, e = o["film"], o["serier"]
+        L.append(f"  Film: {f['oensket']} ønsket, {f['hentet']} hentet, {f['oversat']} oversat "
+                 f"({round((f['andel_oversat'] or 0) * 100)} %), ${f['usd']}")
+        L.append(f"    status: " + ", ".join(f"{k} {v}" for k, v in f["status"].items()))
+        L.append(f"  Serier: {e['saesoner']} sæsoner, {e['afsnit_hentet']} afsnit hentet, {e['afsnit_oversat']} oversat "
+                 f"({round((e['andel_oversat'] or 0) * 100)} %), sæsoner med oversættelse {e['saesoner_med_oversaettelse']}, ${e['usd']}")
+        L.append(f"    status: " + ", ".join(f"{k} {v}" for k, v in e["status"].items()))
+        L.append(f"  I alt: {o['timer_hentet']} timer hentet, ${o['usd_i_alt']} til oversættelse = ${o['usd_pr_time_hentet']} pr. time")
+        L.append(f"  Alle oversættelser efter grund: " + ", ".join(f"{k} {v}" for k, v in o["oversaettelser_efter_grund"].items()))
+        if o.get("oversaetter_lister_fyldt"):
+            L.append(f"  OBS: listen ramte 1000 for {', '.join(o['oversaetter_lister_fyldt'])} – tallet kan være for lavt")
+        if e.get("fejl"):
+            L.append(f"  {len(e['fejl'])} opslag fejlede, fx: {e['fejl'][0]}")
+    L.append("")
     L.append(f"Alle tal gemt i {OUT}")
     return "\n".join(L)
 
@@ -298,7 +409,8 @@ def human(r):
 def run():
     r = {"tidspunkt": NOW.isoformat(timespec="seconds"), "dage": DAYS}
     for key, fn, label in (("bibliotek", library, "Biblioteket"), ("oensker", wishes, "Ønsker i Seerr"),
-                           ("oversaettelser", translations, "Oversættelser"), ("guide", guide, "Guidens ønsker")):
+                           ("oversaettelser", translations, "Oversættelser"), ("guide", guide, "Guidens ønsker"),
+                           ("oensker_oversat", wished_translations, "Blev ønskerne oversat")):
         say(f"{label} …")
         try:
             r[key] = fn()
