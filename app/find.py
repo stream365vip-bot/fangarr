@@ -339,7 +339,7 @@ def details(kind, tmdb, seerr_id=None):
            "backdrop": (IMG + "w780" + d["backdropPath"]) if d.get("backdropPath") else "",
            "rating": round(float(d.get("voteAverage") or 0), 1) or None, "runtime": d.get("runtime") or None,
            "year": (d.get("releaseDate") or d.get("firstAirDate") or "")[:4],
-           "cast": [{"name": c.get("name"), "role": c.get("character") or "", "photo": (IMG + "w185" + c["profilePath"]) if c.get("profilePath") else ""}
+           "cast": [{"id": c.get("id"), "name": c.get("name"), "role": c.get("character") or "", "photo": (IMG + "w185" + c["profilePath"]) if c.get("profilePath") else ""}
                     for c in ((d.get("credits") or {}).get("cast") or [])[:8]],
            "collection": (d.get("collection") or {}).get("name") or "", "lang": d.get("originalLanguage") or ""}
     out.update(_trailer(d))
