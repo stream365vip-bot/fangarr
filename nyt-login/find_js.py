@@ -630,8 +630,9 @@ lyn:'<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>',blad:'<path d="M5 19c0-9 6-14 15-14
 var HYC={film:["#22303D","#9CC8FF"],tv:["#1E3A5F","#9CC8FF"],jul:["#7A1E2B","#FFE3A3"],stjerne:["#3A2F12","#E8C15A"],hjerte:["#4A1E33","#FF9CC4"],flag:["#5A1A1E","#FFD1D1"],
 spoegelse:["#2A2236","#C9B8FF"],latter:["#3D3512","#FFE08A"],raket:["#1F2A4A","#A9C4FF"],pokal:["#3A2F12","#E8C15A"],barn:["#163A2F","#9CF0CF"],dokumentar:["#2A2F36","#D3D8D6"],
 musik:["#33213F","#E1B8FF"],sport:["#17352A","#8CE3B8"],lyn:["#3F2A12","#FFC48A"],blad:["#2A3317","#C8E89C"]};
-function hyIc(x,big){var k=HYI[x.icon]?x.icon:"film",c=HYC[k]||HYC.film,sz=big?44:30;
-if(x.icon_img)return "<span class='hi"+(big?" big":"")+"'><img src='"+esc(x.icon_img)+"' alt=''></span>";
+function hyIc(x,big,sq){var k=HYI[x.icon]?x.icon:"film",c=HYC[k]||HYC.film,sz=big?44:30;
+// 3.10.0: eget ikon i sin egen form – bredt (logo) op til 4:1 med diskret baggrund og runde hjørner (Jesper); sq = altid firkant (Tilpas)
+if(x.icon_img)return "<span class='hi"+(big?" big":"")+(sq?"":" im")+"'><img src='"+esc(x.icon_img)+"' alt=''></span>";
 return "<span class='hi"+(big?" big":"")+"' style='background:"+c[0]+";color:"+c[1]+"'><svg width='"+(big?24:17)+"' height='"+(big?24:17)+"' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'>"+HYI[k]+"</svg></span>";}
 function hyBadge(x){var b=x.badge||"";if(b==="KLAR")b=x.eta!=null?"KLAR "+shortEta(x.eta):"KAN ØNSKES";
 var k=b==="SE NU"||b==="DELVIST"?"se":b.indexOf("KLAR")===0||b==="KAN ØNSKES"?"kl":b.indexOf("KAN IKKE")===0?"no":"st";return {t:b,k:k};}
@@ -663,12 +664,12 @@ else{h+="<section class='sh rw"+(fold?" fo":"")+"'><div class='rh'><h4><button t
 (!fold&&n>6?"<button type='button' class='va' data-a='all' data-r='"+esc(r.id)+"'>"+(all?"Vis færre":"Vis alle "+n+" ›")+"</button>":"")+"</div>";
 if(!fold)h+="<div class='prow"+(all?" grid":"")+"' id='"+id+"'>"+r.items.map(hyCard).join("")+"</div>";h+="</section>";}});
 h+="<p class='hp'><b>Brug for hjælp?</b> <a href='#oensk-trin'>Sådan ønsker du</a> · <a href='#app'>Plex-appen</a> · <a href='#vejledninger'>Alle vejledninger</a></p>";
-var sl=[].map.call(c.querySelectorAll(".prow"),function(x){return x.scrollLeft;});c.innerHTML=h;[].forEach.call(c.querySelectorAll(".prow"),function(x,i){if(sl[i])x.scrollLeft=sl[i];});
+var sl=[].map.call(c.querySelectorAll(".prow"),function(x){return x.scrollLeft;});c.innerHTML=h;[].forEach.call(c.querySelectorAll(".hi.im img"),function(im){function w(){if(im.naturalHeight&&im.naturalWidth/im.naturalHeight>1.2)im.parentNode.classList.add("wd");}if(im.complete)w();else im.addEventListener("load",w);});[].forEach.call(c.querySelectorAll(".prow"),function(x,i){if(sl[i])x.scrollLeft=sl[i];});
 if(HYTP)hyTilpas();}
 function hyTilpas(){HYTP=true;var d=HYD.querySelector(".tp"),g=hyGroups(),off=hyP().hy_off||[],hide=hyHide();
 var h="<div class='tpw' role='dialog' aria-modal='true' aria-labelledby='tph'><div class='tph'><h3 id='tph'>Tilpas forsiden</h3><button type='button' class='dn' data-a='tpx'>Færdig</button></div>"+
 "<button type='button' class='sw' role='switch' aria-checked='"+hide+"' data-a='hs'><span><b>Skjul det, jeg har set</b><span class='mu'>Gælder alle rækker</span></span><span class='tg'></span></button>"+
-"<p class='ey'>DINE RÆKKER</p><ul class='tpl'>"+g.map(function(x,i){var on=off.indexOf(x.id)<0;return "<li"+(on?"":" class='of'")+">"+hyIc(x)+
+"<p class='ey'>DINE RÆKKER</p><ul class='tpl'>"+g.map(function(x,i){var on=off.indexOf(x.id)<0;return "<li"+(on?"":" class='of'")+">"+hyIc(x,false,true)+
 "<button type='button' class='sw' role='switch' aria-checked='"+on+"' data-a='ton' data-s='"+esc(x.id)+"'><span><b>"+esc(x.name)+"</b></span><span class='tg'></span></button>"+
 "<span class='mv'><button type='button' data-a='up' data-i='"+i+"' aria-label='Flyt "+esc(x.name)+" op'"+(i?"":" disabled")+">↑</button><button type='button' data-a='dw' data-i='"+i+"' aria-label='Flyt "+esc(x.name)+" ned'"+(i<g.length-1?"":" disabled")+">↓</button></span></li>";}).join("")+"</ul>"+
 "<p class='mu sm'>Dine valg gemmes på din konto og gælder på alle dine enheder. Nye rækker fra Stream365 kommer nederst.</p><button type='button' class='rs' data-a='rst'>Nulstil til standard</button></div>";
@@ -696,7 +697,7 @@ var HY_CSS=":host{all:initial;display:block;margin:6px 0 24px;min-width:0;max-wi
 ".sh{margin-top:18px}.rh{display:flex;align-items:center;justify-content:space-between;gap:10px}h4{margin:0 0 10px;font:800 17px/1.2 "+FT+";min-width:0}"+
 ".hh{all:unset;cursor:pointer;display:flex;align-items:center;gap:10px;min-height:36px;max-width:100%;border-radius:10px}.hh .ht{min-width:0}.hh small{display:block;font:500 12.5px/1.3 "+FB+";color:var(--muted,#A3ABA8);margin-top:2px}"+
 ".cv{flex:none;color:var(--muted,#A3ABA8);transition:transform .2s}.fo .cv{transform:rotate(-90deg)}.fo h4{margin-bottom:0}"+
-".hi{flex:none;display:grid;place-items:center;width:30px;height:30px;border-radius:9px;overflow:hidden}.hi.big{width:44px;height:44px;border-radius:12px}.hi img{width:100%;height:100%;object-fit:cover}"+
+".hi{flex:none;display:grid;place-items:center;width:30px;height:30px;border-radius:9px;overflow:hidden}.hi.big{width:44px;height:44px;border-radius:12px}.hi img{width:100%;height:100%;object-fit:cover}.hi.im{width:auto;min-width:30px;max-width:120px}.hi.big.im{min-width:44px;max-width:176px}.hi.im{display:flex;align-items:center;justify-content:center}.hi.im img{width:auto;height:30px;max-width:100%;object-fit:contain}.hi.big.im img{height:44px}.hi.im.wd img{height:22px}.hi.big.im.wd img{height:34px}.hi.im.wd{background:var(--surface-2,#1C1F24);border:1px solid var(--line,#262A30);padding:3px 8px}.hi.big.im.wd{padding:4px 10px}"+
 ".va{all:unset;cursor:pointer;flex:none;font:700 13.5px/1 "+FB+";color:#58D9AE;padding:8px 2px;border-radius:6px}.ls .va{display:block;margin-top:6px}"+
 ".prow{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding:2px 2px 8px;scrollbar-width:thin}.prow.grid{flex-wrap:wrap;overflow:visible}"+
 ".sgc{all:unset;cursor:pointer;flex:none;width:118px;scroll-snap-align:start}.sgc:focus-visible{outline:2px solid #58D9AE;outline-offset:3px;border-radius:12px}"+
