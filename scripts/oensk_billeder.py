@@ -4,6 +4,8 @@ import os, sys, subprocess, time, json, base64, re
 os.makedirs("/tmp/site", exist_ok=True); os.makedirs("/tmp/dataG", exist_ok=True)
 env = dict(os.environ, SITE_DIR="/tmp/site", DATA_DIR="/tmp/dataG", PLEX_MACHINE_ID="x", UPTIME_URL="http://127.0.0.1:9/x", NEWS="0", STAT="0", NYT_TOKEN="t"*40)
 os.environ.update(env)
+# 3.7.1: testkontoen har set "Første gang her" (start_off), så billedet viser søgefelt, ønsker på vej og hylderne
+json.dump({"123": {"start_off": True}}, open("/tmp/dataG/indstillinger.json", "w"))
 sys.path.insert(0, "/home/claude/fangarr/nyt-login")
 import app as A
 cookie = A.make_cookie("123:" + base64.urlsafe_b64encode(b"test").decode(), 3600)
@@ -40,20 +42,23 @@ FORSLAG = {"front":{"title":"Til dig – ud fra det, du har set senest","items":
 KLOKKE = {"items": [{"id":"point:1","kind":"point","title":"Du har fået 100 velkomstpoint 🎁","text":"Ønsker koster nu Stream-point efter spilletid – se prisen på hver titel.","at":"2026-12-01T10:00:00Z","act":{"find":1}},
                     {"id":"klar:903","kind":"klar","title":"Gamle Gård (1998) er klar i Plex","text":"Dit ønske","at":"2026-11-30T19:15:00Z","act":{"wish":903}},
                     {"id":"foelg:movie:5:kan","kind":"foelg","title":"Kystvejen kan ønskes nu","text":"Fra din kalender","at":"2026-11-29T10:00:00Z","act":{"type":"movie","id":5}}]}
-STATE = {"mine": []}
+HYLDER = {"shelves": [{"id": "1:Havnen", "shelf": 1, "title": "Fordi du så Havnen", "name": "Fordi du så …", "view": "row", "head": "text", "icon": "film",
+            "items": [dict(x, badge="KLAR") for x in FORSLAG["front"]["items"]]}]}
+STATE = {"mine": [W1]}
 def mk(pg):
     def h(route):
         w = route.request.url.rsplit("/", 1)[1]
         b = route.request.post_data or "{}"
         d = {"search": SEARCH, "title": TV if '"tv"' in b else TITLE, "check": CHECK, "wish": {"ok": True, "request_id": 902, "title": "Gamle Gård (1998)", "eta": 540, "left": {"points": 348, "film": 0, "tv": 0}, "points": 64},
              "mine": {"wishes": STATE["mine"], "left": LEFT, "first_name": "Mette"}, "extra": {"facts": ["Instrueret af Instruktør X.", "7,4 på IMDb."], "similar": [], "also": None, "collection": None, "backdrops": []},
-             "forslag": FORSLAG, "klokke": KLOKKE, "point": INFO, "kalender": {"follows": []}, "ligner": {"items": []}, "season": {"season": 1, "inplex": 8, "episodes": []}}.get(w, {})
+             "forslag": FORSLAG, "hylder": HYLDER, "klokke": KLOKKE, "point": INFO, "kalender": {"follows": []}, "ligner": {"items": []}, "season": {"season": 1, "inplex": 8, "episodes": []}}.get(w, {})
         route.fulfill(status=200, content_type="application/json", body=json.dumps(d))
     pg.route("**/api/find/*", h)
     pg.route("**/image.tmdb.org/**", lambda r: r.fulfill(status=200, content_type="image/jpeg", body=open("/tmp/posters/" + r.request.url.rsplit("/",1)[1], "rb").read()))
     pg.route("**/api/status", lambda r: r.fulfill(status=200, content_type="application/json", body=json.dumps({"ok": True, "items": [{"name":"Plex","state":"up","uptime":100}]})))
     pg.route("**/api/konto.js", lambda r: r.fulfill(status=200, content_type="application/javascript", body=""))
     pg.route("**/youtube.com/**", lambda r: r.abort())
+    pg.route("**/api/prefs", lambda r: r.fulfill(status=200, content_type="application/json", body="{}"))
 OUT = "/home/claude/fangarr/nyt-login/oensk"; os.makedirs(OUT, exist_ok=True)
 def sr(pg, js): return pg.evaluate("(()=>{var h=document.querySelector('[data-s365-find]');var r=h&&h.shadowRoot;" + js + "})()")
 with sync_playwright() as pw:
@@ -65,7 +70,7 @@ with sync_playwright() as pw:
     pg.evaluate("document.documentElement.style.setProperty('scroll-behavior','auto')")
     pg.evaluate("(()=>{var h=document.querySelectorAll('[data-s365-find-bar]')[1];var r=h.shadowRoot;var p=r.querySelector('.fr');if(p){[].forEach.call(r.querySelectorAll('.prow'),function(x){x.scrollLeft=0;x.style.animation='none';});}})()")
     pg.wait_for_timeout(300)
-    pg.screenshot(path=f"{OUT}/_1-soegefelt.png", clip={"x":0,"y":0,"width":390,"height":560})
+    pg.screenshot(path=f"{OUT}/_1-soegefelt.png", clip={"x":0,"y":0,"width":390,"height":700})
     pg.evaluate("S365Find.open()"); pg.wait_for_timeout(800)
     pg.screenshot(path=f"{OUT}/_2-vinduet.png", clip={"x":0,"y":0,"width":390,"height":640})
     pg.keyboard.type("Gamle", delay=40); pg.wait_for_timeout(1200)
