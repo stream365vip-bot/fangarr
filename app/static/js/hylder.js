@@ -44,7 +44,7 @@ async function hyRefresh(id) {
 }
 async function hyEdit(id) {
   if (!HYP) { try { HYP = await api("/api/hylder/plex"); } catch (e) { HYP = {collections: []}; } }
-  const x = id ? HY.shelves.find(s => s.id === id) : {source: "mdblist", view: "row", head: "text", icon: "film", show: "both", sort: "list", who: "all", max_items: 20, enabled: true};
+  const x = id ? HY.shelves.find(s => s.id === id) : {source: "mdblist", view: "row", head: "text", icon: "film", show: "both", sort: "list", who: "all", max_items: 20, enabled: true, plex_first: true};
   const cols = (HYP.collections || []).map(c => [c.key, `${c.library} › ${c.title} (${c.count})`]);
   const fields = [
     {k: "name", label: "Navn på hylden", type: "text", ph: "fx Gyserklassikere", hint: "Står som overskrift (også når overskriften kun er et ikon – så læses navnet op for blinde)."},
@@ -57,6 +57,7 @@ async function hyEdit(id) {
     {k: "icon", label: "Ikon (når overskriften har ikon)", type: "select", options: [...Object.entries(HY_ICON), ["upload", "Eget ikon (upload nedenfor)"]]},
     {k: "show", label: "Hvilke titler vises", type: "select", options: Object.entries(HY_SHOW), hint: "Titler, der ikke kan skaffes eller ikke er udkommet, vises med deres status – de skjules ikke."},
     {k: "sort", label: "Rækkefølge", type: "select", options: Object.entries(HY_SORT)},
+    {k: "plex_first", label: "Titler, der ligger i Plex, står forrest", type: "check", hint: "Slå fra, hvis rækkefølgen skal gælde uanset Plex – fx en liste med de senest tilføjede film, hvor nogle ligger i Plex og andre kan ønskes. Gælder ikke de automatiske hylder."},
     {k: "max_items", label: "Højst antal titler (4–60)", type: "int"},
     {k: "who", label: "Vises for", type: "select", options: Object.entries(HY_WHO)},
     {k: "date_from", label: "Aktiv fra (tom = altid)", type: "date"}, {k: "date_to", label: "Aktiv til (tom = altid)", type: "date"},

@@ -164,3 +164,12 @@ def test_flere_mdblister_efter_dato(client, monkeypatch):
     assert all(p.get("sort") == "added" and p.get("order") == "desc" for _, p in calls)
     r = client.post("/api/hylder", json={"name": "Nyt", "source": "mdblist", "param": "https://mdblist.com/lists/u/film\nhttps://example.com/x"})
     assert r.status_code == 400 and "example.com" in r.json()["detail"]
+
+
+def test_plex_forrest_kan_slaas_fra():
+    """3.9.0: pr. hylde – titler i Plex forrest (standard) eller kildens rækkefølge uanset Plex."""
+    items = lambda: [{"id": 1, "_plex": False, "_year": "2026"}, {"id": 2, "_plex": True, "_year": "2025"}, {"id": 3, "_plex": False, "_year": "2024"}]
+    assert [x["id"] for x in hylder._order(items(), {"id": 1, "sort": "list", "plex_first": 1})] == [2, 1, 3]
+    assert [x["id"] for x in hylder._order(items(), {"id": 1, "sort": "list", "plex_first": 0})] == [1, 2, 3]
+    assert hylder._clean({"name": "x", "source": "manuel", "param": "film:1", "plex_first": False})["plex_first"] == 0
+    assert hylder._clean({"name": "x", "source": "manuel", "param": "film:1"})["plex_first"] == 1
