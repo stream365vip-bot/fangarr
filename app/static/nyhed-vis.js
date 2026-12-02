@@ -481,8 +481,9 @@ function flush() {
 }
 function track(id, a) { q.push({e: "news", id: id, a: a}); clearTimeout(qt); qt = setTimeout(flush, 1500); }
 function goSection(id) {
+  if (window.S365Go) window.S365Go(id);   // 3.6.0: vejledningerne er egne sider
   var el = document.getElementById(id); if (!el) return;
-  el.scrollIntoView({behavior: RM ? "auto" : "smooth", block: "start"});
+  if (!window.S365Go) el.scrollIntoView({behavior: RM ? "auto" : "smooth", block: "start"});
   if (el.animate && !RM) setTimeout(function () {
     el.animate([{boxShadow: "0 0 0 3px rgba(88,217,174,.95)"}, {boxShadow: "0 0 0 3px rgba(88,217,174,0)"}], {duration: 2400, easing: "ease-out"});
   }, 450);

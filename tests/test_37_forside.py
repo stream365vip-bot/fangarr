@@ -40,3 +40,16 @@ def test_js_syntax(tmp_path):
     import find_js
     f = tmp_path / "f.js"; f.write_text(find_js.FIND_JS)
     assert subprocess.run(["node", "--check", str(f)]).returncode == 0
+
+
+def test_vejledninger_som_sider(tmp_path):
+    """3.6.0: guidens scripts kan læses, og siderne har tilbage-link og Forrige/Næste."""
+    import re, shutil
+    p = pathlib.Path(__file__).resolve().parent.parent / "nyt-login" / "guide.html"
+    s = p.read_text(encoding="utf-8")
+    assert "window.S365Go" in s and "pg-nav" in s and "Guidens forside" in s and 'href="#vejledninger"' in s
+    if not shutil.which("node"):
+        return
+    for i, js in enumerate(re.findall(r"<script>(.*?)</script>", s, re.S)):
+        f = tmp_path / f"g{i}.js"; f.write_text(js)
+        assert subprocess.run(["node", "--check", str(f)]).returncode == 0

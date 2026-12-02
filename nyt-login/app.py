@@ -777,7 +777,7 @@ function open(){if(OPEN)return;OPEN=true;PREV=P.bell_seen||"";P.news_read_prev=(
  var f=panel.querySelector(".x");if(f)f.focus();P.bell_seen=new Date().toISOString().replace(/\.\d+Z$/,"Z");P.news_read=(P.news_read||[]).concat(NEWS.map(function(n){return n.id;}));paint();
  save({bell_seen:true,news_read:NEWS.map(function(n){return n.id;})});}
 function close(){if(!OPEN)return;OPEN=false;panel.hidden=true;bb.setAttribute("aria-expanded","false");}
-function go(id){var el=document.getElementById(id);if(el)el.scrollIntoView({behavior:"smooth",block:"start"});}
+function go(id){if(window.S365Go){S365Go(id);return;}var el=document.getElementById(id);if(el)el.scrollIntoView({behavior:"smooth",block:"start"});}
 bb.addEventListener("click",function(e){e.stopPropagation();OPEN?close():open();});
 panel.addEventListener("click",function(e){e.stopPropagation();var b=e.target.closest("[data-a],[data-m],[data-n],[data-h]");if(!b)return;
  if(b.getAttribute("data-a")==="x"){close();bb.focus();return;}

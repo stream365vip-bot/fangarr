@@ -545,7 +545,7 @@ else if(a==="follow")follow(+b.getAttribute("data-id"));
 else if(a==="cx"){CXL=+b.getAttribute("data-id");delete CXE[CXL];reCx();var y=root.querySelector("[data-a=cxy]");if(y)y.focus();}
 else if(a==="cxn"){CXL=null;reCx();}
 else if(a==="cxy")cancelWish(b);
-else if(a==="howto"){e.preventDefault();close();setTimeout(function(){var g=document.getElementById("oensk-trin");if(g){g.scrollIntoView({behavior:"smooth",block:"start"});history.replaceState(null,"","#oensk-trin");}},200);}
+else if(a==="howto"){e.preventDefault();close();setTimeout(function(){if(window.S365Go){S365Go("oensk-trin");return;}var g=document.getElementById("oensk-trin");if(g){g.scrollIntoView({behavior:"smooth",block:"start"});history.replaceState(null,"","#oensk-trin");}},200);}
 else if(a==="wh"){var wid=String(b.getAttribute("data-id"));window.S365P=window.S365P||{};S365P.wish_hidden=wHid().concat([wid]);startView();
  try{fetch("/api/prefs",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({wish_hide:[wid]})});}catch(e){}}
 else if(a==="rul"){var wt=root.getElementById("waitTop")||root.getElementById("wait");if(wt)wt.scrollIntoView({behavior:"smooth",block:"start"});}
@@ -662,7 +662,7 @@ h+="</section>";}
 else{h+="<section class='sh rw"+(fold?" fo":"")+"'><div class='rh'><h4><button type='button' class='hh' data-a='fold' data-r='"+esc(r.id)+"' aria-expanded='"+!fold+"' aria-controls='"+id+"'>"+hyHead(r)+CHV+"</button></h4>"+
 (!fold&&n>6?"<button type='button' class='va' data-a='all' data-r='"+esc(r.id)+"'>"+(all?"Vis færre":"Vis alle "+n+" ›")+"</button>":"")+"</div>";
 if(!fold)h+="<div class='prow"+(all?" grid":"")+"' id='"+id+"'>"+r.items.map(hyCard).join("")+"</div>";h+="</section>";}});
-h+="<p class='hp'><b>Brug for hjælp?</b> <a href='#oensk-trin'>Sådan ønsker du</a> · <a href='#app'>Plex-appen</a> · <a href='#start'>Alle vejledninger</a></p>";
+h+="<p class='hp'><b>Brug for hjælp?</b> <a href='#oensk-trin'>Sådan ønsker du</a> · <a href='#app'>Plex-appen</a> · <a href='#vejledninger'>Alle vejledninger</a></p>";
 var sl=[].map.call(c.querySelectorAll(".prow"),function(x){return x.scrollLeft;});c.innerHTML=h;[].forEach.call(c.querySelectorAll(".prow"),function(x,i){if(sl[i])x.scrollLeft=sl[i];});
 if(HYTP)hyTilpas();}
 function hyTilpas(){HYTP=true;var d=HYD.querySelector(".tp"),g=hyGroups(),off=hyP().hy_off||[],hide=hyHide();
