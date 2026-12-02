@@ -268,6 +268,16 @@ def prefs_update(uid, b):
             if ids:
                 old = [x for x in p.get(key) or [] if x not in ids]
                 p[key] = (old + ids)[-80:]
+        # 3.5.0 – Tilpas forsiden: skjul det sete, hylder slået fra og rækkefølge (hylde-id'er fra Fangarr)
+        if isinstance(b.get("hy_hide"), bool):
+            p["hy_hide"] = b["hy_hide"]
+        for key in ("hy_off", "hy_order"):
+            v = b.get(key)
+            if isinstance(v, list):
+                p[key] = [str(x)[:12] for x in v if isinstance(x, (str, int))][:60]
+        if b.get("hy_reset") is True:
+            for key in ("hy_hide", "hy_off", "hy_order"):
+                p.pop(key, None)
         if b.get("bell_seen") is True:
             p["bell_seen"] = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
         d[str(uid)] = p

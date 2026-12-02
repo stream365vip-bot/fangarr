@@ -553,6 +553,11 @@ def _auto_rows(sh, uid, hide, s):
     return out
 
 
+def _gname(sh):
+    """Navnet i kundens Tilpas-liste – "{titel}" bliver til "…"."""
+    return re.sub(r"\s+", " ", sh["name"].replace("{titel}", "…")).strip()
+
+
 def for_guide(uid, c, hide=True):
     s = find.settings()
     today = datetime.date.today()
@@ -564,7 +569,7 @@ def for_guide(uid, c, hide=True):
                 continue
             if sh["source"] in AUTO:
                 for title, items in _auto_rows(sh, uid, hide, s):
-                    out.append({"id": f"{sh['id']}:{title}", "shelf": sh["id"], "title": title, "view": sh["view"], **_head(sh),
+                    out.append({"id": f"{sh['id']}:{title}", "shelf": sh["id"], "title": title, "name": _gname(sh), "view": sh["view"], **_head(sh),
                                 "items": items})
                 continue
             items = []
@@ -581,7 +586,7 @@ def for_guide(uid, c, hide=True):
                 items.append(cd)
             items = _order(items, sh)[:sh["max_items"]]
             if items:
-                out.append({"id": str(sh["id"]), "shelf": sh["id"], "title": sh["name"], "view": sh["view"], **_head(sh),
+                out.append({"id": str(sh["id"]), "shelf": sh["id"], "title": sh["name"], "name": _gname(sh), "view": sh["view"], **_head(sh),
                             "items": items, "count": len(items)})
         except Exception:
             continue

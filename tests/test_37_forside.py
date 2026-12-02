@@ -1,0 +1,42 @@
+"""3.5.0: guidens nye forside – Tilpas gemmes på kontoen, hyldenavn til Tilpas, og hylder kan hentes gennem guiden."""
+import importlib.util, os, pathlib, subprocess, sys, tempfile
+
+
+def _nyt():
+    os.environ.setdefault("DATA_DIR", tempfile.mkdtemp())
+    p = pathlib.Path(__file__).resolve().parent.parent / "nyt-login" / "app.py"
+    if str(p.parent) not in sys.path:
+        sys.path.append(str(p.parent))
+    spec = importlib.util.spec_from_file_location("nyt_app_test37", p)
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    return m
+
+
+def test_tilpas_prefs():
+    A = _nyt()
+    p = A.prefs_update("77", {"hy_hide": False, "hy_off": ["8", 9, {"x": 1}], "hy_order": [str(i) for i in range(80)]})
+    assert p["hy_hide"] is False and p["hy_off"] == ["8", "9"] and len(p["hy_order"]) == 60
+    p = A.prefs_update("77", {"hy_off": []})
+    assert p["hy_off"] == []
+    p = A.prefs_update("77", {"hy_reset": True, "theme": "lys"})
+    assert "hy_hide" not in p and "hy_off" not in p and "hy_order" not in p and p["theme"] == "lys"
+    assert "hylder" in A.FIND_SIZE
+
+
+def test_gname():
+    from app import hylder
+    assert hylder._gname({"name": "Fordi du så {titel}"}) == "Fordi du så …"
+    assert hylder._gname({"name": "Klassikere i din yndlingsgenre · {titel}"}) == "Klassikere i din yndlingsgenre · …"
+
+
+def test_js_syntax(tmp_path):
+    import shutil
+    if not shutil.which("node"):
+        return
+    p = pathlib.Path(__file__).resolve().parent.parent / "nyt-login"
+    if str(p) not in sys.path:
+        sys.path.append(str(p))
+    import find_js
+    f = tmp_path / "f.js"; f.write_text(find_js.FIND_JS)
+    assert subprocess.run(["node", "--check", str(f)]).returncode == 0
