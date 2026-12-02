@@ -704,7 +704,35 @@ section[id] { scroll-margin-top: 84px; }
   border: 5px solid #9B6BFF; border-left: 0; border-radius: 0 9px 9px 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
   font: 800 21px/.95 var(--cond); color: #B794FF; }
 #kvalitet .kv-p em { position: absolute; left: 0; right: 0; bottom: 10px; text-align: center; font-style: normal; font-size: 12.5px; font-weight: 600; color: #F4F5F6; }
-</style></head>
+
+/* 3.6.0 – etape 3: vejledningerne som egne sider. Forsiden viser kun søgning og hylder. */
+html.s365-fr .gmain > section[id], html.s365-fr .gmain > footer { display: none; }
+html.s365-pg .gmain .hero { display: none; }
+html.s365-pg .gmain > section[id]:not(.pg-on) { display: none; }
+html.s365-pg .gmain > section.pg-on { border-top: 0; padding-top: 18px; }
+.pg-top { padding-top: 22px; }
+.pg-back { display: inline-flex; align-items: center; gap: 8px; min-height: 42px; padding: 0 16px 0 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--fg); font: 700 15px/1 var(--body); text-decoration: none; }
+.pg-back:hover { border-color: var(--mint); }
+.pg-back:focus-visible, .pg-nav a:focus-visible, .vl-grid a:focus-visible { outline: 2px solid var(--mint); outline-offset: 2px; }
+.pg-back .gi { width: 18px; height: 18px; }
+.pg-nav { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding-block: 8px 48px; }
+.pg-nav a { display: grid; gap: 4px; padding: 14px 16px; border-radius: 14px; border: 1px solid var(--line); background: var(--surface); color: var(--fg); text-decoration: none; min-width: 0; }
+.pg-nav a:hover { border-color: var(--mint); }
+.pg-nav a small { color: var(--muted); font-size: 13px; font-weight: 600; }
+.pg-nav a b { font-size: 16px; font-weight: 700; overflow-wrap: anywhere; }
+.pg-nav .nx { grid-column: 2; text-align: right; }
+@media (max-width: 520px) { .pg-nav { grid-template-columns: 1fr; } .pg-nav .nx { grid-column: 1; } }
+.vl-grp { margin-top: 26px; }
+.vl-grp h3 { font-size: 13px; letter-spacing: .14em; text-transform: uppercase; color: var(--mint); font-weight: 800; margin: 0 0 10px; }
+.vl-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; }
+.vl-grid a { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 10px 14px; border-radius: 14px; border: 1px solid var(--line); background: var(--surface); color: var(--fg); text-decoration: none; font-weight: 600; }
+.vl-grid a:hover { border-color: var(--mint); }
+.vl-grid .gi { width: 20px; height: 20px; color: var(--mint); flex: none; }
+.gnav a.gn-home { margin-bottom: 6px; }
+html.s365-pg .gmain [id], html.s365-pg #oensk-trin, html.s365-pg .gmain section[id] { scroll-margin-top: 8px; }
+.gmain h2[tabindex="-1"]:focus { outline: none; }
+</style>
+<script>try{document.documentElement.classList.add(location.hash&&location.hash!=='#top'&&location.hash!=='#'?'s365-pg':'s365-fr');}catch(e){}</script></head>
 <body>
 <div class="gbar"><button type="button" data-menu aria-label="Åbn menuen"><svg class="gi " viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>Menu</button><div class="brand">Stream<b>365</b>-guiden</div></div>
 <div class="shell">
@@ -712,6 +740,7 @@ section[id] { scroll-margin-top: 84px; }
   <a class="brand" href="#top">Stream<b>365</b>-guiden</a>
   <div class="gsearch"><svg class="gi " viewBox="0 0 24 24" aria-hidden="true"><path d="M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-4-4"/></svg><input type="search" id="gq" placeholder="Søg i guidens tekst …" aria-label="Søg i guidens tekst" autocomplete="off"></div>
   <div id="hits" aria-live="polite"></div>
+  <a href="#top" data-nav="top" class="gn-home"><svg class="gi " viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.6 6.6 19.5l1.2-6L3.3 9.3l6.1-.7z"/></svg><span>Guidens forside</span></a><a href="#vejledninger" data-nav="vejledninger"><svg class="gi " viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h7v14H4zM13 5h7v14h-7z"/></svg><span>Alle vejledninger</span></a>
   <div class="gn-grp">Kom i gang</div><a href="#start" data-nav="start"><svg class="gi " viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg><span>Start her</span></a><a href="#app" data-nav="app"><svg class="gi " viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v12H3zM8 21h8"/></svg><span>Hent Plex-appen</span></a><a href="#roligere" data-nav="roligere"><svg class="gi " viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z"/></svg><span>Fjern Plex' reklamer</span></a><a href="#kvalitet" data-nav="kvalitet"><svg class="gi " viewBox="0 0 24 24" aria-hidden="true"><path d="M5.6 18.4A9 9 0 1 1 18.4 18.4M12 13l3.5-4M12 13h.01"/></svg><span>Bedste billede</span></a><div class="gn-grp">Find noget at se</div><a href="#forside" data-nav="forside"><svg class="gi " viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></svg><span>Forsiden</span></a><a href="#anbefalet" data-nav="anbefalet"><svg class="gi " viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5L18 18M6 18l2.5-2.5M15.5 8.5L18 6"/></svg><span>Anbefalet</span></a><a href="#plakater" data-nav="plakater"><svg class="gi " viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7l9 9-7 7-9-9zM8 8h.01"/></svg><span>Mærkerne på plakaterne</span></a><a href="#soeg" data-nav="soeg"><svg class="gi " viewBox="0 0 24 24" aria-hidden="true"><path d="M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-4-4"/></svg><span>Søg, filtrér og sortér</span></a><a href="#samlinger" data-nav="samlinger"><svg class="gi " viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l9 5-9 5-9-5zM3 13l9 5 9-5M3 17l9 5 9-5"/></svg><span>Samlinger og huskeliste</span></a><div class="gn-grp">Mens du ser</div><a href="#se" data-nav="se"><svg class="gi " viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v12H3zM7 11h4M13 11h4M7 15h7"/></svg><span>Tekster, lyd og intro</span></a><a href="#cast" data-nav="cast"><svg class="gi " viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17a4 4 0 0 1 4 4M3 13a8 8 0 0 1 8 8M3 9V6a1 1 0 0 1 1-1h16a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1h-6M3 21h.01"/></svg><span>Se på tv fra telefonen</span></a><a href="#download" data-nav="download"><svg class="gi " viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg><span>Tag det med offline</span></a><a href="#tekster" data-nav="tekster"><svg class="gi " viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V4h11l-1.5 4L16 12H5"/></svg><span>Danske tekster på alt nyt</span></a><div class="gn-grp">Ønsk og meld fejl</div><a href="#oensk" data-nav="oensk"><svg class="gi " viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg><span>Ønsk film og serier</span></a><a href="#fejl" data-nav="fejl"><svg class="gi " viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 1-1 1.7M12 17h.01"/></svg><span>Meld en fejl på en titel</span></a><div class="gn-grp">Konto og hjælp</div><a href="#konto" data-nav="konto"><svg class="gi " viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0"/></svg><span>Din konto</span></a><a href="#hjaelp" data-nav="hjaelp"><svg class="gi " viewBox="0 0 24 24" aria-hidden="true"><path d="M2 9a15 15 0 0 1 20 0M5.5 12.5a10 10 0 0 1 13 0M9 16a5 5 0 0 1 6 0M12 19.5h.01"/></svg><span>Når noget driller</span></a><a href="#oevrigt" data-nav="oevrigt"><svg class="gi " viewBox="0 0 24 24" aria-hidden="true"><path d="M12 7v5l3 2M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z"/></svg><span>Nyt siden sidst</span></a>
 </nav>
 <main class="gmain" id="top">
@@ -1554,7 +1583,8 @@ section[id] { scroll-margin-top: 84px; }
   var secs = [].slice.call(document.querySelectorAll('.gmain section[id]'));
   function spy() {
     var cur = null, y = window.scrollY + 140;
-    secs.forEach(function (s) { if (s.offsetTop <= y) cur = s.id; });
+    secs.forEach(function (s) { if (s.offsetParent !== null && s.offsetTop <= y) cur = s.id; });
+    if (document.documentElement.classList.contains('s365-pg')) { var po = document.querySelector('.gmain > section.pg-on'); cur = po ? po.id : cur; } else if (!cur) cur = 'top';
     Object.keys(links).forEach(function (k) { links[k].classList.toggle('on', k === cur); });
     document.querySelector('.totop').classList.toggle('show', window.scrollY > 900);
   }
@@ -1590,6 +1620,81 @@ section[id] { scroll-margin-top: 84px; }
   if (location.hash) { var t = document.getElementById(location.hash.slice(1)); if (t && t.closest('details')) t.closest('details').open = true; }
 })();
 
+</script>
+<script>
+(function () {   // 3.6.0 – etape 3: vejledningerne som egne sider (Jesper 2. dec.). Én fil, så tekstsøgningen stadig dækker alt.
+  var root = document.documentElement, main = document.querySelector('.gmain'); if (!main) return;
+  var ARROW_L = '<svg class="gi" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>';
+  function esc(t) { return String(t).replace(/[&<>"']/g, function (c) { return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]; }); }
+  // rækkefølge, grupper og navne fra menuen
+  var order = [], info = {}, grp = '', groups = [];
+  [].forEach.call(document.querySelectorAll('.gnav > *'), function (el) {
+    if (el.classList.contains('gn-grp')) { grp = el.textContent.trim(); groups.push({name: grp, items: []}); return; }
+    var id = el.getAttribute && el.getAttribute('data-nav');
+    if (!id || id === 'top' || id === 'vejledninger' || !document.getElementById(id) || !grp) return;
+    var sp = el.querySelector('span'), sv = el.querySelector('svg');
+    info[id] = {t: (sp || el).textContent.trim(), g: grp, svg: sv ? sv.outerHTML : ''};
+    order.push(id); groups[groups.length - 1].items.push(id);
+  });
+  [].forEach.call(main.querySelectorAll(':scope > section[id]'), function (s) {
+    if (!info[s.id]) { var h = s.querySelector('h2'); info[s.id] = {t: h ? h.textContent.trim() : s.id, g: '', svg: ''}; }
+  });
+  // siden "Alle vejledninger"
+  var all = document.createElement('section'); all.id = 'vejledninger';
+  all.innerHTML = '<div class="wrap"><div class="sec-head read"><div class="eyebrow">Vejledninger</div><h2>Alle vejledninger</h2><p>Vælg det, du vil vide mere om. Du finder dem også i menuen.</p></div>' +
+    groups.filter(function (g) { return g.items.length; }).map(function (g) {
+      return '<div class="vl-grp"><h3>' + esc(g.name) + '</h3><div class="vl-grid">' + g.items.map(function (id) { return '<a href="#' + id + '">' + info[id].svg + '<span>' + esc(info[id].t) + '</span></a>'; }).join('') + '</div></div>';
+    }).join('') + '</div>';
+  var ft = main.querySelector(':scope > footer'); main.insertBefore(all, ft || null);
+  info.vejledninger = {t: 'Alle vejledninger', g: '', svg: ''};
+  var top = document.createElement('div'); top.className = 'wrap pg-top';
+  top.innerHTML = '<a class="pg-back" href="#top">' + ARROW_L + 'Guidens forside</a>';
+  var bot = document.createElement('nav'); bot.className = 'wrap pg-nav'; bot.setAttribute('aria-label', 'Forrige og næste vejledning');
+  var TITLE = document.title, first = true;
+  function show(id, target) {
+    var was = root.classList.contains('s365-pg') ? (main.querySelector(':scope > section.pg-on') || {}).id : null;
+    [].forEach.call(main.querySelectorAll(':scope > section.pg-on'), function (x) { x.classList.remove('pg-on'); });
+    if (!id) {
+      root.classList.remove('s365-pg'); root.classList.add('s365-fr');
+      if (top.parentNode) top.remove(); if (bot.parentNode) bot.remove();
+      document.title = TITLE; if (!first) window.scrollTo(0, 0);
+    } else {
+      var s = document.getElementById(id);
+      root.classList.remove('s365-fr'); root.classList.add('s365-pg'); s.classList.add('pg-on');
+      main.insertBefore(top, s); main.insertBefore(bot, s.nextSibling);
+      var i = order.indexOf(id), pv = i > 0 ? order[i - 1] : null, nx = i >= 0 && i < order.length - 1 ? order[i + 1] : null;
+      bot.innerHTML = (pv ? '<a class="pv" href="#' + pv + '"><small>← Forrige</small><b>' + esc(info[pv].t) + '</b></a>' : '') +
+        (nx ? '<a class="nx" href="#' + nx + '"><small>Næste →</small><b>' + esc(info[nx].t) + '</b></a>' : '');
+      document.title = info[id].t + ' – ' + TITLE;
+      if (target && target !== s) {
+        var d = target.closest('details'); if (d) d.open = true;
+        var want = true, again = function () { if (want) target.scrollIntoView({block: 'start'}); }, stop = function () { want = false; };
+        setTimeout(again, 0);   // billeder over målet kan skubbe det ned – hop igen, når de er hentet, medmindre kunden selv har rullet
+        [].forEach.call(s.querySelectorAll('img'), function (im) { if (!im.complete) im.addEventListener('load', again, {once: true}); });
+        ['wheel', 'touchstart', 'keydown'].forEach(function (ev) { window.addEventListener(ev, stop, {once: true, passive: true}); });
+        setTimeout(again, 600); setTimeout(stop, 4000);
+      } else window.scrollTo(0, 0);
+      if (!first && was !== id) {
+        var h = s.querySelector('h2'); if (h) { if (!h.hasAttribute('tabindex')) h.setAttribute('tabindex', '-1'); try { h.focus({preventScroll: true}); } catch (e) {} }
+      }
+    }
+    first = false;
+    window.dispatchEvent(new Event('scroll'));
+  }
+  function route() {
+    var h = ''; try { h = decodeURIComponent(location.hash.slice(1)); } catch (e) { h = location.hash.slice(1); }
+    if (h === 'seerr') { h = 'oensk'; history.replaceState(null, '', '#oensk'); }   // gamle links
+    if (!h || h === 'top') return show(null);
+    var el = document.getElementById(h);
+    var s = el && el.closest('.gmain > section[id]');
+    if (!s) { show(null); if (el) setTimeout(function () { el.scrollIntoView({block: 'start'}); }, 0); return; }
+    show(s.id, el);
+  }
+  window.addEventListener('hashchange', route);
+  route();
+  // til andre scripts (klokken, nyheder, Find og ønsk): gå til et afsnit
+  window.S365Go = function (id) { if (location.hash === '#' + id) route(); else location.hash = id; return true; };
+})();
 </script>
 <style>@media (max-width: 600px) { .gbar .brand { display: none; } }</style>
 <script>
