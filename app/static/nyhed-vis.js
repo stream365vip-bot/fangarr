@@ -207,6 +207,7 @@ function mountSheet(html, o) {
     ov.classList.remove("in");
     setTimeout(function () { host.remove(); }, RM ? 0 : 200);
     if (prevFocus && prevFocus.focus) try { prevFocus.focus(); } catch (e) {}
+    if (o.onClose) setTimeout(o.onClose, RM ? 0 : 220);
   }
   function pop() { close(true); }
   function key(e) {
@@ -499,17 +500,59 @@ function spot() {
   var st = document.getElementById("s365s");
   return [document.body, st ? st.nextSibling : document.body.firstChild];
 }
+
+// ---------------------------------------------------------------- 3.7.0: nyhed som pop-up første gang
+var CSS_FP = ".cd{display:flex;gap:8px;margin-top:16px;max-width:420px}.cd div{flex:1;background:rgba(255,255,255,.07);border-radius:12px;padding:9px 0;text-align:center}" +
+  ".cd b{display:block;font:800 22px/1 " + FT + "}.cd span{display:block;font-size:12px;font-weight:600;margin-top:4px}" +
+  ".bl{margin:16px 0 0;font-size:13.5px;color:#A3ABA8;display:flex;align-items:center;gap:6px}.bl svg{flex:none}";
+var BELL = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 20a2 2 0 0 0 4 0"/></svg>';
+function markRead(id) {
+  id = String(id); var P = window.S365P || (window.S365P = {});
+  if ((P.news_read || []).map(String).indexOf(id) < 0) P.news_read = (P.news_read || []).concat([id]);
+  try { fetch("/api/prefs", {method: "POST", credentials: "same-origin", headers: {"Content-Type": "application/json"}, body: JSON.stringify({news_read: [id]})}).catch(function () {}); } catch (e) {}
+  try { if (window.S365Bell && window.S365Bell.paint) window.S365Bell.paint(); } catch (e) {}
+}
+function busy() { return !!document.querySelector("[data-s365-popup]") || document.documentElement.style.overflow === "hidden"; }
+function firstPops(list, d, i) {
+  var n = list[i]; if (!n) return;
+  if (n.end_ts && n.end_ts < Date.now() / 1000) return firstPops(list, d, i + 1);
+  if (busy()) { setTimeout(function () { firstPops(list, d, i); }, 3000); return; }   // vent, til kunden har lukket et andet vindue
+  markRead(n.id); track(n.id, "seen");
+  var art = svgOk(n.art), w = when(n), l = n.countdown && n.end_ts ? left(n.end_ts) : null, go = n.btn && n.action && n.action !== "none", next = false;
+  var h = "<style>" + CSS_POP + CSS_FP + '</style><div class="ov' + (art ? "" : " noban") + '"><section class="sheet" role="dialog" aria-modal="true" aria-labelledby="s365pt" style="' +
+    esc(vars(n.colors)) + '"><div class="head"><div class="grab" aria-hidden="true"></div>' + (art ? '<div class="ban" aria-hidden="true">' + art + "</div>" : "") +
+    '<button type="button" class="x" data-act="close" aria-label="Luk">' + X + '</button></div><div class="scroll"><div class="top"><span class="pill">' + esc(n.tag || "Nyhed") + "</span>" +
+    (w ? '<span class="when">' + esc(w) + "</span>" : "") + '</div><h2 id="s365pt">' + br(n.title) + "</h2>" + (n.text ? '<p class="intro">' + br(n.text) + "</p>" : "");
+  if (l) h += '<div class="cd" role="timer" aria-label="' + esc(cdLabel(l)) + '"><div><b>' + pad(l.d) + '</b><span>dage</span></div><div><b>' + pad(l.h) +
+    '</b><span>timer</span></div><div><b>' + pad(l.m) + "</b><span>min.</span></div></div>";
+  h += '<p class="bl">' + BELL + "Du kan altid finde nyheden igen i klokken øverst.</p></div><div class=\"foot\">" +
+    (go ? '<button type="button" class="ok" data-act="go">' + esc(n.btn) + '</button><button type="button" class="more" data-act="close">Luk</button>'
+        : '<button type="button" class="ok" data-act="close">' + esc(n.popup && n.popup.close || "Forstået") + "</button>") + "</div></section></div>";
+  var after = null;
+  var sh = mountSheet(h, {onClose: function () {
+    if (after) after(); else { track(n.id, "close"); setTimeout(function () { firstPops(list, d, i + 1); }, 400); }
+  }});
+  sh.ov.addEventListener("click", function (e) {
+    var b = e.target.closest("[data-act]"); if (!b || b.getAttribute("data-act") !== "go") return;
+    track(n.id, n.action === "popup" ? "popup" : "click");
+    after = function () {
+      if (n.action === "popup" && n.popup) openPopup(n, d.contact, {track: function (x) { track(n.id, x); }, goSection: goSection});
+      else if (n.action === "section" && n.section) goSection(n.section);
+      else if (n.action === "shop") openShop({contact: d.contact});
+    };
+    sh.close();
+  });
+}
 function guide() {
   fetch("/api/nyheder", {credentials: "same-origin", cache: "no-store"}).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
     if (!d) return;
     if (d.shop && d.shop.open) { window.S365ShopOpen = true; shopCta({section: d.shop.section, label: d.shop.label, contact: d.contact}); }
     if (!d.news || !d.news.length) return;
-    var closed = closedList(), items = d.news.filter(function (n) { return closed.indexOf(String(n.id)) < 0; });
-    if (!items.length) return;
-    var host = document.createElement("div");
-    host.id = "s365n"; host.style.cssText = "display:block;position:relative;z-index:1";
-    var sp = spot(); sp[0].insertBefore(host, sp[1] || null);
-    new Card(host, items, {guide: true, contact: d.contact, track: track, goSection: goSection, onClose: rememberClosed});
+    // 3.7.0 (etape 4, Jesper): en nyhed vises som pop-up første gang – derefter ligger den kun i klokken (intet kort på forsiden).
+    var seen = closedList().concat(((window.S365P && window.S365P.news_read) || []).map(String));
+    var fresh = d.news.filter(function (n) { return seen.indexOf(String(n.id)) < 0; }).slice(0, 3);
+    if (!fresh.length) return;
+    setTimeout(function () { firstPops(fresh, d, 0); }, 1200);
   }).catch(function () {});
   window.addEventListener("pagehide", flush);
   document.addEventListener("visibilitychange", function () { if (document.hidden) flush(); });
