@@ -1417,6 +1417,19 @@ async def r_forslag(req: Request):
         return {"rows": [], "genres": [], "ready": False}
 
 
+@router.post("/hylder")
+async def r_hylder(req: Request):
+    """3.4.0: forsidens hylder til kunden (guiden lægger kundens egen rækkefølge og slåede-fra hylder ovenpå)."""
+    kob._check(req)
+    b = await req.json()
+    c, acc = _cust(b)
+    from . import hylder
+    try:
+        return hylder.for_guide(int(b.get("uid")), c, hide=b.get("hide", True) is not False)
+    except Exception:
+        return {"shelves": []}
+
+
 @router.post("/ligner")
 async def r_ligner(req: Request):
     kob._check(req)

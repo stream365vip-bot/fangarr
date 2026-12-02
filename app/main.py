@@ -35,6 +35,7 @@ from . import henvend
 from . import find
 from . import point
 from . import forslag
+from . import hylder
 from . import foelg
 from . import find_spor
 from . import plexvis
@@ -1581,6 +1582,7 @@ app.include_router(find.router)     # Find og ønsk i guiden – kun med NYT_TOK
 app.include_router(find.admin)      # Guide › Find og ønsk i Fangarr (2.8.0)
 app.include_router(point.router)     # Stream-point i guiden – kun med NYT_TOKEN (3.0.0) – se app/point.py
 app.include_router(point.admin)      # Kunder › Seerr-ønsker › Stream-point i Fangarr (3.0.0)
+app.include_router(hylder.admin)     # Guide › Forside: hylderne på guidens forside (3.4.0) – se app/hylder.py
 
 
 @app.on_event("startup")
@@ -1600,7 +1602,9 @@ def startup():
     point.init()
     find_spor.init()
     forslag.init()
+    hylder.init()
     foelg.init()
+    hylder.start()    # 3.4.0: hylderne (MDBList, Plex …) hentes om natten, status hver 3. time
     forslag.start()   # 2.10.0: "Fordi du så …" – forslag og Prowlarr-tjek i baggrunden
     nykunde.ensure_templates()   # Velkomst med login og Farvel (2.5.0)
     tg.cleanup()
@@ -3253,6 +3257,7 @@ konto.setup(kv_get=kv_get, log=log, instances=INSTANCES)
 henvend.setup(telegram=telegram, log=log)
 find.setup(kv_get=kv_get, kv_set=kv_set, log=log, instances=INSTANCES)
 forslag.setup(tautulli=tautulli, tautulli_enabled=tautulli_enabled, log=log)
+hylder.setup(kv_get=kv_get, kv_set=kv_set, log=log)
 plexvis.setup(data_dir=DATA_DIR, log=log)
 find_spor.setup(telegram=telegram, ov_get=ov_get, ov_post=ov_post, ov_enabled=ov_enabled, plex_url=PLEX_URL, plex_token=PLEX_TOKEN, plex_map=plex_map, plex_refresh=plex_refresh, log=log)
 oensker.D.update(shop_info=kob.info, sections=lambda: [{"id": k, "title": v} for k, v in nyheder._sections().items()])
