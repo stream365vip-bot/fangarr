@@ -74,6 +74,10 @@ def init():
                " date_from TEXT, date_to TEXT, enabled INTEGER DEFAULT 1, stats TEXT, err TEXT, refreshed TEXT, created TEXT)")
     kunder.run("CREATE TABLE IF NOT EXISTS g_shelf_item (shelf_id INTEGER, pos INTEGER, kind TEXT, tmdb INTEGER, title TEXT,"
                " year TEXT, poster TEXT, added TEXT, st TEXT, start TEXT, PRIMARY KEY (shelf_id, kind, tmdb))")
+    try:   # 3.9.0: titler i Plex forrest (1, som før) eller kildens rækkefølge uanset Plex (0)
+        kunder.run("ALTER TABLE g_shelf ADD COLUMN plex_first INTEGER DEFAULT 1")
+    except Exception:
+        pass
     if not kunder.one("SELECT 1 x FROM g_shelf LIMIT 1") and not (D.get("kv_get") or (lambda k, d=None: d))("hylder_seeded", False):
         for i, d in enumerate(DEFAULTS):
             save({**d, "pos": i + 1})
@@ -126,7 +130,8 @@ def _clean(b):
         return v if v in allowed else dflt
     d = {"name": name, "source": src, "param": param, "view": pick("view", VIEWS, "row"), "head": pick("head", HEADS, "text"),
          "icon": pick("icon", ICONS + ("upload",), "film"), "show": pick("show", SHOWS, "both"), "sort": pick("sort", SORTS, "list"),
-         "who": pick("who", WHO, "all"), "enabled": 1 if b.get("enabled", True) else 0}
+         "who": pick("who", WHO, "all"), "enabled": 1 if b.get("enabled", True) else 0,
+         "plex_first": 0 if b.get("plex_first", True) is False or str(b.get("plex_first")) in ("0", "false") else 1}
     try:
         d["max_items"] = max(4, min(int(b.get("max_items") or 20), MAX_ITEMS))
     except ValueError:
@@ -503,7 +508,8 @@ def _order(items, sh):
         rnd.shuffle(items)
     elif sh["sort"] == "new":
         items.sort(key=lambda x: str(x.get("_year") or ""), reverse=True)
-    items.sort(key=lambda x: 0 if x["_plex"] else 1)
+    if sh.get("plex_first", 1) != 0:      # 3.9.0: kan slås fra pr. hylde (Jesper) – så gælder kun rækkefølgen
+        items.sort(key=lambda x: 0 if x["_plex"] else 1)
     for x in items:
         x.pop("_plex", None)
         x.pop("_year", None)
