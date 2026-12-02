@@ -53,3 +53,13 @@ def test_vejledninger_som_sider(tmp_path):
     for i, js in enumerate(re.findall(r"<script>(.*?)</script>", s, re.S)):
         f = tmp_path / f"g{i}.js"; f.write_text(js)
         assert subprocess.run(["node", "--check", str(f)]).returncode == 0
+
+
+def test_nyhed_popup_foerste_gang():
+    """3.7.0: nyheder vises som pop-up første gang (markeres læst) – intet kort på forsiden."""
+    p = pathlib.Path(__file__).resolve().parent.parent / "app" / "static" / "nyhed-vis.js"
+    s = p.read_text(encoding="utf-8")
+    assert "firstPops(" in s and "markRead(n.id)" in s and 'host.id = "s365n"' not in s
+    import shutil
+    if shutil.which("node"):
+        assert subprocess.run(["node", "--check", str(p)]).returncode == 0

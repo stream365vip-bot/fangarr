@@ -168,7 +168,7 @@ function nwForm() {
         <div class="field"><label for="nwf_end">Vises til <span class="small">(tom = indtil du skjuler den)</span></label><input type="datetime-local" id="nwf_end" data-k="end" value="${esc(d.end)}"></div></div>
       <div style="display:grid;gap:10px;margin-top:12px">
         <label class="check"><input type="checkbox" ${d.countdown ? "checked" : ""} onchange="nwSet('countdown', this.checked)"> Nedtælling til slutdatoen <span class="small" style="margin:0">– dage, timer og minutter</span></label>
-        <label class="check"><input type="checkbox" ${d.closable ? "checked" : ""} onchange="nwSet('closable', this.checked)"> Kunden kan lukke den <span class="small" style="margin:0">– huskes på enheden</span></label>
+        <label class="check"><input type="checkbox" ${d.closable ? "checked" : ""} onchange="nwSet('closable', this.checked)"> Kunden kan lukke den <span class="small" style="margin:0">– bruges kun i forhåndsvisningen: fra 3.7.0 vises nyheden i guiden som pop-up første gang og ligger derefter i klokken</span></label>
         <label class="check"><input type="checkbox" ${d.only_new ? "checked" : ""} onchange="nwSet('only_new', this.checked)"> Kun for nye brugere <span class="small" style="margin:0">– de første ${NW.settings.new_days} dage efter de accepterede reglerne</span></label></div>
     </fieldset>
     ${d.action === "popup" ? `<fieldset><legend>Pop-up'en</legend>

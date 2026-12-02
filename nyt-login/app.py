@@ -802,7 +802,7 @@ function load(){var a=fetch("/api/find/klokke",{method:"POST",credentials:"same-
  var b=fetch("/api/nyheder",{credentials:"same-origin",cache:"no-store"}).then(function(r){return r.ok?r.json():null;}).then(function(d){if(d){NEWS=(d.news||[]).map(function(n){return Object.assign({},n,{id:String(n.id)});});CONTACT=d.contact;}}).catch(function(){});
  Promise.all([a,b]).then(function(){paint();if(OPEN)render();});}
 load();setInterval(function(){if(!document.hidden)load();},120000);
-window.S365Bell={open:open,refresh:load};
+window.S365Bell={open:open,refresh:load,paint:paint};
 })();"""
 
 
