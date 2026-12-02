@@ -63,3 +63,13 @@ def test_nyhed_popup_foerste_gang():
     import shutil
     if shutil.which("node"):
         assert subprocess.run(["node", "--check", str(p)]).returncode == 0
+
+
+def test_brede_ikoner():
+    """3.10.0: eget ikon vises i sin egen form (op til 4:1) med baggrund bag brede ikoner; Tilpas bruger altid firkant."""
+    p = pathlib.Path(__file__).resolve().parent.parent / "nyt-login"
+    if str(p) not in sys.path:
+        sys.path.append(str(p))
+    import find_js
+    s = find_js.FIND_JS
+    assert "function hyIc(x,big,sq)" in s and ".hi.im.wd{" in s and "max-width:176px" in s and "hyIc(x,false,true)" in s
