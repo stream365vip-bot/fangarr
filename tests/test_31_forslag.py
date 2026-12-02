@@ -29,8 +29,9 @@ def _mock(monkeypatch):
 
 def test_build_og_raekker(client, monkeypatch):
     _mock(monkeypatch)
-    assert forslag.build(PID) == 3
-    got = {(r["kind"], r["tmdb"]) for r in kunder.rows("SELECT * FROM f_sugg WHERE uid=?", (PID,))}
+    assert forslag.build(PID) == 4        # 3.4.0: + titlen, der ligger i Plex (rækken "plex")
+    assert {(r["kind"], r["tmdb"]) for r in kunder.rows("SELECT * FROM f_sugg WHERE uid=? AND row='plex'", (PID,))} == {("movie", 903)}
+    got = {(r["kind"], r["tmdb"]) for r in kunder.rows("SELECT * FROM f_sugg WHERE uid=? AND row!='plex'", (PID,))}
     assert got == {("movie", 901), ("movie", 902), ("tv", 950)}
     assert forslag.rows_for(PID)["rows"] == []              # intet er tjekket i Prowlarr endnu → intet vises
     assert {(x["kind"], x["tmdb"]) for x in forslag._queue(10)} == got

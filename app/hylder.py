@@ -1,0 +1,659 @@
+"""Forsidens hylder i guiden (Fangarr 3.4.0, Jesper 2. dec. 2026).
+
+Jesper laver selv hylderne i Fangarr › Guide › Forside. En hylde henter titler fra én kilde:
+- automatisk pr. kunde (Fordi du så … – på Stream365 / kan ønskes, Gør serien færdig, Gør din filmserie færdig,
+  Mere med skuespiller, Klassikere) – fra forslag.py (f_sugg),
+- Nyt på Stream365 (Plex, de seneste N dage), en samling i Plex, en MDBList-liste eller håndplukkede titler (fælles for alle).
+Pr. hylde vælges visning (vandret række / fold-ud liste), overskrift (tekst / ikon / ikon + tekst), hvad der vises
+(kun i Plex / kun kan ønskes / begge), rækkefølge, antal, hvem den vises for og aktiv fra–til.
+
+Regler (Jesper):
+- Titler i Plex står altid øverst (i hylder med begge slags).
+- Titler skjules ikke, fordi de ikke kan skaffes – de vises med deres status (UDKOMMER, PÅ VEJ, KOMMER AUTOMATISK …).
+- Det, kunden har set, skjules – kunden slår det selv til og fra (guiden sender "hide").
+- Kunden kan selv slå hylder til og fra og ændre rækkefølgen – det klarer guiden (gemt på kundens konto).
+- MDBList-nøglen ligger i fangarr.env (MDBLIST_APIKEY) – aldrig i chatten, loggen eller databasen.
+"""
+import base64
+import datetime
+import json
+import os
+import random
+import re
+import threading
+import time
+
+import httpx
+from fastapi import APIRouter, HTTPException, Request
+
+from . import find, find_spor, forslag, kunder
+
+admin = APIRouter(prefix="/api/hylder")      # Fangarr (bag Authelia)
+D = {}
+
+SOURCES = {
+    "forslag_plex": "Fordi du så … – på Stream365 (automatisk pr. kunde)",
+    "forslag": "Fordi du så … – kan ønskes (automatisk pr. kunde)",
+    "serie": "Gør serien færdig (automatisk pr. kunde)",
+    "fs": "Gør din filmserie færdig (automatisk pr. kunde)",
+    "actor": "Mere med en skuespiller, kunden har set (automatisk)",
+    "klassik": "Klassikere i kundens yndlingsgenre (automatisk)",
+    "plex_nyt": "Nyt på Stream365 (fra Plex)",
+    "plex_samling": "En samling i Plex",
+    "mdblist": "En MDBList-liste",
+    "manuel": "Håndplukkede titler",
+}
+AUTO = ("forslag_plex", "forslag", "serie", "fs", "actor", "klassik")
+ICONS = ("film", "tv", "jul", "stjerne", "hjerte", "flag", "spoegelse", "latter", "raket", "pokal", "barn", "dokumentar",
+         "musik", "sport", "lyn", "blad")
+VIEWS, HEADS, SHOWS, SORTS, WHO = ("row", "list"), ("text", "icon", "both"), ("both", "plex", "wish"), ("list", "random", "new"), ("all", "points", "family")
+ICON_MAX = 120_000          # bytes – eget ikon (png/jpg/webp)
+MAX_ITEMS = 60
+_lock = threading.Lock()
+_seen = {}                  # uid → (tid, set((kind, tmdb)))
+_state = {"last_refresh": None, "last_status": None, "err": ""}
+
+DEFAULTS = [   # oprettes første gang (Jesper kan rette, flytte og slette dem)
+    dict(name="Fordi du så {titel}", source="forslag_plex", view="row", head="text", show="plex", max_items=20),
+    dict(name="Nyt på Stream365", source="plex_nyt", param="7", view="row", head="text", show="plex", sort="new", max_items=30),
+    dict(name="Kan ønskes – fordi du så {titel}", source="forslag", view="row", head="text", show="wish", max_items=20),
+    dict(name="Gør serien færdig", source="serie", view="list", head="both", icon="tv", show="wish", max_items=20),
+    dict(name="Gør din filmserie færdig", source="fs", view="list", head="both", icon="film", show="wish", max_items=20),
+    dict(name="Mere med {titel}, du har set", source="actor", view="row", head="text", show="wish", max_items=20),
+    dict(name="Klassikere i din yndlingsgenre · {titel}", source="klassik", view="row", head="text", show="wish", max_items=20),
+]
+
+
+def setup(**deps):
+    D.update(deps)
+
+
+def init():
+    kunder.run("CREATE TABLE IF NOT EXISTS g_shelf (id INTEGER PRIMARY KEY AUTOINCREMENT, pos INTEGER, name TEXT, source TEXT,"
+               " param TEXT, view TEXT, head TEXT, icon TEXT, icon_img TEXT, show TEXT, sort TEXT, max_items INTEGER, who TEXT,"
+               " date_from TEXT, date_to TEXT, enabled INTEGER DEFAULT 1, stats TEXT, err TEXT, refreshed TEXT, created TEXT)")
+    kunder.run("CREATE TABLE IF NOT EXISTS g_shelf_item (shelf_id INTEGER, pos INTEGER, kind TEXT, tmdb INTEGER, title TEXT,"
+               " year TEXT, poster TEXT, added TEXT, st TEXT, start TEXT, PRIMARY KEY (shelf_id, kind, tmdb))")
+    if not kunder.one("SELECT 1 x FROM g_shelf LIMIT 1") and not (D.get("kv_get") or (lambda k, d=None: d))("hylder_seeded", False):
+        for i, d in enumerate(DEFAULTS):
+            save({**d, "pos": i + 1})
+        if D.get("kv_set"):
+            D["kv_set"]("hylder_seeded", True)
+
+
+def _now():
+    return datetime.datetime.now()
+
+
+def _iso(t=None):
+    return (t or _now()).isoformat(timespec="seconds")
+
+
+# ---------------------------------------------------------------- hylder (Fangarr)
+
+def _clean(b):
+    src = str(b.get("source") or "")
+    if src not in SOURCES:
+        raise HTTPException(400, "Vælg hvor titlerne skal komme fra.")
+    name = re.sub(r"\s+", " ", str(b.get("name") or "")).strip()[:80]
+    if not name:
+        raise HTTPException(400, "Skriv et navn på hylden.")
+    param = str(b.get("param") or "").strip()[:4000]
+    if src == "mdblist":
+        if not _mdb_path(param):
+            raise HTTPException(400, "Indsæt adressen på MDBList-listen, fx https://mdblist.com/lists/brugernavn/listenavn")
+    elif src == "plex_nyt":
+        try:
+            param = str(max(1, min(int(param or 7), 90)))
+        except ValueError:
+            raise HTTPException(400, "Antal dage skal være et tal mellem 1 og 90.") from None
+    elif src == "plex_samling" and not param:
+        raise HTTPException(400, "Vælg samlingen i Plex.")
+    elif src == "manuel":
+        ids = _manual_ids(param)
+        if not ids:
+            raise HTTPException(400, "Skriv mindst én titel – én pr. linje, fx en adresse fra themoviedb.org.")
+        param = "\n".join(f"{k}:{t}" for k, t in ids)
+
+    def pick(k, allowed, dflt):
+        v = str(b.get(k) or dflt)
+        return v if v in allowed else dflt
+    d = {"name": name, "source": src, "param": param, "view": pick("view", VIEWS, "row"), "head": pick("head", HEADS, "text"),
+         "icon": pick("icon", ICONS + ("upload",), "film"), "show": pick("show", SHOWS, "both"), "sort": pick("sort", SORTS, "list"),
+         "who": pick("who", WHO, "all"), "enabled": 1 if b.get("enabled", True) else 0}
+    try:
+        d["max_items"] = max(4, min(int(b.get("max_items") or 20), MAX_ITEMS))
+    except ValueError:
+        d["max_items"] = 20
+    for k in ("date_from", "date_to"):
+        v = str(b.get(k) or "").strip()
+        if v:
+            try:
+                datetime.date.fromisoformat(v)
+            except ValueError:
+                raise HTTPException(400, "Datoer skrives som ÅÅÅÅ-MM-DD.") from None
+        d[k] = v
+    if d["head"] != "text" and d["icon"] == "upload" and not b.get("icon_img") and not b.get("id"):
+        raise HTTPException(400, "Upload dit ikon, eller vælg et af de faste ikoner.")
+    return d
+
+
+def save(b):
+    d = _clean(b)
+    sid = int(b.get("id") or 0)
+    if sid:
+        old = kunder.one("SELECT * FROM g_shelf WHERE id=?", (sid,))
+        if not old:
+            raise HTTPException(404, "Hylden findes ikke.")
+        sets = ", ".join(f"{k}=?" for k in d)
+        kunder.run(f"UPDATE g_shelf SET {sets} WHERE id=?", (*d.values(), sid))
+        if (old["source"], old["param"]) != (d["source"], d["param"]):
+            kunder.run("DELETE FROM g_shelf_item WHERE shelf_id=?", (sid,))
+    else:
+        pos = int(b.get("pos") or 0) or ((kunder.one("SELECT MAX(pos) m FROM g_shelf") or {}).get("m") or 0) + 1
+        sid = kunder.run(f"INSERT INTO g_shelf ({', '.join(d)}, pos, created) VALUES ({', '.join('?' * len(d))}, ?, ?)",
+                         (*d.values(), pos, _iso()))
+        if not isinstance(sid, int):
+            sid = kunder.one("SELECT MAX(id) m FROM g_shelf")["m"]
+    if b.get("icon_img"):
+        set_icon(sid, b["icon_img"])
+    return sid
+
+
+def set_icon(sid, data_url):
+    m = re.match(r"^data:image/(png|jpeg|webp);base64,([A-Za-z0-9+/=]+)$", str(data_url or ""))
+    if not m:
+        raise HTTPException(400, "Ikonet skal være et billede (PNG, JPG eller WebP).")
+    raw = base64.b64decode(m.group(2))
+    if len(raw) > ICON_MAX:
+        raise HTTPException(400, f"Ikonet er for stort ({len(raw) // 1000} kB) – højst {ICON_MAX // 1000} kB.")
+    sig = {"png": b"\x89PNG", "jpeg": b"\xff\xd8", "webp": b"RIFF"}[m.group(1)]
+    if not raw.startswith(sig):
+        raise HTTPException(400, "Filen er ikke et rigtigt billede.")
+    kunder.run("UPDATE g_shelf SET icon_img=?, icon='upload' WHERE id=?", (data_url, sid))
+
+
+def shelves():
+    return kunder.rows("SELECT * FROM g_shelf ORDER BY pos, id")
+
+
+def reorder(ids):
+    for i, sid in enumerate(ids):
+        kunder.run("UPDATE g_shelf SET pos=? WHERE id=?", (i + 1, int(sid)))
+
+
+# ---------------------------------------------------------------- kilder, der er fælles for alle
+
+def _mdb_path(url):
+    """https://mdblist.com/lists/<bruger>/<liste> → 'bruger/liste' (eller et tal-id)."""
+    m = re.match(r"^\s*(?:https?://)?(?:www\.)?mdblist\.com/lists/([A-Za-z0-9_.\-]+)(?:/([A-Za-z0-9_.\-]+))?/?(?:[?#].*)?$", url or "")
+    if not m:
+        return ""
+    return f"{m.group(1)}/{m.group(2)}" if m.group(2) else (m.group(1) if m.group(1).isdigit() else "")
+
+
+def mdblist_items(url):
+    key = (os.environ.get("MDBLIST_APIKEY") or "").strip()
+    if not key:
+        raise RuntimeError("MDBLIST_APIKEY mangler i fangarr.env")
+    path = _mdb_path(url)
+    r = httpx.get(f"https://api.mdblist.com/lists/{path}/items", params={"apikey": key, "limit": 500}, timeout=30)
+    if r.status_code in (401, 403):
+        raise RuntimeError("MDBList afviste nøglen")
+    if r.status_code == 404:
+        raise RuntimeError("MDBList kender ikke listen – er den offentlig?")
+    r.raise_for_status()
+    data = r.json()
+    if isinstance(data, dict) and data.get("error"):
+        raise RuntimeError("MDBList: " + str(data["error"])[:80])
+    lists = []
+    if isinstance(data, dict):
+        lists = [("movie", x) for x in data.get("movies") or []] + [("tv", x) for x in data.get("shows") or []]
+        if not lists and isinstance(data.get("items"), list):
+            lists = [(None, x) for x in data["items"]]
+    elif isinstance(data, list):
+        lists = [(None, x) for x in data]
+    out = []
+    for kind, x in lists:
+        if not isinstance(x, dict):
+            continue
+        mt = kind or ("tv" if str(x.get("mediatype") or x.get("media_type") or "").lower() in ("show", "tv") else "movie")
+        ids = x.get("ids") or {}
+        tmdb = ids.get("tmdb") or x.get("tmdb_id") or x.get("tmdbid") or x.get("id")
+        try:
+            tmdb = int(tmdb)
+        except (TypeError, ValueError):
+            continue
+        rank = x.get("rank")
+        out.append((mt, tmdb, x.get("title") or "", str(x.get("release_year") or x.get("year") or "")[:4],
+                    int(rank) if str(rank or "").isdigit() else len(out)))
+    out.sort(key=lambda t: t[4])
+    return [t[:4] for t in out]
+
+
+def _manual_ids(text):
+    ids = []
+    for line in str(text or "").splitlines():
+        line = line.strip()
+        m = re.search(r"themoviedb\.org/(movie|tv)/(\d+)", line) or re.match(r"^(movie|tv|film|serie):\s*(\d+)$", line, re.I)
+        if m:
+            k = {"film": "movie", "serie": "tv"}.get(m.group(1).lower(), m.group(1).lower())
+            if (k, int(m.group(2))) not in ids:
+                ids.append((k, int(m.group(2))))
+    return ids[:MAX_ITEMS * 3]
+
+
+def _guid_tmdb(m):
+    g = next((x.get("id") for x in m.get("Guid") or [] if str(x.get("id", "")).startswith("tmdb://")), "")
+    return int(g.split("://")[1]) if g else 0
+
+
+def plex_libraries():
+    return [{"key": str(s.get("key")), "title": s.get("title") or "", "type": s.get("type")}
+            for s in find_spor._sections() if s.get("type") in ("movie", "show")]
+
+
+def plex_collections():
+    out = []
+    for lib in plex_libraries():
+        mc = find_spor._plex_get(f"/library/sections/{lib['key']}/collections") or {}
+        for m in mc.get("Metadata") or []:
+            out.append({"key": str(m.get("ratingKey")), "title": m.get("title") or "", "library": lib["title"],
+                        "count": int(m.get("childCount") or 0)})
+    return sorted(out, key=lambda x: (x["library"], x["title"].lower()))
+
+
+def plex_new(days, libs=None):
+    cut = time.time() - int(days) * 86400
+    out = []
+    for lib in plex_libraries():
+        if libs and lib["title"] not in libs:
+            continue
+        typ = 1 if lib["type"] == "movie" else 2
+        mc = find_spor._plex_get(f"/library/sections/{lib['key']}/all", type=typ, sort="addedAt:desc", includeGuids=1,
+                                 **{"X-Plex-Container-Start": 0, "X-Plex-Container-Size": 80}) or {}
+        for m in mc.get("Metadata") or []:
+            if int(m.get("addedAt") or 0) < cut:
+                break
+            t = _guid_tmdb(m)
+            if t:
+                out.append(("movie" if typ == 1 else "tv", t, m.get("title") or "", str(m.get("year") or ""), int(m.get("addedAt") or 0)))
+    out.sort(key=lambda x: -x[4])
+    return [x[:4] for x in out]
+
+
+def plex_collection(key):
+    mc = find_spor._plex_get(f"/library/collections/{int(key)}/children", includeGuids=1) or {}
+    out = []
+    for m in mc.get("Metadata") or []:
+        t = _guid_tmdb(m)
+        if t:
+            out.append(("tv" if m.get("type") == "show" else "movie", t, m.get("title") or "", str(m.get("year") or "")))
+    return out
+
+
+def _fetch(sh):
+    src, p = sh["source"], sh["param"] or ""
+    if src == "mdblist":
+        return mdblist_items(p)
+    if src == "plex_nyt":
+        return plex_new(int(p or 7))
+    if src == "plex_samling":
+        return plex_collection(p)
+    if src == "manuel":
+        return [(k, t, "", "") for k, t in _manual_ids(p)]
+    return []
+
+
+def _status(kind, tmdb, s, today):
+    """Titlens status fra Seerr: (st, start, titel, år, plakat). st: plex, delvist, paavej, udkommer, auto, kan."""
+    d = find._sx(f"/{kind}/{int(tmdb)}", language="da") or {}
+    mi = d.get("mediaInfo") or {}
+    st = mi.get("status")
+    start = find._date(d.get("releaseDate") if kind == "movie" else d.get("firstAirDate"))
+    if st == 5:
+        code = "plex"
+    elif st == 4:
+        code = "delvist"
+    elif st in (2, 3):
+        code = "paavej"
+    elif not start or start > today:
+        code = "udkommer"
+    elif find._is_auto(kind, d, s):
+        code = "auto"
+    else:
+        code = "kan"
+    poster = (find.IMG + "w185" + d["posterPath"]) if d.get("posterPath") else ""
+    title = d.get("title") or d.get("name") or ""
+    year = (d.get("releaseDate") or d.get("firstAirDate") or "")[:4]
+    return code, start.isoformat() if start else "", title, year, poster
+
+
+def refresh(sid, statuses=True):
+    """Hent hyldens titler igen (fælles kilder) og deres status. Returnerer tallene til Fangarr."""
+    sh = kunder.one("SELECT * FROM g_shelf WHERE id=?", (int(sid),))
+    if not sh or sh["source"] in AUTO:
+        return None
+    try:
+        items = _fetch(sh)
+        err = ""
+    except Exception as e:
+        kunder.run("UPDATE g_shelf SET err=? WHERE id=?", (str(e)[:200] if isinstance(e, RuntimeError) else e.__class__.__name__, sid))
+        raise
+    s = find.settings()
+    today = datetime.date.today()
+    old = {(r["kind"], r["tmdb"]): r for r in kunder.rows("SELECT * FROM g_shelf_item WHERE shelf_id=?", (sid,))}
+    keep = set()
+    for pos, (kind, tmdb, title, year) in enumerate(items[:300]):
+        key = (kind, int(tmdb))
+        if key in keep:
+            continue
+        keep.add(key)
+        o = old.get(key)
+        st, start, poster = (o["st"], o["start"], o["poster"]) if o else ("", "", "")
+        if statuses or not o:
+            try:
+                st, start, t2, y2, poster = _status(kind, tmdb, s, today)
+                title, year = t2 or title, y2 or year
+            except Exception:
+                pass
+        kunder.run("INSERT OR REPLACE INTO g_shelf_item (shelf_id, pos, kind, tmdb, title, year, poster, added, st, start)"
+                   " VALUES (?,?,?,?,?,?,?,?,?,?)", (sid, pos, kind, int(tmdb), title, year, poster,
+                                                       o["added"] if o else _iso(), st, start))
+        if st == "kan":     # i Prowlarr-køen (som forslagene), så "kan ønskes" bliver tjekket
+            kunder.run("INSERT OR IGNORE INTO f_sugg (uid, row, kind, tmdb, title, year, poster, genres, seed, score, sub)"
+                       " VALUES (0,'hylde',?,?,?,?,?,'[]',?,1,'')", (kind, int(tmdb), title, year, poster, f"hylde:{sid}"))
+    for key in set(old) - keep:
+        kunder.run("DELETE FROM g_shelf_item WHERE shelf_id=? AND kind=? AND tmdb=?", (sid, key[0], key[1]))
+    st = stats(sid)
+    kunder.run("UPDATE g_shelf SET stats=?, err=?, refreshed=? WHERE id=?", (json.dumps(st), err, _iso(), sid))
+    return st
+
+
+def stats(sid):
+    n = {"total": 0, "plex": 0, "kan": 0, "andet": 0}
+    for r in kunder.rows("SELECT st, kind, tmdb FROM g_shelf_item WHERE shelf_id=?", (sid,)):
+        n["total"] += 1
+        if r["st"] in ("plex", "delvist"):
+            n["plex"] += 1
+        elif r["st"] == "kan":
+            n["kan"] += 1
+        else:
+            n["andet"] += 1
+    return n
+
+
+def refresh_all(statuses=True):
+    for sh in shelves():
+        if sh["source"] in AUTO or not sh["enabled"]:
+            continue
+        try:
+            refresh(sh["id"], statuses)
+        except Exception as e:
+            _state["err"] = e.__class__.__name__
+        time.sleep(1)
+    _state["last_refresh" if not statuses else "last_status"] = _iso()
+
+
+def loop():
+    last_night, last_status = None, 0.0
+    while True:
+        try:
+            now = _now()
+            if now.hour == 2 and last_night != now.date():      # titlerne hentes igen om natten (efter forslagene kl. 01)
+                last_night = now.date()
+                refresh_all(statuses=True)
+                last_status = time.time()
+            elif time.time() - last_status > 3 * 3600:           # status (i Plex / på vej …) hver 3. time
+                last_status = time.time()
+                refresh_all(statuses=True)
+        except Exception as e:
+            _state["err"] = e.__class__.__name__
+        time.sleep(120)
+
+
+def start():
+    threading.Thread(target=loop, daemon=True, name="hylder").start()
+
+
+# ---------------------------------------------------------------- til guiden
+
+def _seen_set(uid):
+    hit = _seen.get(int(uid))
+    if hit and time.time() - hit[0] < 3600:
+        return hit[1]
+    try:
+        _, allset = forslag.seen(int(uid))
+    except Exception:
+        allset = hit[1] if hit else set()
+    _seen[int(uid)] = (time.time(), allset)
+    return allset
+
+
+def _badge(st, start, av, s):
+    """(mærke, eta) – guiden viser mærket på plakaten."""
+    if st == "plex":
+        return "SE NU", None
+    if st == "delvist":
+        return "DELVIST", None
+    if st == "paavej":
+        return "PÅ VEJ", None
+    if st == "udkommer":
+        try:
+            d = datetime.date.fromisoformat(start)
+            return "UDKOMMER " + f"{d.day}. {['JAN', 'FEB', 'MAR', 'APR', 'MAJ', 'JUN', 'JUL', 'AUG', 'SEP', 'OKT', 'NOV', 'DEC'][d.month - 1]}" + \
+                (f" {d.year}" if d.year != datetime.date.today().year else ""), None
+        except ValueError:
+            return "UDKOMMER", None
+    if st == "auto":
+        return "KOMMER AUTOMATISK", None
+    if av and av.get("found"):
+        return "KLAR", find.estimate(av.get("best"), s)
+    if av:
+        return "KAN IKKE SKAFFES LIGE NU", None
+    return "KAN ØNSKES", None
+
+
+def _in_plex(st):
+    return st in ("plex", "delvist")
+
+
+def _card(kind, tmdb, title, year, poster, badge, eta, sub=""):
+    c = {"type": kind, "id": int(tmdb), "title": title, "year": year, "poster": poster, "badge": badge}
+    if eta is not None:
+        c["eta"] = eta
+    if sub:
+        c["sub"] = sub
+    return c
+
+
+def _order(items, sh):
+    """Titler i Plex øverst (Jesper), og inden for hver gruppe hyldens rækkefølge."""
+    if sh["sort"] == "random":
+        rnd = random.Random(f"{datetime.date.today()}:{sh['id']}")
+        rnd.shuffle(items)
+    elif sh["sort"] == "new":
+        items.sort(key=lambda x: str(x.get("_year") or ""), reverse=True)
+    items.sort(key=lambda x: 0 if x["_plex"] else 1)
+    for x in items:
+        x.pop("_plex", None)
+        x.pop("_year", None)
+    return items
+
+
+def _active(sh, today):
+    if not sh["enabled"]:
+        return False
+    if sh["date_from"] and today < datetime.date.fromisoformat(sh["date_from"]):
+        return False
+    if sh["date_to"] and today > datetime.date.fromisoformat(sh["date_to"]):
+        return False
+    return True
+
+
+def _who_ok(sh, c):
+    fam = c["kind"] == "egen"
+    if sh["who"] == "family":
+        return fam
+    if sh["who"] == "points":
+        from . import point
+        return point.on() and not fam
+    return True
+
+
+def _head(sh):
+    h = {"head": sh["head"], "icon": sh["icon"] or "film"}
+    if sh["head"] != "text" and sh["icon"] == "upload" and sh["icon_img"]:
+        h["icon_img"] = sh["icon_img"]
+    return h
+
+
+def _auto_rows(sh, uid, hide, s):
+    """Automatiske hylder ud fra kundens forslag (f_sugg). "{titel}" i navnet = én række pr. titel (højst 3)."""
+    src = sh["source"]
+    row = {"forslag_plex": "plex", "forslag": "seed"}.get(src, src)
+    lst = kunder.rows("SELECT * FROM f_sugg WHERE uid=? AND row=? ORDER BY score DESC", (int(uid), row))
+    if not lst:
+        return []
+    groups = {}
+    for x in lst:
+        if src == "forslag_plex":
+            badge, eta = "SE NU", None
+        else:
+            av = forslag._avail(x["kind"], x["tmdb"])
+            if not av or not av.get("found"):
+                continue     # forslag til ønsker: kun dem, vi kan skaffe (som før)
+            badge, eta = "KLAR", find.estimate(av.get("best"), s)
+        c = _card(x["kind"], x["tmdb"], x["title"], x["year"], x["poster"], badge, eta, x["sub"] or "")
+        if sh["show"] == "plex" and badge != "SE NU" or sh["show"] == "wish" and badge == "SE NU":
+            continue
+        groups.setdefault(x["seed"] or "", []).append(c)
+    per_seed = "{titel}" in sh["name"]
+    out = []
+    if per_seed:
+        try:
+            run = kunder.one("SELECT seeds FROM f_sugg_run WHERE uid=?", (int(uid),))
+            order = json.loads(run["seeds"] or "[]") if run else []
+        except Exception:
+            order = []
+        for seed in sorted(groups, key=lambda g: order.index(g) if g in order else 99)[:3]:
+            items = groups[seed][:sh["max_items"]]
+            if len(items) >= 2:
+                out.append((sh["name"].replace("{titel}", seed), items))
+    else:
+        mixed, i = [], 0
+        lists = list(groups.values())
+        while len(mixed) < sh["max_items"] and any(i < len(g) for g in lists):
+            for g in lists:
+                if i < len(g):
+                    mixed.append(g[i])
+            i += 1
+        if len(mixed) >= 2:
+            out.append((sh["name"].replace("{titel}", "").strip(" ·–"), mixed[:sh["max_items"]]))
+    return out
+
+
+def for_guide(uid, c, hide=True):
+    s = find.settings()
+    today = datetime.date.today()
+    seen = _seen_set(uid) if hide else set()
+    out = []
+    for sh in shelves():
+        try:
+            if not _active(sh, today) or not _who_ok(sh, c):
+                continue
+            if sh["source"] in AUTO:
+                for title, items in _auto_rows(sh, uid, hide, s):
+                    out.append({"id": f"{sh['id']}:{title}", "shelf": sh["id"], "title": title, "view": sh["view"], **_head(sh),
+                                "items": items})
+                continue
+            items = []
+            for x in kunder.rows("SELECT * FROM g_shelf_item WHERE shelf_id=? ORDER BY pos", (sh["id"],)):
+                if (x["kind"], x["tmdb"]) in seen:
+                    continue
+                plex = _in_plex(x["st"])
+                if sh["show"] == "plex" and not plex or sh["show"] == "wish" and plex:
+                    continue
+                av = forslag._avail(x["kind"], x["tmdb"]) if x["st"] == "kan" else None
+                badge, eta = _badge(x["st"], x["start"], av, s)
+                cd = _card(x["kind"], x["tmdb"], x["title"], x["year"], x["poster"], badge, eta)
+                cd["_plex"], cd["_year"] = plex, x["year"]
+                items.append(cd)
+            items = _order(items, sh)[:sh["max_items"]]
+            if items:
+                out.append({"id": str(sh["id"]), "shelf": sh["id"], "title": sh["name"], "view": sh["view"], **_head(sh),
+                            "items": items, "count": len(items)})
+        except Exception:
+            continue
+    return {"shelves": out}
+
+
+# ---------------------------------------------------------------- Fangarr › Guide › Forside
+
+def _out(sh):
+    d = dict(sh)
+    d["icon_img"] = bool(sh["icon_img"])
+    d["stats"] = json.loads(sh["stats"] or "null")
+    d["source_name"] = SOURCES.get(sh["source"], sh["source"])
+    return d
+
+
+@admin.get("")
+def a_list():
+    return {"shelves": [_out(x) for x in shelves()], "sources": SOURCES, "icons": ICONS,
+            "mdblist_key": bool((os.environ.get("MDBLIST_APIKEY") or "").strip()), "state": _state}
+
+
+@admin.post("")
+async def a_save(req: Request):
+    b = await req.json()
+    sid = save(b)
+    st, err = None, ""
+    try:
+        st = refresh(sid, statuses=True)
+    except Exception as e:
+        err = str(e)[:200] if isinstance(e, RuntimeError) else "Titlerne kunne ikke hentes lige nu (" + e.__class__.__name__ + ")."
+    return {"id": sid, "stats": st, "error": err}
+
+
+@admin.post("/order")
+async def a_order(req: Request):
+    b = await req.json()
+    reorder([int(x) for x in b.get("ids") or []])
+    return {"ok": True}
+
+
+@admin.post("/{sid}/refresh")
+def a_refresh(sid: int):
+    try:
+        return {"stats": refresh(sid, statuses=True)}
+    except Exception as e:
+        raise HTTPException(502, str(e)[:200] if isinstance(e, RuntimeError) else "Titlerne kunne ikke hentes lige nu.") from None
+
+
+@admin.post("/{sid}/icon")
+async def a_icon(sid: int, req: Request):
+    b = await req.json()
+    set_icon(sid, b.get("data"))
+    return {"ok": True}
+
+
+@admin.delete("/{sid}")
+def a_delete(sid: int):
+    kunder.run("DELETE FROM g_shelf_item WHERE shelf_id=?", (sid,))
+    kunder.run("DELETE FROM g_shelf WHERE id=?", (sid,))
+    return {"ok": True}
+
+
+@admin.get("/plex")
+def a_plex():
+    try:
+        return {"libraries": plex_libraries(), "collections": plex_collections()}
+    except Exception:
+        return {"libraries": [], "collections": [], "error": "Plex svarer ikke lige nu."}
+
+
+@admin.get("/{sid}/items")
+def a_items(sid: int):
+    return {"items": [dict(x) for x in kunder.rows("SELECT kind, tmdb, title, year, st, start FROM g_shelf_item WHERE shelf_id=?"
+                                                    " ORDER BY pos LIMIT 300", (sid,))]}

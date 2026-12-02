@@ -1,0 +1,134 @@
+"""3.4.0: forsidens hylder – oprettelse, MDBList, Plex, status, rækkefølge, skjul det sete og automatiske hylder. Alt er opdigtet."""
+import datetime
+import json
+
+import pytest
+
+from app import forslag, hylder, kunder
+from test_28 import PID, post, setup  # noqa: F401
+
+
+@pytest.fixture(autouse=True)
+def rent(setup, monkeypatch):  # noqa: F811
+    kunder.run("DELETE FROM g_shelf_item")
+    kunder.run("DELETE FROM g_shelf")
+    kunder.run("DELETE FROM f_sugg")
+    hylder._seen.clear()
+    monkeypatch.setattr(hylder, "_seen_set", lambda uid: {("movie", 3)})
+    yield setup
+
+
+ST = {1: ("plex", ""), 2: ("kan", ""), 3: ("plex", ""), 4: ("udkommer", "2099-12-18"), 5: ("auto", ""), 6: ("paavej", "")}
+
+
+def _fake_status(kind, tmdb, s, today):
+    st, start = ST.get(int(tmdb), ("kan", ""))
+    return st, start, f"Titel {tmdb}", "2020", f"https://img/{tmdb}.jpg"
+
+
+def test_gem_og_fejl(client):
+    r = client.post("/api/hylder", json={"name": "", "source": "manuel", "param": "film:1"})
+    assert r.status_code == 400 and "navn" in r.json()["detail"]
+    r = client.post("/api/hylder", json={"name": "Test", "source": "mdblist", "param": "https://example.com/x"})
+    assert r.status_code == 400 and "MDBList" in r.json()["detail"]
+    assert hylder._mdb_path("https://mdblist.com/lists/bruger/gyser-klassikere") == "bruger/gyser-klassikere"
+    assert hylder._mdb_path("mdblist.com/lists/12345") == "12345"
+    assert hylder._manual_ids("https://www.themoviedb.org/movie/550-fight-club\nserie: 1399\nsludder") == [("movie", 550), ("tv", 1399)]
+
+
+def test_mdblist_og_status(client, monkeypatch):
+    monkeypatch.setenv("MDBLIST_APIKEY", "x")
+    monkeypatch.setattr(hylder, "_status", _fake_status)
+
+    class R:
+        status_code = 200
+
+        def raise_for_status(self):
+            pass
+
+        def json(self):
+            return {"movies": [{"ids": {"tmdb": 2}, "title": "B", "rank": 2}, {"ids": {"tmdb": 1}, "title": "A", "rank": 1},
+                               {"ids": {"tmdb": 3}, "rank": 3}, {"ids": {"tmdb": 4}, "rank": 4}],
+                    "shows": [{"tmdb_id": 5, "mediatype": "show", "rank": 5}, {"ids": {"tmdb": 6}, "rank": 6}]}
+    monkeypatch.setattr(hylder.httpx, "get", lambda url, params=None, timeout=None: R())
+    r = client.post("/api/hylder", json={"name": "Gyser", "source": "mdblist", "param": "https://mdblist.com/lists/a/b",
+                                         "view": "list", "head": "both", "icon": "spoegelse"}).json()
+    assert r["error"] == "" and r["stats"] == {"total": 6, "plex": 2, "kan": 1, "andet": 3}
+    sid = r["id"]
+    # "kan ønskes" lægges i Prowlarr-køen
+    assert kunder.one("SELECT COUNT(*) n FROM f_sugg WHERE uid=0 AND row='hylde' AND tmdb=2")["n"] == 1
+    d = post(client, "hylder", {}).json()
+    sh = next(x for x in d["shelves"] if x["shelf"] == sid)
+    assert sh["view"] == "list" and sh["head"] == "both" and sh["icon"] == "spoegelse"
+    ids = [x["id"] for x in sh["items"]]
+    assert ids[0] == 1 and 3 not in ids          # i Plex øverst; 3 er set af kunden → skjult
+    badges = {x["id"]: x["badge"] for x in sh["items"]}
+    assert badges[1] == "SE NU" and badges[4].startswith("UDKOMMER 18. DEC") and badges[5] == "KOMMER AUTOMATISK" and badges[6] == "PÅ VEJ"
+    assert badges[2] in ("KAN ØNSKES", "KAN IKKE SKAFFES LIGE NU", "KLAR")
+    # kunden har slået "skjul det sete" fra
+    d = post(client, "hylder", {"hide": False}).json()
+    assert 3 in [x["id"] for x in next(x for x in d["shelves"] if x["shelf"] == sid)["items"]]
+
+
+def test_kun_plex_og_datoer(client, monkeypatch):
+    monkeypatch.setattr(hylder, "_status", _fake_status)
+    r = client.post("/api/hylder", json={"name": "Håndplukket", "source": "manuel", "param": "film:1\nfilm:2\nfilm:4", "show": "plex"}).json()
+    d = post(client, "hylder", {}).json()
+    sh = next(x for x in d["shelves"] if x["shelf"] == r["id"])
+    assert [x["id"] for x in sh["items"]] == [1]
+    i = datetime.date.today()
+    client.post("/api/hylder", json={"id": r["id"], "name": "Håndplukket", "source": "manuel", "param": "film:1\nfilm:2\nfilm:4",
+                                     "date_from": (i + datetime.timedelta(days=3)).isoformat()})
+    assert not any(x["shelf"] == r["id"] for x in post(client, "hylder", {}).json()["shelves"])
+
+
+def test_automatiske_hylder(client):
+    for i, (row, seed) in enumerate([("plex", "Havnen"), ("plex", "Havnen"), ("plex", "Øen"), ("plex", "Øen"), ("seed", "Havnen")]):
+        kunder.run("INSERT INTO f_sugg (uid, row, kind, tmdb, title, year, poster, genres, seed, score, sub) VALUES (?,?,?,?,?,?,?,?,?,?,'')",
+                   (PID, row, "movie", 100 + i, f"T{i}", "2020", "", "[]", seed, 10 - i))
+    kunder.run("INSERT OR REPLACE INTO f_sugg_run (uid, at, seeds) VALUES (?,?,?)", (PID, "2026-12-02T08:00:00", json.dumps(["Øen", "Havnen"])))
+    client.post("/api/hylder", json={"name": "Fordi du så {titel}", "source": "forslag_plex", "show": "plex"})
+    d = post(client, "hylder", {}).json()
+    titles = [x["title"] for x in d["shelves"]]
+    assert titles[:2] == ["Fordi du så Øen", "Fordi du så Havnen"]
+    assert all(it["badge"] == "SE NU" for it in d["shelves"][0]["items"])
+    # "kan ønskes"-forslag uden Prowlarr-fund vises ikke
+    client.post("/api/hylder", json={"name": "Kan ønskes", "source": "forslag", "show": "wish"})
+    assert "Kan ønskes" not in [x["title"] for x in post(client, "hylder", {}).json()["shelves"]]
+
+
+def test_raekkefoelge_ikon_og_slet(client, monkeypatch):
+    monkeypatch.setattr(hylder, "_status", _fake_status)
+    a = client.post("/api/hylder", json={"name": "A", "source": "manuel", "param": "film:1"}).json()["id"]
+    b = client.post("/api/hylder", json={"name": "B", "source": "manuel", "param": "film:3"}).json()["id"]
+    client.post("/api/hylder/order", json={"ids": [b, a]})
+    assert [x["name"] for x in client.get("/api/hylder").json()["shelves"]] == ["B", "A"]
+    png = "data:image/png;base64," + __import__("base64").b64encode(b"\x89PNG\r\n" + b"0" * 50).decode()
+    assert client.post(f"/api/hylder/{a}/icon", json={"data": png}).json()["ok"]
+    assert client.post(f"/api/hylder/{a}/icon", json={"data": "data:image/png;base64,QUJD"}).status_code == 400
+    client.post("/api/hylder", json={"id": a, "name": "A", "source": "manuel", "param": "film:1", "head": "icon", "icon": "upload"})
+    sh = next(x for x in post(client, "hylder", {"hide": False}).json()["shelves"] if x["shelf"] == a)
+    assert sh["head"] == "icon" and sh["icon_img"].startswith("data:image/png")
+    client.delete(f"/api/hylder/{b}")
+    assert [x["name"] for x in client.get("/api/hylder").json()["shelves"]] == ["A"]
+
+
+def test_standardhylder():
+    kunder.run("DELETE FROM g_shelf")
+    hylder.D["kv_set"]("hylder_seeded", False)
+    hylder.init()
+    names = [x["name"] for x in hylder.shelves()]
+    assert names[0] == "Fordi du så {titel}" and "Nyt på Stream365" in names
+    hylder.init()                                     # oprettes kun én gang
+    assert len(hylder.shelves()) == len(names)
+
+
+def test_forslag_plex_raekke(monkeypatch):
+    """forslag.build gemmer titler, der ligger på Stream365, i rækken "plex" (uden Prowlarr)."""
+    monkeypatch.setattr(forslag, "seen", lambda uid: ([("movie", 10, "Havnen")], {("movie", 10)}))
+    res = {"results": [{"id": 20, "mediaType": "movie", "title": "I Plex", "voteCount": 9, "voteAverage": 5, "mediaInfo": {"status": 5}},
+                       {"id": 10, "mediaType": "movie", "title": "Set", "mediaInfo": {"status": 5}}]}
+    monkeypatch.setattr(forslag.find, "_sx", lambda path, **kw: res if path.endswith(("recommendations", "similar")) else {})
+    forslag.build(PID)
+    rows = kunder.rows("SELECT row, tmdb, seed FROM f_sugg WHERE uid=?", (PID,))
+    assert [(r["row"], r["tmdb"], r["seed"]) for r in rows] == [("plex", 20, "Havnen")]

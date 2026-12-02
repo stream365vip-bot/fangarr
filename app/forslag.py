@@ -161,7 +161,7 @@ def build(uid):
     out = []      # (row, seed, score, item)
 
     # 1) Fordi du så …
-    cand = {}
+    cand, pcand = {}, {}
     for i, (kind, tmdb, title) in enumerate(seeds):
         weight = 1.0 - i * 0.08
         for path in (f"/{kind}/{tmdb}/recommendations", f"/{kind}/{tmdb}/similar"):
@@ -171,7 +171,15 @@ def build(uid):
                 continue
             for pos, r in enumerate(res[:20]):
                 k = r.get("mediaType") or kind
-                if k not in ("movie", "tv") or not r.get("id") or (k, r["id"]) in allset or not _ok(k, r, s, today):
+                if k not in ("movie", "tv") or not r.get("id") or (k, r["id"]) in allset:
+                    continue
+                if (r.get("mediaInfo") or {}).get("status") in (4, 5):     # 3.4.0: ligger på Stream365 – til "se nu"-hylderne
+                    key = (k, int(r["id"]))
+                    sc = weight * (1.0 - pos * 0.02) + float(r.get("voteAverage") or 0) / 20
+                    if key not in pcand or pcand[key][1] < sc:
+                        pcand[key] = [title, sc, _item(k, r)]
+                    continue
+                if not _ok(k, r, s, today):
                     continue
                 key = (k, int(r["id"]))
                 sc = weight * (1.0 - pos * 0.02) + float(r.get("voteAverage") or 0) / 20
@@ -191,6 +199,20 @@ def build(uid):
             if i < len(groups[g]) and picked < KEEP:
                 sc, it = groups[g][i]
                 out.append(("seed", g, sc, it))
+                picked += 1
+        i += 1
+
+    # 3.4.0: samme fordeling for titler, der ligger på Stream365 (rækken "plex")
+    pgroups = {}
+    for key, (seed, sc, it) in sorted(pcand.items(), key=lambda t: -t[1][1]):
+        pgroups.setdefault(seed, []).append((sc, it))
+    porder = [t for _, _, t in seeds if t in pgroups]
+    picked, i = 0, 0
+    while picked < KEEP and any(i < len(pgroups[g]) for g in porder):
+        for g in porder:
+            if i < len(pgroups[g]) and picked < KEEP:
+                sc, it = pgroups[g][i]
+                out.append(("plex", g, sc, it))
                 picked += 1
         i += 1
 
@@ -284,7 +306,7 @@ def build(uid):
     kunder.run("DELETE FROM f_sugg WHERE uid=?", (int(uid),))
     per = {}
     for row, seed, sc, it in out:
-        if per.get(row, 0) >= (KEEP if row == "seed" else 20):
+        if per.get(row, 0) >= (KEEP if row in ("seed", "plex") else 20):
             continue
         per[row] = per.get(row, 0) + 1
         kunder.run("INSERT OR REPLACE INTO f_sugg (uid, row, kind, tmdb, title, year, poster, genres, seed, score, sub) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
@@ -341,7 +363,7 @@ def rows_for(uid, genre=None):
     if not fresh and D.get("tautulli_enabled", lambda: False)():
         build_async(int(uid))
     items, gcount = [], {}
-    for x in kunder.rows("SELECT * FROM f_sugg WHERE uid=? ORDER BY score DESC", (int(uid),)):
+    for x in kunder.rows("SELECT * FROM f_sugg WHERE uid=? AND row != 'plex' ORDER BY score DESC", (int(uid),)):
         av = _avail(x["kind"], x["tmdb"])
         if not av or not av.get("found"):
             continue
@@ -534,7 +556,7 @@ def _queue(limit):
     first = _first_uids()
     pr = f"MAX(CASE WHEN s.uid IN ({','.join('?' * len(first))}) THEN 1 ELSE 0 END)" if first else "0"
     return kunder.rows(
-        f"SELECT kind, tmdb, MAX(score) sc, {pr} pr FROM f_sugg s LEFT JOIN f_avail a ON a.key = s.kind || ':' || s.tmdb"
+        f"SELECT kind, tmdb, MAX(score) sc, {pr} pr FROM (SELECT * FROM f_sugg WHERE row != 'plex') s LEFT JOIN f_avail a ON a.key = s.kind || ':' || s.tmdb"
         " WHERE a.key IS NULL OR a.next_check <= ? OR (s.kind = 'tv' AND a.found = 1 AND a.data NOT LIKE '%\"complete\"%')"
         " GROUP BY kind, tmdb ORDER BY pr DESC, (a.key IS NULL) DESC, sc DESC LIMIT ?",
         (*first, now, limit))
