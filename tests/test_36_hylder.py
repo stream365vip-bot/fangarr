@@ -132,3 +132,35 @@ def test_forslag_plex_raekke(monkeypatch):
     forslag.build(PID)
     rows = kunder.rows("SELECT row, tmdb, seed FROM f_sugg WHERE uid=?", (PID,))
     assert [(r["row"], r["tmdb"], r["seed"]) for r in rows] == [("plex", 20, "Havnen")]
+
+
+def test_flere_mdblister_efter_dato(client, monkeypatch):
+    """3.8.0: to lister (film + serier) flettes efter added_at, nyeste først; samme titel kun én gang; dårlige adresser afvises."""
+    monkeypatch.setenv("MDBLIST_APIKEY", "x")
+    F = {"movies": [{"ids": {"tmdb": 11}, "title": "F1", "release_year": 2001, "added_at": "2026-11-05T08:20:08"},
+                    {"ids": {"tmdb": 12}, "title": "F2", "release_year": 2002, "added_at": "2026-11-05T08:20:08"},
+                    {"ids": {"tmdb": 13}, "title": "F3", "release_year": 2003, "added_at": "2026-10-01T10:00:00"}], "shows": []}
+    S = {"movies": [], "shows": [{"ids": {"tmdb": 21}, "title": "S1", "release_year": 2020, "added_at": "2026-11-20T09:00:00"},
+                                 {"ids": {"tmdb": 22}, "title": "S2", "release_year": 2021, "added_at": "2026-11-05T08:20:08"}]}
+    calls = []
+
+    class R:
+        def __init__(self, d):
+            self.d, self.status_code = d, 200
+
+        def json(self):
+            return self.d
+
+        def raise_for_status(self):
+            pass
+
+    def get(url, params=None, timeout=None):
+        calls.append((url, dict(params)))
+        return R(S if "serier" in url else F)
+    monkeypatch.setattr(hylder.httpx, "get", get)
+    out = hylder.mdblist_items("https://mdblist.com/lists/u/film\nhttps://mdblist.com/lists/u/serier\nhttps://mdblist.com/lists/u/film")
+    assert [(k, t) for k, t, *_ in out] == [("tv", 21), ("movie", 11), ("movie", 12), ("tv", 22), ("movie", 13)]
+    assert len(calls) == 2      # samme adresse to gange hentes kun én gang
+    assert all(p.get("sort") == "added" and p.get("order") == "desc" for _, p in calls)
+    r = client.post("/api/hylder", json={"name": "Nyt", "source": "mdblist", "param": "https://mdblist.com/lists/u/film\nhttps://example.com/x"})
+    assert r.status_code == 400 and "example.com" in r.json()["detail"]

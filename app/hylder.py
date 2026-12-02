@@ -100,8 +100,14 @@ def _clean(b):
         raise HTTPException(400, "Skriv et navn på hylden.")
     param = str(b.get("param") or "").strip()[:4000]
     if src == "mdblist":
-        if not _mdb_path(param):
-            raise HTTPException(400, "Indsæt adressen på MDBList-listen, fx https://mdblist.com/lists/brugernavn/listenavn")
+        lines = [x.strip() for x in re.split(r"[\s,]+", param) if x.strip()]
+        bad = [x for x in lines if not _mdb_path(x)]
+        if not lines or bad:
+            raise HTTPException(400, ("Kan ikke læse MDBList-adressen " + bad[0][:60] + " – " if bad else "Indsæt adressen på MDBList-listen – ") +
+                                "fx https://mdblist.com/lists/brugernavn/listenavn (flere lister: én adresse pr. linje).")
+        if len(lines) > MDB_MAX:
+            raise HTTPException(400, f"Højst {MDB_MAX} MDBList-lister på én hylde.")
+        param = "\n".join(dict.fromkeys(lines))
     elif src == "plex_nyt":
         try:
             param = str(max(1, min(int(param or 7), 90)))
@@ -192,12 +198,37 @@ def _mdb_path(url):
     return f"{m.group(1)}/{m.group(2)}" if m.group(2) else (m.group(1) if m.group(1).isdigit() else "")
 
 
-def mdblist_items(url):
+MDB_MAX = 6
+
+
+def mdblist_items(param):
+    """3.8.0 (Jesper 2. dec.): én eller flere MDBList-lister (én adresse pr. linje) flettes efter den dato, titlerne er lagt
+    på listen (`added_at`, nyeste først). Samme dato: listens egen rækkefølge, og listerne på skift. En titel kun én gang."""
+    urls = list(dict.fromkeys(x for x in re.split(r"[\s,]+", str(param or "")) if x.strip()))[:MDB_MAX]
+    rows = []
+    for li, url in enumerate(urls):
+        for pos, (mt, tmdb, title, year, added) in enumerate(_mdb_one(url)):
+            rows.append((added, pos, li, mt, tmdb, title, year))
+    rows.sort(key=lambda r: (r[1], r[2]))                  # listens rækkefølge, listerne på skift
+    rows.sort(key=lambda r: r[0] or "", reverse=True)      # nyeste dato først (stabil sortering bevarer resten)
+    seen, out = set(), []
+    for r in rows:
+        if (r[3], r[4]) not in seen:
+            seen.add((r[3], r[4]))
+            out.append(r[3:])
+    return out
+
+
+def _mdb_one(url):
     key = (os.environ.get("MDBLIST_APIKEY") or "").strip()
     if not key:
         raise RuntimeError("MDBLIST_APIKEY mangler i fangarr.env")
     path = _mdb_path(url)
-    r = httpx.get(f"https://api.mdblist.com/lists/{path}/items", params={"apikey": key, "limit": 500}, timeout=30)
+    q = {"apikey": key, "limit": 500, "sort": "added", "order": "desc"}
+    r = httpx.get(f"https://api.mdblist.com/lists/{path}/items", params=q, timeout=30)
+    if r.status_code == 400 or (r.status_code == 200 and isinstance(r.json(), dict) and r.json().get("error")):
+        q.pop("sort"); q.pop("order")      # "Date added" findes ikke for eksterne lister – så listens egen rækkefølge
+        r = httpx.get(f"https://api.mdblist.com/lists/{path}/items", params=q, timeout=30)
     if r.status_code in (401, 403):
         raise RuntimeError("MDBList afviste nøglen")
     if r.status_code == 404:
@@ -224,11 +255,9 @@ def mdblist_items(url):
             tmdb = int(tmdb)
         except (TypeError, ValueError):
             continue
-        rank = x.get("rank")
         out.append((mt, tmdb, x.get("title") or "", str(x.get("release_year") or x.get("year") or "")[:4],
-                    int(rank) if str(rank or "").isdigit() else len(out)))
-    out.sort(key=lambda t: t[4])
-    return [t[:4] for t in out]
+                    str(x.get("added_at") or x.get("added") or "")[:19]))
+    return out      # MDBList' rækkefølge (efter dato, når den kan)
 
 
 def _manual_ids(text):

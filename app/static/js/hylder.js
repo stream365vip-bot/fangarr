@@ -3,7 +3,7 @@ let HY = null, HYP = null;
 const HY_VIEW = {row: "Vandret række", list: "Fold-ud liste"};
 const HY_HEAD = {text: "Tekst", icon: "Kun ikon", both: "Ikon + tekst"};
 const HY_SHOW = {both: "I Plex og kan ønskes (Plex øverst)", plex: "Kun titler i Plex", wish: "Kun titler, der kan ønskes"};
-const HY_SORT = {list: "Kildens rækkefølge", random: "Tilfældig (ny hver dag)", new: "Nyeste først"};
+const HY_SORT = {list: "Kildens rækkefølge (MDBList: nyeste på listen først)", random: "Tilfældig (ny hver dag)", new: "Nyeste først"};
 const HY_WHO = {all: "Alle", points: "Kunder med Stream-point", family: "Kun familie (Egen)"};
 const HY_ICON = {film: "Film", tv: "Tv/serie", jul: "Jul", stjerne: "Stjerne", hjerte: "Hjerte", flag: "Dansk", spoegelse: "Gyser",
   latter: "Komedie", raket: "Sci-fi", pokal: "Prisvinder", barn: "Børn", dokumentar: "Dokumentar", musik: "Musik", sport: "Sport", lyn: "Action", blad: "Drama"};
@@ -49,8 +49,8 @@ async function hyEdit(id) {
   const fields = [
     {k: "name", label: "Navn på hylden", type: "text", ph: "fx Gyserklassikere", hint: "Står som overskrift (også når overskriften kun er et ikon – så læses navnet op for blinde)."},
     {k: "source", label: "Hvor kommer titlerne fra?", type: "select", options: Object.entries(HY.sources)},
-    {k: "param", label: "MDBList-adresse, antal dage eller titler", type: "textarea",
-      hint: "MDBList: adressen på listen, fx https://mdblist.com/lists/brugernavn/listenavn · Nyt på Stream365: antal dage (fx 7) · Håndplukkede: én titel pr. linje – adressen fra themoviedb.org eller film:123 / serie:123 · Automatiske hylder: tom."},
+    {k: "param", label: "MDBList-adresser, antal dage eller titler", type: "textarea",
+      hint: "MDBList: adressen på listen, fx https://mdblist.com/lists/brugernavn/listenavn – flere lister (fx én med film og én med serier): én adresse pr. linje, højst 6; titlerne flettes efter den dato, de er lagt på listen (nyeste først) · Nyt på Stream365: antal dage (fx 7) · Håndplukkede: én titel pr. linje – adressen fra themoviedb.org eller film:123 / serie:123 · Automatiske hylder: tom."},
     {k: "coll", label: "Samling i Plex (kun når kilden er en samling i Plex)", type: "select", options: [["", "– vælg –"], ...cols]},
     {k: "view", label: "Visning", type: "select", options: Object.entries(HY_VIEW)},
     {k: "head", label: "Overskrift", type: "select", options: Object.entries(HY_HEAD)},
