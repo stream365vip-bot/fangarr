@@ -33,6 +33,12 @@ def test_gem_og_fejl(client):
     assert r.status_code == 400 and "MDBList" in r.json()["detail"]
     assert hylder._mdb_path("https://mdblist.com/lists/bruger/gyser-klassikere") == "bruger/gyser-klassikere"
     assert hylder._mdb_path("mdblist.com/lists/12345") == "12345"
+    # 3.11.1: æøå i listenavnet (Jespers liste 3. dec.) – skrevet direkte eller som %C3%A5
+    assert hylder._mdb_path("https://mdblist.com/lists/skyn3t/nyt-på-netflix-serier") == "skyn3t/nyt-på-netflix-serier"
+    assert hylder._mdb_path("https://mdblist.com/lists/skyn3t/nyt-p%C3%A5-netflix-serier") == "skyn3t/nyt-på-netflix-serier"
+    assert hylder._mdb_path("https://mdblist.com/lists/skyn3t/børn-og-æbler/") == "skyn3t/børn-og-æbler"
+    assert hylder._mdb_path("https://mdblist.com/lists/a/b%2F..%2Fc") == "" and hylder._mdb_path("https://mdblist.com/lists/a/b c") == ""
+    assert hylder._mdb_path("https://example.com/lists/a/b") == ""
     assert hylder._manual_ids("https://www.themoviedb.org/movie/550-fight-club\nserie: 1399\nsludder") == [("movie", 550), ("tv", 1399)]
 
 

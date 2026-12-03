@@ -197,10 +197,15 @@ def reorder(ids):
 
 def _mdb_path(url):
     """https://mdblist.com/lists/<bruger>/<liste> → 'bruger/liste' (eller et tal-id)."""
-    m = re.match(r"^\s*(?:https?://)?(?:www\.)?mdblist\.com/lists/([A-Za-z0-9_.\-]+)(?:/([A-Za-z0-9_.\-]+))?/?(?:[?#].*)?$", url or "")
+    # 3.11.1: listenavne med æ, ø, å og andre bogstaver (fx "nyt-på-netflix-serier") – også når adressen er kopieret som %C3%A5
+    from urllib.parse import unquote
+    m = re.match(r"^\s*(?:https?://)?(?:www\.)?mdblist\.com/lists/([\w.\-%]+)(?:/([\w.\-%]+))?/?(?:[?#].*)?$", url or "")
     if not m:
         return ""
-    return f"{m.group(1)}/{m.group(2)}" if m.group(2) else (m.group(1) if m.group(1).isdigit() else "")
+    a, b = unquote(m.group(1)), unquote(m.group(2) or "")
+    if not re.fullmatch(r"[\w.\-]+", a) or (b and not re.fullmatch(r"[\w.\-]+", b)):
+        return ""
+    return f"{a}/{b}" if b else (a if a.isdigit() else "")
 
 
 MDB_MAX = 6
@@ -228,7 +233,8 @@ def _mdb_one(url):
     key = (os.environ.get("MDBLIST_APIKEY") or "").strip()
     if not key:
         raise RuntimeError("MDBLIST_APIKEY mangler i fangarr.env")
-    path = _mdb_path(url)
+    from urllib.parse import quote
+    path = quote(_mdb_path(url), safe="/")     # æøå i listenavnet sendes som %C3%A5 osv.
     q = {"apikey": key, "limit": 500, "sort": "added", "order": "desc"}
     r = httpx.get(f"https://api.mdblist.com/lists/{path}/items", params=q, timeout=30)
     if r.status_code == 400 or (r.status_code == 200 and isinstance(r.json(), dict) and r.json().get("error")):
