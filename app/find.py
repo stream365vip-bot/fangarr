@@ -66,6 +66,9 @@ DEFAULTS = {
 BACKOFF_DAYS = [1, 3, 7, 14, 30]
 FOUND_DAYS = 30
 DANSK_RE = re.compile(r"(nordic|dksubs|danish|dansk|\.dk\.|[. -]dk[. -])", re.I)
+# 3.11.0: udgaver mærket med dansk tale (ikke "Danish subs"/"dansk tekst") og genrer, hvor dansk tale vises på kortet
+TALE_RE = re.compile(r"(danish|dansk)(?![ ._-]?(?:subs?|subtitles?|tekst|text))", re.I)
+FAM_GENRES = {16, 10751, 10762}        # Animation, Familie, Børn (TMDB)
 BAD_RE = re.compile(r"\b(cam|hdcam|ts|telesync|hdts|tc|telecine|scr|screener|workprint)\b", re.I)
 # Udgivelser, profilerne altid afviser (REMUX/hele diske) – tæller ikke som "kan skaffes" (2.17.0, Sherlock 30. nov.)
 DISC_RE = re.compile(r"\b(remux|bdmv|bdiso|iso|complete[ .]blu-?ray|full[ .]blu-?ray|avc[ .]?remux|disc ?\d)\b", re.I)
@@ -342,6 +345,7 @@ def details(kind, tmdb, seerr_id=None):
            "cast": [{"id": c.get("id"), "name": c.get("name"), "role": c.get("character") or "", "photo": (IMG + "w185" + c["profilePath"]) if c.get("profilePath") else ""}
                     for c in ((d.get("credits") or {}).get("cast") or [])[:8]],
            "collection": (d.get("collection") or {}).get("name") or "", "lang": d.get("originalLanguage") or ""}
+    out["_fam"] = any(g.get("id") in FAM_GENRES for g in d.get("genres") or [])
     out.update(_trailer(d))
     own = _own_requests(mi, seerr_id) if seerr_id else []
     auto = _is_auto(kind, d, s)
@@ -405,6 +409,7 @@ def details(kind, tmdb, seerr_id=None):
                                                "delvist" if st == 4 or any(x["state"] == "plex" for x in seasons) else "ikke_udkommet")
     if out.get("state") in ("plex", "delvist"):
         out["plex"] = plex_open(kind, tmdb, _title_names(d))   # 3.3.3: knappen "Se den nu i Plex"
+    out["sprog"] = sprog(out["lang"], out["_fam"])   # 3.11.0: originalsprog på kortet (dansk tale slås op i r_title/r_check)
     out["_ids"] = _ids(kind, d)
     out["_title_year"] = (out["original"] or out["title"], out["year"])
     return out
@@ -431,6 +436,65 @@ def plex_open(kind, tmdb, names):
         res = {}
     _POPEN[k] = (time.time(), res)
     return res
+
+
+_PAUD = {}
+_L3 = {"dan": "da", "eng": "en", "swe": "sv", "nor": "no", "nob": "no", "nno": "no", "deu": "de", "ger": "de", "fra": "fr", "fre": "fr",
+       "spa": "es", "ita": "it", "jpn": "ja", "kor": "ko", "zho": "zh", "chi": "zh", "fin": "fi", "isl": "is", "ice": "is",
+       "nld": "nl", "dut": "nl"}
+
+
+def plex_audio(kind, tmdb, names):
+    """3.11.0: sprogene på lydsporene i vores Plex (film: filen; serie: første afsnit), fx ['da', 'en'].
+    None, hvis Plex ikke kan svare eller ikke oplyser sprog. Gemt 10 min."""
+    k = (kind, int(tmdb))
+    hit = _PAUD.get(k)
+    if hit and time.time() - hit[0] < 600:
+        return hit[1]
+    res = None
+    try:
+        key = None
+        for n in names:
+            h = find_spor.plex_find(kind, int(tmdb), n)
+            if h:
+                key = h["key"]
+                break
+        if key and kind == "tv":
+            first = (find_spor._plex_get(f"/library/metadata/{key}/allLeaves",
+                                         **{"X-Plex-Container-Start": 0, "X-Plex-Container-Size": 1}) or {}).get("Metadata") or []
+            key = str(first[0].get("ratingKey")) if first else None
+        if key:
+            md = ((find_spor._plex_get(f"/library/metadata/{key}") or {}).get("Metadata") or [{}])[0]
+            langs = []
+            for m in md.get("Media") or []:
+                for part in m.get("Part") or []:
+                    for st in part.get("Stream") or []:
+                        if st.get("streamType") != 2:
+                            continue
+                        code = (st.get("languageTag") or "")[:2].lower() or _L3.get((st.get("languageCode") or "").lower(), "")
+                        if code and code not in langs:
+                            langs.append(code)
+            res = langs or None
+    except Exception:
+        res = None
+    _PAUD[k] = (time.time(), res)
+    return res
+
+
+def sprog(lang, fam, plex=None, udgave=None):
+    """3.11.0 (Jespers valg 1a/2c/3a, 3. dec.): originalsprog på alle titelkort; dansk tale kun på familiefilm og animation.
+    plex = lydsporenes sprog i vores Plex (sikkert); udgave = om en udgave hos trackerne er mærket dansk (læst af navnet).
+    dansk: True/False/None (ved ikke). kilde: 'original' | 'plex' | 'udgave'."""
+    out = {"orig": LANG.get(lang or "", ""), "familie": bool(fam), "dansk": None, "kilde": "", "tale": []}
+    if not fam:
+        return out
+    if lang == "da":
+        out.update(dansk=True, kilde="original")
+    elif plex:
+        out.update(dansk="da" in plex, kilde="plex", tale=[LANG[c] for c in plex if c in LANG and c != "da"][:2])
+    elif udgave is not None:
+        out.update(dansk=bool(udgave), kilde="udgave")
+    return out
 
 
 # ---------------------------------------------------------------- Prowlarr: kan vi skaffe den?
@@ -599,6 +663,7 @@ def check(kind, tmdb, d=None, live=True, fresh=None):
     if rels:
         best = max(rels, key=_score)
         data["best"] = _summ(best)
+        data["da_tale"] = any(TALE_RE.search(x.get("title") or "") for x in rels)   # 3.11.0
         if kind == "tv":
             seas = {}
             aired = [int(x["n"]) for x in d.get("seasons") or [] if x.get("state") != "ikke_udkommet"]
@@ -852,6 +917,11 @@ async def r_title(req: Request):
     out = _public(d)
     out["avail"] = {"found": av.get("found"), "cached": av.get("cached", False)} if d["state"] == "kan" else None
     out["wish"] = _wish_info(c, acc, d, av) if d["state"] == "kan" else {"left": _left(c, acc)}
+    if d["state"] == "kan":
+        out["sprog"] = sprog(d["lang"], d["_fam"], udgave=av.get("da_tale") if av.get("found") else None)
+    elif d["state"] in ("plex", "delvist") and d["_fam"] and d["lang"] != "da":
+        # kun her (ikke i details): Plex spørges kun, når en kunde åbner kortet for en familiefilm/animation
+        out["sprog"] = sprog(d["lang"], True, plex=plex_audio(d["type"], d["id"], [d["title"], d["original"]]))
     from . import foelg
     out["following"] = foelg.following(acc["plex_user_id"], d["type"], d["id"])
     return out
@@ -868,7 +938,8 @@ async def r_check(req: Request):
         return {"found": None}
     av = check(d["type"], d["id"], d, live=True, fresh=_fresh())
     pub = _public(d)
-    return {"found": av.get("found"), "busy": av.get("busy", False), "wish": _wish_info(c, acc, pub, av), "seasons": pub.get("seasons")}
+    return {"found": av.get("found"), "busy": av.get("busy", False), "wish": _wish_info(c, acc, pub, av), "seasons": pub.get("seasons"),
+            "sprog": sprog(d["lang"], d["_fam"], udgave=av.get("da_tale") if av.get("found") else None)}
 
 
 @router.post("/wish")
@@ -1271,7 +1342,9 @@ def extra(kind, tmdb):
 
 
 LANG = {"da": "dansk", "sv": "svensk", "no": "norsk", "nb": "norsk", "en": "engelsk", "de": "tysk", "fr": "fransk", "es": "spansk",
-        "it": "italiensk", "ja": "japansk", "ko": "koreansk", "zh": "kinesisk", "fi": "finsk", "is": "islandsk", "nl": "hollandsk"}
+        "it": "italiensk", "ja": "japansk", "ko": "koreansk", "zh": "kinesisk", "fi": "finsk", "is": "islandsk", "nl": "hollandsk",
+        "pt": "portugisisk", "ru": "russisk", "pl": "polsk", "hi": "hindi", "tr": "tyrkisk", "ar": "arabisk", "th": "thai",
+        "cn": "kantonesisk", "uk": "ukrainsk", "cs": "tjekkisk", "el": "græsk", "he": "hebraisk", "id": "indonesisk"}
 COUNTRY = {"DK": "Danmark", "SE": "Sverige", "NO": "Norge", "US": "USA", "GB": "Storbritannien", "DE": "Tyskland", "FR": "Frankrig",
            "FI": "Finland", "IS": "Island", "ES": "Spanien", "IT": "Italien", "CA": "Canada", "AU": "Australien", "JP": "Japan", "KR": "Sydkorea"}
 
