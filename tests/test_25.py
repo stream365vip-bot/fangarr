@@ -82,10 +82,16 @@ def test_new_customer_first_charge_and_taken_username(client):
 def test_account_steps_all_ok_and_secrets_stay_out(client):
     fl, f = _new(client, "Carla Prøvesen")
     efterligning.ptv_account(777001, f["username"], f["email"], f["password"])
+    efterligning.TAUTULLI["users"][777001] = {"user_id": 777001, "username": f["username"], "friendly_name": f["username"],
+                                              "keep_history": 0, "allow_guest": 0}
     sent_before = len(efterligning.TG["sent"])
     fl = client.post(f"/api/forloeb/{fl['customer_id']}/konto", json={}).json()
     st = {s["key"]: s["state"] for s in fl["steps"]}
-    assert st == {"login": "ok", "settings": "ok", "share": "ok", "accept": "ok", "link": "ok", "seerr": "sprunget"}, fl["steps"]
+    assert st == {"login": "ok", "settings": "ok", "share": "ok", "accept": "ok", "link": "ok", "seerr": "sprunget", "navn": "ok"}, fl["steps"]
+    # 3.12.0: kundens navn sat i Tautulli – og brugerens øvrige valg i Tautulli er bevaret (ældre Tautulli nulstiller ellers)
+    tu = efterligning.TAUTULLI["users"][777001]
+    assert tu["friendly_name"] == "Carla Prøvesen" and tu["keep_history"] == 0 and tu["allow_guest"] == 0
+    assert main.kunder.one("SELECT friendly_name FROM k_plex WHERE user_id=777001")["friendly_name"] == "Carla Prøvesen"
     assert fl["plex_user_id"] == 777001
     sh = efterligning.PLEXTV["shares"]
     assert len(sh) == 1 and sh[0]["accepted"] and sh[0]["user_id"] == 777001

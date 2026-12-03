@@ -18,6 +18,8 @@ function renderOensker() {
   (st.problems || []).forEach(x => w.push(`<div class="warn">${esc(x)}</div>`));
   (st.unclear || []).forEach(x => w.push(`<div class="warn"><a href="#" onclick="kOpen(${x.customer_id});return false">${esc(x.name)}</a> har tjenesten Ekstra ønsker (${kkr(x.price)}/md.), men Fangarr kan ikke se, hvilken pakke og konto det er: ${esc(x.why)}. Vælg pakken på kundekortet under Seerr-ønsker ud for den rigtige konto – den gamle tjeneste bliver til pakken, uden tillæg, når prisen passer.</div>`));
   (st.errors || []).forEach(x => w.push(`<div class="warn">${esc(x)}</div>`));
+  // 3.12.0: navne, Fangarr har rettet (eller ville rette) i Seerr ud fra Tautulli
+  if ((st.names || []).length) w.push(`<div class="small" style="margin:6px 0">${mode === "til" ? "Navne rettet i Seerr ved seneste gennemgang" : "Navne, der ville blive rettet i Seerr"}: ${st.names.slice(0, 15).map(x => `${esc(x.from)} → <b>${esc(x.to)}</b>`).join(" · ")}</div>`);
   $("oeWarn").innerHTML = w.join("");
   const plan = st.plan || [];
   $("oePlanTitle").textContent = mode === "prove" ? `Det ville Fangarr ændre i Seerr (${plan.length})` : mode === "til" ? "Ændringer ved seneste gennemgang" : "Ændringer i Seerr";
