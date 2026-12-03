@@ -83,3 +83,26 @@ def test_tautulli_set_name(setup):  # noqa: F811
     assert main.tautulli_set_name(4242, "Xenia Xylofon") is False          # står der allerede
     with pytest.raises(RuntimeError, match="kender ikke brugeren"):
         main.tautulli_set_name(999, "Ukendt")
+
+
+def test_navne_hentes_fra_tautulli_ved_hver_gennemgang(seerr, monkeypatch):
+    """3.12.1: et navn rettet i Tautulli slår igennem uden Synk fra Tautulli – men kun for brugere, Fangarr kender."""
+    taut = [{"user_id": 1000 + i, "username": f"bruger{i}", "friendly_name": f"Navn {i}"} for i in range(1, 26)]
+    taut[0]["friendly_name"] = "Jesper Jensen"                       # rettet i Tautulli
+    taut[3]["friendly_name"] = ""                                    # intet navn → brugernavnet
+    taut[2]["friendly_name"] = "bruger3"                             # som i Fangarr i forvejen (fixturen)
+    taut.append({"user_id": 7777, "username": "ny", "friendly_name": "Ukendt Bruger"})   # kendes ikke af Fangarr → oprettes ikke her
+    monkeypatch.setitem(oensker.D, "tautulli", lambda cmd, **k: taut if cmd == "get_users" else None)
+    monkeypatch.setitem(oensker.D, "tautulli_enabled", lambda: True)
+    assert oensker._fresh_names() == 2
+    get = lambda uid: (main.kunder.one("SELECT friendly_name FROM k_plex WHERE user_id=?", (uid,)) or {}).get("friendly_name")
+    assert get(1001) == "Jesper Jensen" and get(1004) == "bruger4" and get(7777) is None
+    assert oensker._fresh_names() == 0
+    st = _st()
+    oensker._names(seerr["users"], set(), st, "til")
+    assert st["names"] == [{"from": "Navn 1", "to": "Jesper Jensen"}] and seerr["posts"][0][1]["username"] == "Jesper Jensen"
+    # Tautulli nede eller for få brugere: Fangarrs navne bruges uændret
+    monkeypatch.setitem(oensker.D, "tautulli", lambda cmd, **k: (_ for _ in ()).throw(RuntimeError("nede")))
+    assert oensker._fresh_names() == 0
+    monkeypatch.setitem(oensker.D, "tautulli", lambda cmd, **k: taut[:5])
+    assert oensker._fresh_names() == 0 and get(1001) == "Jesper Jensen"
