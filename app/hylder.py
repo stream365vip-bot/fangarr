@@ -15,6 +15,7 @@ Regler (Jesper):
 - MDBList-nøglen ligger i fangarr.env (MDBLIST_APIKEY) – aldrig i chatten, loggen eller databasen.
 """
 import base64
+import io
 import datetime
 import json
 import os
@@ -48,6 +49,7 @@ ICONS = ("film", "tv", "jul", "stjerne", "hjerte", "flag", "spoegelse", "latter"
          "musik", "sport", "lyn", "blad")
 VIEWS, HEADS, SHOWS, SORTS, WHO = ("row", "list"), ("text", "icon", "both"), ("both", "plex", "wish"), ("list", "random", "new"), ("all", "points", "family")
 ICON_MAX = 120_000          # bytes – eget ikon (png/jpg/webp)
+ICON_MIN_H = 132            # px – et bredt ikon under denne højde bliver uskarpt (44 punkter × 3)
 MAX_ITEMS = 60
 _lock = threading.Lock()
 _seen = {}                  # uid → (tid, set((kind, tmdb)))
@@ -78,6 +80,12 @@ def init():
         kunder.run("ALTER TABLE g_shelf ADD COLUMN plex_first INTEGER DEFAULT 1")
     except Exception:
         pass
+    try:   # 3.13.1: gennemsigtig luft om ikonet er skåret væk (1) – ældre ikoner beskæres én gang her
+        kunder.run("ALTER TABLE g_shelf ADD COLUMN icon_trim INTEGER DEFAULT 0")
+    except Exception:
+        pass
+    for sh in kunder.rows("SELECT id, icon_img FROM g_shelf WHERE icon_img IS NOT NULL AND icon_img!='' AND COALESCE(icon_trim,0)=0"):
+        kunder.run("UPDATE g_shelf SET icon_img=?, icon_trim=1 WHERE id=?", (trim_icon(sh["icon_img"]), sh["id"]))
     if not kunder.one("SELECT 1 x FROM g_shelf LIMIT 1") and not (D.get("kv_get") or (lambda k, d=None: d))("hylder_seeded", False):
         for i, d in enumerate(DEFAULTS):
             save({**d, "pos": i + 1})
@@ -181,7 +189,51 @@ def set_icon(sid, data_url):
     sig = {"png": b"\x89PNG", "jpeg": b"\xff\xd8", "webp": b"RIFF"}[m.group(1)]
     if not raw.startswith(sig):
         raise HTTPException(400, "Filen er ikke et rigtigt billede.")
-    kunder.run("UPDATE g_shelf SET icon_img=?, icon='upload' WHERE id=?", (data_url, sid))
+    kunder.run("UPDATE g_shelf SET icon_img=?, icon='upload', icon_trim=1 WHERE id=?", (trim_icon(data_url), sid))
+
+
+def _icon_open(data_url):
+    m = re.match(r"^data:image/(png|jpeg|webp);base64,([A-Za-z0-9+/=]+)$", str(data_url or ""))
+    if not m:
+        return None, None
+    from PIL import Image
+    im = Image.open(io.BytesIO(base64.b64decode(m.group(2))))
+    im.load()
+    return m.group(1), im
+
+
+def trim_icon(data_url):
+    """3.13.1 (Jesper 3. dec.): skærer gennemsigtig luft om motivet væk, så alle brede ikoner fylder højden ens i guiden.
+    Billeder uden gennemsigtighed (og alt, der ikke kan læses) gemmes uændret. Motivet selv røres ikke."""
+    try:
+        kind, im = _icon_open(data_url)
+        if im is None or kind == "jpeg" or getattr(im, "is_animated", False):
+            return data_url
+        rgba = im.convert("RGBA")
+        box = rgba.getchannel("A").point(lambda a: 255 if a > 12 else 0).getbbox()
+        if not box or box == (0, 0, rgba.width, rgba.height):
+            return data_url
+        out = io.BytesIO()
+        if kind == "webp":
+            rgba.crop(box).save(out, "WEBP", lossless=True, method=6)
+        else:
+            rgba.crop(box).save(out, "PNG", optimize=True)
+        return f"data:image/{kind};base64," + base64.b64encode(out.getvalue()).decode()
+    except Exception:
+        return data_url
+
+
+def icon_note(sid):
+    """Advarsel til Fangarr, når et bredt ikon er så lavt, at det bliver uskarpt i guiden ("" = i orden)."""
+    sh = kunder.one("SELECT icon_img FROM g_shelf WHERE id=?", (sid,))
+    try:
+        _, im = _icon_open(sh and sh["icon_img"])
+    except Exception:
+        return ""
+    if im is None or im.width <= im.height * 1.2 or im.height >= ICON_MIN_H:
+        return ""
+    return (f"Ikonet er kun {im.height} px højt efter beskæring ({im.width} × {im.height}). Det forstørres i guiden og bliver uskarpt"
+            f" – upload et på mindst {ICON_MIN_H} px i højden, helst 264.")
 
 
 def shelves():
@@ -661,7 +713,7 @@ async def a_save(req: Request):
         st = refresh(sid, statuses=True)
     except Exception as e:
         err = str(e)[:200] if isinstance(e, RuntimeError) else "Titlerne kunne ikke hentes lige nu (" + e.__class__.__name__ + ")."
-    return {"id": sid, "stats": st, "error": err}
+    return {"id": sid, "stats": st, "error": err or (icon_note(sid) if b.get("icon_img") else "")}
 
 
 @admin.post("/order")
@@ -683,7 +735,7 @@ def a_refresh(sid: int):
 async def a_icon(sid: int, req: Request):
     b = await req.json()
     set_icon(sid, b.get("data"))
-    return {"ok": True}
+    return {"ok": True, "note": icon_note(sid)}
 
 
 @admin.delete("/{sid}")
