@@ -79,6 +79,7 @@ def test_brede_ikoner():
     assert ".hi.big.im.wd{padding" not in s and ";padding:3px 8px}.hi.big.im.wd" not in s and ".hi.im.wd img{height:22px}" not in s
     # 3.13.0: brede ikoner står direkte på baggrunden – ingen baggrund, ramme eller runde hjørner
     assert ".hi.im.wd{height:auto;border-radius:0;overflow:visible}" in s and ".hi.im.wd::after" not in s and "wd{position:relative;height:auto;background" not in s
-    assert ".hi.im.wd img{display:block;height:auto;max-height:30px;max-width:120px}" in s and ".hi.big.im.wd img{max-height:44px;max-width:176px}" in s
+    # 3.13.1: samme højde for alle brede ikoner (små billeder forstørres)
+    assert ".hi.im.wd img{display:block;width:auto;height:30px;max-width:120px;object-fit:contain}" in s and ".hi.big.im.wd img{height:44px;max-width:176px}" in s
     # 3.10.2: med ikon står overskrift og antal på én linje, så teksten er på linje med ikonet
     assert ".hh .ht.il small{display:inline;margin-top:0;white-space:nowrap}" in s and '(r.head==="both"?" il":"")' in s
