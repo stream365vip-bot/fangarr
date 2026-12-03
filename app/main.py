@@ -3246,6 +3246,29 @@ def tautulli(cmd, **params):
     return resp.get("data")
 
 
+def tautulli_set_name(user_id, name):
+    """3.12.0: sæt brugerens Friendly name i Tautulli (Ny kunde). Brugerens nuværende keep_history og allow_guest sendes med,
+    fordi Tautulli 2.17.2 og ældre sætter alt, der ikke sendes med, tilbage til standard. Bekræfter bagefter, at navnet står der."""
+    uid, name = int(user_id), str(name or "").strip()
+    if not name:
+        raise RuntimeError("kunden har intet navn")
+    try:
+        tautulli("refresh_users_list")       # så en helt ny Plex-bruger findes i Tautulli
+    except RuntimeError:
+        pass
+    u = tautulli("get_user", user_id=uid) or {}
+    if str(u.get("user_id") or "") != str(uid):
+        raise RuntimeError("Tautulli kender ikke brugeren endnu")
+    if (u.get("friendly_name") or "") == name:
+        return False
+    tautulli("edit_user", user_id=uid, friendly_name=name,
+             keep_history=1 if u.get("keep_history") is None else int(bool(u.get("keep_history"))),
+             allow_guest=int(bool(u.get("allow_guest"))))
+    if ((tautulli("get_user", user_id=uid) or {}).get("friendly_name") or "") != name:
+        raise RuntimeError("Tautulli gemte ikke navnet")
+    return True
+
+
 kunder.setup(db=db, telegram=telegram, tautulli=tautulli, tautulli_enabled=tautulli_enabled, now=now,
              kv_get=kv_get, kv_set=kv_set, log=log, before_charge=oensker.before_charge)
 oensker.setup(db=db, telegram=telegram, now=now, kv_get=kv_get, kv_set=kv_set, log=log)
@@ -3301,7 +3324,8 @@ def _reveal_week():
 blokeringer.setup(db=db, kv_get=kv_get, kv_set=kv_set, now=now, iso=iso, telegram=telegram_rows, log=log,
                   cases=lambda: sharing_marks()[1])
 fejlsoeg.setup(db=db, now=now, iso=iso, reveal_all=_reveal_week, log=log)
-nykunde.setup(db=db, kv_get=kv_get, kv_set=kv_set, now=now, iso=iso, telegram_rows=telegram_rows, log=log, oensker_kick=oensker.kick)
+nykunde.setup(db=db, kv_get=kv_get, kv_set=kv_set, now=now, iso=iso, telegram_rows=telegram_rows, log=log, oensker_kick=oensker.kick,
+              tautulli_enabled=tautulli_enabled, tautulli_set_name=tautulli_set_name, seerr_set_name=oensker.set_name)
 tjekliste.setup(arr=arr, instances=lambda: INSTANCES, plex=lambda: (PLEX_URL, PLEX_TOKEN), reveal=_reveal_week,
                 kv_get=kv_get, kv_set=kv_set, now=now, iso=iso, telegram=telegram_rows, log=log)
 hentegraense.setup(arr=arr, sonarr=lambda: _arr_of("sonarr"), db=db, telegram=telegram, write_log=write_log,

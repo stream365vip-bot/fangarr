@@ -435,7 +435,8 @@ async def new_customer(req: Request):
 
 
 STEP_TITLES = [("login", "Log ind på den nye konto"), ("settings", "Kontoindstillinger"), ("share", "Del alle biblioteker"),
-               ("accept", "Acceptér invitationen"), ("link", "Kobl kontoen til kundekortet"), ("seerr", "Opret brugeren i Seerr")]
+               ("accept", "Acceptér invitationen"), ("link", "Kobl kontoen til kundekortet"), ("seerr", "Opret brugeren i Seerr"),
+               ("navn", "Sæt kundens navn i Tautulli og Seerr")]
 
 
 def _steps(cid):
@@ -553,6 +554,30 @@ async def flow_run(cid: int, req: Request):
                     D["oensker_kick"]()
             except httpx.HTTPError as e:
                 _save_step(cid, "seerr", "fejl", f"Seerr svarede ikke ({e.__class__.__name__}) – kunden opretter sig selv ved første login i Seerr")
+    if "navn" in only:
+        # 3.12.0: uden navnet står kunden med sit Plex-brugernavn (s365…) i Tautulli, Seerr og Fangarrs lister
+        pid = sv["plex_user_id"] or (acc or {}).get("id")
+        if not pid:
+            _save_step(cid, "navn", "fejl", "kontoen er ikke koblet endnu")
+        else:
+            ok, bad = [], []
+            for label, on, fn in (("Tautulli", D.get("tautulli_enabled") and D["tautulli_enabled"](), D.get("tautulli_set_name")),
+                                  ("Seerr", bool(SEERR_URL and SEERR_APIKEY), D.get("seerr_set_name"))):
+                if not on or not fn:
+                    continue
+                try:
+                    fn(pid, c["name"])
+                    ok.append(label)
+                except Exception as e:
+                    bad.append(f"{label}: {str(e)[:120] if isinstance(e, RuntimeError) else e.__class__.__name__}")
+            if ok and "Tautulli" in ok:
+                run("UPDATE k_plex SET friendly_name=? WHERE user_id=?", (c["name"], pid))
+            if not ok and not bad:
+                _save_step(cid, "navn", "sprunget", "hverken Tautulli eller Seerr er sat op i fangarr.env")
+            else:
+                _save_step(cid, "navn", "ok" if not bad else "fejl",
+                           (f"{c['name']} sat i " + " og ".join(ok) if ok else "") + ((" · " if ok else "") + "; ".join(bad) +
+                           " – prøv igen om lidt, eller ret navnet i Tautulli (Users › blyanten)" if bad else ""))
     acc = None   # adgangsnøglen til kontoen gemmes aldrig
     done = [s for s in _steps(cid) if s["state"] == "ok"]
     if len(done) == len(STEP_TITLES) or (b.get("only") is None):

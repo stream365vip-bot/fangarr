@@ -183,7 +183,7 @@ def tr_violation(vid, user, rule, created, title="Fjordmord", acked=None):
 
 # ---------------------------------------------------------------- Telegram og Tautulli (2.1)
 TG = {"sent": [], "edits": [], "answers": [], "updates": []}
-TAUTULLI = {"streams": 3}
+TAUTULLI = {"streams": 3, "users": {}, "calls": []}
 
 
 @app.post("/tg/bot{tok}/{method}")
@@ -209,7 +209,19 @@ async def telegram(tok: str, method: str, req: Request):
 
 
 @app.get("/tautulli/api/v2")
-def tautulli(cmd: str = ""):
+def tautulli(req: Request, cmd: str = ""):
+    q = dict(req.query_params)
+    if cmd in ("get_user", "edit_user", "refresh_users_list"):     # 3.12.0: navnet på en ny kunde
+        TAUTULLI["calls"].append((cmd, {k: v for k, v in q.items() if k not in ("apikey", "cmd")}))
+        if cmd == "refresh_users_list":
+            return {"response": {"result": "success", "data": {"result": "success"}}}
+        u = TAUTULLI["users"].get(int(q.get("user_id") or 0))
+        if cmd == "get_user":
+            return {"response": {"result": "success", "data": u or {}}}
+        if u is not None:
+            u.update(friendly_name=q.get("friendly_name", u["username"]), keep_history=int(q.get("keep_history", 1)),
+                     allow_guest=int(q.get("allow_guest", 1)))       # ældre Tautulli: det, der ikke sendes, nulstilles
+        return {"response": {"result": "success", "data": "Successfully updated user."}}
     if cmd == "get_activity":
         return {"response": {"result": "success", "data": {"stream_count": str(TAUTULLI["streams"]), "sessions": []}}}
     if cmd == "get_history":

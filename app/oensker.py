@@ -680,6 +680,70 @@ def _uname(u):
     return f"Seerr-bruger {u.get('id')}"
 
 
+NAME_MIN_USERS = 20     # sikkerhedsbremse: under så mange Plex-brugere fra Tautulli rettes ingen navne
+NAME_MAX_AT_ONCE = 15   # og flere navne end det på én gang rettes heller ikke (noget er galt)
+
+
+def _set_username(seerr_id, name):
+    """Ret kun visningsnavnet i Seerr: hent brugerens indstillinger, skift navnet, send dem tilbage (grænser m.m. bevares)."""
+    body = dict(_sx("GET", f"/user/{seerr_id}/settings/main") or {})
+    if "username" not in body:
+        raise RuntimeError("Seerr gav ikke brugerens indstillinger")
+    body["username"] = name
+    _sx("POST", f"/user/{seerr_id}/settings/main", json=body)
+
+
+def set_name(pid, name):
+    """3.12.0 (Ny kunde): sæt kundens navn på Seerr-brugeren med det Plex-id. False, hvis navnet allerede står der."""
+    name = str(name or "").strip()
+    for u in _seerr_users():
+        if str(u.get("plexId") or "") == str(int(pid)):
+            if (u.get("displayName") or "") == name or not name:
+                return False
+            _set_username(u["id"], name)
+            return True
+    raise RuntimeError("brugeren findes ikke i Seerr endnu")
+
+
+def _names(users, untouch, st, mode):
+    """3.12.0 (Jesper 3. dec.): Seerr viser brugerens rigtige navn (Tautullis Friendly name, som Fangarr henter ved synk fra
+    Tautulli) i stedet for Plex-brugernavnet. Afløser scriptet seerr_navne.py på Mediabox, som ikke kan nå Seerr bag Authelia.
+    Tautulli er stedet, navne rettes. Brugere uden eget navn i Tautulli, administratorer og "rør ikke"-brugere røres ikke.
+    Bremse: under 20 Plex-brugere fra Tautulli, eller over 15 navne på én gang → intet rettes."""
+    plex = {r["user_id"]: r for r in rows("SELECT user_id, username, friendly_name FROM k_plex WHERE active=1")}
+    if len(plex) < NAME_MIN_USERS:
+        return
+    todo = []
+    for u in users:
+        try:
+            pid = int(u.get("plexId"))
+        except (TypeError, ValueError):
+            continue
+        p = plex.get(pid)
+        if not p or u["id"] in untouch or int(u.get("permissions") or 0) & (ADMIN | MANAGE_USERS):
+            continue
+        want = (p["friendly_name"] or "").strip()
+        if not want or "@" in want or want.lower() == (p["username"] or "").lower() or want == (u.get("displayName") or ""):
+            continue
+        todo.append((u, pid, want))
+    st["names"] = [{"from": _uname(u), "to": want} for u, _, want in todo]
+    if mode != "til" or not todo:
+        return
+    if len(todo) > NAME_MAX_AT_ONCE:
+        st["problems"].append(f"{len(todo)} navne i Seerr passer ikke med Tautulli – Fangarr retter højst {NAME_MAX_AT_ONCE} ad gangen "
+                              "og har ikke rettet nogen. Tjek navnene i Tautulli (Users).")
+        return
+    for u, pid, want in todo:
+        old = _uname(u)
+        try:
+            _set_username(u["id"], want)
+            u["displayName"] = want          # så listen på siden viser det nye navn med det samme
+            acc = one("SELECT customer_id FROM k_services WHERE service='plex' AND plex_user_id=?", (pid,))
+            _log(f"Seerr: navnet {old} rettet til {want}", acc["customer_id"] if acc else None, pid)
+        except Exception as e:
+            st["errors"].append(f"{old}: navnet kunne ikke rettes i Seerr ({str(e)[:120]})")
+
+
 def _lim(v, one_, many):
     if v is None:
         return "fælles grænse"
@@ -830,6 +894,7 @@ def _sync():
     if f:
         D["kv_set"]("oensker_fail", {})
     untouch = _untouchable(s)
+    _names(users, untouch, st, mode)
     pk = packages()
     cust = {c["id"]: c for c in rows("SELECT * FROM k_customers")}
     acct = {x["plex_user_id"]: x["customer_id"] for x in
