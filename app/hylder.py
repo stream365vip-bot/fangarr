@@ -623,7 +623,9 @@ def for_guide(uid, c, hide=True):
                 av = forslag._avail(x["kind"], x["tmdb"]) if x["st"] == "kan" else None
                 badge, eta = _badge(x["st"], x["start"], av, s)
                 cd = _card(x["kind"], x["tmdb"], x["title"], x["year"], x["poster"], badge, eta)
-                cd["_plex"], cd["_year"] = plex, x["year"]
+                # 3.11.2: "Nyeste først" går efter hele udgivelsesdatoen (film: premiere, serie: første afsnit) – ikke kun året,
+                # så film og serier fra flere lister blandes efter dato (Jesper 3. dec.)
+                cd["_plex"], cd["_year"] = plex, x["start"] or (f"{x['year']}-00-00" if x["year"] else "")
                 items.append(cd)
             items = _order(items, sh)[:sh["max_items"]]
             if items:

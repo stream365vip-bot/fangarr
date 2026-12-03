@@ -179,3 +179,19 @@ def test_plex_forrest_kan_slaas_fra():
     assert [x["id"] for x in hylder._order(items(), {"id": 1, "sort": "list", "plex_first": 0})] == [1, 2, 3]
     assert hylder._clean({"name": "x", "source": "manuel", "param": "film:1", "plex_first": False})["plex_first"] == 0
     assert hylder._clean({"name": "x", "source": "manuel", "param": "film:1"})["plex_first"] == 1
+
+
+def test_nyeste_foerst_efter_udgivelsesdato(client, monkeypatch):
+    """3.11.2 (Jesper 3. dec.): "Nyeste først" sorterer efter hele udgivelsesdatoen, så film og serier fra to lister blandes –
+    også når alle serier er lagt senere på MDBList-listen end filmene."""
+    start = {1: "2026-11-02", 2: "2026-11-20", 3: "2026-10-15", 11: "2026-11-25", 12: "2026-11-10", 13: ""}
+    monkeypatch.setattr(hylder, "_status", lambda kind, tmdb, s, today: ("kan", start[int(tmdb)], f"T{tmdb}", "2026", ""))
+    monkeypatch.setattr(hylder, "_seen_set", lambda uid: set())
+    # kildens rækkefølge: alle serier (11–13) før alle film (1–3), som når serielisten er nyest på MDBList
+    monkeypatch.setattr(hylder, "_fetch", lambda sh: [("tv", 11, "", ""), ("tv", 12, "", ""), ("tv", 13, "", ""),
+                                                      ("movie", 1, "", ""), ("movie", 2, "", ""), ("movie", 3, "", "")])
+    sid = client.post("/api/hylder", json={"name": "Nyt", "source": "manuel", "param": "film:1", "sort": "new", "plex_first": False}).json()["id"]
+    hylder.refresh(sid)
+    sh = next(x for x in post(client, "hylder", {}).json()["shelves"] if x["shelf"] == sid)
+    # nyeste dato først; titlen uden dato (kun år) sidst blandt årets titler
+    assert [(x["type"], x["id"]) for x in sh["items"]] == [("tv", 11), ("movie", 2), ("tv", 12), ("movie", 1), ("movie", 3), ("tv", 13)]

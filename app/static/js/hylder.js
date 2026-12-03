@@ -3,7 +3,7 @@ let HY = null, HYP = null;
 const HY_VIEW = {row: "Vandret række", list: "Fold-ud liste"};
 const HY_HEAD = {text: "Tekst", icon: "Kun ikon", both: "Ikon + tekst"};
 const HY_SHOW = {both: "I Plex og kan ønskes (Plex øverst)", plex: "Kun titler i Plex", wish: "Kun titler, der kan ønskes"};
-const HY_SORT = {list: "Kildens rækkefølge (MDBList: nyeste på listen først)", random: "Tilfældig (ny hver dag)", new: "Nyeste først"};
+const HY_SORT = {list: "Kildens rækkefølge (MDBList: nyeste på listen først)", random: "Tilfældig (ny hver dag)", new: "Nyeste først (efter udgivelsesdato)"};
 const HY_WHO = {all: "Alle", points: "Kunder med Stream-point", family: "Kun familie (Egen)"};
 const HY_ICON = {film: "Film", tv: "Tv/serie", jul: "Jul", stjerne: "Stjerne", hjerte: "Hjerte", flag: "Dansk", spoegelse: "Gyser",
   latter: "Komedie", raket: "Sci-fi", pokal: "Prisvinder", barn: "Børn", dokumentar: "Dokumentar", musik: "Musik", sport: "Sport", lyn: "Action", blad: "Drama"};
