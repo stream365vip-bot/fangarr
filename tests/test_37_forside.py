@@ -73,3 +73,6 @@ def test_brede_ikoner():
     import find_js
     s = find_js.FIND_JS
     assert "function hyIc(x,big,sq)" in s and ".hi.im.wd{" in s and "max-width:176px" in s and "hyIc(x,false,true)" in s
+    # 3.10.1: ingen luft om brede ikoner – billedet fylder feltet i fuld højde (30/44), og feltet følger billedets form
+    assert ".hi.big.im.wd{padding" not in s and ";padding:3px 8px}.hi.big.im.wd" not in s and ".hi.im.wd img{height:22px}" not in s
+    assert ".hi.im.wd img{display:block;height:auto;max-height:30px;max-width:120px}" in s and ".hi.big.im.wd img{max-height:44px;max-width:176px}" in s
