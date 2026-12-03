@@ -705,6 +705,33 @@ def set_name(pid, name):
     raise RuntimeError("brugeren findes ikke i Seerr endnu")
 
 
+def _fresh_names():
+    """3.12.1 (Jesper 3. dec.): hent navnene fra Tautulli ved hver gennemgang, så et navn rettet i Tautulli står i Seerr inden
+    for 5 minutter – uden knappen Synk fra Tautulli. Retter kun navnet på Plex-brugere, Fangarr allerede kender; kunder oprettes
+    og kobles stadig kun af Synk fra Tautulli. Svarer Tautulli ikke, bruges de navne, Fangarr har."""
+    t, on = D.get("tautulli"), D.get("tautulli_enabled")
+    if not t or not on or not on():
+        return 0
+    try:
+        users = t("get_users") or []
+    except Exception:
+        return 0
+    if len(users) < NAME_MIN_USERS:
+        return 0
+    have = {r["user_id"]: r["friendly_name"] or "" for r in rows("SELECT user_id, friendly_name FROM k_plex")}
+    n = 0
+    for u in users:
+        try:
+            uid = int(u.get("user_id"))
+        except (TypeError, ValueError):
+            continue
+        name = str(u.get("friendly_name") or u.get("username") or "").strip()
+        if uid in have and name and name != have[uid]:
+            run("UPDATE k_plex SET friendly_name=? WHERE user_id=?", (name, uid))
+            n += 1
+    return n
+
+
 def _names(users, untouch, st, mode):
     """3.12.0 (Jesper 3. dec.): Seerr viser brugerens rigtige navn (Tautullis Friendly name, som Fangarr henter ved synk fra
     Tautulli) i stedet for Plex-brugernavnet. Afløser scriptet seerr_navne.py på Mediabox, som ikke kan nå Seerr bag Authelia.
@@ -894,6 +921,7 @@ def _sync():
     if f:
         D["kv_set"]("oensker_fail", {})
     untouch = _untouchable(s)
+    _fresh_names()
     _names(users, untouch, st, mode)
     pk = packages()
     cust = {c["id"]: c for c in rows("SELECT * FROM k_customers")}

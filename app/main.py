@@ -3271,7 +3271,8 @@ def tautulli_set_name(user_id, name):
 
 kunder.setup(db=db, telegram=telegram, tautulli=tautulli, tautulli_enabled=tautulli_enabled, now=now,
              kv_get=kv_get, kv_set=kv_set, log=log, before_charge=oensker.before_charge)
-oensker.setup(db=db, telegram=telegram, now=now, kv_get=kv_get, kv_set=kv_set, log=log)
+oensker.setup(db=db, telegram=telegram, now=now, kv_get=kv_get, kv_set=kv_set, log=log,
+              tautulli=lambda *a, **k: tautulli(*a, **k), tautulli_enabled=lambda: tautulli_enabled())
 point.setup(db=db, telegram=telegram, now=now, kv_get=kv_get, kv_set=kv_set, log=log)
 nyheder.setup(db=db, now=now, kv_get=kv_get, kv_set=kv_set, log=log, stat_events=guide.events, stat_enabled=guide.enabled,
               shop_info=kob.info)
