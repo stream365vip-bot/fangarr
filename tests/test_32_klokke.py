@@ -40,11 +40,11 @@ def test_prefs(monkeypatch):
     monkeypatch.setattr(A, "session", lambda req: ("77", "kunde"))
     monkeypatch.setattr(A, "has_accepted", lambda uid: True)
     c = TestClient(A.app, base_url="https://nyt.stream365.vip")
-    assert c.post("/api/prefs", json={"theme": "lys", "start_off": True}).json()["theme"] == "lys"
+    assert c.post("/api/prefs", json={"theme": "varm", "start_off": True}).json()["theme"] == "varm"
     c.post("/api/prefs", json={"news_close": "n1"})
     c.post("/api/prefs", json={"theme": "pink", "news_close": "n2", "bell_seen": True, "news_read": ["n1", "n3"], "bell_hide": ["klar:1"], "wish_hide": ["901"]})
     p = A.prefs_for("77")
-    assert p["theme"] == "lys" and p["start_off"] is True and p["news_closed"] == ["n1", "n2"] and p["news_read"] == ["n1", "n3"]
+    assert p["theme"] == "varm" and p["start_off"] is True and p["news_closed"] == ["n1", "n2"] and p["news_read"] == ["n1", "n3"]
     assert p["bell_seen"].endswith("Z") and p["bell_hidden"] == ["klar:1"] and p["wish_hidden"] == ["901"]
     head = A.prefs_head("77")
     assert head.startswith("<script>window.S365P=") and "s365-start-off" in head and "<script" not in head[8:]

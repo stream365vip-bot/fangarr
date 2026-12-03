@@ -71,7 +71,7 @@ async function hyEdit(id) {
     toast(r.error ? "Gemt – men: " + r.error : (r.stats ? "Gemt · " + hyStats(r.stats) : "Gemt"), !!r.error);
     hyLoad();
   }, id ? "Gem" : "Opret");
-  $("edBody").insertAdjacentHTML("beforeend", `<div class="field"><label for="hyIcon">Eget ikon (PNG eller WebP, højst 120 kB) – firkantet: 256 × 256 px · bredt logo: op til 4:1, mindst 132 px højt, fx 528 × 132 px. Et bredt logo fylder hele feltet – beskær billedet tæt om motivet${x.icon_img ? " – der er et gemt ikon" : ""}</label><input type="file" id="hyIcon" accept="image/png,image/jpeg,image/webp"></div>` +
+  $("edBody").insertAdjacentHTML("beforeend", `<div class="field"><label for="hyIcon">Eget ikon (PNG eller WebP, højst 120 kB) – firkantet: 256 × 256 px · bredt logo: op til 4:1, mindst 132 px højt, fx 528 × 132 px. bedst 264 px højt eller mere, så det står skarpt. Et bredt logo står direkte på guidens baggrund uden ramme: brug gennemsigtig baggrund (WebP eller PNG – ikke JPEG), farver der kan ses på både sort og brun, og beskær tæt om motivet${x.icon_img ? " – der er et gemt ikon" : ""}</label><input type="file" id="hyIcon" accept="image/png,image/jpeg,image/webp"></div>` +
     (id ? `<div class="row" style="margin-top:8px"><button class="b danger" type="button" onclick="hyDelete(${id})">Slet hylden</button></div>` : ""));
 }
 async function hyDelete(id) {

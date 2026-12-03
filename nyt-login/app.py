@@ -250,14 +250,17 @@ def _prefs_all():
 
 def prefs_for(uid):
     with _prefs_lock:
-        return dict(_prefs_all().get(str(uid)) or {})
+        p = dict(_prefs_all().get(str(uid)) or {})
+    if p.get("theme") == "lys":  # 3.13.0: Lys er fjernet – kunder, der havde valgt det, får Mørk
+        p["theme"] = "mork"
+    return p
 
 
 def prefs_update(uid, b):
     with _prefs_lock:
         d = _prefs_all()
         p = dict(d.get(str(uid)) or {})
-        if b.get("theme") in ("mork", "varm", "lys"):
+        if b.get("theme") in TEMA_NAVNE:
             p["theme"] = b["theme"]
         if isinstance(b.get("start_off"), bool):
             p["start_off"] = b["start_off"]
@@ -1241,7 +1244,7 @@ def api_stat_js(req: Request):
     return HTMLResponse(STAT_JS, media_type="application/javascript", headers={"Cache-Control": "private, max-age=300"})
 
 
-# ---------------------------------------------------------------- temaer (Mørk, Varm, Lys – fra 28. nov. 2026)
+# ---------------------------------------------------------------- temaer (Mørk og Varm – fra 28. nov. 2026; Lys fjernet i 3.13.0, 3. dec. 2026)
 # Kunden vælger tema i guiden (knapperne "Udseende" øverst på forsiden). Valget gemmes i browseren
 # (localStorage "s365tema") på hver enhed. Mørk er standard og ser ud præcis som før.
 # Temaet sættes i <head>, før siden tegnes (intet blink). Guidens egne farvevariabler (--bg, --fg, --mint …) skiftes,
@@ -1249,7 +1252,7 @@ def api_stat_js(req: Request):
 # Plakateksemplerne (.poster, .chip) beholder de mørke farver, fordi de viser, hvordan plakaterne ser ud i Plex.
 # Driftlinjen og nyhederne ligger i deres egen skygge og læser variablerne --d-* og --n-*.
 TEMA_ON = os.environ.get("TEMA", "1") != "0"
-TEMA_NAVNE = ("mork", "varm", "lys")
+TEMA_NAVNE = ("mork", "varm")
 _DARK_VARS = ("--fg:#F4F5F6;--mint:#58D9AE;--mint-ink:#062219;--yellow:#FFD54F;--amber:#F7C35F;--coral:#FF8A80;"
               "--green:#6FE3BC;--pink:#F4A7D3;--sky:#8CC8FF;--purple:#B9A2FF;--gold:#F2C94C;--line:#262A30;"
               "--muted:#A3ABA8;--surface:#15171B;--surface-2:#1C1F24;--bg:#0B0C0E;--acc-rgb:88,217,174")
@@ -1260,20 +1263,12 @@ TEMA_CSS = (
     "--d-bg:#2C251D;--d-line:rgba(240,211,154,.5);--d-fg:#F3EEE7;--d-ok:#F0D39A;--d-accent:#F0D39A;--d-edge:rgba(243,238,231,.28);"
     "--d-chip:rgba(36,32,28,.6);--d-chipline:rgba(243,238,231,.16);--d-soft:#DCD2C5;--d-card:#24201C;--d-cardline:#4A4239;"
     "--d-muted:#BDB2A4;--d-na:#24201C;--d-note:#38322C;--d-noteline:#4A4239;--d-notefg:#E6DED3}"
-    "html[data-tema=lys]{color-scheme:light;--bg:#EEF2F5;--surface:#FFFFFF;--surface-2:#F6F8FA;--line:#D6DEE5;"
-    "--fg:#14202B;--muted:#56657A;--mint:#0A6E7A;--mint-ink:#FFFFFF;--acc-rgb:10,110,122;--soft:#33404F;--soft2:#26323F;"
-    "--yellow:#8A6400;--amber:#A06500;--coral:#C9473A;--green:#1E8A5F;--pink:#B0407E;--sky:#1F6FB8;--purple:#6A4FC8;--gold:#8A6A00;"
-    "--nav:#FFFFFF;--bar:rgba(255,255,255,.94);"
-    "--d-bg:#E2F0F1;--d-line:rgba(10,110,122,.45);--d-fg:#14202B;--d-ok:#0A6E7A;--d-accent:#0A6E7A;--d-edge:rgba(20,32,43,.25);"
-    "--d-chip:#FFFFFF;--d-chipline:#D6DEE5;--d-soft:#33404F;--d-card:#FFFFFF;--d-cardline:#D6DEE5;--d-muted:#56657A;"
-    "--d-updot:#1E9E5A;--d-na:#EEF2F5;--d-down:#FCE4E2;--d-downline:#F2B8B3;--d-downfg:#8A1F17;--d-pend:#FBF0D6;"
-    "--d-pendline:#EBD49A;--d-pendfg:#6B4A00;--d-info:#E3ECFA;--d-note:#FFFFFF;--d-noteline:#D6DEE5;--d-notefg:#26323F}"
     "html[data-tema] :is(.poster,.chip,.player){" + _DARK_VARS + "}"
-    "html[data-tema=lys] .poster{box-shadow:0 14px 30px -16px rgba(20,32,43,.45)}"
 )
 TEMA_HEAD = ("<style id=\"s365-tema\">" + TEMA_CSS + "</style><script>(function(){try{var t=(window.S365P&&S365P.theme)||localStorage.getItem(\"s365tema\");"
-             "if(t===\"varm\"||t===\"lys\"){document.documentElement.setAttribute(\"data-tema\",t);"
-             "var m=document.querySelector('meta[name=\"theme-color\"]');if(m)m.content=t===\"lys\"?\"#EEF2F5\":\"#24201C\";}}catch(e){}})();</script>")
+             "if(t===\"lys\"){t=\"mork\";try{localStorage.setItem(\"s365tema\",t);}catch(e){}}"
+             "if(t===\"varm\"){document.documentElement.setAttribute(\"data-tema\",t);"
+             "var m=document.querySelector('meta[name=\"theme-color\"]');if(m)m.content=\"#24201C\";}}catch(e){}})();</script>")
 # Faste farver i guidens stilark, der laves om til variabler (standardværdien er den gamle farve, så Mørk er uændret).
 _TEMA_SWAP = [(re.compile(r"#C9CFCD\b", re.I), "var(--soft,#C9CFCD)"), (re.compile(r"#D3D8D6\b", re.I), "var(--soft2,#D3D8D6)"),
               (re.compile(r"#0E1012\b", re.I), "var(--nav,#0E1012)"), (re.compile(r"rgba\(11,\s*12,\s*14,\s*\.94\)"), "var(--bar,rgba(11,12,14,.94))"),
@@ -1295,9 +1290,9 @@ def tema_doc(doc):
 
 TEMA_JS = r"""(function(){
 if(window.S365Tema)return;
-var V=[["mork","Mørk","#0B0C0E","#58D9AE"],["varm","Varm","#24201C","#F0D39A"],["lys","Lys","#EEF2F5","#0A6E7A"]];
-var META={mork:"#0B0C0E",varm:"#24201C",lys:"#EEF2F5"};
-function cur(){var t=document.documentElement.getAttribute("data-tema");return t==="varm"||t==="lys"?t:"mork";}
+var V=[["mork","Mørk","#0B0C0E","#58D9AE"],["varm","Varm","#24201C","#F0D39A"]];
+var META={mork:"#0B0C0E",varm:"#24201C"};
+function cur(){var t=document.documentElement.getAttribute("data-tema");return t==="varm"?t:"mork";}
 var css=":host{all:initial;display:block}*{box-sizing:border-box}"+
 ".t{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font:600 14px/1.2 'DM Sans','Segoe UI',system-ui,sans-serif;color:var(--muted,#A3ABA8)}"+
 ".g{display:inline-flex;gap:4px;padding:4px;border-radius:999px;background:var(--surface,#15171B);border:1px solid var(--line,#262A30)}"+

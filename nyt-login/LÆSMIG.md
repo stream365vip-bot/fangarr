@@ -78,20 +78,20 @@ Kunden vælger selv pakke eller køber film og sæsoner. Fangarr regner beløbet
 - **Nøglen** står i filen `/opt/nyt/data/fangarr_token` (samme værdi som `NYT_TOKEN` i `/opt/fangarr/fangarr.env`, chmod 600). Uden filen er køb lukket: ingen knap i guiden, og `/api/kob` svarer 404. Filen læses igen, når den ændres – ingen genstart.
 - Knappen "Se dine ønsker" sættes ind i guidens afsnit om Seerr af nyhedsscriptet, når Fangarr siger, at køb er åbent.
 
-## Temaer – Mørk, Varm og Lys (fra 28. nov. 2026)
-- Øverst på forsiden af guiden står "Udseende: Mørk · Varm · Lys". Kunden trykker, og guiden skifter med det samme. Valget gemmes i browseren (`localStorage` `s365tema`) på hver enhed. **Mørk er standard** og ser ud præcis som før.
-- Farver: Mørk (Biograf) #0B0C0E/mint #58D9AE · Varm (Espresso) #24201C/champagne #F0D39A · Lys (Is) #EEF2F5/petrol #0A6E7A.
+## Temaer – Mørk og Varm (fra 28. nov. 2026; Lys fjernet i 3.13.0)
+- Under Min konto står "Udseende: Mørk · Varm". Kunden trykker, og guiden skifter med det samme. Valget gemmes på kundens konto og i browseren (`localStorage` `s365tema`). **Lys er fjernet 3. dec. 2026 (3.13.0):** kunder, der havde valgt Lys, får Mørk. **Mørk er standard** og ser ud præcis som før.
+- Farver: Mørk (Biograf) #0B0C0E/mint #58D9AE · Varm (Espresso) #24201C/champagne #F0D39A.
 - Sådan virker det (`app.py`, afsnittet "temaer"): når guiden sendes, laves nogle få faste farver i guidens stilark om til variabler (`#C9CFCD`, `#D3D8D6`, `#0E1012`, toppens baggrund og mint-tonerne – standardværdien er den gamle farve), og en lille `<style>` + `<script>` sættes ind før `</head>`, så temaet er på plads, før siden tegnes. Knapperne kommer fra `/api/tema.js` (sat ind før `</body>` som driftlinjen). `index.html` på disken røres ikke, så intet skal køres igen ved en ny udgave af guiden.
 - Plakateksemplerne (`.poster`, `.chip`, `.player`) beholder de mørke farver, fordi de viser Plex-plakaterne.
 - Driftlinjen læser variablerne `--d-*` (standard = de gamle farver).
 - Slå fra: `TEMA: "0"` under `environment:` i `/opt/nyt/docker-compose.yml` og `cd /opt/nyt && docker compose up -d`.
-- Bygger guidens byggescript nye faste farver ind i stilarket, kan de mangle i Varm/Lys – tilføj dem i `_TEMA_SWAP`.
+- Bygger guidens byggescript nye faste farver ind i stilarket, kan de mangle i Varm – tilføj dem i `_TEMA_SWAP`.
 
 ## Min konto (fra 29. nov. 2026, Fangarr 2.6.0)
 - Knappen **Min konto** står i toppen af guiden på telefon og øverst i menuen på computer. Den åbner kundens egne oplysninger: abonnement, næste betaling (med tillæg/fradrag), en opkrævning der venter, de seneste betalinger, Seerr-pakke og ønsker tilbage, de seneste ønsker fra Seerr med status, login til Plex og IPTV, henvisninger, dato for "Forstået" til reglerne og hjælp (Messenger/Telegram fra Fangarr › Guide › Nyheder › Indstillinger).
 - Appen her spørger Fangarr internt på `/api/konto/mig` med samme nøgle som "Få flere ønsker" (`fangarr_token` = `NYT_TOKEN`) og sender kun den indloggede kundes Plex-id. Fangarr svarer kun med den kundes egne oplysninger.
 - **Kodeord og IPTV-koder** er ikke med i oversigten. De hentes én ad gangen på `/api/konto/kode`, når kunden trykker **Vis** eller kopiér (højst 10 gange pr. 10 min.). Hver visning kommer på kundens tidslinje i Fangarr (aldrig selve koden).
-- Følger temaerne (Mørk, Varm, Lys). Slå fra: `KONTO: "0"` under `environment:` i `/opt/nyt/docker-compose.yml`.
+- Følger temaerne (Mørk, Varm). Slå fra: `KONTO: "0"` under `environment:` i `/opt/nyt/docker-compose.yml`.
 - **Fra 2.7.0:** knapperne **Henvis en ven**, **Meld en fejl** og **Ønsk en ændring** åbner en formular i vinduet. Appen her sender kun de udfyldte felter og kundens Plex-id videre til Fangarr (`POST /api/konto/send/<ven|fejl|aendring>`, kun fra samme side). Kunden ser status og Jespers svar i Min konto. "Kunde siden" og IPTV-udløb vises ikke længere. Under "Mine ønsker" kan kunden **fjerne** et ønske, der endnu ikke hentes (`POST /api/konto/fjern`, bekræftes i vinduet først).
 
 ## Afsnittet "Bedste billede" med 4K (fra 29. nov. 2026)
