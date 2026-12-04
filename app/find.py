@@ -50,6 +50,7 @@ DEFAULTS = {
     "doed_min": 5,             # 2.21.0: hentet 0 B og ingen seedere så længe → udgaven blokeres, og den næste prøves
     "auto_months": 12,         # nye titler (udkommet inden for så mange måneder) på disse sprog kommer af sig selv
     "auto_langs": "da,en",
+    "auto_vent_dage": 14,      # 3.15.0: er titlen udkommet for så mange dage siden uden at være kommet, kan den ønskes (0 = aldrig)
     "live_per_hour": 60,       # højst så mange Prowlarr-søgninger i timen fra guiden
     "oversaet_film_min": 15,   # 2.8.2: Oversætteren uden batch – en film (indtil Fangarr har lært den rigtige tid)
     "oversaet_afsnit_min": 4,  # 2.8.2: … pr. afsnit
@@ -187,8 +188,8 @@ def _in_sonarr(tvdb):
         return None
 
 
-def _is_auto(kind, d, s):
-    """Kommer titlen af sig selv? Nye titler på dansk/engelsk inden for auto_months."""
+def _is_new(kind, d, s):
+    """Er titlen ny nok til at komme af sig selv? Nye titler på dansk/engelsk inden for auto_months."""
     langs = {x.strip() for x in str(s["auto_langs"]).split(",") if x.strip()}
     if (d.get("originalLanguage") or "") not in langs:
         return False
@@ -196,6 +197,32 @@ def _is_auto(kind, d, s):
     if not start:
         return True     # ikke udkommet endnu – kommer, når den udkommer
     return start >= datetime.date.today() - datetime.timedelta(days=int(s["auto_months"]) * 30)
+
+
+def _auto_expired(ref, s, today=None):
+    """3.15.0 (Jesper 4. dec.): "Kommer automatisk" udløber. Er titlen udkommet (ref) for mere end auto_vent_dage siden
+    uden at ligge i Plex eller være på vej, er den ikke kommet af sig selv – så skal kunden kunne ønske den."""
+    n = int(s.get("auto_vent_dage") or 0)
+    return bool(n > 0 and ref and ref <= (today or datetime.date.today()) - datetime.timedelta(days=n))
+
+
+def _auto_ref(kind, d):
+    """Datoen, udløbet regnes fra. Film: digital udgivelse – kendes den ikke, biografpremieren + 120 dage (som "udkommet").
+    Serier: seneste sæson, der er begyndt (ellers seriens start)."""
+    today = datetime.date.today()
+    if kind == "movie":
+        theat, digi = _release_dates(d)
+        if digi:
+            return digi
+        base = theat or _date(d.get("releaseDate"))
+        return base + datetime.timedelta(days=120) if base else None
+    airs = [a for a in (_date(x.get("airDate")) for x in d.get("seasons") or [] if x.get("seasonNumber")) if a and a <= today]
+    return max(airs) if airs else _date(d.get("firstAirDate"))
+
+
+def _is_auto(kind, d, s):
+    """Kommer titlen af sig selv? Ny titel på dansk/engelsk (_is_new), som ikke har ventet for længe (_auto_expired)."""
+    return _is_new(kind, d, s) and not _auto_expired(_auto_ref(kind, d), s)
 
 
 def _own_requests(mi, seerr_id):
@@ -348,7 +375,7 @@ def details(kind, tmdb, seerr_id=None):
     out["_fam"] = any(g.get("id") in FAM_GENRES for g in d.get("genres") or [])
     out.update(_trailer(d))
     own = _own_requests(mi, seerr_id) if seerr_id else []
-    auto = _is_auto(kind, d, s)
+    auto, new = _is_auto(kind, d, s), _is_new(kind, d, s)
     today = datetime.date.today()
     if kind == "movie":
         theat, digi = _release_dates(d)
@@ -390,7 +417,7 @@ def details(kind, tmdb, seerr_id=None):
                 s_st = "auto"
             elif not air or air > today:
                 s_st = "ikke_udkommet"
-            elif auto:
+            elif new and not _auto_expired(air, s, today):   # 3.15.0: pr. sæson – en sæson, der ikke er kommet efter auto_vent_dage, kan ønskes
                 s_st = "auto"
             else:
                 s_st = "kan"
