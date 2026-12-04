@@ -21,6 +21,9 @@ def _svar(payload, v=0.3, kendskab=0.9):
 
 def _post(payload, key):
     AI["kald"].append((payload["model"], key))
+    AI["payload"] = payload
+    if AI["mode"] == "langt":
+        return 200, {"content": [], "usage": {"input_tokens": 5000, "output_tokens": 16000}, "stop_reason": "max_tokens"}
     if AI["mode"] == "nede":
         raise RuntimeError("nede")
     if AI["mode"] == "401":
@@ -230,3 +233,17 @@ def test_to_koersler_kan_ikke_koere_samtidig(aiset, client):
     assert buddy.koer_ai() is None and buddy.koer_test() is None and aiset["kald"] == []
     assert client.post("/api/buddy/ai/maerk").status_code == 409
     buddy._job_slut(rid, "afbrudt")
+
+
+def test_taenkning_er_slaaet_fra_og_et_afbrudt_svar_proeves_ikke_igen(aiset, client):
+    """3.18.1: modellerne tænker som standard, og det koster som svar. Haiku: slået fra. Sonnet: laveste trin. Et afbrudt svar prøves ikke igen."""
+    _vaelg(client)
+    buddy.koer_ai()
+    assert aiset["payload"]["thinking"] == {"type": "disabled"} and aiset["payload"]["max_tokens"] == 16000
+    assert ai.MODELLER["claude-sonnet-5-5"]["ekstra"] == {"thinking": {"type": "between_tools"}}
+    client.post("/api/buddy/ai/om")
+    main.kunder.run("UPDATE b_title SET ai_marks=NULL")
+    aiset["mode"], aiset["kald"] = "langt", []
+    a = buddy.koer_ai()
+    assert len(aiset["kald"]) == 2 and a["afvist"] == 2                                      # ét forsøg pr. kald, ikke tre
+    assert all("afbrudt" in x["fejl"] for x in client.get("/api/buddy/ai").json()["log"][:2])
