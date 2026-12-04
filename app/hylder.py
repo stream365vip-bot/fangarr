@@ -49,6 +49,8 @@ ICONS = ("film", "tv", "jul", "stjerne", "hjerte", "flag", "spoegelse", "latter"
          "musik", "sport", "lyn", "blad")
 VIEWS, HEADS, SHOWS, SORTS, WHO = ("row", "list"), ("text", "icon", "both"), ("both", "plex", "wish"), ("list", "random", "new"), ("all", "points", "family")
 ICON_MAX = 120_000          # bytes – eget ikon (png/jpg/webp)
+ICON_KEY_H = 264            # px – et ikon, hvor sort baggrund er fjernet, gemmes højst så højt (rigeligt til 44 punkter)
+_ICON_INFO = {}             # hylde-id → besked til Fangarr efter upload ("Den sorte baggrund er gjort gennemsigtig")
 ICON_MIN_H = 132            # px – et bredt ikon under denne højde bliver uskarpt (44 punkter × 3)
 MAX_ITEMS = 60
 _lock = threading.Lock()
@@ -189,7 +191,66 @@ def set_icon(sid, data_url):
     sig = {"png": b"\x89PNG", "jpeg": b"\xff\xd8", "webp": b"RIFF"}[m.group(1)]
     if not raw.startswith(sig):
         raise HTTPException(400, "Filen er ikke et rigtigt billede.")
-    kunder.run("UPDATE g_shelf SET icon_img=?, icon='upload', icon_trim=1 WHERE id=?", (trim_icon(data_url), sid))
+    keyed = key_black(data_url)
+    _ICON_INFO.pop(sid, None)
+    if keyed:
+        _ICON_INFO[sid] = "Den sorte baggrund er gjort gennemsigtig"
+    kunder.run("UPDATE g_shelf SET icon_img=?, icon='upload', icon_trim=1 WHERE id=?", (keyed or trim_icon(data_url), sid))
+
+
+def key_black(data_url):
+    """3.14.0 (Jesper 4. dec.): et logo lavet på sort baggrund bliver gennemsigtigt, så det står rent i både Mørk og Varm.
+    Kun når billedet ikke har gennemsigtighed i forvejen, og hele kanten er ensfarvet og næsten sort. Derefter beskæres tæt,
+    og billedet gemmes højst ICON_KEY_H højt. Svarer "" når billedet ikke skal ændres (anden baggrund, foto, fejl).
+    Sådan virker det: jo lysere et punkt er end baggrunden, jo mere dækkende bliver det (fuldt dækkende fra 96 trin over).
+    Farven regnes tilbage, så logoet ser ens ud på sort, og kanterne ikke får en mørk rand på brun."""
+    try:
+        kind, im = _icon_open(data_url)
+        if im is None or getattr(im, "is_animated", False):
+            return ""
+        if im.mode in ("RGBA", "LA", "PA") or "transparency" in im.info:
+            if im.convert("RGBA").getchannel("A").getextrema()[0] < 250:
+                return ""                                   # har allerede gennemsigtighed
+        from PIL import Image, ImageChops, ImageMath
+        rgb = im.convert("RGB")
+        w, h = rgb.size
+        if w < 24 or h < 24:
+            return ""
+        step = max(1, (w + h) // 400)
+        edge = [rgb.getpixel((x, y)) for y in (0, 1, 2, h - 3, h - 2, h - 1) for x in range(0, w, step)]
+        edge += [rgb.getpixel((x, y)) for x in (0, 1, 2, w - 3, w - 2, w - 1) for y in range(0, h, step)]
+        bg = tuple(sorted(p[i] for p in edge)[len(edge) // 2] for i in range(3))
+        dev = sorted(max(abs(p[i] - bg[i]) for i in range(3)) for p in edge)
+        if max(bg) > 40 or dev[int(len(dev) * 0.98)] > 12:
+            return ""                                       # kanten er ikke ensfarvet næsten-sort
+        lo = max(8, dev[int(len(dev) * 0.98)] * 2 + 2)
+        hi = 96
+        ch = rgb.split()
+        d = None
+        for i in range(3):
+            x = ImageChops.subtract(ch[i], Image.new("L", (w, h), bg[i]))
+            d = x if d is None else ImageChops.lighter(d, x)
+        alpha = d.point([0 if v <= lo else min(255, round((v - lo) * 255 / (hi - lo))) for v in range(256)])
+        box = alpha.point(lambda a: 255 if a > 12 else 0).getbbox()
+        if not box or alpha.getextrema()[1] < 255:
+            return ""                                       # intet motiv, der er tydeligt lysere end baggrunden
+        out_ch = []
+        for i in range(3):
+            out_ch.append(ImageMath.lambda_eval(
+                lambda a, b=bg[i]: a["convert"](a["min"](a["max"](b + (a["float"](a["c"]) - b) * 255 / a["max"](a["float"](a["al"]), 1), 0), 255), "L"),
+                c=ch[i], al=alpha))
+        res = Image.merge("RGBA", (*out_ch, alpha)).crop(box)
+        if res.height > ICON_KEY_H:
+            nw = max(1, round(res.width * ICON_KEY_H / res.height))
+            res = res.convert("RGBa").resize((nw, ICON_KEY_H), Image.LANCZOS).convert("RGBA")
+        out = io.BytesIO()
+        res.save(out, "WEBP", lossless=True, method=6)
+        if out.tell() > ICON_MAX:
+            out = io.BytesIO()
+            res.save(out, "WEBP", quality=92, method=6)
+        return "data:image/webp;base64," + base64.b64encode(out.getvalue()).decode()
+    except Exception:
+        return ""
 
 
 def _icon_open(data_url):
@@ -713,7 +774,7 @@ async def a_save(req: Request):
         st = refresh(sid, statuses=True)
     except Exception as e:
         err = str(e)[:200] if isinstance(e, RuntimeError) else "Titlerne kunne ikke hentes lige nu (" + e.__class__.__name__ + ")."
-    return {"id": sid, "stats": st, "error": err or (icon_note(sid) if b.get("icon_img") else "")}
+    return {"id": sid, "stats": st, "error": err or (icon_note(sid) if b.get("icon_img") else ""), "info": _ICON_INFO.pop(sid, "")}
 
 
 @admin.post("/order")
@@ -735,7 +796,7 @@ def a_refresh(sid: int):
 async def a_icon(sid: int, req: Request):
     b = await req.json()
     set_icon(sid, b.get("data"))
-    return {"ok": True, "note": icon_note(sid)}
+    return {"ok": True, "note": icon_note(sid), "info": _ICON_INFO.pop(sid, "")}
 
 
 @admin.delete("/{sid}")
