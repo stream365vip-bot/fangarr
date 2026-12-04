@@ -87,7 +87,7 @@ def test_api(client):
     r = client.get("/api/buddy")
     assert r.status_code == 200
     d = r.json()
-    assert d["etape"] == "1b" and d["antal"] == 60 and d["katalog_version"] == 4
+    assert d["etape"] == "1c" and d["antal"] == 60 and d["katalog_version"] == 4
     assert d["db"]["journal_mode"] == "wal" and d["ai_film"] == 31 and d["ai_serie"] == 41
     assert [g["navn"] for g in d["grupper"]][-2:] == ["Form og sprog", "Grænser"] and [e["navn"] for e in d["ekstra"]] == ["Kult", "Kendt i Danmark"]
     assert sum(len(g["punkter"]) for g in d["grupper"]) == 60 and len(d["advarsler"]) == 5 and len(d["regler"]) == 10

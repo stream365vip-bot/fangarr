@@ -1,13 +1,11 @@
-// Guide › Buddy (3.16.0–3.17.0, etape 1a–1b): Status (titelkataloget og natjobbet), Titler og Katalog. AI kommer i 1c.
-let BU = null, BU_TAB = "status", BU_LIBS = null, BU_FORD = null, BU_LIST = null, BU_T = null, BU_Q = "", BU_VIS = "", BU_TIMER = null;
+// Guide › Buddy (3.16.0–3.18.0, etape 1a–1c): Status (titelkataloget og natjobbet), Titler, AI (model, lofter, modeltest, log) og Katalog.
+let BU = null, BU_TAB = "status", BU_LIBS = null, BU_FORD = null, BU_LIST = null, BU_T = null, BU_Q = "", BU_VIS = "", BU_TIMER = null, BU_AI = null, BU_TEST = null, BU_TEST_AABEN = {};
 const BU_TABS = [["status", "Status"], ["titler", "Titler"], ["ai", "AI"], ["katalog", "Katalog"]];
 const BU_KILDE = {tmdb: "TMDB", ai: "AI", "tmdb+ai": "TMDB + AI"};
 const BU_ROLLE = {S: "Smag", F: "Format", O: "Opdagelse", G: "Grænse"};
-const BU_SENERE = {
-  ai: ["Kommer i næste trin (1c)", "Her kommer valgt model, forbrug i kroner, lofter og knappen, der slår AI helt fra. Der bruges ingen AI endnu."],
-};
 const BU_STATUS = {ok: "I orden", fejl: "Fejlet", "kører": "Kører …", afbrudt: "Afbrudt"};
-const BU_TILSTAND = {ai: "afventer AI", ved_ikke: "ved ikke", mangler: "mangler fakta"};
+const BU_JOB = {titler: "Titelkatalog", ai: "AI-mærkning", test: "Modeltest"};
+const BU_TILSTAND = {ai: "afventer AI", ved_ikke: "ved ikke", ai_ved_ikke: "ved ikke", mangler: "mangler fakta"};
 
 async function buLoad() {
   clearTimeout(BU_TIMER);
@@ -15,6 +13,12 @@ async function buLoad() {
   buRender();
   if (BU_TAB === "status") { buHentStatus(); if (BU.koerer) BU_TIMER = setTimeout(() => { if (TAB === "guide" && SUB.guide === "buddy" && BU_TAB === "status") buLoad(); }, 5000); }
   if (BU_TAB === "titler" && !BU_LIST) buSoeg();
+  if (BU_TAB === "ai") { await buHentAi(); if (BU.koerer) BU_TIMER = setTimeout(() => { if (TAB === "guide" && SUB.guide === "buddy" && BU_TAB === "ai") buLoad(); }, 5000); }
+}
+async function buHentAi() {
+  try { BU_AI = await api("/api/buddy/ai"); } catch (e) { BU_AI = {fejl: e.message}; }
+  if (BU_AI.har_test) { try { BU_TEST = await api("/api/buddy/ai/test"); } catch (e) { BU_TEST = null; } } else BU_TEST = null;
+  if (BU_TAB === "ai") buRender();
 }
 async function buHentStatus() {
   try { BU_FORD = await api("/api/buddy/fordeling"); } catch (e) { BU_FORD = null; }
@@ -28,9 +32,9 @@ function buRender() {
   const tabs = `<div class="row" style="gap:6px;margin-bottom:12px" role="tablist">${BU_TABS.map(([k, n]) =>
     `<button class="b sm${k === BU_TAB ? " pri" : ""}" role="tab" aria-selected="${k === BU_TAB}" onclick="buGo('${k}')">${n}</button>`).join("")}</div>`;
   const top = `<div class="card" style="margin-bottom:12px"><b>Buddy er under opbygning (etape ${esc(BU.etape)}).</b>
-    <div class="small" style="margin-top:4px">Kunderne ser ingenting, guiden er uændret, og der bruges ingen AI endnu. Fangarr samler et katalog over titlerne i Plex
-    med fakta fra TMDB og regner de punkter ud, den selv kan. Resten mærker AI'en i næste trin.</div></div>`;
-  const body = BU_TAB === "katalog" ? buKatalog() : BU_TAB === "status" ? buStatus() : BU_TAB === "titler" ? buTitler() : buSenere(BU_TAB);
+    <div class="small" style="margin-top:4px">Kunderne ser ingenting, og guiden er uændret. Fangarr samler et katalog over titlerne i Plex
+    med fakta fra TMDB og regner de punkter ud, den selv kan. Resten mærker AI'en, når du har valgt en model under AI. Til AI'en sendes kun oplysninger om titler, aldrig om kunder.</div></div>`;
+  const body = BU_TAB === "katalog" ? buKatalog() : BU_TAB === "status" ? buStatus() : BU_TAB === "titler" ? buTitler() : buAi();
   $("buBody").innerHTML = top + tabs + body;
 }
 function buUdb(u) {
@@ -50,7 +54,7 @@ function buStatus() {
   const libs = !BU_LIBS ? '<span class="small">Henter bibliotekerne …</span>' : BU_LIBS.fejl ? `<span class="small" style="color:var(--bad)">${esc(BU_LIBS.fejl)}</span>`
     : BU_LIBS.map(l => `<label style="display:inline-flex;gap:6px;align-items:center;margin-right:14px"><input type="checkbox" ${l.valgt ? "checked" : ""} onchange="buLib()" data-bulib="${esc(l.key)}"> ${esc(l.title)} <span class="small">(${l.type === "movie" ? "film" : "serier"})</span></label>`).join("");
   const runs = BU.koersler.length ? BU.koersler.map(r => `<tr><td class="small" style="white-space:nowrap">${buTid(r.start)}</td><td class="small hs" style="white-space:nowrap">${buTid(r.slut)}</td>
-      <td style="white-space:nowrap${r.status === "fejl" ? ";color:var(--bad)" : ""}">${BU_STATUS[r.status] || esc(r.status)}</td><td class="small">${esc(r.fejl || "")}</td></tr>`).join("")
+      <td style="white-space:nowrap${r.status === "fejl" ? ";color:var(--bad)" : ""}">${BU_STATUS[r.status] || esc(r.status)}<div class="small">${BU_JOB[r.type] || ""}</div></td><td class="small">${esc(r.fejl || "")}</td></tr>`).join("")
     : '<tr><td colspan="4" class="empty">Ingen kørsler endnu. Tryk Kør nu, eller vent til i nat.</td></tr>';
   const ford = !BU_FORD || !(BU_FORD.film + BU_FORD.serier) ? "" : `
     <h3 style="margin:18px 0 6px">Hvor mange titler rammer hvert punkt?</h3>
@@ -61,7 +65,7 @@ function buStatus() {
         <td>${p.serier}${BU_FORD.serier ? ` <span class="small">· ${Math.round(100 * p.serier / BU_FORD.serier)} %</span>` : ""}</td>
         <td class="small hs">${p.ved_ikke || ""}</td><td class="small hs">${p.ai || ""}</td></tr>`).join("")}</tbody></table></div>` + buUdb(BU_FORD.udbredelse);
   return `<div class="card"><div class="row" style="gap:18px;flex-wrap:wrap;align-items:flex-end">
-      ${tal(s.i_plex, `titler i Plex<br>${s.film} film · ${s.serier} serier`)}${tal(s.fakta, "har fakta fra TMDB")}${tal(s.mangler, "mangler fakta")}${tal(s.til_side, "sat til side")}
+      ${tal(s.i_plex, `titler i Plex<br>${s.film} film · ${s.serier} serier`)}${tal(s.fakta, "har fakta fra TMDB")}${tal(s.maerket, "mærket af AI")}${tal(s.mangler, "mangler fakta")}${tal(s.til_side, "sat til side")}
       <div style="margin-left:auto">${BU.koerer ? '<button class="b" onclick="buStop()">Stop kørslen</button>' : '<button class="b pri" onclick="buKoer()">Kør nu</button>'}</div></div>
       ${BU.koerer ? '<div class="small" style="margin-top:8px">En kørsel er i gang. Siden opdaterer sig selv hvert 5. sekund. Første kørsel tager ca. en time (to opslag i sekundet hos TMDB).</div>' : ""}
       ${s.til_side ? `<div class="small" style="margin-top:8px">Titler, TMDB ikke kender, sættes til side efter tre kørsler. <a href="#" onclick="BU_VIS='til_side';BU_LIST=null;buGo('titler');return false">Se dem</a></div>` : ""}</div>
@@ -123,17 +127,109 @@ function buTitel() {
   const grupper = t.grupper.map(g => {
     const P = t.punkter.filter(p => p.gruppe === g.key);
     return `<h3 style="margin:16px 0 6px">${esc(g.navn)}</h3><div class="card" style="padding:10px 14px"><div style="display:flex;flex-wrap:wrap;gap:6px 18px">${P.map(p =>
-      `<div style="min-width:210px"><span${p.v > 0 ? ' style="font-weight:700"' : ""}>${esc(p.navn)}</span> <span class="small"${p.v > 0 ? ' style="color:var(--acc,#58D9AE)"' : ""}>${p.tilstand === "tmdb" ? buTal(p.v) : BU_TILSTAND[p.tilstand]}</span></div>`).join("")}</div></div>`;
+      `<div style="min-width:210px"><span${p.v > 0 ? ' style="font-weight:700"' : ""}>${esc(p.navn)}</span> <span class="small"${p.v > 0 ? ' style="color:var(--acc,#58D9AE)"' : ""}>${p.tilstand === "tmdb" || p.tilstand === "ai_sat" ? buTal(p.v) : BU_TILSTAND[p.tilstand]}</span></div>`).join("")}</div></div>`;
   }).join("");
+  const A = t.ai, liste = L => L.map(x => `${esc(x.navn)} <b>${buTal(x.v ?? null)}</b>`).join(" · ");
+  const aiKort = !A ? (f ? `<div class="card" style="margin-top:12px"><div class="row" style="justify-content:space-between;gap:10px;flex-wrap:wrap"><div class="small">${t.ai_fejl ? `AI'ens svar er afvist ${t.ai_fejl} gange for denne titel.` : "Titlen er ikke mærket af AI'en endnu."}</div>
+      <button class="b sm" onclick="buMaerk()">Mærk titlen nu</button></div></div>` : "") : `<div class="card" style="margin-top:12px"><div class="row" style="justify-content:space-between;gap:10px;flex-wrap:wrap">
+      <div><b>Sådan opfatter AI'en titlen</b><div class="small">${esc((A.model || "").replace("claude-", ""))} · mærket ${buTid(A.marked_at)} · prompt ${A.prompt_version} · katalog ${A.katalog_version}${A.om ? " · står til at blive mærket om" : ""}</div></div>
+      <button class="b sm" onclick="buMaerk()">Mærk denne titel igen</button></div>
+      <div style="margin-top:8px">${esc(A.beskrivelse)}</div>
+      <div class="small" style="margin-top:6px"><b>Kendskab:</b> ${buKr(A.kendskab)}${A.kendskab < 0.4 ? ' <span style="color:var(--warn)">· lavt: AI\'en kender næppe titlen, så mærkerne bygger kun på TMDB\'s tekst</span>' : ""}</div>
+      <div class="small" style="margin-top:6px"><b>Mærker for sig:</b> ${liste(A.ekstra)}</div>
+      <div class="small" style="margin-top:4px"><b>Indholdsadvarsler:</b> ${liste(A.advarsler)}</div></div>`;
   return `<div class="row" style="margin-bottom:10px"><button class="b sm" onclick="BU_T=null;buRender()">← Tilbage til listen</button></div>
     <div class="card"><div class="row" style="justify-content:space-between;gap:10px;flex-wrap:wrap"><div><b style="font-size:18px">${esc(t.title)}</b>${t.year ? ` <span class="small">(${t.year})</span>` : ""}
       <div class="small">${t.kind === "movie" ? "Film" : "Serie"} · ${esc(t.bibliotek || "")}${t.i_plex ? "" : " · ikke længere i Plex"} · TMDB ${t.tmdb}${t.facts_at ? " · fakta hentet " + buTid(t.facts_at) : ""}</div></div>
       <button class="b sm" onclick="buIgen()">Hent fakta igen</button></div>${fakta}</div>
-    <p class="small" style="margin:12px 0 0">Tallene er på skalaen 0 · 0,3 · 0,6 · 1. "Afventer AI" betyder, at punktet først bliver mærket i næste trin (1c).</p>` + grupper;
+    ${aiKort}<p class="small" style="margin:12px 0 0">Tallene er på skalaen 0 · 0,3 · 0,6 · 1. "Afventer AI" betyder, at titlen ikke er mærket af AI'en endnu.</p>` + grupper;
 }
-function buSenere(t) {
-  const [h, p] = BU_SENERE[t];
-  return `<div class="card empty"><b>${esc(h)}</b><div class="small" style="margin-top:6px">${esc(p)}</div></div>`;
+function buKr(x, d = 2) { return x == null ? "–" : Number(x).toFixed(d).replace(".", ","); }
+function buPct(x) { return x == null ? "–" : Math.round(100 * x) + " %"; }
+async function buAiGem(b, tekst) {
+  try { await api("/api/buddy/indstillinger", {method: "POST", body: JSON.stringify(b)}); toast(tekst || "Gemt"); await buHentAi(); } catch (e) { toast(e.message, true); }
+}
+function buLofter() {
+  buAiGem({loft_dag: $("buLoftDag").value, loft_md: $("buLoftMd").value, loft_nat: $("buLoftNat").value, kurs: $("buKurs").value});
+}
+async function buAiKoer(sti, tekst) {
+  try { await api("/api/buddy/ai/" + sti, {method: "POST"}); toast(tekst); setTimeout(buLoad, 1200); } catch (e) { toast(e.message, true); }
+}
+async function buAiOm() {
+  const a = BU_AI, pr = (a.modeller.find(m => m.id === a.indst.model) || {}).pr_titel;
+  if (!confirm(`${a.tal.foraeldet} titler er mærket med en anden model eller version. Skal de mærkes om?` + (pr ? `\n\nDet koster ca. ${buKr(a.tal.foraeldet * pr)} kr.` : "") + "\n\nDe mærkes om ved de næste kørsler, inden for lofterne.")) return;
+  try { const r = await api("/api/buddy/ai/om", {method: "POST"}); toast(`${r.antal} titler bliver mærket om`); await buHentAi(); } catch (e) { toast(e.message, true); }
+}
+function buAi() {
+  const a = BU_AI;
+  if (!a) return '<div class="card empty">Henter …</div>';
+  if (a.fejl) return `<div class="warn">${esc(a.fejl)}</div>`;
+  const i = a.indst, t = a.tal, valgt = a.modeller.find(m => m.id === i.model);
+  const tal = (n, tx) => `<div style="min-width:120px"><div style="font-size:22px;font-weight:700">${n}</div><div class="small">${tx}</div></div>`;
+  const noegle = a.noegle ? "" : `<div class="warn" style="margin-bottom:12px"><b>API-nøglen mangler.</b> Læg linjen <code>ANTHROPIC_API_KEY=…</code> i <code>/opt/fangarr/fangarr.env</code> på feeder, og start Fangarr igen.
+    Nøglen må aldrig stå i chatten eller i dokumentationen. Uden nøglen bruges der ingen AI.</div>`;
+  const top = `<div class="card"><div class="row" style="gap:18px;flex-wrap:wrap;align-items:flex-end">
+      ${tal(t.maerket, "titler mærket af AI")}${tal(t.mangler, "mangler mærker")}${tal(buKr(a.forbrug.dag) + " kr.", `brugt i dag<br>loft ${buKr(i.loft_dag, 0)} kr.`)}${tal(buKr(a.forbrug.md) + " kr.", `brugt denne måned<br>loft ${buKr(i.loft_md, 0)} kr.`)}
+      <div style="margin-left:auto">${i.ai ? `<button class="b" onclick="buAiGem({ai:false},'AI er slået fra')">Slå AI fra</button>` : `<button class="b pri" onclick="buAiGem({ai:true},'AI er slået til')">Slå AI til</button>`}</div></div>
+      <div class="small" style="margin-top:8px">${!i.ai ? '<b style="color:var(--warn)">AI er slået fra.</b> Der sendes intet til AI\'en: ingen mærkning, ingen modeltest.'
+        : a.klar ? `<b style="color:var(--warn)">${esc(a.klar)}.</b> Mærkningen fortsætter af sig selv, når det er i orden igen.`
+        : !i.model ? "Ingen model er valgt endnu, så der mærkes ikke. Kør modeltesten, og vælg en model."
+        : `Natjobbet mærker op til ${i.loft_nat} titler pr. døgn med ${esc(valgt.navn)}. I dag: ${t.i_dag}.`}
+        ${t.ai_fejl ? ` ${t.ai_fejl} titler er sat til side, fordi AI'ens svar blev afvist tre gange.` : ""}${t.om ? ` ${t.om} titler står til at blive mærket om.` : ""}</div>
+      ${BU.koerer ? '<div class="small" style="margin-top:8px">En kørsel er i gang. Siden opdaterer sig selv hvert 5. sekund. <a href="#" onclick="buStop();return false">Stop kørslen</a></div>' : ""}</div>`;
+  const model = `<h3 style="margin:18px 0 6px">Model</h3>
+    <div class="card"><label style="display:flex;gap:8px;align-items:flex-start;margin-bottom:8px"><input type="radio" name="buModel" ${!i.model ? "checked" : ""} onchange="buAiGem({model:''},'Ingen model – der mærkes ikke')"> <span><b>Ingen model</b><div class="small">Der mærkes ikke.</div></span></label>
+      ${a.modeller.map(m => `<label style="display:flex;gap:8px;align-items:flex-start;margin-bottom:8px"><input type="radio" name="buModel" ${i.model === m.id ? "checked" : ""} onchange="buAiGem({model:'${m.id}'},'${esc(m.navn)} er valgt')">
+        <span><b>${esc(m.navn)}</b><div class="small">Listepris: ${buKr(m.ind)} $ ind og ${buKr(m.ud)} $ ud pr. 1 mio. tokens.
+          ${m.pr_titel != null ? `Målt hos dig: <b>${buKr(m.pr_titel * 1000)} kr. pr. 1.000 titler</b>. De ${t.mangler} titler, der mangler, koster ca. ${buKr(t.mangler * m.pr_titel)} kr.` : "Prisen pr. titel kendes først efter modeltesten."}</div></span></label>`).join("")}
+      <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:6px">
+        ${i.model && !BU.koerer ? `<button class="b pri" onclick="buAiKoer('maerk','Mærkningen er startet')">Mærk nu</button>` : ""}
+        ${i.model && t.foraeldet ? `<button class="b" onclick="buAiOm()">Mærk ${t.foraeldet} forældede om …</button>` : ""}</div>
+      <div class="small" style="margin-top:8px">En titel mærkes kun om, når du trykker på det. Promptversion ${a.prompt_version} · katalogversion ${a.katalog_version} · ${a.pr_kald} titler pr. kald.</div></div>`;
+  const felt = (id, navn, v, hint) => `<label style="display:block;min-width:150px"><span class="small">${navn}</span><br><input ${id} type="text" inputmode="decimal" value="${String(v).replace(".", ",")}" style="width:110px"><div class="small">${hint}</div></label>`;
+  const lofter = `<h3 style="margin:18px 0 6px">Lofter</h3>
+    <div class="card"><div class="row" style="gap:16px;flex-wrap:wrap;align-items:flex-start">
+      ${felt('id="buLoftDag"', "Kr. pr. dag", i.loft_dag, "")}${felt('id="buLoftMd"', "Kr. pr. måned", i.loft_md, "")}${felt('id="buLoftNat"', "Mærkninger pr. døgn", i.loft_nat, "")}${felt('id="buKurs"', "Kr. pr. dollar", i.kurs, "til omregning")}
+      <button class="b" style="align-self:center" onclick="buLofter()">Gem lofter</button></div>
+      <div class="small" style="margin-top:8px">Når et loft er nået, stopper mærkningen og fortsætter, hvor den slap, næste dag. Kronebeløbene regnes ud fra listepriserne og kursen her; Anthropics regning er den, der gælder.</div></div>`;
+  const log = `<h3 style="margin:18px 0 6px">AI-log <span class="small">· de seneste ${a.log.length} kald</span></h3>
+    <div class="card" style="padding:0;overflow-x:auto"><table><thead><tr><th>Tid</th><th>Formål</th><th class="hs">Model</th><th>Titler</th><th class="hs">Tokens ind/ud</th><th>Kr.</th><th class="hs">Sek.</th><th>Forsøg</th><th>Fejl</th></tr></thead>
+      <tbody>${a.log.length ? a.log.map(x => `<tr><td class="small" style="white-space:nowrap">${buTid(x.ts)}</td><td class="small">${x.formaal === "modeltest" ? "Modeltest" : "Mærkning"}</td><td class="small hs">${esc((x.model || "").replace("claude-", ""))}</td>
+        <td>${x.titler}</td><td class="small hs">${x.tokens_ind} / ${x.tokens_ud}</td><td>${buKr(x.pris_kr, 3)}</td><td class="small hs">${buKr(x.ms / 1000, 1)}</td><td class="small">${x.forsoeg}</td>
+        <td class="small"${x.fejl ? ' style="color:var(--bad)"' : ""}>${esc(x.fejl || "")}</td></tr>`).join("") : '<tr><td colspan="9" class="empty">Ingen kald endnu.</td></tr>'}</tbody></table></div>`;
+  return noegle + top + model + buTest() + lofter + log;
+}
+function buTest() {
+  const a = BU_AI, r = BU_TEST;
+  const knap = BU.koerer ? "" : `<button class="b${r && r.modeller.length ? "" : " pri"}" onclick="if(confirm('Modeltesten sender ca. 40 titler gennem begge modeller. Det koster få kroner og tager nogle minutter. Titlernes rigtige mærker røres ikke.'))buAiKoer('test','Modeltesten er startet')">${r && r.modeller.length ? "Kør modeltesten igen" : "Kør modeltesten"}</button>`;
+  let ud = `<h3 style="margin:18px 0 6px">Modeltest</h3>`;
+  if (!r || !r.modeller.length) return ud + `<div class="card"><div class="small" style="margin-bottom:8px">Ca. 40 af dine egne titler (kendte, nordiske, mellemkendte og nogle, AI'en næppe kender) sendes gennem begge modeller.
+    Bagefter ser du dem side om side med prisen pr. 1.000 titler, og så vælger du model.</div>${knap}</div>`;
+  const P = {}; BU.grupper.forEach(g => g.punkter.forEach(p => P[p.key] = p.navn));
+  const ids = r.modeller.map(m => m.id), kort = m => esc(m.navn.replace("Claude ", ""));
+  ud += `<div class="card" style="padding:0;overflow-x:auto"><table><thead><tr><th>Model</th><th>Titler</th><th>Kr. pr. 1.000 titler</th><th class="hs">Testen kostede</th><th>Kendskab (snit)</th><th>"Ved ikke"</th><th class="hs">Afviste svar</th><th class="hs">Sek.</th></tr></thead>
+    <tbody>${r.modeller.map(m => `<tr><td><b>${esc(m.navn)}</b></td><td>${m.titler}</td><td><b>${buKr(m.pr_1000)}</b></td><td class="hs">${buKr(m.kr)} kr.</td><td>${m.kendskab == null ? "–" : buKr(m.kendskab)}</td><td>${buPct(m.ved_ikke)}</td><td class="hs">${m.afviste}</td><td class="hs">${m.sek}</td></tr>`).join("")}</tbody></table></div>
+    <div class="card" style="margin-top:12px"><div class="small">${r.enighed ? `De to modeller giver <b>samme værdi på ${buPct(r.enighed.ens)}</b> af punkterne og ligger højst ét trin fra hinanden på ${buPct(r.enighed.taet)} (${r.enighed.punkter} punkter i alt).` : "Modellerne kan ikke sammenlignes endnu."}
+      Åbn en titel, du kender godt, og se, hvem der rammer bedst. Særligt de nordiske titler og dem med lavt kendskab er værd at se på.</div><div style="margin-top:8px">${knap}</div></div>`;
+  ud += r.titler.map(t => {
+    const id = t.kind + t.tmdb, A = t.svar[ids[0]] || {}, B = t.svar[ids[1]] || {};
+    const linje = (m, x) => `<div class="small" style="margin-top:6px"><b>${kort(m)}:</b> ${x.fejl ? `<span style="color:var(--bad)">${esc(x.fejl)}</span>` : !x.marks ? "intet svar" : `kendskab ${buKr(x.kendskab)} · ${esc(x.beskrivelse)}`}</div>`;
+    let detal = "";
+    if (BU_TEST_AABEN[id] && A.marks && B.marks) {
+      const fors = Object.keys(A.marks).filter(k => A.marks[k] !== B.marks[k]);
+      const eks = (x, f) => Object.entries(x[f] || {}).filter(([, v]) => v).map(([k, v]) => `${esc(k)} ${buTal(v)}`).join(", ") || "ingen";
+      detal = `<div style="display:flex;flex-wrap:wrap;gap:4px 18px;margin-top:8px">${fors.map(k => `<div class="small" style="min-width:230px"><b>${esc(P[k] || k)}</b> ${buTal(A.marks[k])} · ${buTal(B.marks[k])}</div>`).join("") || '<span class="small">Ingen forskelle.</span>'}</div>
+        <div class="small" style="margin-top:8px"><b>Ens hos begge (over 0):</b> ${Object.keys(A.marks).filter(k => A.marks[k] === B.marks[k] && A.marks[k] > 0).map(k => `${esc(P[k] || k)} ${buTal(A.marks[k])}`).join(" · ") || "ingen"}</div>
+        <div class="small" style="margin-top:6px"><b>Mærker for sig og advarsler:</b> ${kort(r.modeller[0])}: ${eks(A, "ekstra")}; ${eks(A, "advarsler")} · ${kort(r.modeller[1])}: ${eks(B, "ekstra")}; ${eks(B, "advarsler")}</div>`;
+    }
+    return `<div class="card" style="margin-top:8px"><div class="row" style="justify-content:space-between;gap:8px;cursor:pointer" onclick="BU_TEST_AABEN['${id}']=!BU_TEST_AABEN['${id}'];buRender()">
+      <div><b>${esc(t.title)}</b> <span class="small">· ${t.kind === "movie" ? "film" : "serie"}</span></div><div class="small" style="white-space:nowrap">${t.forskelle} forskelle ${BU_TEST_AABEN[id] ? "▾" : "▸"}</div></div>
+      ${linje(r.modeller[0], A)}${linje(r.modeller[1], B)}${BU_TEST_AABEN[id] && A.marks && B.marks ? `<div class="small" style="margin-top:8px">Forskelle, vist som ${kort(r.modeller[0])} · ${kort(r.modeller[1])}:</div>` : ""}${detal}</div>`;
+  }).join("");
+  return ud;
+}
+async function buMaerk() {
+  try { toast("Sender titlen til AI'en …"); BU_T = await api(`/api/buddy/titel/${BU_T.kind}/${BU_T.tmdb}/maerk`, {method: "POST"}); toast("Titlen er mærket"); buRender(); } catch (e) { toast(e.message, true); }
 }
 function buKatalog() {
   const skala = BU.skala.map(x => `<b>${buTal(x.v)}</b> = ${esc(x.t)}`).join(" · ");

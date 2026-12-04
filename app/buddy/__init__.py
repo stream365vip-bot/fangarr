@@ -1,12 +1,13 @@
-"""Buddy – personlige anbefalinger i guiden (planlagt 4. dec. 2026). Etape 1a (3.16.0) og 1b (3.17.0): fundamentet.
+"""Buddy – personlige anbefalinger i guiden (planlagt 4. dec. 2026). Etape 1a (3.16.0), 1b (3.17.0) og 1c (3.18.0): fundamentet.
 
 Plan: claude/buddy-teknisk-plan.md (version 2.1), claude/buddy-etape-1-byggeplan.md og claude/buddy-katalog.md i projektet.
 
 1a: tabellerne og de 60 punkter.
 1b: titelkataloget – et natjob (kl. 2) henter titlerne fra Plex og fakta fra TMDB (gennem Seerr) og regner de punkter ud,
     Fangarr selv kan. Jobstyring: lås mod dobbeltkørsel, genforsøg, jobstatus og besked i Stream365 Drift efter to fejl i træk.
-Der er INGEN AI endnu, og intet i guiden. Kunderne ser ingenting. Plex og TMDB læses kun.
-- 1c: AI-mærkning, AI-log, lofter og modeltest.
+1c: AI-mærkning (ai.py er det eneste sted, der taler med AI-udbyderen), AI-log, lofter i kroner og antal, "Slå AI fra" og modeltest.
+    Der mærkes først, når Jesper har valgt en model under AI. Til AI'en sendes kun offentlige oplysninger om titler – aldrig noget om kunder.
+Intet i guiden. Kunderne ser ingenting. Plex og TMDB læses kun.
 
 Tabeller (alle begynder med b_):
   b_param    de 60 punkter – skrives fra katalog.py ved hver start (koden er sandheden)
@@ -22,11 +23,11 @@ import time
 
 from fastapi import APIRouter, HTTPException, Request
 
-from . import katalog, titler
+from . import ai, katalog, titler
 
 admin = APIRouter(prefix="/api/buddy")      # Fangarr (bag Authelia)
 D = {}
-ETAPE = "1b"
+ETAPE = "1c"
 JOB_TIME = 2                 # natjobbet starter i denne time (containerens tid = dansk tid)
 PULS_DOED = 15 * 60          # en kørsel uden livstegn i så mange sekunder regnes som afbrudt
 _lock = threading.Lock()
@@ -36,6 +37,7 @@ _stop = threading.Event()
 def setup(**deps):
     D.update(deps)
     titler.D.update(deps)
+    ai.D.update(deps)
 
 
 def _run(sql, args=()):
@@ -72,7 +74,10 @@ def init():
          " type TEXT DEFAULT 'voksen', master INTEGER DEFAULT 0, maa_bruge INTEGER DEFAULT 0, maa_koebe INTEGER DEFAULT 0, loft INTEGER,"
          " status TEXT DEFAULT 'aktiv', created TEXT)")
     cols = {r["name"] for r in _rows("PRAGMA table_info(b_title)")}
-    for col, typ in (("bibliotek", "TEXT"), ("i_plex", "INTEGER DEFAULT 1"), ("set_run", "INTEGER DEFAULT 0")):
+    _run("CREATE TABLE IF NOT EXISTS b_ai_test (kind TEXT NOT NULL, tmdb INTEGER NOT NULL, model TEXT NOT NULL, title TEXT, data TEXT, fejl TEXT, "
+         "PRIMARY KEY (kind, tmdb, model))")
+    for col, typ in (("bibliotek", "TEXT"), ("i_plex", "INTEGER DEFAULT 1"), ("set_run", "INTEGER DEFAULT 0"),
+                     ("ekstra", "TEXT"), ("om", "INTEGER DEFAULT 0"), ("ai_fejl", "INTEGER DEFAULT 0")):
         if col not in cols:
             _run(f"ALTER TABLE b_title ADD COLUMN {col} {typ}")
     _run("CREATE INDEX IF NOT EXISTS b_title_title ON b_title (title)")
@@ -110,7 +115,14 @@ def indst():
         v = json.loads(D["kv_get"]("buddy") or "{}")
     except (TypeError, ValueError):
         v = {}
-    return {"job": v.get("job", True) is not False, "libs": v.get("libs") if isinstance(v.get("libs"), list) else None}
+    def tal(k, std, lav=0.0):
+        try:
+            return max(lav, float(v.get(k, std)))
+        except (TypeError, ValueError):
+            return std
+    return {"job": v.get("job", True) is not False, "libs": v.get("libs") if isinstance(v.get("libs"), list) else None,
+            "ai": v.get("ai", True) is not False, "model": v.get("model") if v.get("model") in ai.MODELLER else "",
+            "loft_dag": tal("loft_dag", 25.0), "loft_md": tal("loft_md", 150.0), "loft_nat": int(tal("loft_nat", 500)), "kurs": tal("kurs", ai.KURS, 1.0)}
 
 
 def gem_indst(b):
@@ -119,6 +131,21 @@ def gem_indst(b):
         cur["job"] = bool(b["job"])
     if "libs" in b:
         cur["libs"] = [str(x) for x in b["libs"]] if isinstance(b["libs"], list) else None
+    if "ai" in b:
+        cur["ai"] = bool(b["ai"])
+    if "model" in b:
+        if b["model"] and b["model"] not in ai.MODELLER:
+            raise HTTPException(400, "ukendt model")
+        cur["model"] = b["model"] or ""
+    for k in ("loft_dag", "loft_md", "loft_nat", "kurs"):
+        if k in b:
+            try:
+                x = float(str(b[k]).replace(",", "."))
+            except (TypeError, ValueError):
+                raise HTTPException(400, "Skriv et tal")
+            if x < (1 if k == "kurs" else 0) or x > 100000:
+                raise HTTPException(400, "Tallet er uden for det tilladte")
+            cur[k] = int(x) if k == "loft_nat" else x
     D["kv_set"]("buddy", json.dumps(cur))
     return cur
 
@@ -222,6 +249,276 @@ class _Stoppet(Exception):
     pass
 
 
+# ---------------------------------------------------------------- AI-mærkning (1c)
+
+def forbrug():
+    """AI-forbruget i kroner i dag og i denne måned, ud fra AI-loggen."""
+    r = _rows("SELECT COALESCE(SUM(CASE WHEN substr(ts,1,10)=date('now','localtime') THEN pris_kr END),0) dag, "
+              "COALESCE(SUM(CASE WHEN substr(ts,1,7)=strftime('%Y-%m',date('now','localtime')) THEN pris_kr END),0) md FROM b_ai_log")[0]
+    return {"dag": r["dag"], "md": r["md"]}
+
+
+def ai_klar(S=None):
+    """Tom tekst, hvis AI'en må bruges lige nu – ellers årsagen."""
+    S = S or indst()
+    if not ai.noegle():
+        return "Nøglen ANTHROPIC_API_KEY mangler i fangarr.env"
+    if not S["ai"]:
+        return "AI er slået fra"
+    f = forbrug()
+    if f["dag"] >= S["loft_dag"]:
+        return f"Dagsloftet på {S['loft_dag']:g} kr. er nået"
+    if f["md"] >= S["loft_md"]:
+        return f"Månedsloftet på {S['loft_md']:g} kr. er nået"
+    return ""
+
+
+def _log_id():
+    return _rows("SELECT COALESCE(MAX(id),0) n FROM b_ai_log")[0]["n"]
+
+
+def _kr_siden(lid, formaal):
+    return _rows("SELECT COALESCE(SUM(pris_kr),0) kr FROM b_ai_log WHERE id>? AND formaal=?", (lid, formaal))[0]["kr"]
+
+
+def _bidder(rows):
+    """Rækker → bidder a højst 5 titler af samme type, med fakta læst."""
+    ud = []
+    for kind in ("movie", "tv"):
+        R = []
+        for r in rows:
+            if r["kind"] != kind:
+                continue
+            try:
+                R.append({"kind": kind, "tmdb": r["tmdb"], "title": r.get("title") or "", "facts": json.loads(r["facts"])})
+            except (TypeError, ValueError):
+                continue
+        ud += [R[i:i + ai.PR_KALD] for i in range(0, len(R), ai.PR_KALD)]
+    return ud
+
+
+def _gem_ai(model, res):
+    con = D["db"]()
+    try:
+        with con:
+            for (kind, tmdb), x in res.items():
+                con.execute("UPDATE b_title SET ai_marks=?, advarsler=?, ekstra=?, kendskab=?, beskrivelse=?, model=?, prompt_version=?, katalog_version=?, "
+                            "marked_at=?, om=0, ai_fejl=0 WHERE kind=? AND tmdb=?",
+                            (titler.dumps(x["marks"]), titler.dumps(x["advarsler"]), titler.dumps(x["ekstra"]), x["kendskab"], x["beskrivelse"],
+                             model, ai.PROMPT_VERSION, katalog.KATALOG_VERSION, _nu(), kind, tmdb))
+    finally:
+        con.close()
+
+
+def maerket_i_dag():
+    return _rows("SELECT COUNT(*) n FROM b_title WHERE substr(marked_at,1,10)=date('now','localtime')")[0]["n"]
+
+
+def maerk(rid=None):
+    """Mærk de titler, der mangler (eller er sat til at blive mærket om), med den valgte model – inden for lofterne.
+    Returnerer {maerket, afvist, kr, stop}. Kaster RuntimeError, hvis udbyderen ikke svarer, og _Stoppet ved Stop-knappen."""
+    S = indst()
+    res = {"maerket": 0, "afvist": 0, "kr": 0.0, "stop": ""}
+    if not S["model"]:
+        res["stop"] = "Ingen model er valgt"
+        return res
+    rest = S["loft_nat"] - maerket_i_dag()
+    if rest <= 0:
+        res["stop"] = f"Loftet på {S['loft_nat']} mærkninger pr. døgn er nået"
+        return res
+    rows = _rows("SELECT kind, tmdb, title, facts FROM b_title WHERE i_plex=1 AND facts IS NOT NULL AND (ai_marks IS NULL OR om=1) AND COALESCE(ai_fejl,0)<? "
+                 "ORDER BY om DESC, created, tmdb LIMIT ?", (titler.FEJL_MAX, rest))
+    lid, i_traek, sidste = _log_id(), 0, ""
+    try:
+        for bid in _bidder(rows):
+            if _stop.is_set():
+                raise _Stoppet()
+            res["stop"] = ai_klar(S)
+            if res["stop"]:
+                break
+            try:
+                ud, _ = ai.maerk_batch(bid, S["model"], kurs=S["kurs"])
+            except ai.AIFejl as e:
+                if e.kode == 200:                                # svaret blev afvist tre gange: titlerne får skylden
+                    res["afvist"] += len(bid)
+                    for t in bid:
+                        _run("UPDATE b_title SET ai_fejl=COALESCE(ai_fejl,0)+1 WHERE kind=? AND tmdb=?", (t["kind"], t["tmdb"]))
+                    continue
+                i_traek += 1
+                sidste = str(e)
+                if e.kode in (400, 401, 403, 404) or i_traek >= 3:
+                    raise RuntimeError(f"AI'en svarer ikke – {e}. Fortsætter ved næste kørsel.")
+                continue
+            i_traek = 0
+            _gem_ai(S["model"], ud)
+            res["maerket"] += len(ud)
+            if rid:
+                _job_puls(rid)
+        if i_traek and not res["maerket"]:                       # få titler, og ingen af kaldene fik svar
+            raise RuntimeError(f"AI'en svarer ikke – {sidste}. Fortsætter ved næste kørsel.")
+    finally:
+        res["kr"] = _kr_siden(lid, "maerkning")
+    return res
+
+
+def _ai_tekst(a):
+    t = f"{a['maerket']} mærket af AI ({a['kr']:.2f} kr.)".replace(".", ",", 1) if a["maerket"] or a["kr"] else ""
+    if a["afvist"]:
+        t += (" · " if t else "") + f"{a['afvist']} afvist"
+    if a["stop"]:
+        t += (" · " if t else "") + a["stop"]
+    return t
+
+
+def koer_ai():
+    """Kun AI-mærkningen (knappen Mærk nu). Samme lås som titelkataloget."""
+    with _lock:
+        rid = _job_start("ai")
+    if not rid:
+        return None
+    _stop.clear()
+    try:
+        grund = ai_klar()
+        if grund:
+            raise RuntimeError(grund)
+        a = maerk(rid)
+        _job_slut(rid, "ok", _ai_tekst(a) or "Ingen titler mangler mærker", titler=a["maerket"])
+        return a
+    except _Stoppet:
+        _job_slut(rid, "afbrudt", "Stoppet med knappen. Fortsætter ved næste kørsel.")
+    except Exception as e:
+        _job_slut(rid, "fejl", str(e) or e.__class__.__name__)
+    return None
+
+
+def test_titler():
+    """De ca. 40 titler til modeltesten: kendte, nordiske, mellemkendte og nogle, AI'en næppe kender. Samme udvalg hver gang."""
+    R = []
+    for r in _rows("SELECT kind, tmdb, title, facts FROM b_title WHERE i_plex=1 AND facts IS NOT NULL ORDER BY tmdb"):
+        try:
+            f = json.loads(r["facts"])
+        except (TypeError, ValueError):
+            continue
+        R.append({**r, "n": f.get("stemmer") or 0, "nord": ai.er_nordisk(f)})
+    top = lambda rows: sorted(rows, key=lambda x: -x["n"])
+    film = [r for r in R if r["kind"] == "movie" and not r["nord"]]
+    serier = [r for r in R if r["kind"] == "tv" and not r["nord"]]
+    nord = [r for r in R if r["nord"]]
+    valg = (top(film)[:12] + top(serier)[:4] + top(nord)[:6] + [r for r in nord if 5 <= r["n"] <= 60][:4]
+            + [r for r in film if 250 <= r["n"] < 1000][:8] + [r for r in film if r["n"] < 30][:6])
+    set_, ud = set(), []
+    for r in valg:
+        if (r["kind"], r["tmdb"]) not in set_:
+            set_.add((r["kind"], r["tmdb"]))
+            ud.append(r)
+    return ud
+
+
+def koer_test():
+    """Modeltesten: de samme titler gennem alle modellerne. Resultatet lægges i b_ai_test – titlernes rigtige mærker røres ikke."""
+    with _lock:
+        rid = _job_start("test")
+    if not rid:
+        return None
+    _stop.clear()
+    S, n = indst(), 0
+    try:
+        rows = test_titler()
+        if not rows:
+            raise RuntimeError("Der er ingen titler med fakta at teste på")
+        _run("DELETE FROM b_ai_test")
+        D["kv_set"]("buddy_test_log", str(_log_id()))
+        for model in ai.MODELLER:
+            for bid in _bidder(rows):
+                if _stop.is_set():
+                    raise _Stoppet()
+                grund = ai_klar(S)
+                if grund:
+                    raise RuntimeError(grund)
+                fejl = ""
+                try:
+                    ud, _ = ai.maerk_batch(bid, model, formaal="modeltest", kurs=S["kurs"])
+                except ai.AIFejl as e:
+                    if e.kode in (0, 400, 401, 403, 404):
+                        raise RuntimeError(f"AI'en svarer ikke – {e}")
+                    ud = {}
+                    fejl = str(e)
+                for t in bid:
+                    x = ud.get((t["kind"], t["tmdb"]))
+                    _run("INSERT OR REPLACE INTO b_ai_test (kind, tmdb, model, title, data, fejl) VALUES (?,?,?,?,?,?)",
+                         (t["kind"], t["tmdb"], model, t["title"], titler.dumps(x) if x else None, "" if x else fejl[:200]))
+                    n += 1 if x else 0
+                _job_puls(rid)
+        _job_slut(rid, "ok", f"Modeltest: {len(rows)} titler gennem {len(ai.MODELLER)} modeller ({_kr_siden(int(D['kv_get']('buddy_test_log') or 0), 'modeltest'):.2f} kr.)", titler=len(rows))
+    except _Stoppet:
+        _job_slut(rid, "afbrudt", "Modeltesten blev stoppet med knappen.")
+    except Exception as e:
+        _job_slut(rid, "fejl", str(e) or e.__class__.__name__)
+    return n
+
+
+def test_resultat():
+    """Modeltesten side om side: nøgletal pr. model, hvor enige modellerne er, og hver titel med begge sæt mærker."""
+    rows = _rows("SELECT * FROM b_ai_test ORDER BY title COLLATE NOCASE, kind, tmdb")
+    if not rows:
+        return {"modeller": [], "titler": [], "enighed": None}
+    try:
+        lid = int(D["kv_get"]("buddy_test_log") or 0)
+    except (TypeError, ValueError):
+        lid = 0
+    T, trin = {}, {v: i for i, v in enumerate(katalog.SKALA)}
+    for r in rows:
+        t = T.setdefault((r["kind"], r["tmdb"]), {"kind": r["kind"], "tmdb": r["tmdb"], "title": r["title"], "svar": {}})
+        t["svar"][r["model"]] = json.loads(r["data"]) if r["data"] else {"fejl": r["fejl"] or "intet svar"}
+    modeller = []
+    for mid, m in ai.MODELLER.items():
+        ok = [t["svar"][mid] for t in T.values() if mid in t["svar"] and "marks" in t["svar"][mid]]
+        log = _rows("SELECT COALESCE(SUM(pris_kr),0) kr, COALESCE(SUM(ms),0) ms, COALESCE(SUM(fejl<>''),0) fejl, COALESCE(SUM(tokens_ind),0) ind, COALESCE(SUM(tokens_ud),0) ud "
+                    "FROM b_ai_log WHERE id>? AND formaal='modeltest' AND model=?", (lid, mid))[0]
+        vaerdier = [v for x in ok for v in x["marks"].values()]
+        modeller.append({"id": mid, "navn": m["navn"], "titler": len(ok), "kr": log["kr"], "pr_1000": (log["kr"] / len(ok) * 1000) if ok else None,
+                         "sek": round(log["ms"] / 1000), "afviste": log["fejl"], "tokens_ind": log["ind"], "tokens_ud": log["ud"],
+                         "kendskab": (sum(x["kendskab"] for x in ok) / len(ok)) if ok else None,
+                         "ved_ikke": (sum(v is None for v in vaerdier) / len(vaerdier)) if vaerdier else None})
+    ens = taet = alle = 0
+    ids = list(ai.MODELLER)
+    for t in T.values():
+        a, b = (t["svar"].get(ids[0]) or {}).get("marks"), (t["svar"].get(ids[1]) or {}).get("marks")
+        t["forskelle"] = 0
+        if not a or not b:
+            continue
+        for k in a:
+            if k not in b:
+                continue
+            alle += 1
+            if a[k] == b[k]:
+                ens += 1
+                taet += 1
+            else:
+                t["forskelle"] += 1
+                if a[k] is not None and b[k] is not None and abs(trin[a[k]] - trin[b[k]]) == 1:
+                    taet += 1
+    return {"modeller": modeller, "titler": list(T.values()),
+            "enighed": {"ens": ens / alle, "taet": taet / alle, "punkter": alle} if alle else None}
+
+
+def ai_overblik():
+    S, f = indst(), forbrug()
+    tal = _rows("SELECT COALESCE(SUM(ai_marks IS NOT NULL),0) maerket, COALESCE(SUM(facts IS NOT NULL AND ai_marks IS NULL AND COALESCE(ai_fejl,0)<?),0) mangler, "
+                "COALESCE(SUM(COALESCE(ai_fejl,0)>=?),0) ai_fejl, COALESCE(SUM(om=1),0) om, "
+                "COALESCE(SUM(ai_marks IS NOT NULL AND COALESCE(om,0)=0 AND (COALESCE(model,'')<>? OR COALESCE(prompt_version,0)<>? OR COALESCE(katalog_version,0)<>?)),0) foraeldet "
+                "FROM b_title WHERE i_plex=1", (titler.FEJL_MAX, titler.FEJL_MAX, S["model"], ai.PROMPT_VERSION, katalog.KATALOG_VERSION))[0]
+    pris = {}
+    for mid in ai.MODELLER:                                      # målt pris pr. titel, når modellen har været brugt
+        r = _rows("SELECT COALESCE(SUM(pris_kr),0) kr, COALESCE(SUM(titler),0) n FROM b_ai_log WHERE model=? AND fejl=''", (mid,))[0]
+        pris[mid] = (r["kr"] / r["n"]) if r["n"] else None
+    return {"noegle": bool(ai.noegle()), "indst": S, "forbrug": f, "tal": {**tal, "i_dag": maerket_i_dag()}, "klar": ai_klar(S),
+            "modeller": [{"id": k, "navn": m["navn"], "ind": m["ind"], "ud": m["ud"], "pr_titel": pris[k]} for k, m in ai.MODELLER.items()],
+            "prompt_version": ai.PROMPT_VERSION, "katalog_version": katalog.KATALOG_VERSION, "pr_kald": ai.PR_KALD, "koerer": koerer(),
+            "har_test": bool(_rows("SELECT 1 FROM b_ai_test LIMIT 1")),
+            "log": _rows("SELECT * FROM b_ai_log ORDER BY id DESC LIMIT 40")}
+
+
 def koer(manuel=False):
     """Én kørsel af titelkataloget. Returnerer et kort resultat – eller None, hvis en anden kørsel er i gang."""
     with _lock:
@@ -280,6 +577,10 @@ def koer(manuel=False):
         tekst = f"{res['plex']} titler i Plex · {res['fakta']} fik fakta"
         tekst += f" · {res['uden_tmdb']} uden TMDB-nummer" if res["uden_tmdb"] else ""
         tekst += f" · {res['ukendt']} kender TMDB ikke" if res["ukendt"] else ""
+        if S["model"] and S["ai"] and ai.noegle():               # 4) AI-mærkning, når en model er valgt
+            a = maerk(rid)
+            res["ai"] = a["maerket"]
+            tekst += (" · " + _ai_tekst(a)) if _ai_tekst(a) else ""
         _job_slut(rid, "ok", tekst, titler=res["plex"])
     except _Stoppet:                                             # stoppet med knappen: ikke en fejl, ingen besked
         _job_slut(rid, "afbrudt", f"Stoppet med knappen – {res['fakta']} fik fakta. Fortsætter ved næste kørsel.", titler=res["plex"])
@@ -316,7 +617,8 @@ def start():
 def _status():
     r = _rows("SELECT COUNT(*) alle, COALESCE(SUM(i_plex),0) i_plex, COALESCE(SUM(i_plex=1 AND facts IS NOT NULL),0) fakta, "
               "COALESCE(SUM(i_plex=1 AND facts IS NULL AND status<>'sat_til_side'),0) mangler, COALESCE(SUM(i_plex=1 AND status='sat_til_side'),0) til_side, "
-              "COALESCE(SUM(i_plex=1 AND kind='movie'),0) film, COALESCE(SUM(i_plex=1 AND kind='tv'),0) serier FROM b_title")[0]
+              "COALESCE(SUM(i_plex=1 AND kind='movie'),0) film, COALESCE(SUM(i_plex=1 AND kind='tv'),0) serier, "
+              "COALESCE(SUM(i_plex=1 AND ai_marks IS NOT NULL),0) maerket FROM b_title")[0]
     return r
 
 
@@ -353,19 +655,27 @@ def titel(kind, tmdb):
     r = r[0]
     f = json.loads(r["facts"]) if r["facts"] else None
     m = json.loads(r["tmdb_marks"]) if r["tmdb_marks"] else {}
-    ai = set(katalog.ai_keys(kind))
+    ai_k = set(katalog.ai_keys(kind))
+    am = json.loads(r["ai_marks"]) if r["ai_marks"] else None
     punkter = []
     for p in katalog.PUNKTER:
         k = p["key"]
-        if k in m:
+        if k in m and not (m[k] is None and am and k in am):     # TMDB's værdi går forud for AI'ens
             v, tilstand = m[k], ("ved_ikke" if m[k] is None else "tmdb")
-        elif k in ai:
-            v, tilstand = None, "ai"                              # afventer AI (1c)
+        elif k in ai_k and am is not None and k in am:
+            v, tilstand = am[k], ("ai_ved_ikke" if am[k] is None else "ai_sat")
+        elif k in ai_k:
+            v, tilstand = None, "ai"                              # afventer AI
         else:
             v, tilstand = None, ("mangler" if not f else "ved_ikke")
         punkter.append({"key": k, "nr": p["nr"], "navn": p["navn"], "gruppe": p["gruppe"], "v": v, "tilstand": tilstand})
     return {"kind": kind, "tmdb": r["tmdb"], "title": r["title"], "year": r["year"], "bibliotek": r["bibliotek"], "i_plex": bool(r["i_plex"]),
             "status": r["status"], "fejl": r["fejl"], "fejl_tekst": r["fejl_tekst"] or "", "facts_at": r["facts_at"], "fakta": f, "punkter": punkter,
+            "ai": None if am is None else {"kendskab": r["kendskab"], "beskrivelse": r["beskrivelse"] or "", "model": r["model"], "marked_at": r["marked_at"],
+                                           "prompt_version": r["prompt_version"], "katalog_version": r["katalog_version"], "om": bool(r["om"]),
+                                           "ekstra": [{"navn": e["navn"], "v": (json.loads(r["ekstra"] or "{}")).get(e["key"])} for e in katalog.EKSTRA],
+                                           "advarsler": [{"navn": a["navn"], "v": (json.loads(r["advarsler"] or "{}")).get(a["key"])} for a in katalog.ADVARSLER]},
+            "ai_fejl": r["ai_fejl"] or 0,
             "grupper": [{"key": g, "navn": n} for g, n in katalog.GRUPPER]}
 
 
@@ -465,4 +775,76 @@ def a_titel_igen(kind: str, tmdb: int):
     if f is None:
         raise HTTPException(404, "TMDB kender ikke titlen")
     _gem_fakta(kind, tmdb, f)
+    return titel(kind, tmdb)
+
+
+@admin.get("/ai")
+def a_ai():
+    return ai_overblik()
+
+
+@admin.post("/ai/maerk")
+def a_ai_maerk():
+    if koerer():
+        raise HTTPException(409, "En kørsel er allerede i gang")
+    S = indst()
+    if not S["model"]:
+        raise HTTPException(400, "Vælg en model først")
+    grund = ai_klar(S)
+    if grund:
+        raise HTTPException(400, grund)
+    threading.Thread(target=koer_ai, daemon=True, name="buddy-ai").start()
+    return {"ok": True}
+
+
+@admin.post("/ai/test")
+def a_ai_test():
+    if koerer():
+        raise HTTPException(409, "En kørsel er allerede i gang")
+    grund = ai_klar()
+    if grund:
+        raise HTTPException(400, grund)
+    threading.Thread(target=koer_test, daemon=True, name="buddy-test").start()
+    return {"ok": True}
+
+
+@admin.get("/ai/test")
+def a_ai_test_vis():
+    return test_resultat()
+
+
+@admin.post("/ai/om")
+def a_ai_om():
+    """Sæt de titler, der er mærket med en anden model, prompt eller katalogversion, til at blive mærket om. Sker kun, når Jesper trykker."""
+    S = indst()
+    if not S["model"]:
+        raise HTTPException(400, "Vælg en model først")
+    con = D["db"]()
+    try:
+        with con:
+            n = con.execute("UPDATE b_title SET om=1 WHERE i_plex=1 AND ai_marks IS NOT NULL AND COALESCE(om,0)=0 AND "
+                            "(COALESCE(model,'')<>? OR COALESCE(prompt_version,0)<>? OR COALESCE(katalog_version,0)<>?)",
+                            (S["model"], ai.PROMPT_VERSION, katalog.KATALOG_VERSION)).rowcount
+    finally:
+        con.close()
+    return {"antal": n}
+
+
+@admin.post("/titel/{kind}/{tmdb}/maerk")
+def a_titel_maerk(kind: str, tmdb: int):
+    """Mærk én titel (igen) med det samme med den valgte model."""
+    S = indst()
+    r = _rows("SELECT kind, tmdb, title, facts FROM b_title WHERE kind=? AND tmdb=? AND facts IS NOT NULL", (kind, tmdb)) if kind in ("movie", "tv") else []
+    if not r:
+        raise HTTPException(404, "Titlen har ingen fakta endnu")
+    if not S["model"]:
+        raise HTTPException(400, "Vælg en model under AI først")
+    grund = ai_klar(S)
+    if grund:
+        raise HTTPException(400, grund)
+    try:
+        ud, _ = ai.maerk_batch(_bidder(r)[0], S["model"], kurs=S["kurs"])
+    except ai.AIFejl as e:
+        raise HTTPException(502, f"AI'en gav ikke et brugbart svar ({e})")
+    _gem_ai(S["model"], ud)
     return titel(kind, tmdb)

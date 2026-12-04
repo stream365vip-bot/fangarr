@@ -247,6 +247,32 @@ def seed():
                     (main.iso(main.now() - datetime.timedelta(hours=41)), main.iso(main.now() - datetime.timedelta(hours=41) + datetime.timedelta(minutes=1)), main.iso(main.now())))
     print("Testdata lagt ind.", flush=True)
 
+    # 3.18.0: Buddys AI med en efterlignet AI (ingen rigtige kald) – mærkede titler, AI-log og modeltest
+    import os as _os
+    import re as _re
+    from app.buddy import ai as bai, katalog as bk
+    _os.environ["ANTHROPIC_API_KEY"] = "demo"
+
+    def _post(payload, key):
+        kind = "movie" if "Du mærker film" in payload["system"] else "tv"
+        ids = _re.findall(r"^id: (\S+)$", payload["messages"][0]["content"], _re.M)
+        son = "sonnet" in payload["model"]
+        rows = []
+        for n, i in enumerate(ids):
+            keys = bk.ai_keys(kind)
+            p = {k: [0, 0.3, 0.6, 1, 0, 0, None][(j * 7 + n * 3 + (1 if son and j % 9 == 0 else 0)) % 7] for j, k in enumerate(keys)}
+            rows.append({"id": i, "kendskab": 0.3 if n == 1 and not son else 0.85, "beskrivelse": "En stille fortælling om et lille samfund, hvor en gammel sag dukker op igen.",
+                         "p": p, "x": {"kult": 0.3, "kendt_dk": 0.6}, "a": {a["key"]: (0.3 if a["key"] == "misbrug" else 0) for a in bk.ADVARSLER}})
+        return 200, {"content": [{"type": "text", "text": _j.dumps({"titler": rows})}], "usage": {"input_tokens": 4100, "output_tokens": 2300 if son else 2100}, "stop_reason": "end_turn"}
+    bai.D["ai_post"] = _post
+    bai.D["ai_pause"] = 0
+    main.buddy.koer_test()
+    main.buddy.gem_indst({"model": "claude-haiku-5-5"})
+    main.kunder.run("UPDATE b_title SET created='2026-01-01' WHERE kind='movie' AND tmdb<9004")
+    main.buddy.gem_indst({"loft_nat": 5})
+    main.buddy.koer_ai()
+    main.buddy.gem_indst({"loft_nat": 500})
+
 
 if __name__ == "__main__":
     threading.Thread(target=seed, daemon=True).start()

@@ -250,7 +250,8 @@ def test_plex_fejl_fjerner_ingen_titler(kat, client, monkeypatch):
 def test_valg_af_biblioteker_og_natjob(kat, client):
     b = client.get("/api/buddy/biblioteker").json()["biblioteker"]
     assert [(x["title"], x["valgt"]) for x in b] == [("Film", True), ("Serier", True)]   # musik er ikke med
-    assert client.post("/api/buddy/indstillinger", json={"libs": ["1"], "job": False}).json() == {"job": False, "libs": ["1"]}
+    r = client.post("/api/buddy/indstillinger", json={"libs": ["1"], "job": False}).json()
+    assert (r["job"], r["libs"]) == (False, ["1"])
     assert buddy.koer()["plex"] == 2
     assert [x["valgt"] for x in client.get("/api/buddy/biblioteker").json()["biblioteker"]] == [True, False]
 
