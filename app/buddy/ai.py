@@ -16,13 +16,16 @@ D = {}
 PROMPT_VERSION = 1
 PR_KALD = 5                      # titler pr. kald
 FORSOEG = 3                      # forsøg pr. kald
-MAX_TOKENS = 8000
+MAX_TOKENS = 16000               # loft pr. svar; der betales kun for det, der bruges
 URL = "https://api.anthropic.com/v1/messages"
 KURS = 7.0                       # kr. pr. dollar, hvis intet andet er sat under AI
 # Listepriser i dollar pr. 1 mio. tokens (platform.claude.com, set 4. dec. 2026). Rettes her, hvis priserne ændres.
+# "ekstra" lægges i forespørgslen. 3.18.1: begge modeller "tænker" som standard, og tænkningen tæller og koster som svar – første modeltest
+# brugte 8.000 tokens på 5 titler og blev afbrudt. Mærkning er en opslagsopgave, så tænkningen slås fra, hvor modellen tillader det
+# (Haiku 5.5: "disabled"), og sættes ellers til det laveste (Sonnet 5.5 kan ikke slå den fra: "between_tools" = ingen tænkning før svaret).
 MODELLER = {
-    "claude-haiku-5-5": {"navn": "Claude Haiku 5.5", "ind": 0.10, "ud": 0.50},
-    "claude-sonnet-5-5": {"navn": "Claude Sonnet 5.5", "ind": 2.0, "ud": 10.0},
+    "claude-haiku-5-5": {"navn": "Claude Haiku 5.5", "ind": 0.10, "ud": 0.50, "ekstra": {"thinking": {"type": "disabled"}}},
+    "claude-sonnet-5-5": {"navn": "Claude Sonnet 5.5", "ind": 2.0, "ud": 10.0, "ekstra": {"thinking": {"type": "between_tools"}}},
 }
 SERIE_GENRE = {"action": "Serien er en actionserie: kampe, jagter og fysisk fare fylder.",
                "eventyr": "Serien er en eventyrserie: rejser, opdagelser og store oplevelser.",
@@ -213,7 +216,7 @@ def maerk_batch(batch, model, formaal="maerkning", kurs=KURS):
         raise AIFejl(f"ukendt model: {model}")
     kind = batch[0]["kind"]
     payload = {"model": model, "max_tokens": MAX_TOKENS, "system": system_tekst(kind),
-               "messages": [{"role": "user", "content": bruger_tekst(batch)}]}
+               "messages": [{"role": "user", "content": bruger_tekst(batch)}], **MODELLER[model].get("ekstra", {})}
     post = D.get("ai_post") or _post
     kr_alt, sidste, kode = 0.0, "", 0
     for forsoeg in range(1, FORSOEG + 1):
@@ -242,7 +245,7 @@ def maerk_batch(batch, model, formaal="maerkning", kurs=KURS):
         _log(formaal, model, len(batch), ind, ud, kr, int((time.time() - t0) * 1000), forsoeg, sidste)
         if not sidste:
             return res, kr_alt
-        if kode in (400, 401, 403, 404):                          # forkert nøgle, model eller forespørgsel: nyt forsøg hjælper ikke
+        if kode in (400, 401, 403, 404) or sidste.startswith("svaret blev afbrudt"):   # nyt forsøg hjælper ikke (og et afbrudt svar er dyrt)
             break
         if forsoeg < FORSOEG:
             time.sleep(D.get("ai_pause", 2) * forsoeg * (5 if kode in (429, 529) else 1))
