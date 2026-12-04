@@ -36,6 +36,7 @@ from . import find
 from . import point
 from . import forslag
 from . import hylder
+from . import buddy
 from . import foelg
 from . import find_spor
 from . import plexvis
@@ -99,13 +100,30 @@ def iso(dt):
 # ---------------------------------------------------------------- database
 
 def db():
-    con = sqlite3.connect(DB_PATH, timeout=15)
+    con = sqlite3.connect(DB_PATH, timeout=15)   # timeout = ventetid ved lås (busy_timeout): 15 sekunder
     con.row_factory = sqlite3.Row
     return con
 
 
+def wal_mode():
+    """3.16.0: WAL-tilstand, så et natjob kan skrive, mens siderne læser – uden "database is locked".
+
+    Indstillingen gemmes i selve databasefilen og sættes derfor kun én gang. SQLite laver to ekstra filer ved siden af
+    (fangarr.db-wal og fangarr.db-shm). En kopi af databasen skal derfor tages med SQLite selv (backup), ikke med cp.
+    En ældre Fangarr kan stadig åbne databasen.
+    """
+    con = db()
+    try:
+        return con.execute("PRAGMA journal_mode=WAL").fetchone()[0]
+    except sqlite3.Error:
+        return ""
+    finally:
+        con.close()
+
+
 def init_db():
     os.makedirs(DATA_DIR, exist_ok=True)
+    wal_mode()
     con = db()
     with con:
         con.execute("CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT)")
@@ -1582,6 +1600,7 @@ app.include_router(find.router)     # Find og ønsk i guiden – kun med NYT_TOK
 app.include_router(find.admin)      # Guide › Find og ønsk i Fangarr (2.8.0)
 app.include_router(point.router)     # Stream-point i guiden – kun med NYT_TOKEN (3.0.0) – se app/point.py
 app.include_router(point.admin)      # Kunder › Seerr-ønsker › Stream-point i Fangarr (3.0.0)
+app.include_router(buddy.admin)      # Guide › Buddy: katalog (3.16.0, etape 1a) – se app/buddy/
 app.include_router(hylder.admin)     # Guide › Forside: hylderne på guidens forside (3.4.0) – se app/hylder.py
 
 
@@ -1603,6 +1622,7 @@ def startup():
     find_spor.init()
     forslag.init()
     hylder.init()
+    buddy.init()
     foelg.init()
     hylder.start()    # 3.4.0: hylderne (MDBList, Plex …) hentes om natten, status hver 3. time
     forslag.start()   # 2.10.0: "Fordi du så …" – forslag og Prowlarr-tjek i baggrunden
@@ -3282,6 +3302,7 @@ henvend.setup(telegram=telegram, log=log)
 find.setup(kv_get=kv_get, kv_set=kv_set, log=log, instances=INSTANCES)
 forslag.setup(tautulli=tautulli, tautulli_enabled=tautulli_enabled, log=log)
 hylder.setup(kv_get=kv_get, kv_set=kv_set, log=log)
+buddy.setup(db=db, log=log)
 plexvis.setup(data_dir=DATA_DIR, log=log)
 find_spor.setup(telegram=telegram, ov_get=ov_get, ov_post=ov_post, ov_enabled=ov_enabled, plex_url=PLEX_URL, plex_token=PLEX_TOKEN, plex_map=plex_map, plex_refresh=plex_refresh, log=log)
 oensker.D.update(shop_info=kob.info, sections=lambda: [{"id": k, "title": v} for k, v in nyheder._sections().items()])
