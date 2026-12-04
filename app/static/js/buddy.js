@@ -201,29 +201,35 @@ function buAi() {
 }
 function buTest() {
   const a = BU_AI, r = BU_TEST;
-  const knap = BU.koerer ? "" : `<button class="b${r && r.modeller.length ? "" : " pri"}" onclick="if(confirm('Modeltesten sender ca. 40 titler gennem begge modeller. Det koster få kroner og tager nogle minutter. Titlernes rigtige mærker røres ikke.'))buAiKoer('test','Modeltesten er startet')">${r && r.modeller.length ? "Kør modeltesten igen" : "Kør modeltesten"}</button>`;
+  const knap = BU.koerer ? "" : `<button class="b${r && r.modeller.length ? "" : " pri"}" onclick="if(confirm('Modeltesten sender ca. 60 titler gennem begge modeller. Det koster få kroner og tager nogle minutter. Titlernes rigtige mærker røres ikke.'))buAiKoer('test','Modeltesten er startet')">${r && r.modeller.length ? "Kør modeltesten igen" : "Kør modeltesten"}</button>`;
   let ud = `<h3 style="margin:18px 0 6px">Modeltest</h3>`;
-  if (!r || !r.modeller.length) return ud + `<div class="card"><div class="small" style="margin-bottom:8px">Ca. 40 af dine egne titler (kendte, nordiske, mellemkendte og nogle, AI'en næppe kender) sendes gennem begge modeller.
+  if (!r || !r.modeller.length) return ud + `<div class="card"><div class="small" style="margin-bottom:8px">Ca. 60 af dine egne titler (kendte, nordiske, mellemkendte, nogle AI'en næppe kender, og titler med hård aldersgrænse) sendes gennem begge modeller.
     Bagefter ser du dem side om side med prisen pr. 1.000 titler, og så vælger du model.</div>${knap}</div>`;
   const P = {}; BU.grupper.forEach(g => g.punkter.forEach(p => P[p.key] = p.navn));
+  BU.advarsler.forEach(x => P[x.key] = x.navn); BU.ekstra.forEach(x => P[x.key] = x.navn);
   const ids = r.modeller.map(m => m.id), kort = m => esc(m.navn.replace("Claude ", ""));
   ud += `<div class="card" style="padding:0;overflow-x:auto"><table><thead><tr><th>Model</th><th>Titler</th><th>Kr. pr. 1.000 titler</th><th class="hs">Testen kostede</th><th>Kendskab (snit)</th><th>"Ved ikke"</th><th class="hs">Afviste svar</th><th class="hs">Sek.</th></tr></thead>
     <tbody>${r.modeller.map(m => `<tr><td><b>${esc(m.navn)}</b></td><td>${m.titler}</td><td><b>${buKr(m.pr_1000)}</b></td><td class="hs">${buKr(m.kr)} kr.</td><td>${m.kendskab == null ? "–" : buKr(m.kendskab)}</td><td>${buPct(m.ved_ikke)}</td><td class="hs">${m.afviste}</td><td class="hs">${m.sek}</td></tr>`).join("")}</tbody></table></div>
     <div class="card" style="margin-top:12px"><div class="small">${r.enighed ? `De to modeller giver <b>samme værdi på ${buPct(r.enighed.ens)}</b> af punkterne og ligger højst ét trin fra hinanden på ${buPct(r.enighed.taet)} (${r.enighed.punkter} punkter i alt).` : "Modellerne kan ikke sammenlignes endnu."}
-      Åbn en titel, du kender godt, og se, hvem der rammer bedst. Særligt de nordiske titler og dem med lavt kendskab er værd at se på.</div><div style="margin-top:8px">${knap}</div></div>`;
+      ${r.enighed && r.enighed.graenser ? `<br><b>Grænser</b> (de fem punkter, "vis mig aldrig" kan spærre på): samme værdi på ${buPct(r.enighed.graenser.ens)}, højst ét trin på ${buPct(r.enighed.graenser.taet)}.
+        <b${r.enighed.spaerre ? ' style="color:var(--warn)"' : ""}>${r.enighed.spaerre_titler} titler ville blive spærret af den ene model, men ikke af den anden</b> (${r.enighed.spaerre} punkter).
+        <b${r.enighed.adv ? ' style="color:var(--warn)"' : ""}>${r.enighed.adv_titler} titler har en indholdsadvarsel hos den ene, som den anden ikke har sat</b> (${r.enighed.adv} advarsler). De titler er mærket ⚠ nedenfor.` : ""}
+      <br>Åbn en titel, du kender godt, og se, hvem der rammer bedst. Særligt de nordiske titler og dem med lavt kendskab er værd at se på.</div><div style="margin-top:8px">${knap}</div></div>`;
   ud += r.titler.map(t => {
     const id = t.kind + t.tmdb, A = t.svar[ids[0]] || {}, B = t.svar[ids[1]] || {};
     const linje = (m, x) => `<div class="small" style="margin-top:6px"><b>${kort(m)}:</b> ${x.fejl ? `<span style="color:var(--bad)">${esc(x.fejl)}</span>` : !x.marks ? "intet svar" : `kendskab ${buKr(x.kendskab)} · ${esc(x.beskrivelse)}`}</div>`;
     let detal = "";
     if (BU_TEST_AABEN[id] && A.marks && B.marks) {
       const fors = Object.keys(A.marks).filter(k => A.marks[k] !== B.marks[k]);
-      const eks = (x, f) => Object.entries(x[f] || {}).filter(([, v]) => v).map(([k, v]) => `${esc(k)} ${buTal(v)}`).join(", ") || "ingen";
+      const eks = (x, f) => Object.entries(x[f] || {}).filter(([, v]) => v).map(([k, v]) => `${esc(P[k] || k)} ${buTal(v)}`).join(", ") || "ingen";
       detal = `<div style="display:flex;flex-wrap:wrap;gap:4px 18px;margin-top:8px">${fors.map(k => `<div class="small" style="min-width:230px"><b>${esc(P[k] || k)}</b> ${buTal(A.marks[k])} · ${buTal(B.marks[k])}</div>`).join("") || '<span class="small">Ingen forskelle.</span>'}</div>
         <div class="small" style="margin-top:8px"><b>Ens hos begge (over 0):</b> ${Object.keys(A.marks).filter(k => A.marks[k] === B.marks[k] && A.marks[k] > 0).map(k => `${esc(P[k] || k)} ${buTal(A.marks[k])}`).join(" · ") || "ingen"}</div>
         <div class="small" style="margin-top:6px"><b>Mærker for sig og advarsler:</b> ${kort(r.modeller[0])}: ${eks(A, "ekstra")}; ${eks(A, "advarsler")} · ${kort(r.modeller[1])}: ${eks(B, "ekstra")}; ${eks(B, "advarsler")}</div>`;
     }
     return `<div class="card" style="margin-top:8px"><div class="row" style="justify-content:space-between;gap:8px;cursor:pointer" onclick="BU_TEST_AABEN['${id}']=!BU_TEST_AABEN['${id}'];buRender()">
       <div><b>${esc(t.title)}</b> <span class="small">· ${t.kind === "movie" ? "film" : "serie"}</span></div><div class="small" style="white-space:nowrap">${t.forskelle} forskelle ${BU_TEST_AABEN[id] ? "▾" : "▸"}</div></div>
+      ${(t.spaerre || []).length ? `<div class="small" style="margin-top:4px;color:var(--warn)">⚠ Spærres forskelligt: ${t.spaerre.map(k => `${esc(P[k] || k)} ${buTal(A.marks[k])} · ${buTal(B.marks[k])}`).join(", ")}</div>` : ""}
+      ${(t.adv || []).length ? `<div class="small" style="margin-top:4px;color:var(--warn)">⚠ Advarsel kun hos den ene: ${t.adv.map(k => `${esc(P[k] || k)} ${buTal(A.advarsler[k] ?? null)} · ${buTal((B.advarsler || {})[k] ?? null)}`).join(", ")}</div>` : ""}
       ${linje(r.modeller[0], A)}${linje(r.modeller[1], B)}${BU_TEST_AABEN[id] && A.marks && B.marks ? `<div class="small" style="margin-top:8px">Forskelle, vist som ${kort(r.modeller[0])} · ${kort(r.modeller[1])}:</div>` : ""}${detal}</div>`;
   }).join("");
   return ud;

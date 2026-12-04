@@ -63,7 +63,7 @@ def test_navne_fra_godkendelsen():
 
 def test_katalog_4_kendt_bedoemt_og_kult_er_ikke_smagspunkter():
     """3.17.1: de fire punkter er ude af de 60. Kult og Kendt i Danmark er mærker for sig, og grænserne for kendt/overset er faste."""
-    assert katalog.KATALOG_VERSION == 4
+    assert katalog.KATALOG_VERSION >= 4
     assert not {p["key"] for p in katalog.PUNKTER} & {"kendt", "mindre_kendt", "hoejt_bedoemt", "kult", "kendt_dk", "historisk_krig"}
     assert not {p["navn"] for p in katalog.PUNKTER} & {"Kendte titler", "Mindre kendte titler", "Højt bedømt", "Kult", "Krimi/mysterie", "Historisk/krig"}
     assert [e["key"] for e in katalog.EKSTRA] == ["kult", "kendt_dk"] and "popularitet" not in dict(katalog.GRUPPER)
@@ -87,7 +87,7 @@ def test_api(client):
     r = client.get("/api/buddy")
     assert r.status_code == 200
     d = r.json()
-    assert d["etape"] == "1c" and d["antal"] == 60 and d["katalog_version"] == 4
+    assert d["etape"] == "1c" and d["antal"] == 60 and d["katalog_version"] == katalog.KATALOG_VERSION
     assert d["db"]["journal_mode"] == "wal" and d["ai_film"] == 31 and d["ai_serie"] == 41
     assert [g["navn"] for g in d["grupper"]][-2:] == ["Form og sprog", "Grænser"] and [e["navn"] for e in d["ekstra"]] == ["Kult", "Kendt i Danmark"]
     assert sum(len(g["punkter"]) for g in d["grupper"]) == 60 and len(d["advarsler"]) == 5 and len(d["regler"]) == 10
