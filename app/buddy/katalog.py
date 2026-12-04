@@ -1,6 +1,11 @@
-"""Buddys katalog: de 60 punkter med definitioner (katalogversion 2, godkendt af Jesper 4. dec. 2026 kl. 19:16).
+"""Buddys katalog: de 60 punkter med definitioner (katalogversion 4). Version 2 blev godkendt af Jesper 4. dec. 2026 kl. 19:16.
 
 Version 3 (3.17.0): TMDB har slet ikke genrerne Thriller, Gys og Romantik for serier – de tre afgøres derfor også af AI'en for serier.
+
+Version 4 (3.17.1, godkendt af Jesper 4. dec. 2026 kl. 22:25): "Kendte titler", "Mindre kendte titler", "Højt bedømt" og "Kult" er ikke
+længere smagspunkter. TMDB's stemmetal måler ikke, om en nordisk titel er kendt (halvdelen af de nordiske film har 6 stemmer eller færre),
+og kendt/bedømt/kult er en titels ry, ikke en smag. I stedet: Western, Musik, Historisk og Krig hver for sig, Krimi og Mysterie hver for sig.
+Kult og "Kendt i Danmark" mærkes af AI'en i et lag for sig (EKSTRA), og "kendt eller overset" bliver én indstilling pr. profil (UDBREDELSE).
 
 Dokumentet claude/buddy-katalog.md i projektet er forlægget. Ændres en definition, et navn eller en regel her,
 skal KATALOG_VERSION tælles op – så kan titlerne mærkes om (etape 1c).
@@ -10,7 +15,7 @@ serie:  True = for serier afgør AI'en punktet (TMDB slår genrerne sammen for s
 rolle:  S = smag · F = format · O = opdagelse · G = grænse (vises ikke for kunden)
 """
 
-KATALOG_VERSION = 3
+KATALOG_VERSION = 4
 SKALA = (0, 0.3, 0.6, 1)          # eller None = "ved ikke"
 SPAER_FRA = 0.6                   # "vis mig aldrig" skjuler en titel fra denne værdi
 SPAER_FRA_BARN = 0.3              # … og fra denne på børneprofiler (også ved "ved ikke")
@@ -21,7 +26,6 @@ GRUPPER = [
     ("tempo", "Tempo og oplevelse"),
     ("miljo", "Miljø og tid"),
     ("form", "Form og sprog"),
-    ("popularitet", "Popularitet og bedømmelse"),
     ("graenser", "Grænser"),
 ]
 
@@ -31,19 +35,23 @@ def _p(key, gruppe, navn, kilde, rolle, regel, serie=False):
 
 
 PUNKTER = [
-    # 1. Genrer (14)
+    # 1. Genrer (18)
     _p("action", "genrer", "Action", "tmdb", "S", "TMDB-genren Action", True),
     _p("eventyr", "genrer", "Eventyr", "tmdb", "S", "TMDB-genren Eventyr", True),
     _p("komedie", "genrer", "Komedie", "tmdb", "S", "TMDB-genren Komedie"),
     _p("drama", "genrer", "Drama", "tmdb", "S", "TMDB-genren Drama"),
     _p("scifi", "genrer", "Sci-fi", "tmdb", "S", "TMDB-genren Science fiction", True),
     _p("fantasy", "genrer", "Fantasy", "tmdb", "S", "TMDB-genren Fantasy", True),
-    _p("krimi", "genrer", "Krimi/mysterie", "tmdb", "S", "TMDB-genrerne Krimi eller Mysterie"),
+    _p("krimi", "genrer", "Krimi", "tmdb", "S", "TMDB-genren Krimi"),
+    _p("mysterie", "genrer", "Mysterie", "tmdb", "S", "TMDB-genren Mysterie"),
     _p("thriller", "genrer", "Thriller", "tmdb", "S", "TMDB-genren Thriller (film). TMDB har ikke genren for serier", True),
     _p("gys", "genrer", "Gys", "tmdb", "S", "TMDB-genren Gys (film). TMDB har ikke genren for serier", True),
     _p("romantik", "genrer", "Romantik", "tmdb", "S", "TMDB-genren Romantik (film). TMDB har ikke genren for serier", True),
     _p("dokumentar", "genrer", "Dokumentar", "tmdb", "S", "TMDB-genren Dokumentar"),
-    _p("historisk_krig", "genrer", "Historisk/krig", "tmdb", "S", "Film: TMDB-genrerne Historie eller Krig", True),
+    _p("historisk", "genrer", "Historisk", "tmdb", "S", "TMDB-genren Historie (film). TMDB har ikke genren for serier", True),
+    _p("krig", "genrer", "Krig", "tmdb", "S", "TMDB-genren Krig (film). Serier: har serien TMDB's sammenlagte genre \"Krig og politik\", afgør AI'en punktet", True),
+    _p("western", "genrer", "Western", "tmdb", "S", "TMDB-genren Western"),
+    _p("musik", "genrer", "Musik", "tmdb", "S", "TMDB-genren Musik (film). TMDB har ikke genren for serier", True),
     _p("sand_historie", "genrer", "Sand historie/biografi", "tmdb+ai", "S",
        "En fast liste af TMDB-nøgleord (sand historie, biografi), eller AI'en vurderer, at titlen bygger på virkelige personer eller begivenheder."),
     _p("familie", "genrer", "Familie", "tmdb", "S", "TMDB-genrerne Familie eller (serier) Børn"),
@@ -110,21 +118,12 @@ PUNKTER = [
     _p("miniserie", "form", "Miniserie", "tmdb", "F", "TMDB kalder den en miniserie, eller den er afsluttet med én sæson og højst 10 afsnit"),
     _p("lang_serie", "form", "Lang serie", "tmdb", "F", "Mindst 30 afsnit, eller mindst 3 sæsoner og mindst 20 afsnit"),
     _p("animation", "form", "Animation", "tmdb", "F", "TMDB-genren Animation"),
-    _p("kort_spilletid", "form", "Kort spilletid", "tmdb", "F", "Film under 100 minutter"),
+    _p("kort_spilletid", "form", "Kort spilletid", "tmdb", "F", "Film under 90 minutter"),
     _p("lang_spilletid", "form", "Lang spilletid", "tmdb", "F", "Film over 140 minutter"),
     _p("andre_sprog", "form", "Andre ikke-engelske sprog", "tmdb", "F", "Originalsproget er hverken engelsk eller nordisk"),
     _p("aeldre", "form", "Ældre titler (før 1990)", "tmdb", "O", "Film: premieredato før 1990. Serier: første afsnit sendt før 1990"),
     _p("ny", "form", "Ny (seneste 5 år)", "tmdb", "O", "Film: premieredato. Serier: datoen for første afsnit. Regnes om hver nat"),
-    # 6. Popularitet og bedømmelse (4)
-    _p("kendt", "popularitet", "Kendte titler", "tmdb", "O", "Film: mindst 5.000 stemmer hos TMDB. Serier: mindst 1.500 stemmer"),
-    _p("mindre_kendt", "popularitet", "Mindre kendte titler", "tmdb", "O",
-       "Film: under 500 stemmer hos TMDB. Serier: under 150 stemmer. Gælder ikke titler, der er under 1 år gamle"),
-    _p("hoejt_bedoemt", "popularitet", "Højt bedømt", "tmdb", "O",
-       "Film: mindst 7,8 med mindst 1.000 stemmer. Serier: mindst 8,0 med mindst 300 stemmer"),
-    _p("kult", "popularitet", "Kult", "ai", "O",
-       "Titlen har en trofast fanskare og omtales som kult, typisk fordi den er skæv, overset ved premieren eller citeret igen og igen. "
-       "\"Ved ikke\", hvis du ikke kender titlens ry."),
-    # 7. Grænser (6)
+    # 6. Grænser (6)
     _p("vold", "graenser", "Grafisk vold", "ai", "G",
        "Volden vises tydeligt: blod, kvæstelser, tortur eller drab i nærbillede. Ikke vold, der kun antydes eller sker uden for billedet."),
     _p("uhygge", "graenser", "Uhygge/chok", "ai", "G",
@@ -145,11 +144,11 @@ for _i, _x in enumerate(PUNKTER, 1):
 GRUPPE_NOTE = {
     "genrer": "For film: 1, hvis titlen har genren hos TMDB, ellers 0. For serier har TMDB kun de sammenlagte genrer \"Action og eventyr\", "
               "\"Sci-fi og fantasy\" og \"Krig og politik\" – har en serie en af dem, vurderer AI'en punkterne hver for sig. "
-              "Thriller, Gys og Romantik findes slet ikke som genrer for serier hos TMDB, så dem vurderer AI'en altid for serier.",
+              "Thriller, Gys, Romantik, Historisk og Musik findes slet ikke som genrer for serier hos TMDB, så dem vurderer AI'en altid for serier. "
+              "Krimi, Mysterie og Western har TMDB for både film og serier.",
     "stemning": "Mørk/dyster = atmosfæren · Alvorlig = hvordan emnet behandles · Rørende = den følelsesmæssige oplevelse · Tung/deprimerende = indhold, der tynger bagefter.",
     "miljo": "Nordisk og Britisk/irsk er, hvor titlen kommer fra. Storby, Småby og Natur er det fysiske miljø. De tre sidste er tiden. Flere kan gælde for samme titel.",
-    "form": "En titel behøver ikke ramme noget: film mellem 100 og 140 minutter får hverken Kort eller Lang spilletid. Mangler TMDB spilletid, sprog eller dato, bliver punktet \"ved ikke\".",
-    "popularitet": "Tallene er udgangspunkt og sættes endeligt, når vi har set dine egne titler. Punkterne måler, hvor mange der har stemt, og hvad de gav – ikke om en titel var et hit eller har vundet priser.",
+    "form": "En titel behøver ikke ramme noget: film mellem 90 og 140 minutter får hverken Kort eller Lang spilletid. Mangler TMDB spilletid, sprog eller dato, bliver punktet \"ved ikke\".",
     "graenser": "Vurderes samlet efter hvor tydeligt det vises, hvor ofte og hvor centralt det er. En enkelt kort scene giver højst 0,3. "
                 "\"Vis mig aldrig\" skjuler en titel fra 0,6 – på børneprofiler fra 0,3 og ved \"ved ikke\". Børnebeskyttelsen ligger i aldersmærket, ikke i Familievenlig.",
 }
@@ -164,6 +163,25 @@ ADVARSLER = [
 ]
 ADVARSEL_NOTE = ("Der mærkes på, om emnet vises eller fylder i titlen – ikke på om titlen støtter eller fordømmer det. "
                  "At emnet ikke er nævnt i TMDB-teksten, er ikke grundlag for 0; så er svaret \"ved ikke\".")
+
+# Mærker for sig (katalogversion 4): AI'en sætter dem sammen med de andre, men de er ikke smagspunkter og tæller ikke i profilen.
+EKSTRA = [
+    {"key": "kult", "navn": "Kult", "brug": "Kan nævnes i Buddys begrundelse. Tæller ikke i smagsprofilen.",
+     "regel": "Titlen har en trofast fanskare og omtales som kult, typisk fordi den er skæv, overset ved premieren eller citeret igen og igen. "
+              "\"Ved ikke\", hvis du ikke kender titlens ry."},
+    {"key": "kendt_dk", "navn": "Kendt i Danmark", "brug": "Gemmes kun. Bruges ikke i nogen beregning, før en test har vist, at mærket er til at stole på.",
+     "regel": "Kun nordiske titler. Hvor kendt titlen er blandt almindelige danske seere – ikke blandt filmkendere og ikke i udlandet. "
+              "1 = noget de fleste voksne danskere kender, fx Olsen-banden, Matador eller Klovn. 0,6 = kendt af mange, fx en biografsucces eller en serie i bedste sendetid. "
+              "0,3 = kendt af et mindre publikum. 0 = næsten ingen kender den. \"Ved ikke\" ved den mindste tvivl."},
+]
+EKSTRA_NOTE = ("TMDB's stemmetal siger ikke, om en nordisk titel er kendt: halvdelen af de nordiske film i biblioteket har 6 stemmer eller færre. "
+               "Derfor er kendt, bedømt og kult ikke smagspunkter.")
+
+# "Kendt eller overset?": én indstilling pr. profil (startspørgsmålet "Hvilke film og serier foretrækker du at opdage?"), som kun kunden selv ændrer.
+# Grænserne er faste: sat én gang ud fra biblioteket 4. dec. 2026 og regnes ikke om af sig selv (så skifter titler ikke mærke uden grund).
+# Ændres de, tælles UDBREDELSE_VERSION op. Gælder kun ikke-nordiske titler; nordiske har ingen brugbare tal hos TMDB.
+UDBREDELSE_VERSION = 1
+UDBREDELSE = {"movie": {"kendt": 5000, "overset": 250}, "tv": {"kendt": 1200, "overset": 30}}
 
 AI_REGLER = [
     "Bedøm hvert punkt for sig. En høj værdi på ét punkt må ikke trække andre med op.",
@@ -184,6 +202,6 @@ def ai_keys(kind="movie"):
     return [p["key"] for p in PUNKTER if "ai" in p["kilde"] or (kind == "tv" and p["serie_ai"])]
 
 # Serier: disse genrepunkter afgør AI'en altid (TMDB har ikke genren for serier) …
-SERIE_ALTID_AI = ("thriller", "gys", "romantik")
+SERIE_ALTID_AI = ("thriller", "gys", "romantik", "historisk", "musik")
 # … og disse kun, når serien har TMDB's sammenlagte genre (ellers er de 0): punkt → TMDB's genre-id for serier
-SERIE_SAMMENLAGT = {"action": 10759, "eventyr": 10759, "scifi": 10765, "fantasy": 10765, "historisk_krig": 10768}
+SERIE_SAMMENLAGT = {"action": 10759, "eventyr": 10759, "scifi": 10765, "fantasy": 10765, "krig": 10768}

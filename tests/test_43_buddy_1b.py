@@ -3,6 +3,7 @@
 Plex og TMDB er efterlignet med små funktioner – der er ingen kald ud af huset.
 """
 import datetime
+import json
 
 import pytest
 
@@ -32,22 +33,26 @@ def M(kind, f):
 
 def test_film_genrer_og_form():
     m = M("movie", film(genres=[{"id": 28, "name": "Action"}, {"id": 53, "name": "Thriller"}, {"id": 9648, "name": "Mysterie"}]))
-    assert (m["action"], m["thriller"], m["krimi"], m["drama"], m["gys"]) == (1, 1, 1, 0, 0)
+    assert (m["action"], m["thriller"], m["mysterie"], m["krimi"], m["drama"], m["gys"]) == (1, 1, 1, 0, 0, 0)
     assert (m["film"], m["serie"], m["miniserie"], m["lang_serie"]) == (1, 0, 0, 0)
     assert (m["kort_spilletid"], m["lang_spilletid"]) == (0, 0)                       # 110 min rammer ingen af dem
-    assert M("movie", film(runtime=95))["kort_spilletid"] == 1 and M("movie", film(runtime=150))["lang_spilletid"] == 1
+    assert M("movie", film(runtime=89))["kort_spilletid"] == 1 and M("movie", film(runtime=90))["kort_spilletid"] == 0 and M("movie", film(runtime=150))["lang_spilletid"] == 1
     assert "sand_historie" not in m                                                    # afgøres af AI, når nøgleordet mangler
     assert M("movie", film(keywords=[{"id": 1, "name": "Based on True Story"}]))["sand_historie"] == 1
-    assert M("movie", film(genres=[{"id": 36, "name": "Historie"}]))["historisk_krig"] == 1
+    h = M("movie", film(genres=[{"id": 36, "name": "Historie"}]))
+    assert (h["historisk"], h["krig"], h["western"], h["musik"]) == (1, 0, 0, 0)                 # katalog 4: hver for sig
+    k = M("movie", film(genres=[{"id": 10752, "name": "Krig"}, {"id": 37, "name": "Western"}, {"id": 10402, "name": "Musik"}, {"id": 80, "name": "Krimi"}]))
+    assert (k["historisk"], k["krig"], k["western"], k["musik"], k["krimi"], k["mysterie"]) == (0, 1, 1, 1, 1, 0)
 
 
 def test_serie_genrer_gaar_til_ai():
     m = M("tv", serie(genres=[{"id": 10759, "name": "Action & Adventure"}, {"id": 18, "name": "Drama"}]))
     assert "action" not in m and "eventyr" not in m                                    # sammenlagt genre: AI skiller dem ad
-    assert m["scifi"] == 0 and m["fantasy"] == 0 and m["historisk_krig"] == 0          # genren mangler: 0
+    assert m["scifi"] == 0 and m["fantasy"] == 0 and m["krig"] == 0 and m["western"] == 0 and m["mysterie"] == 0 and "historisk" not in m and "musik" not in m          # genren mangler: 0
     assert not {"thriller", "gys", "romantik"} & set(m)                                # findes ikke for serier hos TMDB: altid AI
     assert (m["film"], m["serie"], m["drama"], m["kort_spilletid"]) == (0, 1, 1, 0)
-    assert "historisk_krig" not in M("tv", serie(genres=[{"id": 10768, "name": "War & Politics"}]))
+    assert "krig" not in M("tv", serie(genres=[{"id": 10768, "name": "War & Politics"}]))
+    assert M("tv", serie(genres=[{"id": 37, "name": "Western"}, {"id": 9648, "name": "Mystery"}]))["western"] == 1
 
 
 def test_serie_form():
@@ -69,13 +74,17 @@ def test_nordisk_britisk_sprog():
     assert M("tv", serie(originCountry=["GB"]))["britisk"] == 1                         # serier: oprindelsesland, når produktionsland mangler
 
 
-def test_popularitet_film_og_serier_har_hver_sine_graenser():
-    assert M("movie", film(voteCount=5000))["kendt"] == 1 and M("movie", film(voteCount=4999))["kendt"] == 0
-    assert M("tv", serie(voteCount=1500))["kendt"] == 1 and M("tv", serie(voteCount=1499))["kendt"] == 0
-    assert M("movie", film(voteCount=499))["mindre_kendt"] == 1 and M("tv", serie(voteCount=149))["mindre_kendt"] == 1 and M("tv", serie())["mindre_kendt"] == 0
-    assert M("movie", film(voteCount=20, releaseDate="2026-09-01"))["mindre_kendt"] is None       # under 1 år gammel: ved ikke endnu
-    assert M("movie", film(voteCount=1000, voteAverage=7.8))["hoejt_bedoemt"] == 1 and M("movie", film(voteCount=999, voteAverage=9))["hoejt_bedoemt"] == 0
-    assert M("tv", serie(voteCount=300, voteAverage=8.0))["hoejt_bedoemt"] == 1 and M("tv", serie(voteCount=300, voteAverage=7.9))["hoejt_bedoemt"] == 0
+def test_kendt_eller_overset_er_ikke_punkter_men_faste_graenser():
+    """3.17.1: ingen punkter om kendt/bedømt. udbredelse() bruger faste grænser og siger None, hvor TMDB's tal ikke kan bruges."""
+    assert not {"kendt", "mindre_kendt", "hoejt_bedoemt", "kult"} & set(M("movie", film())) and not {"kendt", "mindre_kendt", "hoejt_bedoemt"} & set(M("tv", serie()))
+    U = lambda kind, f: titler.udbredelse(kind, f, T)
+    assert U("movie", film(voteCount=5000)) == "kendt" and U("movie", film(voteCount=4999)) == "mellem"
+    assert U("movie", film(voteCount=250)) == "mellem" and U("movie", film(voteCount=249)) == "overset"
+    assert U("tv", serie(voteCount=1200)) == "kendt" and U("tv", serie(voteCount=30)) == "mellem" and U("tv", serie(voteCount=29)) == "overset"
+    assert U("movie", film(voteCount=20, releaseDate="2026-09-01")) is None               # under 1 år gammel: ved ikke endnu
+    assert U("movie", film(voteCount=9000, originalLanguage="da")) is None               # nordisk: TMDB's tal siger intet
+    assert U("movie", film(voteCount=9000, productionCountries=[{"iso_3166_1": "SE"}])) is None
+    assert U("movie", titler.facts_from("movie", {"title": "Tom"})) is None
 
 
 def test_alder():
@@ -85,7 +94,7 @@ def test_alder():
 
 def test_manglende_data_er_ved_ikke_og_ikke_nul():
     m = M("movie", titler.facts_from("movie", {"title": "Tom"}))
-    for k in ("drama", "action", "animation", "nordisk", "britisk", "andre_sprog", "kort_spilletid", "lang_spilletid", "aeldre", "ny", "kendt", "mindre_kendt", "hoejt_bedoemt"):
+    for k in ("drama", "action", "animation", "nordisk", "britisk", "andre_sprog", "kort_spilletid", "lang_spilletid", "aeldre", "ny", "krimi", "mysterie", "western", "historisk", "krig", "musik"):
         assert m[k] is None, k
     assert m["film"] == 1
     assert titler.facts_from("movie", {"title": "Tom"})["dato"] == ""
@@ -108,7 +117,7 @@ PLEX = {"1": [{"ratingKey": 11, "title": "Den gamle film", "year": 1975, "Guid":
               {"ratingKey": 12, "title": "Uden nummer", "year": 2020, "Guid": [{"id": "imdb://tt2"}]},
               {"ratingKey": 13, "title": "Findes ikke hos TMDB", "year": 2021, "Guid": [{"id": "tmdb://404"}]}],
         "2": [{"ratingKey": 21, "title": "Krimiserien", "year": 2019, "Guid": [{"id": "tmdb://201"}]}]}
-TMDB = {("movie", 101): {"title": "Den gamle film", "releaseDate": "1975-05-01", "originalLanguage": "da", "runtime": 92, "voteCount": 120, "voteAverage": 7.1,
+TMDB = {("movie", 101): {"title": "Den gamle film", "releaseDate": "1975-05-01", "originalLanguage": "da", "runtime": 88, "voteCount": 120, "voteAverage": 7.1,
                          "genres": [{"id": 35, "name": "Komedie"}], "productionCountries": [{"iso_3166_1": "DK"}], "overview": ""},
         ("tv", 201): {"name": "Krimiserien", "firstAirDate": "2019-02-01", "originalLanguage": "en", "numberOfSeasons": 1, "numberOfEpisodes": 6, "status": "Ended",
                       "type": "Miniseries", "voteCount": 2000, "voteAverage": 8.2, "genres": [{"id": 80, "name": "Krimi"}], "originCountry": ["GB"], "overview": "Krimi."}}
@@ -163,9 +172,11 @@ def test_koersel(kat, client):
     assert t["fakta"]["tekst_en"] == "An old film."                                   # dansk tekst manglede: engelsk hentet
     v = {p["key"]: (p["v"], p["tilstand"]) for p in t["punkter"]}
     assert v["komedie"] == (1, "tmdb") and v["nordisk"] == (1, "tmdb") and v["aeldre"] == (1, "tmdb") and v["kort_spilletid"] == (1, "tmdb")
-    assert v["mindre_kendt"] == (1, "tmdb") and v["moerk"] == (None, "ai") and v["sand_historie"] == (None, "ai")
+    assert "mindre_kendt" not in v and "kult" not in v and v["moerk"] == (None, "ai") and v["sand_historie"] == (None, "ai")
     s = {p["key"]: (p["v"], p["tilstand"]) for p in client.get("/api/buddy/titel/tv/201").json()["punkter"]}
-    assert s["miniserie"] == (1, "tmdb") and s["britisk"] == (1, "tmdb") and s["hoejt_bedoemt"] == (1, "tmdb") and s["gys"] == (None, "ai") and s["action"] == (0, "tmdb")
+    assert s["miniserie"] == (1, "tmdb") and s["britisk"] == (1, "tmdb") and s["historisk"] == (None, "ai") and s["gys"] == (None, "ai") and s["action"] == (0, "tmdb")
+    u = client.get("/api/buddy/fordeling").json()["udbredelse"]                         # 3.17.1: kendt/overset med faste grænser
+    assert u["version"] == 1 and u["film"]["uden"] == 1 and sum(u["serier"].values()) == 1  # den danske film har ingen brugbare tal
     d = client.get("/api/buddy").json()
     assert d["status"]["i_plex"] == 3 and d["status"]["fakta"] == 2 and d["status"]["mangler"] == 1 and d["koerer"] is False
     assert d["koersler"][0]["status"] == "ok" and "1 uden TMDB-nummer" in d["koersler"][0]["fejl"]
@@ -274,3 +285,13 @@ def test_stop_knappen_er_ikke_en_fejl(kat, client, monkeypatch):
     assert main.kv_get("buddy_fejl_i_traek") in ("0", 0, None, "") and not kat
     monkeypatch.setattr(titler, "hent_fakta", orig)
     assert buddy.koer()["fakta"] >= 1                           # næste kørsel fortsætter, hvor den slap
+
+
+def test_nyt_katalog_regner_titlerne_om_ved_opstart(kat, client):
+    """3.17.1: gamle mærker (fx "kendt") forsvinder, når Fangarr starter med et nyt katalog – uden at hente fakta igen."""
+    buddy.koer()
+    buddy._run("UPDATE b_title SET tmdb_marks=? WHERE kind='movie' AND tmdb=101", ('{"kendt":1,"krimi":1}',))
+    main.kv_set("buddy_katalog", "3")
+    buddy.init()
+    m = json.loads(buddy._rows("SELECT tmdb_marks FROM b_title WHERE kind='movie' AND tmdb=101")[0]["tmdb_marks"])
+    assert "kendt" not in m and "mysterie" in m and main.kv_get("buddy_katalog") == "4"

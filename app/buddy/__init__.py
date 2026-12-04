@@ -77,6 +77,11 @@ def init():
             _run(f"ALTER TABLE b_title ADD COLUMN {col} {typ}")
     _run("CREATE INDEX IF NOT EXISTS b_title_title ON b_title (title)")
     sync_katalog()
+    if str(D["kv_get"]("buddy_katalog") or "") != str(katalog.KATALOG_VERSION):     # nyt katalog: regn TMDB-punkterne om med det samme
+        n = regn_om()
+        D["kv_set"]("buddy_katalog", str(katalog.KATALOG_VERSION))
+        if D.get("log"):
+            D["log"].info("Buddy: katalogversion %s – %s titler regnet om", katalog.KATALOG_VERSION, n)
 
 
 def sync_katalog():
@@ -194,7 +199,7 @@ def _gem_fakta(kind, tmdb, f):
 
 
 def regn_om():
-    """Regn TMDB-punkterne ud igen for alle titler med fakta ("Ny" og "Mindre kendt" afhænger af dagen i dag)."""
+    """Regn TMDB-punkterne ud igen for alle titler med fakta ("Ny" afhænger af dagen i dag)."""
     con = D["db"]()
     n = 0
     try:
@@ -240,7 +245,7 @@ def koer(manuel=False):
         _job_puls(rid, titler=res["plex"])
 
         gammel = (datetime.datetime.now() - datetime.timedelta(days=titler.FAKTA_DAGE)).isoformat(timespec="seconds")
-        nye = _rows("SELECT kind, tmdb FROM b_title WHERE i_plex=1 AND facts IS NULL AND status<>'sat_til_side' ORDER BY created LIMIT ?", (titler.NYE_MAX,))
+        nye = _rows("SELECT kind, tmdb FROM b_title WHERE i_plex=1 AND facts IS NULL AND status<>'sat_til_side' ORDER BY created")
         gamle = _rows("SELECT kind, tmdb FROM b_title WHERE i_plex=1 AND facts IS NOT NULL AND facts_at<? ORDER BY facts_at LIMIT ?", (gammel, titler.OPFRISK_MAX))
         i_traek = 0
         for i, t in enumerate(nye + gamle):                      # 2) fakta fra TMDB
@@ -271,7 +276,7 @@ def koer(manuel=False):
             if i % 20 == 0:
                 _job_puls(rid)
             time.sleep(D.get("pause", titler.PAUSE))
-        regn_om()                                                # 3) "Ny" og "Mindre kendt" følger kalenderen
+        regn_om()                                                # 3) "Ny" følger kalenderen
         tekst = f"{res['plex']} titler i Plex · {res['fakta']} fik fakta"
         tekst += f" · {res['uden_tmdb']} uden TMDB-nummer" if res["uden_tmdb"] else ""
         tekst += f" · {res['ukendt']} kender TMDB ikke" if res["ukendt"] else ""
@@ -320,12 +325,15 @@ def fordeling():
     P = [p for p in katalog.PUNKTER if "tmdb" in p["kilde"]]
     tal = {p["key"]: {"film": 0, "serier": 0, "ved_ikke": 0, "ai": 0} for p in P}
     n = {"movie": 0, "tv": 0}
-    for r in _rows("SELECT kind, tmdb_marks FROM b_title WHERE i_plex=1 AND tmdb_marks IS NOT NULL"):
+    udb = {k: {"kendt": 0, "mellem": 0, "overset": 0, "uden": 0} for k in ("movie", "tv")}
+    for r in _rows("SELECT kind, tmdb_marks, facts FROM b_title WHERE i_plex=1 AND tmdb_marks IS NOT NULL"):
         try:
             m = json.loads(r["tmdb_marks"])
+            u = titler.udbredelse(r["kind"], json.loads(r["facts"] or "{}"))
         except (TypeError, ValueError):
             continue
         n[r["kind"]] += 1
+        udb[r["kind"]][u or "uden"] += 1
         for p in P:
             k = p["key"]
             if k not in m:
@@ -334,7 +342,8 @@ def fordeling():
                 tal[k]["ved_ikke"] += 1
             elif m[k] > 0:
                 tal[k]["film" if r["kind"] == "movie" else "serier"] += 1
-    return {"film": n["movie"], "serier": n["tv"], "punkter": [{"key": p["key"], "nr": p["nr"], "navn": p["navn"], **tal[p["key"]]} for p in P]}
+    return {"film": n["movie"], "serier": n["tv"], "punkter": [{"key": p["key"], "nr": p["nr"], "navn": p["navn"], **tal[p["key"]]} for p in P],
+            "udbredelse": {"version": katalog.UDBREDELSE_VERSION, "graenser": katalog.UDBREDELSE, "film": udb["movie"], "serier": udb["tv"]}}
 
 
 def titel(kind, tmdb):
@@ -371,7 +380,8 @@ def overblik():
     grupper = [{"key": g, "navn": navn, "note": katalog.GRUPPE_NOTE.get(g, ""), "punkter": [p for p in P if p["gruppe"] == g]} for g, navn in katalog.GRUPPER]
     return {"etape": ETAPE, "katalog_version": katalog.KATALOG_VERSION, "antal": len(P),
             "ai_film": len(katalog.ai_keys("movie")), "ai_serie": len(katalog.ai_keys("tv")),
-            "grupper": grupper, "advarsler": katalog.ADVARSLER, "advarsel_note": katalog.ADVARSEL_NOTE, "regler": katalog.AI_REGLER,
+            "grupper": grupper, "advarsler": katalog.ADVARSLER, "advarsel_note": katalog.ADVARSEL_NOTE,
+            "ekstra": katalog.EKSTRA, "ekstra_note": katalog.EKSTRA_NOTE, "regler": katalog.AI_REGLER,
             "skala": [{"v": 0, "t": "ikke til stede"}, {"v": 0.3, "t": "i begrænset omfang"}, {"v": 0.6, "t": "tydeligt til stede"},
                       {"v": 1, "t": "centralt for titlen"}, {"v": None, "t": "for lidt at gå ud fra"}],
             "titler": titler, "db": {"journal_mode": mode}, "status": _status(), "koerer": koerer(), "indst": indst(),

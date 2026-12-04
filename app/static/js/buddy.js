@@ -33,6 +33,17 @@ function buRender() {
   const body = BU_TAB === "katalog" ? buKatalog() : BU_TAB === "status" ? buStatus() : BU_TAB === "titler" ? buTitler() : buSenere(BU_TAB);
   $("buBody").innerHTML = top + tabs + body;
 }
+function buUdb(u) {
+  if (!u) return "";
+  const pct = (n, x) => { const i = x.kendt + x.mellem + x.overset + x.uden; return i ? ` <span class="small">· ${Math.round(100 * n / i)} %</span>` : ""; };
+  const r = (navn, x, g) => `<tr><td><b>${navn}</b><div class="small">kendt fra ${g.kendt} stemmer · overset under ${g.overset}</div></td>
+    <td>${x.kendt}${pct(x.kendt, x)}</td><td>${x.mellem}${pct(x.mellem, x)}</td><td>${x.overset}${pct(x.overset, x)}</td><td>${x.uden}${pct(x.uden, x)}</td></tr>`;
+  return `<h3 style="margin:18px 0 6px">Kendt eller overset?</h3>
+    <p class="small" style="margin:0 0 8px">Ikke et smagspunkt. Det bliver én indstilling pr. profil, som kun bruges på titler med brugbare tal hos TMDB. Grænserne er faste (version ${u.version}) og regnes ikke om af sig selv.
+      "Ingen brugbare tal" er nordiske titler, titler uden stemmetal og nye titler med få stemmer – dem rører indstillingen ikke.</p>
+    <div class="card" style="padding:0;overflow-x:auto"><table><thead><tr><th></th><th>Kendt</th><th>Midt imellem</th><th>Overset</th><th>Ingen brugbare tal</th></tr></thead>
+      <tbody>${r("Film", u.film, u.graenser.movie)}${r("Serier", u.serier, u.graenser.tv)}</tbody></table></div>`;
+}
 function buStatus() {
   const s = BU.status, i = BU.indst;
   const tal = (n, t) => `<div style="min-width:110px"><div style="font-size:22px;font-weight:700">${n}</div><div class="small">${t}</div></div>`;
@@ -43,12 +54,12 @@ function buStatus() {
     : '<tr><td colspan="4" class="empty">Ingen kørsler endnu. Tryk Kør nu, eller vent til i nat.</td></tr>';
   const ford = !BU_FORD || !(BU_FORD.film + BU_FORD.serier) ? "" : `
     <h3 style="margin:18px 0 6px">Hvor mange titler rammer hvert punkt?</h3>
-    <p class="small" style="margin:0 0 8px">Kun de punkter, Fangarr selv regner ud. Ud af ${BU_FORD.film} film og ${BU_FORD.serier} serier med fakta. Brug tallene til at vurdere, om grænserne i kataloget er rigtige – fx om "Kendte titler" rammer for mange eller for få.</p>
+    <p class="small" style="margin:0 0 8px">Kun de punkter, Fangarr selv regner ud. Ud af ${BU_FORD.film} film og ${BU_FORD.serier} serier med fakta. Brug tallene til at vurdere, om grænserne i kataloget er rigtige – fx om "Kort spilletid" rammer for mange eller for få.</p>
     <div class="card" style="padding:0;overflow-x:auto"><table><thead><tr><th>#</th><th>Punkt</th><th>Film</th><th>Serier</th><th class="hs">Ved ikke</th><th class="hs">Afventer AI</th></tr></thead>
       <tbody>${BU_FORD.punkter.map(p => `<tr><td class="small">${p.nr}</td><td><b>${esc(p.navn)}</b></td>
         <td>${p.film}${BU_FORD.film ? ` <span class="small">· ${Math.round(100 * p.film / BU_FORD.film)} %</span>` : ""}</td>
         <td>${p.serier}${BU_FORD.serier ? ` <span class="small">· ${Math.round(100 * p.serier / BU_FORD.serier)} %</span>` : ""}</td>
-        <td class="small hs">${p.ved_ikke || ""}</td><td class="small hs">${p.ai || ""}</td></tr>`).join("")}</tbody></table></div>`;
+        <td class="small hs">${p.ved_ikke || ""}</td><td class="small hs">${p.ai || ""}</td></tr>`).join("")}</tbody></table></div>` + buUdb(BU_FORD.udbredelse);
   return `<div class="card"><div class="row" style="gap:18px;flex-wrap:wrap;align-items:flex-end">
       ${tal(s.i_plex, `titler i Plex<br>${s.film} film · ${s.serier} serier`)}${tal(s.fakta, "har fakta fra TMDB")}${tal(s.mangler, "mangler fakta")}${tal(s.til_side, "sat til side")}
       <div style="margin-left:auto">${BU.koerer ? '<button class="b" onclick="buStop()">Stop kørslen</button>' : '<button class="b pri" onclick="buKoer()">Kør nu</button>'}</div></div>
@@ -140,6 +151,11 @@ function buKatalog() {
     <p class="small" style="margin:0 0 8px">Påvirker ikke smagen og vises ikke for kunderne endnu. ${esc(BU.advarsel_note)}</p>
     <div class="card" style="padding:0;overflow-x:auto"><table><thead><tr><th>Advarsel</th><th>Dækker</th></tr></thead>
       <tbody>${BU.advarsler.map(a => `<tr><td><b>${esc(a.navn)}</b></td><td class="small">${esc(a.regel)}</td></tr>`).join("")}</tbody></table></div>`;
+  const ekstra = `
+    <h3 style="margin:18px 0 6px">Mærker for sig <span class="small">· ikke en del af de ${BU.antal} punkter</span></h3>
+    <p class="small" style="margin:0 0 8px">AI'en sætter dem sammen med de andre mærker, men de tæller ikke i smagsprofilen. ${esc(BU.ekstra_note)}</p>
+    <div class="card" style="padding:0;overflow-x:auto"><table><thead><tr><th>Mærke og regel</th><th>Bruges til</th></tr></thead>
+      <tbody>${BU.ekstra.map(a => `<tr><td><b>${esc(a.navn)}</b><div class="small" style="margin-top:3px">${esc(a.regel)}</div></td><td class="small" style="vertical-align:top">${esc(a.brug)}</td></tr>`).join("")}</tbody></table></div>`;
   const regler = `
     <h3 style="margin:18px 0 6px">Faste regler til AI'en</h3>
     <div class="card"><ol class="small" style="margin:0;padding-left:20px">${BU.regler.map(r => `<li>${esc(r)}</li>`).join("")}</ol></div>`;
@@ -148,5 +164,5 @@ function buKatalog() {
       AI'en skal mærke ${BU.ai_film} punkter på en film og op til ${BU.ai_serie} på en serie.</div>
       <div class="small" style="margin-top:6px">Skalaen: ${skala}</div>
       <div class="small" style="margin-top:6px">Kataloget kan kun læses her. Det rettes i koden, og så tælles katalogversionen op.</div></div>`
-    + grupper + adv + regler;
+    + grupper + ekstra + adv + regler;
 }

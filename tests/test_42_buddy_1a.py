@@ -41,7 +41,7 @@ def test_katalog_60_punkter():
     P = katalog.PUNKTER
     assert len(P) == 60 and [p["nr"] for p in P] == list(range(1, 61))
     assert len({p["key"] for p in P}) == 60 and len({p["navn"] for p in P}) == 60
-    assert Counter(p["gruppe"] for p in P) == {"genrer": 14, "stemning": 8, "tempo": 10, "miljo": 8, "form": 10, "popularitet": 4, "graenser": 6}
+    assert Counter(p["gruppe"] for p in P) == {"genrer": 18, "stemning": 8, "tempo": 10, "miljo": 8, "form": 10, "graenser": 6}
     assert {p["gruppe"] for p in P} == {g for g, _ in katalog.GRUPPER}
     assert all(p["kilde"] in ("tmdb", "ai", "tmdb+ai") and p["rolle"] in "SFOG" and p["regel"].strip() for p in P)
     assert all(p["rolle"] == "G" for p in P if p["gruppe"] == "graenser")
@@ -49,16 +49,26 @@ def test_katalog_60_punkter():
 
 def test_ai_punkter():
     film, serie = katalog.ai_keys("movie"), katalog.ai_keys("tv")
-    assert len(film) == 32 and "sand_historie" in film and "kult" in film and "action" not in film
-    assert set(serie) - set(film) == {"action", "eventyr", "scifi", "fantasy", "historisk_krig", "thriller", "gys", "romantik"}
+    assert len(film) == 31 and len(serie) == 41 and "sand_historie" in film and "action" not in film
+    assert set(serie) - set(film) == {"action", "eventyr", "scifi", "fantasy", "historisk", "krig", "musik", "thriller", "gys", "romantik"}
     assert len(katalog.ADVARSLER) == 5 and not {a["key"] for a in katalog.ADVARSLER} & {p["key"] for p in katalog.PUNKTER}
 
 
 def test_navne_fra_godkendelsen():
     navne = {p["navn"] for p in katalog.PUNKTER}
-    assert {"Kendte titler", "Mindre kendte titler", "Højt bedømt", "Serie", "Britisk/irsk", "Kort spilletid", "Lang spilletid",
+    assert {"Krimi", "Mysterie", "Historisk", "Krig", "Western", "Musik", "Serie", "Britisk/irsk", "Kort spilletid", "Lang spilletid",
             "Ældre titler (før 1990)", "Nøgenhed og seksuelt indhold", "Familievenlig", "Nordisk"} <= navne
     assert not navne & {"Børnevenlig", "Brede hits", "Klassiker (før 1990)", "Dansk/nordisk sprog", "Britisk"}
+
+
+def test_katalog_4_kendt_bedoemt_og_kult_er_ikke_smagspunkter():
+    """3.17.1: de fire punkter er ude af de 60. Kult og Kendt i Danmark er mærker for sig, og grænserne for kendt/overset er faste."""
+    assert katalog.KATALOG_VERSION == 4
+    assert not {p["key"] for p in katalog.PUNKTER} & {"kendt", "mindre_kendt", "hoejt_bedoemt", "kult", "kendt_dk", "historisk_krig"}
+    assert not {p["navn"] for p in katalog.PUNKTER} & {"Kendte titler", "Mindre kendte titler", "Højt bedømt", "Kult", "Krimi/mysterie", "Historisk/krig"}
+    assert [e["key"] for e in katalog.EKSTRA] == ["kult", "kendt_dk"] and "popularitet" not in dict(katalog.GRUPPER)
+    assert katalog.UDBREDELSE == {"movie": {"kendt": 5000, "overset": 250}, "tv": {"kendt": 1200, "overset": 30}} and katalog.UDBREDELSE_VERSION == 1
+    assert set(katalog.SERIE_ALTID_AI) | set(katalog.SERIE_SAMMENLAGT) == set(katalog.ai_keys("tv")) - set(katalog.ai_keys("movie"))
 
 
 def test_sync_retter_og_fjerner(client):
@@ -77,8 +87,8 @@ def test_api(client):
     r = client.get("/api/buddy")
     assert r.status_code == 200
     d = r.json()
-    assert d["etape"] == "1b" and d["antal"] == 60 and d["katalog_version"] == 3
-    assert d["db"]["journal_mode"] == "wal" and d["ai_film"] == 32 and d["ai_serie"] == 40
-    assert [g["navn"] for g in d["grupper"]][-2:] == ["Popularitet og bedømmelse", "Grænser"]
+    assert d["etape"] == "1b" and d["antal"] == 60 and d["katalog_version"] == 4
+    assert d["db"]["journal_mode"] == "wal" and d["ai_film"] == 31 and d["ai_serie"] == 41
+    assert [g["navn"] for g in d["grupper"]][-2:] == ["Form og sprog", "Grænser"] and [e["navn"] for e in d["ekstra"]] == ["Kult", "Kendt i Danmark"]
     assert sum(len(g["punkter"]) for g in d["grupper"]) == 60 and len(d["advarsler"]) == 5 and len(d["regler"]) == 10
     assert [x["v"] for x in d["skala"]] == [0, 0.3, 0.6, 1, None]
