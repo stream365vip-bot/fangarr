@@ -775,10 +775,21 @@ def a_titler(q: str = "", vis: str = ""):
         hvor.append("facts IS NULL AND status<>'sat_til_side' AND i_plex=1")
     elif vis == "ude":
         hvor.append("i_plex=0")
+    elif vis == "maerket":                                       # 3.18.3: de senest mærkede først
+        hvor.append("i_plex=1 AND ai_marks IS NOT NULL")
+    elif vis == "lavt":
+        hvor.append("i_plex=1 AND ai_marks IS NOT NULL AND kendskab<0.4")
+    elif vis == "ikke_maerket":
+        hvor.append("i_plex=1 AND facts IS NOT NULL AND ai_marks IS NULL")
+    elif vis == "ai_fejl":
+        hvor.append("i_plex=1 AND COALESCE(ai_fejl,0)>0 AND ai_marks IS NULL")
     else:
         hvor.append("i_plex=1")
-    return {"titler": _rows(f"SELECT kind, tmdb, title, year, bibliotek, status, i_plex, fejl_tekst, facts IS NOT NULL har_fakta FROM b_title WHERE {' AND '.join(hvor)} "
-                            "ORDER BY title COLLATE NOCASE LIMIT 60", args)}
+    orden = "marked_at DESC, title COLLATE NOCASE" if vis in ("maerket", "lavt") else "title COLLATE NOCASE"
+    hv = " AND ".join(hvor)
+    return {"antal": _rows(f"SELECT COUNT(*) n FROM b_title WHERE {hv}", args)[0]["n"],
+            "titler": _rows("SELECT kind, tmdb, title, year, bibliotek, status, i_plex, fejl_tekst, facts IS NOT NULL har_fakta, ai_marks IS NOT NULL maerket, "
+                            f"kendskab, model, marked_at, COALESCE(ai_fejl,0) ai_fejl FROM b_title WHERE {hv} ORDER BY {orden} LIMIT 60", args)}
 
 
 @admin.get("/titel/{kind}/{tmdb}")

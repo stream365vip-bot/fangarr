@@ -272,3 +272,21 @@ def test_modeltestens_udvalg_og_pris_siden_seneste_test(aiset, client):
     main.kunder.run("INSERT INTO b_ai_log (ts, formaal, model, titler, pris_kr, fejl) VALUES ('2026-12-04 23:00:00','modeltest','claude-haiku-5-5',5,5.0,'')")
     main.kv_set("buddy_test_log", str(buddy._log_id()))
     assert client.get("/api/buddy/ai").json()["modeller"][0]["pr_titel"] is None            # det gamle, dyre kald tæller ikke med
+
+
+def test_titler_kan_vises_efter_maerkning(aiset, client):
+    """3.18.3: fanen Titler kan vise de mærkede (seneste først), dem med lavt kendskab, dem der mangler, og dem AI'en har afvist."""
+    L = lambda vis: client.get(f"/api/buddy/titler?vis={vis}").json()
+    assert L("maerket")["antal"] == 0 and L("ikke_maerket")["antal"] == 2
+    _vaelg(client, loft_nat=1)
+    buddy.koer_ai()
+    m = L("maerket")
+    assert m["antal"] == 1 and m["titler"][0]["maerket"] == 1 and m["titler"][0]["kendskab"] == 0.9 and m["titler"][0]["model"] == "claude-haiku-5-5"
+    assert L("ikke_maerket")["antal"] == 1 and L("lavt")["antal"] == 0 and L("")["antal"] == 3
+    main.kunder.run("UPDATE b_title SET kendskab=0.2 WHERE ai_marks IS NOT NULL")
+    assert L("lavt")["antal"] == 1
+    _vaelg(client, loft_nat=500)
+    aiset["mode"] = "skaev"
+    buddy.koer_ai()
+    a = L("ai_fejl")
+    assert a["antal"] == 1 and a["titler"][0]["ai_fejl"] == 1 and a["titler"][0]["maerket"] == 0

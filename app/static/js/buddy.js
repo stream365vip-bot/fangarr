@@ -1,5 +1,5 @@
 // Guide › Buddy (3.16.0–3.18.0, etape 1a–1c): Status (titelkataloget og natjobbet), Titler, AI (model, lofter, modeltest, log) og Katalog.
-let BU = null, BU_TAB = "status", BU_LIBS = null, BU_FORD = null, BU_LIST = null, BU_T = null, BU_Q = "", BU_VIS = "", BU_TIMER = null, BU_AI = null, BU_TEST = null, BU_TEST_AABEN = {};
+let BU = null, BU_TAB = "status", BU_LIBS = null, BU_FORD = null, BU_LIST = null, BU_ANTAL = null, BU_T = null, BU_Q = "", BU_VIS = "", BU_TIMER = null, BU_AI = null, BU_TEST = null, BU_TEST_AABEN = {};
 const BU_TABS = [["status", "Status"], ["titler", "Titler"], ["ai", "AI"], ["katalog", "Katalog"]];
 const BU_KILDE = {tmdb: "TMDB", ai: "AI", "tmdb+ai": "TMDB + AI"};
 const BU_ROLLE = {S: "Smag", F: "Format", O: "Opdagelse", G: "Grænse"};
@@ -90,22 +90,24 @@ async function buLib() {
 }
 function buTitler() {
   if (BU_T) return buTitel();
-  const vis = [["", "I Plex"], ["mangler", "Mangler fakta"], ["til_side", "Sat til side"], ["ude", "Ikke længere i Plex"]];
+  const vis = [["", "I Plex"], ["maerket", "Mærket af AI (seneste først)"], ["lavt", "Mærket med lavt kendskab"], ["ikke_maerket", "Ikke mærket af AI endnu"], ["ai_fejl", "Afvist af AI"],
+    ["mangler", "Mangler fakta"], ["til_side", "Sat til side"], ["ude", "Ikke længere i Plex"]];
   const L = BU_LIST || [];
   return `<div class="card"><div class="row" style="gap:8px;flex-wrap:wrap">
       <input id="buQ" type="search" placeholder="Søg en titel …" value="${esc(BU_Q)}" style="flex:1;min-width:180px" onkeydown="if(event.key==='Enter')buSoeg()">
       <select id="buVis" onchange="buSoeg()">${vis.map(([k, n]) => `<option value="${k}"${k === BU_VIS ? " selected" : ""}>${n}</option>`).join("")}</select>
       <button class="b pri" onclick="buSoeg()">Søg</button></div>
-      <div class="small" style="margin-top:6px">Viser højst 60 titler ad gangen. Tryk på en titel for at se, hvordan Buddy opfatter den.</div></div>
+      <div class="small" style="margin-top:6px">${BU_ANTAL != null ? `<b>${BU_ANTAL}</b> titler i denne visning. ` : ""}Viser højst 60 ad gangen. Tryk på en titel for at se, hvordan Buddy opfatter den.</div></div>
     <div class="card" style="padding:0;overflow-x:auto;margin-top:12px"><table><thead><tr><th>Titel</th><th>Type</th><th class="hs">Bibliotek</th><th>Status</th></tr></thead>
       <tbody>${L.length ? L.map(t => `<tr style="cursor:pointer" onclick="buVis('${t.kind}',${t.tmdb})"><td><b>${esc(t.title)}</b>${t.year ? ` <span class="small">(${t.year})</span>` : ""}</td>
         <td class="small">${t.kind === "movie" ? "Film" : "Serie"}</td><td class="small hs">${esc(t.bibliotek || "")}</td>
-        <td class="small">${t.status === "sat_til_side" ? "Sat til side" : t.har_fakta ? "Har fakta" : "Mangler fakta"}</td></tr>`).join("")
+        <td class="small">${t.status === "sat_til_side" ? "Sat til side" : t.maerket ? `Mærket · kendskab ${buKr(t.kendskab)}${t.kendskab < 0.4 ? ' <span style="color:var(--warn)">lavt</span>' : ""}<div class="hs">${buTid(t.marked_at)}</div>`
+          : t.ai_fejl ? `<span style="color:var(--warn)">Afvist af AI ${t.ai_fejl} gange</span>` : t.har_fakta ? "Har fakta" : "Mangler fakta"}</td></tr>`).join("")
         : `<tr><td colspan="4" class="empty">${BU_LIST ? "Ingen titler. Er kataloget tomt, så tryk Kør nu under Status." : "Henter …"}</td></tr>`}</tbody></table></div>`;
 }
 async function buSoeg() {
   if ($("buQ")) { BU_Q = $("buQ").value; BU_VIS = $("buVis").value; }
-  try { BU_LIST = (await api(`/api/buddy/titler?q=${encodeURIComponent(BU_Q)}&vis=${encodeURIComponent(BU_VIS)}`)).titler; } catch (e) { toast(e.message, true); BU_LIST = []; }
+  try { const r = await api(`/api/buddy/titler?q=${encodeURIComponent(BU_Q)}&vis=${encodeURIComponent(BU_VIS)}`); BU_LIST = r.titler; BU_ANTAL = r.antal; } catch (e) { toast(e.message, true); BU_LIST = []; BU_ANTAL = null; }
   if (BU_TAB === "titler") buRender();
 }
 async function buVis(kind, tmdb) {
