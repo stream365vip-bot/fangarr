@@ -1600,7 +1600,7 @@ app.include_router(find.router)     # Find og ønsk i guiden – kun med NYT_TOK
 app.include_router(find.admin)      # Guide › Find og ønsk i Fangarr (2.8.0)
 app.include_router(point.router)     # Stream-point i guiden – kun med NYT_TOKEN (3.0.0) – se app/point.py
 app.include_router(point.admin)      # Kunder › Seerr-ønsker › Stream-point i Fangarr (3.0.0)
-app.include_router(buddy.admin)      # Guide › Buddy: katalog (3.16.0, etape 1a) – se app/buddy/
+app.include_router(buddy.admin)      # Guide › Buddy: katalog og titelkatalog (3.16.0–3.17.0, etape 1a–1b) – se app/buddy/
 app.include_router(hylder.admin)     # Guide › Forside: hylderne på guidens forside (3.4.0) – se app/hylder.py
 
 
@@ -1624,6 +1624,7 @@ def startup():
     hylder.init()
     buddy.init()
     foelg.init()
+    buddy.start()     # 3.17.0: Buddys titelkatalog hentes om natten kl. 2 (Plex og TMDB – ingen AI)
     hylder.start()    # 3.4.0: hylderne (MDBList, Plex …) hentes om natten, status hver 3. time
     forslag.start()   # 2.10.0: "Fordi du så …" – forslag og Prowlarr-tjek i baggrunden
     nykunde.ensure_templates()   # Velkomst med login og Farvel (2.5.0)
@@ -3302,7 +3303,7 @@ henvend.setup(telegram=telegram, log=log)
 find.setup(kv_get=kv_get, kv_set=kv_set, log=log, instances=INSTANCES)
 forslag.setup(tautulli=tautulli, tautulli_enabled=tautulli_enabled, log=log)
 hylder.setup(kv_get=kv_get, kv_set=kv_set, log=log)
-buddy.setup(db=db, log=log)
+buddy.setup(db=db, log=log, kv_get=kv_get, kv_set=kv_set, telegram=telegram, tmdb=find._sx, plex_get=find_spor._plex_get, plex_sections=find_spor._sections)
 plexvis.setup(data_dir=DATA_DIR, log=log)
 find_spor.setup(telegram=telegram, ov_get=ov_get, ov_post=ov_post, ov_enabled=ov_enabled, plex_url=PLEX_URL, plex_token=PLEX_TOKEN, plex_map=plex_map, plex_refresh=plex_refresh, log=log)
 oensker.D.update(shop_info=kob.info, sections=lambda: [{"id": k, "title": v} for k, v in nyheder._sections().items()])

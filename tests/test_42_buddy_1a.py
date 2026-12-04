@@ -50,7 +50,7 @@ def test_katalog_60_punkter():
 def test_ai_punkter():
     film, serie = katalog.ai_keys("movie"), katalog.ai_keys("tv")
     assert len(film) == 32 and "sand_historie" in film and "kult" in film and "action" not in film
-    assert set(serie) - set(film) == {"action", "eventyr", "scifi", "fantasy", "historisk_krig"}
+    assert set(serie) - set(film) == {"action", "eventyr", "scifi", "fantasy", "historisk_krig", "thriller", "gys", "romantik"}
     assert len(katalog.ADVARSLER) == 5 and not {a["key"] for a in katalog.ADVARSLER} & {p["key"] for p in katalog.PUNKTER}
 
 
@@ -77,8 +77,8 @@ def test_api(client):
     r = client.get("/api/buddy")
     assert r.status_code == 200
     d = r.json()
-    assert d["etape"] == "1a" and d["antal"] == 60 and d["katalog_version"] == 2 and d["titler"] == 0
-    assert d["db"]["journal_mode"] == "wal" and d["ai_film"] == 32 and d["ai_serie"] == 37
+    assert d["etape"] == "1b" and d["antal"] == 60 and d["katalog_version"] == 3
+    assert d["db"]["journal_mode"] == "wal" and d["ai_film"] == 32 and d["ai_serie"] == 40
     assert [g["navn"] for g in d["grupper"]][-2:] == ["Popularitet og bedømmelse", "Grænser"]
     assert sum(len(g["punkter"]) for g in d["grupper"]) == 60 and len(d["advarsler"]) == 5 and len(d["regler"]) == 10
     assert [x["v"] for x in d["skala"]] == [0, 0.3, 0.6, 1, None]
