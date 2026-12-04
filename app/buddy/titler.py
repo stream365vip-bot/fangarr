@@ -1,4 +1,4 @@
-"""Buddys titelkatalog (etape 1b, Fangarr 3.17.0): titlerne fra Plex, fakta fra TMDB og de punkter, Fangarr selv kan regne ud.
+"""Buddys titelkatalog (etape 1b, Fangarr 3.17.0–3.17.1): titlerne fra Plex, fakta fra TMDB og de punkter, Fangarr selv kan regne ud.
 
 - Plex spørges om hvert valgt bibliotek (i bidder a 300 titler). Kun læsning.
 - TMDB spørges gennem Seerr, som resten af Fangarr – højst 2 opslag i sekundet.
@@ -16,21 +16,17 @@ SIDE = 300                       # titler pr. opslag i Plex
 PAUSE = 0.5                      # sekunder mellem TMDB-opslag
 FAKTA_DAGE = 30                  # fakta hentes igen efter så mange dage (stemmer og bedømmelse ændrer sig)
 OPFRISK_MAX = 500                # højst så mange gamle fakta opfriskes pr. kørsel
-NYE_MAX = 6000                   # højst så mange nye titler får fakta pr. kørsel
 FEJL_MAX = 3                     # en titel, TMDB ikke kender, sættes til side efter så mange kørsler
 STOP_EFTER = 10                  # så mange opslag i træk uden svar = TMDB/Seerr er nede; kørslen stopper
 
 NORD_SPROG = {"da", "sv", "no", "nb", "nn", "fi", "is"}
 NORD_LAND = {"DK", "SE", "NO", "FI", "IS"}
 BRIT_LAND = {"GB", "IE"}
-# Popularitet og bedømmelse: udgangspunkt fra kataloget – sættes endeligt, når fordelingen på Jespers egne titler er set
-GRAENSER = {"movie": {"kendt": 5000, "mindre": 500, "hoej": 7.8, "hoej_n": 1000},
-            "tv": {"kendt": 1500, "mindre": 150, "hoej": 8.0, "hoej_n": 300}}
 SAND_ORD = {"based on true story", "based on a true story", "true story", "based on real events", "based on true events",
             "biography", "biographical", "biopic", "based on real person", "historical figure", "based on memoir or autobiography"}
-GENRE = {"komedie": {35}, "drama": {18}, "krimi": {80, 9648}, "dokumentar": {99}, "familie": {10751, 10762}}
+GENRE = {"komedie": {35}, "drama": {18}, "krimi": {80}, "mysterie": {9648}, "western": {37}, "dokumentar": {99}, "familie": {10751, 10762}}
 GENRE_FILM = {"action": {28}, "eventyr": {12}, "scifi": {878}, "fantasy": {14}, "thriller": {53}, "gys": {27}, "romantik": {10749},
-              "historisk_krig": {36, 10752}}
+              "historisk": {36}, "krig": {10752}, "musik": {10402}}
 
 
 def _date(v):
@@ -118,7 +114,7 @@ def marks(kind, f, today=None):
     ja("animation", 16 in g, har_genrer)
     if kind == "movie":
         tid = f.get("spilletid")
-        ja("kort_spilletid", tid and tid < 100, bool(tid))
+        ja("kort_spilletid", tid and tid < 90, bool(tid))
         ja("lang_spilletid", tid and tid > 140, bool(tid))
         m["miniserie"] = m["lang_serie"] = 0
     else:
@@ -133,16 +129,23 @@ def marks(kind, f, today=None):
     ja("aeldre", dato and dato.year < 1990, bool(dato))
     ja("ny", dato and (today - dato).days <= 5 * 365, bool(dato))
 
-    G, n, b = GRAENSER[kind], f.get("stemmer"), f.get("bedoemmelse")
-    ja("kendt", n is not None and n >= G["kendt"], n is not None)
-    if n is None or not dato:
-        m["mindre_kendt"] = None
-    elif (today - dato).days < 365:
-        m["mindre_kendt"] = 0 if n >= G["mindre"] else None      # en ny titel med få stemmer: ved ikke endnu
-    else:
-        m["mindre_kendt"] = 1 if n < G["mindre"] else 0
-    ja("hoejt_bedoemt", n is not None and b is not None and b >= G["hoej"] and n >= G["hoej_n"], n is not None and b is not None)
     return m
+
+
+def udbredelse(kind, f, today=None):
+    """'kendt', 'mellem' eller 'overset' ud fra TMDB's stemmetal og de faste grænser i kataloget. None = ingen brugbare tal:
+    nordiske titler (TMDB's brugere stemmer næsten ikke på dem), titler uden stemmetal og nye titler med få stemmer."""
+    today = today or datetime.date.today()
+    n = f.get("stemmer")
+    if n is None or (f.get("sprog") or "") in NORD_SPROG or set(f.get("lande") or []) & NORD_LAND:
+        return None
+    G = katalog.UDBREDELSE[kind]
+    if n >= G["kendt"]:
+        return "kendt"
+    if n >= G["overset"]:
+        return "mellem"
+    dato = _date(f.get("dato"))
+    return "overset" if dato and (today - dato).days >= 365 else None
 
 
 def _guid_tmdb(m):
