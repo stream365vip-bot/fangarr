@@ -220,6 +220,9 @@ def test_modeltest_side_om_side(aiset, client):
     assert abs(h["pr_1000"] - (4000 * 0.10 + 1000 * 0.50) / 1e6 * 7 * 1000) < 1e-6 and s["pr_1000"] == pytest.approx(h["pr_1000"] * 20)
     assert h["kendskab"] == pytest.approx(0.9) and h["ved_ikke"] == 0
     assert r["enighed"]["ens"] == 0 and r["enighed"]["taet"] == 1                            # 0,3 mod 0,6: ét trin fra hinanden
+    g = r["enighed"]                                                                        # 3.18.2: grænser og advarsler for sig
+    assert g["graenser"] == {"ens": 0, "taet": 1, "punkter": 10} and g["spaerre"] == 10 and g["spaerre_titler"] == 2 and g["adv"] == 0
+    assert sorted(r["titler"][0]["spaerre"]) == sorted(buddy.SPAER) and r["titler"][0]["adv"] == []
     assert len(r["titler"]) == 2 and r["titler"][0]["forskelle"] > 0 and set(r["titler"][0]["svar"]) == set(ai.MODELLER)
     d = client.get("/api/buddy/ai").json()
     assert d["tal"]["maerket"] == 0 and d["har_test"] is True and all(x["formaal"] == "modeltest" for x in d["log"])   # titlernes rigtige mærker er urørt
@@ -247,3 +250,25 @@ def test_taenkning_er_slaaet_fra_og_et_afbrudt_svar_proeves_ikke_igen(aiset, cli
     a = buddy.koer_ai()
     assert len(aiset["kald"]) == 2 and a["afvist"] == 2                                      # ét forsøg pr. kald, ikke tre
     assert all("afbrudt" in x["fejl"] for x in client.get("/api/buddy/ai").json()["log"][:2])
+
+
+def test_katalog_5_eksempler_i_definitionerne():
+    """3.18.2: eksempler på Grafisk vold, Fremtid/rummet og Hæsblæsende og en regel om enkeltscener – og de står i prompten."""
+    s = ai.system_tekst("movie")
+    assert katalog.KATALOG_VERSION == 5
+    for tekst in ("fx Inception, Jagten", "fx Gladiator", "fx Kill Bill, The Walking Dead", "er ikke fremtid", "Breaking Bad: højst 0,3", "Tænk på kendte enkeltscener"):
+        assert tekst in s, tekst
+
+
+def test_modeltestens_udvalg_og_pris_siden_seneste_test(aiset, client):
+    con = main.db()
+    with con:
+        for i in range(80):
+            f = film(title=f"Film {i}", voteCount=20000 - i, releases={"results": [{"iso_3166_1": "US", "release_dates": [{"certification": "R" if i >= 40 else "PG"}]}]})
+            con.execute("INSERT INTO b_title (kind, tmdb, title, i_plex, facts, tmdb_marks, status, created) VALUES ('movie',?,?,1,?,'{}','fakta','x')", (5000 + i, f"Film {i}", titler.dumps(f)))
+    con.close()
+    T = buddy.test_titler()
+    assert len(T) <= buddy.TEST_MAX and sum(t["haard"] for t in T) >= 20 and len({(t["kind"], t["tmdb"]) for t in T}) == len(T)
+    main.kunder.run("INSERT INTO b_ai_log (ts, formaal, model, titler, pris_kr, fejl) VALUES ('2026-12-04 23:00:00','modeltest','claude-haiku-5-5',5,5.0,'')")
+    main.kv_set("buddy_test_log", str(buddy._log_id()))
+    assert client.get("/api/buddy/ai").json()["modeller"][0]["pr_titel"] is None            # det gamle, dyre kald tæller ikke med

@@ -295,4 +295,4 @@ def test_nyt_katalog_regner_titlerne_om_ved_opstart(kat, client):
     main.kv_set("buddy_katalog", "3")
     buddy.init()
     m = json.loads(buddy._rows("SELECT tmdb_marks FROM b_title WHERE kind='movie' AND tmdb=101")[0]["tmdb_marks"])
-    assert "kendt" not in m and "mysterie" in m and main.kv_get("buddy_katalog") == "4"
+    assert "kendt" not in m and "mysterie" in m and main.kv_get("buddy_katalog") == str(buddy.katalog.KATALOG_VERSION)

@@ -391,24 +391,30 @@ def koer_ai():
     return None
 
 
+TEST_MAX = 60
+SPAER = ("vold", "uhygge", "tung", "sex", "sprog")       # punkterne, "vis mig aldrig" kan spærre på
+
+
 def test_titler():
-    """De ca. 40 titler til modeltesten: kendte, nordiske, mellemkendte og nogle, AI'en næppe kender. Samme udvalg hver gang."""
+    """De ca. 60 titler til modeltesten: kendte, nordiske, mellemkendte, nogle AI'en næppe kender, og titler med hård aldersgrænse. Samme udvalg hver gang."""
     R = []
     for r in _rows("SELECT kind, tmdb, title, facts FROM b_title WHERE i_plex=1 AND facts IS NOT NULL ORDER BY tmdb"):
         try:
             f = json.loads(r["facts"])
         except (TypeError, ValueError):
             continue
-        R.append({**r, "n": f.get("stemmer") or 0, "nord": ai.er_nordisk(f)})
+        R.append({**r, "n": f.get("stemmer") or 0, "nord": ai.er_nordisk(f),
+                  "haard": (f.get("alder") or {}).get("US") in ("R", "NC-17", "TV-MA") or (f.get("alder") or {}).get("DK") in ("15", "16", "18")})
     top = lambda rows: sorted(rows, key=lambda x: -x["n"])
     film = [r for r in R if r["kind"] == "movie" and not r["nord"]]
     serier = [r for r in R if r["kind"] == "tv" and not r["nord"]]
     nord = [r for r in R if r["nord"]]
-    valg = (top(film)[:12] + top(serier)[:4] + top(nord)[:6] + [r for r in nord if 5 <= r["n"] <= 60][:4]
-            + [r for r in film if 250 <= r["n"] < 1000][:8] + [r for r in film if r["n"] < 30][:6])
+    valg = (top(film)[:12] + top(serier)[:4] + top([r for r in nord if r["kind"] == "movie"])[:8] + top([r for r in nord if r["kind"] == "tv"])[:4]
+            + [r for r in nord if 5 <= r["n"] <= 60][:4] + [r for r in film if 250 <= r["n"] < 1000][:8] + [r for r in film if r["n"] < 30][:6]
+            + top([r for r in film + serier if r["haard"]])[:26])            # 3.18.2: titler med hård aldersgrænse, så grænser og advarsler bliver prøvet
     set_, ud = set(), []
     for r in valg:
-        if (r["kind"], r["tmdb"]) not in set_:
+        if (r["kind"], r["tmdb"]) not in set_ and len(ud) < TEST_MAX:
             set_.add((r["kind"], r["tmdb"]))
             ud.append(r)
     return ud
@@ -480,26 +486,42 @@ def test_resultat():
                          "sek": round(log["ms"] / 1000), "afviste": log["fejl"], "tokens_ind": log["ind"], "tokens_ud": log["ud"],
                          "kendskab": (sum(x["kendskab"] for x in ok) / len(ok)) if ok else None,
                          "ved_ikke": (sum(v is None for v in vaerdier) / len(vaerdier)) if vaerdier else None})
-    ens = taet = alle = 0
+    ens = taet = alle = g_ens = g_taet = g_alle = 0
     ids = list(ai.MODELLER)
     for t in T.values():
-        a, b = (t["svar"].get(ids[0]) or {}).get("marks"), (t["svar"].get(ids[1]) or {}).get("marks")
-        t["forskelle"] = 0
+        A, B = t["svar"].get(ids[0]) or {}, t["svar"].get(ids[1]) or {}
+        a, b = A.get("marks"), B.get("marks")
+        t["forskelle"], t["spaerre"], t["adv"] = 0, [], []
         if not a or not b:
             continue
         for k in a:
             if k not in b:
                 continue
             alle += 1
+            g = k in SPAER
+            g_alle += g
             if a[k] == b[k]:
                 ens += 1
                 taet += 1
+                g_ens += g
+                g_taet += g
             else:
                 t["forskelle"] += 1
                 if a[k] is not None and b[k] is not None and abs(trin[a[k]] - trin[b[k]]) == 1:
                     taet += 1
-    return {"modeller": modeller, "titler": list(T.values()),
-            "enighed": {"ens": ens / alle, "taet": taet / alle, "punkter": alle} if alle else None}
+                    g_taet += g
+            if g and ((a[k] or 0) >= katalog.SPAER_FRA) != ((b[k] or 0) >= katalog.SPAER_FRA):
+                t["spaerre"].append(k)                           # den ene model ville spærre titlen, den anden ikke
+        for k in (A.get("advarsler") or {}):
+            x, y = A["advarsler"].get(k), (B.get("advarsler") or {}).get(k)
+            if bool(x) != bool(y):
+                t["adv"].append(k)                               # advarslen er sat hos den ene, ikke hos den anden
+    TT = list(T.values())
+    return {"modeller": modeller, "titler": TT,
+            "enighed": {"ens": ens / alle, "taet": taet / alle, "punkter": alle,
+                        "graenser": {"ens": g_ens / g_alle, "taet": g_taet / g_alle, "punkter": g_alle} if g_alle else None,
+                        "spaerre": sum(len(t["spaerre"]) for t in TT), "spaerre_titler": sum(bool(t["spaerre"]) for t in TT),
+                        "adv": sum(len(t["adv"]) for t in TT), "adv_titler": sum(bool(t["adv"]) for t in TT)} if alle else None}
 
 
 def ai_overblik():
@@ -509,8 +531,12 @@ def ai_overblik():
                 "COALESCE(SUM(ai_marks IS NOT NULL AND COALESCE(om,0)=0 AND (COALESCE(model,'')<>? OR COALESCE(prompt_version,0)<>? OR COALESCE(katalog_version,0)<>?)),0) foraeldet "
                 "FROM b_title WHERE i_plex=1", (titler.FEJL_MAX, titler.FEJL_MAX, S["model"], ai.PROMPT_VERSION, katalog.KATALOG_VERSION))[0]
     pris = {}
+    try:
+        lid = int(D["kv_get"]("buddy_test_log") or 0)            # kun kald siden den seneste modeltest: ældre forsøg kan have kostet noget andet
+    except (TypeError, ValueError):
+        lid = 0
     for mid in ai.MODELLER:                                      # målt pris pr. titel, når modellen har været brugt
-        r = _rows("SELECT COALESCE(SUM(pris_kr),0) kr, COALESCE(SUM(titler),0) n FROM b_ai_log WHERE model=? AND fejl=''", (mid,))[0]
+        r = _rows("SELECT COALESCE(SUM(pris_kr),0) kr, COALESCE(SUM(titler),0) n FROM b_ai_log WHERE model=? AND fejl='' AND id>?", (mid, lid))[0]
         pris[mid] = (r["kr"] / r["n"]) if r["n"] else None
     return {"noegle": bool(ai.noegle()), "indst": S, "forbrug": f, "tal": {**tal, "i_dag": maerket_i_dag()}, "klar": ai_klar(S),
             "modeller": [{"id": k, "navn": m["navn"], "ind": m["ind"], "ud": m["ud"], "pr_titel": pris[k]} for k, m in ai.MODELLER.items()],

@@ -1,4 +1,4 @@
-"""Buddys katalog: de 60 punkter med definitioner (katalogversion 4). Version 2 blev godkendt af Jesper 4. dec. 2026 kl. 19:16.
+"""Buddys katalog: de 60 punkter med definitioner (katalogversion 5). Version 2 blev godkendt af Jesper 4. dec. 2026 kl. 19:16.
 
 Version 3 (3.17.0): TMDB har slet ikke genrerne Thriller, Gys og Romantik for serier – de tre afgøres derfor også af AI'en for serier.
 
@@ -6,6 +6,10 @@ Version 4 (3.17.1, godkendt af Jesper 4. dec. 2026 kl. 22:25): "Kendte titler", 
 længere smagspunkter. TMDB's stemmetal måler ikke, om en nordisk titel er kendt (halvdelen af de nordiske film har 6 stemmer eller færre),
 og kendt/bedømt/kult er en titels ry, ikke en smag. I stedet: Western, Musik, Historisk og Krig hver for sig, Krimi og Mysterie hver for sig.
 Kult og "Kendt i Danmark" mærkes af AI'en i et lag for sig (EKSTRA), og "kendt eller overset" bliver én indstilling pr. profil (UDBREDELSE).
+
+Version 5 (3.18.2, godkendt af Jesper 4. dec. 2026 kl. 23:33, efter første modeltest og gennemgang hos Gemini og ChatGPT): eksempler i
+definitionerne af Grafisk vold, Fremtid/rummet og Hæsblæsende, og en regel om enkeltscener for indholdsadvarslerne. Haiku satte Grafisk vold
+til 0,6 på Inception og Jagten (så de ville blive spærret), kaldte The Walking Dead fremtid og overså en advarsel i Pulp Fiction.
 
 Dokumentet claude/buddy-katalog.md i projektet er forlægget. Ændres en definition, et navn eller en regel her,
 skal KATALOG_VERSION tælles op – så kan titlerne mærkes om (etape 1c).
@@ -15,7 +19,7 @@ serie:  True = for serier afgør AI'en punktet (TMDB slår genrerne sammen for s
 rolle:  S = smag · F = format · O = opdagelse · G = grænse (vises ikke for kunden)
 """
 
-KATALOG_VERSION = 4
+KATALOG_VERSION = 5
 SKALA = (0, 0.3, 0.6, 1)          # eller None = "ved ikke"
 SPAER_FRA = 0.6                   # "vis mig aldrig" skjuler en titel fra denne værdi
 SPAER_FRA_BARN = 0.3              # … og fra denne på børneprofiler (også ved "ved ikke")
@@ -78,7 +82,8 @@ PUNKTER = [
     _p("langsom", "tempo", "Langsomt/fordybende", "ai", "S",
        "Rolige scener og tid til stemning; handlingen udvikler sig langsomt, og det er meningen. Vurder det overordnede tempo, ikke enkelte sekvenser."),
     _p("haesblaesende", "tempo", "Hæsblæsende", "ai", "S",
-       "Højt tempo og hele tiden noget på spil, set over hele titlen. En langsom titel med en intens slutning er ikke hæsblæsende."),
+       "Højt tempo og hele tiden noget på spil, set over hele titlen. En langsom titel med en intens slutning er ikke hæsblæsende. "
+       "En spændende titel med langsom opbygning er heller ikke hæsblæsende (fx Breaking Bad: højst 0,3)."),
     _p("overraskelser", "tempo", "Drevet af overraskelser", "ai", "S",
        "Gåder, afsløringer og uforudsigelighed er en bærende del af fortællingens opbygning. At titlen er en thriller eller en krimi er ikke nok i sig selv. "
        "Bedøm kun, at titlen har det – nævn aldrig hvad."),
@@ -111,7 +116,8 @@ PUNKTER = [
     _p("nutid", "miljo", "Nutid", "ai", "S",
        "Handlingen foregår i den virkelige verden omkring den tid, titlen blev lavet. Opdigtede verdener uden for vores tid får 0."),
     _p("fremtid", "miljo", "Fremtid/rummet", "ai", "S",
-       "Handlingen foregår i fremtiden, hovedsageligt i rummet eller i en verden, der teknologisk ligger foran vores. Opdigtede verdener uden for vores tid får 0."),
+       "Handlingen foregår i fremtiden, hovedsageligt i rummet eller i en verden, der teknologisk ligger foran vores. Opdigtede verdener uden for vores tid får 0. "
+       "En katastrofe i vores egen tid, fx en epidemi eller zombier, er ikke fremtid."),
     # 5. Form og sprog (10)
     _p("film", "form", "Film", "tmdb", "F", "Titlen er en film"),
     _p("serie", "form", "Serie", "tmdb", "F", "Titlen er en serie"),
@@ -125,7 +131,10 @@ PUNKTER = [
     _p("ny", "form", "Ny (seneste 5 år)", "tmdb", "O", "Film: premieredato. Serier: datoen for første afsnit. Regnes om hver nat"),
     # 6. Grænser (6)
     _p("vold", "graenser", "Grafisk vold", "ai", "G",
-       "Volden vises tydeligt: blod, kvæstelser, tortur eller drab i nærbillede. Ikke vold, der kun antydes eller sker uden for billedet."),
+       "Volden vises tydeligt: blod, kvæstelser, tortur eller drab i nærbillede. Ikke vold, der kun antydes eller sker uden for billedet. "
+       "0,3 = få, korte voldsscener, eller vold uden blod og kvæstelser i nærbillede (fx Inception, Jagten). "
+       "0,6 = gentagen, tydelig vold med blod og kvæstelser (fx Gladiator). "
+       "1 = grafisk vold er gennemgående og en del af titlens udtryk (fx Kill Bill, The Walking Dead)."),
     _p("uhygge", "graenser", "Uhygge/chok", "ai", "G",
        "Titlen vil skræmme: uhyggelig stemning, vedvarende ubehag, pludselige forskrækkelser, overnaturlige trusler eller psykisk terror. Gælder også titler, der ikke er gys."),
     _p("tung", "graenser", "Tung/deprimerende", "ai", "G",
@@ -162,7 +171,9 @@ ADVARSLER = [
     {"key": "had", "navn": "Diskrimination og had", "regel": "Racisme, homofobi, hadtale og anden diskrimination."},
 ]
 ADVARSEL_NOTE = ("Der mærkes på, om emnet vises eller fylder i titlen – ikke på om titlen støtter eller fordømmer det. "
-                 "At emnet ikke er nævnt i TMDB-teksten, er ikke grundlag for 0; så er svaret \"ved ikke\".")
+                 "At emnet ikke er nævnt i TMDB-teksten, er ikke grundlag for 0; så er svaret \"ved ikke\". "
+                 "Tænk på kendte enkeltscener. Én tydelig scene giver 0,3; er scenen lang, central eller særligt voldsom, giver den 0,6. "
+                 "Kender du titlen godt og ved, at emnet ikke forekommer, er svaret 0.")
 
 # Mærker for sig (katalogversion 4): AI'en sætter dem sammen med de andre, men de er ikke smagspunkter og tæller ikke i profilen.
 EKSTRA = [
