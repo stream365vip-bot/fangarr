@@ -10,6 +10,7 @@ const FI_FIELDS = [
   ["doed_min", "Ingen delere: prøv næste udgave efter (min)", "Har hentningen hentet 0 B uden seedere så længe, blokeres udgaven, og den næste prøves."],
   ["auto_months", "Kommer automatisk: udkommet inden for (måneder)", "Nyere titler på sprogene herunder kan ikke ønskes – de kommer af sig selv."],
   ["auto_langs", "Kommer automatisk: sprog", "Sprogkoder adskilt med komma, fx da,en"],
+  ["auto_vent_dage", "Kommer automatisk: kan ønskes efter (dage)", "Er en titel udkommet digitalt for så mange dage siden uden at ligge i Plex eller være på vej, er den ikke kommet af sig selv – så kan kunden ønske den som alle andre titler. Kendes den digitale dato ikke, regnes der fra biografpremieren + 120 dage. Serier: fra sæsonens start. 0 = slået fra."],
   ["live_per_hour", "Højst søgninger i Prowlarr pr. time", "Bremse, så trackerne ikke belastes."],
   ["oversaet_film_min", "Oversættelse af en film (min)", "Oversætteren uden batch. Bruges, indtil Fangarr har målt 3 rigtige."],
   ["oversaet_afsnit_min", "Oversættelse pr. afsnit (min)", "Som ovenfor, for serier."],
