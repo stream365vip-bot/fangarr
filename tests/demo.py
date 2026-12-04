@@ -214,6 +214,37 @@ def seed():
                        ("aendring", {"choice": "freq", "freq": "maaned", "text": "Fra januar", "label": "Skift hvor tit jeg betaler: månedlig"})):
         main.kunder.run("INSERT INTO g_msg (created, kind, customer_id, data, status) VALUES (?,?,?,?, 'ny')",
                         (main.iso(main.now()), kind, first, _j.dumps(data, ensure_ascii=False)))
+    # 3.17.0: Buddys titelkatalog med opdigtede titler (Guide › Buddy)
+    from app.buddy import titler as bt
+    libs = [{"key": "1", "title": "Film", "type": "movie"}, {"key": "2", "title": "Serier", "type": "show"}]
+    for d in (main.buddy.D, bt.D):
+        d["plex_sections"] = lambda: libs
+    film = [("Fjordens hemmelighed", 2019, "da", ["DK"], 104, 820, 7.1, [(53, "Thriller"), (80, "Krimi")], ["based on true story"]),
+            ("Sidste tog til Vesterhav", 1984, "da", ["DK"], 92, 310, 6.8, [(35, "Komedie")], []),
+            ("Iron Meridian", 2023, "en", ["US"], 148, 9100, 7.9, [(28, "Action"), (878, "Science fiction")], []),
+            ("Støv over Nevada", 2011, "en", ["US", "DK"], 121, 2400, 7.3, [(18, "Drama")], []),
+            ("La Maison Bleue", 2017, "fr", ["FR"], 98, 410, 7.6, [(18, "Drama"), (10749, "Romantik")], []),
+            ("Kaptajn Karamel", 2021, "en", ["GB"], 88, 1900, 6.9, [(16, "Animation"), (10751, "Familie")], [])]
+    serier = [("Tågebanken", 2020, "da", ["DK"], 1, 8, "Ended", "Miniseries", 640, 8.1, [(80, "Krimi"), (18, "Drama")]),
+              ("Harbour Lights", 2014, "en", ["GB"], 6, 52, "Ended", "Scripted", 2100, 8.3, [(18, "Drama")]),
+              ("Nova Station", 2022, "en", ["US"], 2, 18, "Returning Series", "Scripted", 1700, 7.8, [(10765, "Sci-Fi & Fantasy"), (10759, "Action & Adventure")])]
+    for i, (t, y, lang, land, run, n, b, g, kw) in enumerate(film):
+        f = bt.facts_from("movie", {"title": t, "releaseDate": f"{y}-03-01", "originalLanguage": lang, "runtime": run, "voteCount": n, "voteAverage": b,
+                                    "genres": [{"id": a, "name": c} for a, c in g], "productionCountries": [{"iso_3166_1": x} for x in land],
+                                    "keywords": [{"id": 1, "name": k} for k in kw], "overview": "En opdigtet film til skærmbillederne.",
+                                    "releases": {"results": [{"iso_3166_1": "DK", "release_dates": [{"certification": "11"}]}]}})
+        main.kunder.run("INSERT OR REPLACE INTO b_title (kind, tmdb, title, year, plex_key, bibliotek, i_plex, facts, facts_at, tmdb_marks, status, created) VALUES ('movie',?,?,?,?,'Film',1,?,?,?,'fakta',?)",
+                        (9000 + i, t, y, str(100 + i), bt.dumps(f), main.iso(main.now()), bt.dumps(bt.marks("movie", f)), main.iso(main.now())))
+    for i, (t, y, lang, land, s, a, st, typ, n, b, g) in enumerate(serier):
+        f = bt.facts_from("tv", {"name": t, "firstAirDate": f"{y}-09-01", "originalLanguage": lang, "numberOfSeasons": s, "numberOfEpisodes": a, "status": st, "type": typ,
+                                 "voteCount": n, "voteAverage": b, "genres": [{"id": x, "name": c} for x, c in g], "originCountry": land, "overview": "En opdigtet serie til skærmbillederne."})
+        main.kunder.run("INSERT OR REPLACE INTO b_title (kind, tmdb, title, year, plex_key, bibliotek, i_plex, facts, facts_at, tmdb_marks, status, created) VALUES ('tv',?,?,?,?,'Serier',1,?,?,?,'fakta',?)",
+                        (9500 + i, t, y, str(200 + i), bt.dumps(f), main.iso(main.now()), bt.dumps(bt.marks("tv", f)), main.iso(main.now())))
+    main.kunder.run("INSERT OR REPLACE INTO b_title (kind, tmdb, title, year, bibliotek, i_plex, status, fejl, fejl_tekst, created) VALUES ('movie', 9099, 'Hjemmevideo 2003', 2003, 'Film', 1, 'sat_til_side', 3, 'TMDB kender ikke titlen', ?)", (main.iso(main.now()),))
+    main.kunder.run("INSERT INTO b_job_run (type, start, slut, puls, status, titler, fejl) VALUES ('titler', ?, ?, ?, 'ok', 10, '10 titler i Plex · 9 fik fakta · 2 uden TMDB-nummer · 1 kender TMDB ikke')",
+                    (main.iso(main.now() - datetime.timedelta(hours=17)), main.iso(main.now() - datetime.timedelta(hours=17) + datetime.timedelta(minutes=3)), main.iso(main.now())))
+    main.kunder.run("INSERT INTO b_job_run (type, start, slut, puls, status, titler, fejl) VALUES ('titler', ?, ?, ?, 'fejl', 10, 'TMDB (gennem Seerr) svarer ikke – ConnectTimeout. Fortsætter ved næste kørsel.')",
+                    (main.iso(main.now() - datetime.timedelta(hours=41)), main.iso(main.now() - datetime.timedelta(hours=41) + datetime.timedelta(minutes=1)), main.iso(main.now())))
     print("Testdata lagt ind.", flush=True)
 
 

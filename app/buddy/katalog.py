@@ -1,5 +1,7 @@
 """Buddys katalog: de 60 punkter med definitioner (katalogversion 2, godkendt af Jesper 4. dec. 2026 kl. 19:16).
 
+Version 3 (3.17.0): TMDB har slet ikke genrerne Thriller, Gys og Romantik for serier – de tre afgøres derfor også af AI'en for serier.
+
 Dokumentet claude/buddy-katalog.md i projektet er forlægget. Ændres en definition, et navn eller en regel her,
 skal KATALOG_VERSION tælles op – så kan titlerne mærkes om (etape 1c).
 
@@ -8,7 +10,7 @@ serie:  True = for serier afgør AI'en punktet (TMDB slår genrerne sammen for s
 rolle:  S = smag · F = format · O = opdagelse · G = grænse (vises ikke for kunden)
 """
 
-KATALOG_VERSION = 2
+KATALOG_VERSION = 3
 SKALA = (0, 0.3, 0.6, 1)          # eller None = "ved ikke"
 SPAER_FRA = 0.6                   # "vis mig aldrig" skjuler en titel fra denne værdi
 SPAER_FRA_BARN = 0.3              # … og fra denne på børneprofiler (også ved "ved ikke")
@@ -37,9 +39,9 @@ PUNKTER = [
     _p("scifi", "genrer", "Sci-fi", "tmdb", "S", "TMDB-genren Science fiction", True),
     _p("fantasy", "genrer", "Fantasy", "tmdb", "S", "TMDB-genren Fantasy", True),
     _p("krimi", "genrer", "Krimi/mysterie", "tmdb", "S", "TMDB-genrerne Krimi eller Mysterie"),
-    _p("thriller", "genrer", "Thriller", "tmdb", "S", "TMDB-genren Thriller"),
-    _p("gys", "genrer", "Gys", "tmdb", "S", "TMDB-genren Gys"),
-    _p("romantik", "genrer", "Romantik", "tmdb", "S", "TMDB-genren Romantik"),
+    _p("thriller", "genrer", "Thriller", "tmdb", "S", "TMDB-genren Thriller (film). TMDB har ikke genren for serier", True),
+    _p("gys", "genrer", "Gys", "tmdb", "S", "TMDB-genren Gys (film). TMDB har ikke genren for serier", True),
+    _p("romantik", "genrer", "Romantik", "tmdb", "S", "TMDB-genren Romantik (film). TMDB har ikke genren for serier", True),
     _p("dokumentar", "genrer", "Dokumentar", "tmdb", "S", "TMDB-genren Dokumentar"),
     _p("historisk_krig", "genrer", "Historisk/krig", "tmdb", "S", "Film: TMDB-genrerne Historie eller Krig", True),
     _p("sand_historie", "genrer", "Sand historie/biografi", "tmdb+ai", "S",
@@ -142,7 +144,8 @@ for _i, _x in enumerate(PUNKTER, 1):
 
 GRUPPE_NOTE = {
     "genrer": "For film: 1, hvis titlen har genren hos TMDB, ellers 0. For serier har TMDB kun de sammenlagte genrer \"Action og eventyr\", "
-              "\"Sci-fi og fantasy\" og \"Krig og politik\" – har en serie en af dem, vurderer AI'en punkterne hver for sig.",
+              "\"Sci-fi og fantasy\" og \"Krig og politik\" – har en serie en af dem, vurderer AI'en punkterne hver for sig. "
+              "Thriller, Gys og Romantik findes slet ikke som genrer for serier hos TMDB, så dem vurderer AI'en altid for serier.",
     "stemning": "Mørk/dyster = atmosfæren · Alvorlig = hvordan emnet behandles · Rørende = den følelsesmæssige oplevelse · Tung/deprimerende = indhold, der tynger bagefter.",
     "miljo": "Nordisk og Britisk/irsk er, hvor titlen kommer fra. Storby, Småby og Natur er det fysiske miljø. De tre sidste er tiden. Flere kan gælde for samme titel.",
     "form": "En titel behøver ikke ramme noget: film mellem 100 og 140 minutter får hverken Kort eller Lang spilletid. Mangler TMDB spilletid, sprog eller dato, bliver punktet \"ved ikke\".",
@@ -179,3 +182,8 @@ AI_REGLER = [
 def ai_keys(kind="movie"):
     """Nøglerne på de punkter, AI'en skal mærke for en film ('movie') eller en serie ('tv')."""
     return [p["key"] for p in PUNKTER if "ai" in p["kilde"] or (kind == "tv" and p["serie_ai"])]
+
+# Serier: disse genrepunkter afgør AI'en altid (TMDB har ikke genren for serier) …
+SERIE_ALTID_AI = ("thriller", "gys", "romantik")
+# … og disse kun, når serien har TMDB's sammenlagte genre (ellers er de 0): punkt → TMDB's genre-id for serier
+SERIE_SAMMENLAGT = {"action": 10759, "eventyr": 10759, "scifi": 10765, "fantasy": 10765, "historisk_krig": 10768}
