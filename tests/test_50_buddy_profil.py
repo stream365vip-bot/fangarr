@@ -144,6 +144,10 @@ def test_guiden_har_hvem_ser(tmp_path):
     assert "from buddy_js import BUDDY_JS" in app and '"profil": 200' in app and '/api/buddy.js" defer' in app and '"pid", "navn")' in app
     assert "buddy_js.py" in (p / "Dockerfile").read_text(encoding="utf-8")                               # ellers mangler filen i guidens container
     assert "pid:bPid()" in find_js.FIND_JS
+    for x in ("data-s365-konto", "Du ser som", "Skift profil", "window.S365Profil.widget=widget"):          # 3.25.1: profilen og Min konto er én knap
+        assert x in s, x
+    assert "data-profil-slot" in app and "S365Profil.widget" in app
+    assert 'pf.pid===0?""' in find_js.FIND_JS and 'addEventListener("s365profil",paintGreet)' in find_js.FIND_JS      # hilsenen bruger profilens navn
     js = open("app/static/js/buddy.js", encoding="utf-8").read()
     assert "buGuideForfra" in js and "Start forfra" in js and "Det kan ikke fortrydes" in js
     if shutil.which("node"):

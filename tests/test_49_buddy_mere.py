@@ -106,6 +106,7 @@ def test_miljoe_naevnes_kun_naar_sproget_passer_og_humor_kun_en_gang(m, client):
     faelles, linjer = mere.tekster(T[("movie", 1)], [T[("movie", i)] for i in (2, 3, 4, 5, 6)])
     assert faelles == "drama, tør humor"                                            # ikke "humor, drama, tør humor"
     assert linjer == ["Med thriller.", "Med britisk miljø.", "Med nordisk miljø.", "", "Med store billeder og britisk miljø."]
+    assert {"ga", "cy", "gd"} <= mere.MILJOE_SPROG["britisk"] and {"se", "fo", "kl"} <= mere.MILJOE_SPROG["nordisk"]      # irsk og samisk er rigtige mærker
     u = mere.miljoe_uden_sprog()
     assert (u["antal"], u["af"]) == (2, 5) and [(t["title"], t["maerke"], t["sprog"]) for t in u["titler"]] == [("Argentinsk", "britisk miljø", "es"), ("Koreansk", "nordisk miljø", "ko")]
     g = client.get("/api/buddy/guide").json()["mere"]["miljoe"]

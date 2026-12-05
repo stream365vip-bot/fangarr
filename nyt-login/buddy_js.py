@@ -93,20 +93,35 @@ kald({hvad:"opret",navn:n}).then(function(j){if(j&&j.id&&!j.fejl){var p=find(j.i
 if(a==="gem"){var r=root.getElementById("rn"+id);kald({hvad:"omdoeb",pid:id,navn:r?r.value:""}).then(function(j){if(j&&!j.fejl&&CUR&&CUR.pid===id){var p=find(id);if(p){CUR.navn=p.navn;skriv(CUR);meld();}}tegn();});return;}
 if(a==="slet2"){kald({hvad:"slet",pid:id}).then(function(j){SLET=0;if(CUR&&CUR.pid===id){CUR=null;skriv(null);meld();}if(P&&!P.profiler.length)MODE="valg";tegn();});return;}
 }
+// 3.25.1 (Jesper): profilen og Min konto er én knap. Knappen "Min konto" viser profilens forbogstav og navn og åbner Min konto som før;
+// øverst i Min konto står "Du ser som …" med Skift profil. Findes knappen ikke, vises en lille profilknap i stedet.
+var KNAP_CSS=".pav{flex:none;display:grid;place-items:center;width:28px;height:28px;margin-left:-8px;border-radius:50%;font:700 14px/1 "+FT+";color:#0B0C0E}.pnm{overflow:hidden;text-overflow:ellipsis;max-width:150px}"+
+"@media(max-width:520px){button:not(.full) .pnm{display:none}button:not(.full){padding:0 6px 0 14px}}";
+function kontoKnapper(){return [].slice.call(document.querySelectorAll("[data-s365-konto]"));}
+function tegnKnapper(){var p=CUR&&P&&find(CUR.pid);kontoKnapper().forEach(function(h){var r=h.shadowRoot||h,b=r.querySelector("button");if(!b)return;
+if(b.__s365===undefined){b.__s365=b.innerHTML;var st=document.createElement("style");st.textContent=KNAP_CSS;r.appendChild(st);}
+if(p){b.innerHTML="<span class='pav' style='background:"+farve(p)+"'>"+bogstav(p.navn)+"</span><span class='pnm'>"+esc(p.navn)+"</span>";b.setAttribute("aria-label","Min konto. Profil: "+p.navn);}
+else{b.innerHTML=b.__s365;b.removeAttribute("aria-label");}});}
 function chip(full){var h=document.createElement("span");h.setAttribute("data-s365-profil-chip","");var r=h.attachShadow?h.attachShadow({mode:"open"}):h;
 r.innerHTML="<style>"+CHIP_CSS+"</style><button type='button' class='"+(full?"full":"")+"' aria-haspopup='dialog'></button>";
 r.querySelector("button").addEventListener("click",function(){aaben("valg");});chips.push(r);return h;}
-function tegnChips(){var p=CUR&&P&&find(CUR.pid);chips.forEach(function(r){var b=r.querySelector("button");
+function tegnChips(){tegnKnapper();tegnWidgets();var p=CUR&&P&&find(CUR.pid);chips.forEach(function(r){var b=r.querySelector("button");
 b.innerHTML=p?"<span class='av' style='background:"+farve(p)+"'>"+bogstav(p.navn)+"</span><span class='n'>"+esc(p.navn)+"</span>":"<span class='av' style='background:#A3ABA8'>?</span><span class='n'>Hvem ser?</span>";
 b.setAttribute("aria-label",p?"Profil: "+p.navn+". Skift profil":"Vælg profil");});}
-function monter(){var bar=document.querySelector(".gbar"),nav=document.querySelector(".gnav .brand");
-if(bar){var c=chip(false);c.style.cssText="flex:none;margin-left:8px";bar.appendChild(c);}
-if(nav){var n=chip(true);n.style.cssText="display:block;margin:4px 18px 8px";var ef=nav.parentNode.querySelector("[data-s365-konto]");(ef||nav).parentNode.insertBefore(n,(ef||nav).nextSibling);}
-if(!bar&&!nav){var f=chip(false);f.style.cssText="position:fixed;top:60px;right:12px;z-index:50";document.body.appendChild(f);}}
+function monter(){if(kontoKnapper().length)return;var f=chip(false);f.style.cssText="position:fixed;top:60px;right:12px;z-index:50";document.body.appendChild(f);}
+var WID_CSS=":host{all:initial;display:block}*{box-sizing:border-box}.w{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:16px;background:var(--surface,#15171B);border:1px solid var(--line,#262A30);font:15px/1.35 "+FB+";color:var(--fg,#F4F5F6)}"+
+".av{flex:none;display:grid;place-items:center;width:40px;height:40px;border-radius:50%;font:700 18px/1 "+FT+";color:#0B0C0E}.t{flex:1;min-width:0;display:flex;flex-direction:column}.t span{font-size:13px;color:var(--muted,#A3ABA8)}.t b{font:700 17px/1.25 "+FT+";overflow:hidden;text-overflow:ellipsis;white-space:nowrap}"+
+"button{all:unset;box-sizing:border-box;cursor:pointer;flex:none;display:inline-flex;align-items:center;min-height:40px;padding:0 14px;border-radius:999px;border:1px solid var(--line,#262A30);font:700 14px/1 "+FB+";color:var(--fg,#F4F5F6)}button:hover{border-color:var(--mint,#58D9AE)}button:focus-visible{outline:2px solid var(--mint,#58D9AE);outline-offset:2px}";
+var widgets=[];
+function tegnWidgets(){var p=CUR&&P&&find(CUR.pid);widgets=widgets.filter(function(r){return r.host&&r.host.isConnected!==false;});widgets.forEach(function(r){var w=r.querySelector(".w");if(!w)return;
+w.innerHTML=(p?"<span class='av' style='background:"+farve(p)+"'>"+bogstav(p.navn)+"</span><span class='t'><span>Du ser som</span><b>"+esc(p.navn)+"</b></span>":"<span class='t'><b>Hvem ser?</b></span>")+"<button type='button'>"+(p?"Skift profil":"Vælg profil")+"</button>";});}
+function widget(){if(!P)return null;var h=document.createElement("div");h.setAttribute("data-s365-profil-linje","");var r=h.attachShadow?h.attachShadow({mode:"open"}):h;
+r.innerHTML="<style>"+WID_CSS+"</style><div class='w'></div>";r.addEventListener("click",function(e){var t=e.target;while(t&&t!==r&&t.tagName!=="BUTTON")t=t.parentNode;if(t&&t.tagName==="BUTTON")aaben("valg");});
+widgets.push(r);setTimeout(tegnWidgets,0);return h;}
 function start(){api({}).then(function(j){if(!j||!j.on)return;P=j;CUR=laes();monter();
 if(gyldig(CUR)){var p=find(CUR.pid);CUR.navn=p.navn;CUR.at=Date.now();skriv(CUR);meld();}
 else{CUR=null;meld();aaben("valg");}
-window.S365Profil.skift=function(){aaben("valg");};}).catch(function(){});}
+window.S365Profil.skift=function(){aaben("valg");};window.S365Profil.widget=widget;}).catch(function(){});}
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",start);else start();
 })();
 """

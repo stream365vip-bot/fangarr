@@ -630,9 +630,10 @@ tickerSetup(r);}
 // 2.22.6 (Jespers valg A): hilsen med fornavn efter tidspunktet i den lille overskrift – fylder intet ekstra
 var FIRST="";
 function greet(){var h=new Date().getHours(),g=h<5?"Godnat":h<10?"Godmorgen":h<12?"Godformiddag":h<18?"Godeftermiddag":"Godaften";
-return {e:(g+(FIRST?", "+FIRST:"")).toUpperCase(),q:"Hvad vil du se "+(h<5?"i nat":h<18?"i dag":"i aften")+"?"};}
+var pf=window.S365Profil,nv=pf&&typeof pf.pid==="number"?(pf.pid===0?"":String(pf.navn||"")):FIRST;   // 3.25.1: hils på profilen; "Hele familien" får ingen navn
+return {e:(g+(nv?", "+nv:"")).toUpperCase(),q:"Hvad vil du se "+(h<5?"i nat":h<18?"i dag":"i aften")+"?"};}
 function paintGreet(){document.querySelectorAll("[data-s365-find-bar]").forEach(function(x){var r=x.shadowRoot;if(!r)return;var a=r.getElementById("hi"),b=r.getElementById("hq"),g=greet();if(a)a.textContent=g.e;if(b)b.textContent=g.q;});}
-setInterval(paintGreet,60000);
+setInterval(paintGreet,60000);document.addEventListener("s365profil",paintGreet);
 var AC=null;document.addEventListener("pointerdown",function(){try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();if(AC.state==="suspended")AC.resume();}catch(e){}},{passive:true});
 function tone(seq){try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();if(AC.state==="suspended")AC.resume();var t=AC.currentTime;seq.forEach(function(n){var o=AC.createOscillator(),g=AC.createGain();o.type="triangle";o.frequency.value=n[0];
 g.gain.setValueAtTime(0,t+n[1]);g.gain.linearRampToValueAtTime(.18,t+n[1]+.02);g.gain.exponentialRampToValueAtTime(.001,t+n[1]+n[2]);o.connect(g);g.connect(AC.destination);o.start(t+n[1]);o.stop(t+n[1]+n[2]+.05);});}catch(e){}}
