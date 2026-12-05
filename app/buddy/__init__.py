@@ -1,4 +1,4 @@
-"""Buddy – personlige anbefalinger i guiden (planlagt 4. dec. 2026). Etape 1a (3.16.0), 1b (3.17.0) og 1c (3.18.0): fundamentet.
+"""Buddy – personlige anbefalinger i guiden (planlagt 4. dec. 2026). Etape 1a (3.16.0), 1b (3.17.0) og 1c (3.18.0): fundamentet. Trin A (3.19.0): motoren (motor.py) og "Ligner" under Titler.
 
 Plan: claude/buddy-teknisk-plan.md (version 2.1), claude/buddy-etape-1-byggeplan.md og claude/buddy-katalog.md i projektet.
 
@@ -21,9 +21,9 @@ import json
 import threading
 import time
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, Body, HTTPException, Request
 
-from . import ai, katalog, titler
+from . import ai, katalog, motor, titler
 
 admin = APIRouter(prefix="/api/buddy")      # Fangarr (bag Authelia)
 D = {}
@@ -38,6 +38,7 @@ def setup(**deps):
     D.update(deps)
     titler.D.update(deps)
     ai.D.update(deps)
+    motor.D.update(deps)
 
 
 def _run(sql, args=()):
@@ -885,3 +886,25 @@ def a_titel_maerk(kind: str, tmdb: int):
         raise HTTPException(502, f"AI'en gav ikke et brugbart svar ({e})")
     _gem_ai(S["model"], ud)
     return titel(kind, tmdb)
+
+
+@admin.get("/motor")
+def a_motor():
+    return {"version": motor.MOTOR_VERSION, "metoder": motor.METODER, "grupper": [{"key": k, "navn": n} for k, n in motor.GRUPPER],
+            "standard": motor.indst(), "start": motor.STD, "punkter": len(motor._punkter())}
+
+
+@admin.post("/motor")
+def a_motor_gem(b: dict = Body(...)):
+    """Gem den regnemetode og de vægte, Jesper har valgt, som standard for Buddys motor."""
+    if b.get("metode") not in [m["key"] for m in motor.METODER]:
+        raise HTTPException(400, "ukendt metode")
+    return motor.gem_indst(b["metode"], b.get("vaegte") or {}, _nu())
+
+
+@admin.post("/ligner/{kind}/{tmdb}")
+def a_ligner(kind: str, tmdb: int, b: dict = Body(default={})):
+    r = motor.ligner(kind, tmdb, b.get("metode"), b.get("vaegte"), bool(b.get("begge")), bool(b.get("lavt")), 10) if kind in ("movie", "tv") else None
+    if r is None:
+        raise HTTPException(404, "Titlen har ingen fakta endnu")
+    return r
