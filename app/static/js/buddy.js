@@ -118,18 +118,66 @@ async function buLigner() {
   if (!BU_T || !BU_T.fakta) return;
   try {
     if (!BU_MOTOR) BU_MOTOR = await api("/api/buddy/motor");
-    if (!BU_LV) BU_LV = {metode: BU_MOTOR.standard.metode, vaegte: {...BU_MOTOR.standard.vaegte}, begge: false, lavt: false};
+    if (!BU_LV) BU_LV = {metode: BU_MOTOR.standard.metode, vaegte: {...BU_MOTOR.standard.vaegte}, lag: {...BU_MOTOR.standard.lag}, begge: false, lavt: false};
     const id = BU_T.kind + BU_T.tmdb;
     const r = await api(`/api/buddy/ligner/${BU_T.kind}/${BU_T.tmdb}`, {method: "POST", body: JSON.stringify(BU_LV)});
     if (BU_T && BU_T.kind + BU_T.tmdb === id) { BU_LIGN = r; buRender(); }
+    if (BU_SAML && BU_SAML.id === id) buSammenlign(true);
   } catch (e) { BU_LIGN = {fejl: e.message}; buRender(); }
+}
+// 3.20.0 – motorversion 2: lagene B, C og D kan slås til og fra, de fire udgaver kan ses side om side, og en testrapport kan kopieres.
+let BU_SAML = null, BU_RAP = null;
+function buLag(k, v) {
+  const L = BU_LV.lag; L[k] = v;
+  if (k === "b" && !v) { L.c = false; L.d = false; }
+  if ((k === "c" || k === "d") && v) L.b = true;
+  buLigner();
+}
+function buLagTillaeg(v) { const x = parseFloat(String(v).replace(",", ".")); if (isNaN(x) || x < 0 || x > BU_MOTOR.tillaeg_max) return toast("Skriv et tal fra 0 til " + BU_MOTOR.tillaeg_max, true); BU_LV.lag.tillaeg = x; buLigner(); }
+async function buSammenlign(igen) {
+  if (!BU_T) return;
+  const id = BU_T.kind + BU_T.tmdb;
+  if (!igen && BU_SAML && BU_SAML.id === id) { BU_SAML = null; return buRender(); }
+  if (!igen) { BU_SAML = {id}; buRender(); }
+  try { const r = await api(`/api/buddy/sammenlign/${BU_T.kind}/${BU_T.tmdb}`, {method: "POST", body: JSON.stringify(BU_LV)}); if (BU_SAML && BU_SAML.id === id) { BU_SAML = {id, r}; buRender(); } }
+  catch (e) { BU_SAML = {id, fejl: e.message}; buRender(); }
+}
+function buSamlKort() {
+  const S = BU_SAML;
+  if (!S || !BU_T || S.id !== BU_T.kind + BU_T.tmdb) return "";
+  if (S.fejl) return `<div class="warn" style="margin-top:8px">${esc(S.fejl)}</div>`;
+  if (!S.r) return '<div class="card empty" style="margin-top:8px">Regner de fire udgaver …</div>';
+  const flyt = f => f == null ? "" : f === "ny" ? ' <span style="color:var(--ok)">ny</span>' : f > 0 ? ` <span style="color:var(--ok)">↑${f}</span>` : f < 0 ? ` <span style="color:var(--warn)">↓${-f}</span>` : "";
+  return `<div class="card" style="margin-top:8px;overflow-x:auto"><div class="small" style="margin-bottom:8px">Samme titel, samme vægte og samme kandidater i de fire udgaver. Pilene viser, hvor meget en titel er rykket i forhold til udgaven til venstre. Nøgleordstillæg: højst ${String(S.r.tillaeg).replace(".", ",")} point.</div>
+    <div style="display:grid;grid-template-columns:repeat(4,minmax(210px,1fr));gap:14px">${S.r.udgaver.map(u => `<div><b>${esc(u.navn)}</b><ol style="margin:6px 0 0;padding-left:20px">${u.titler.map(t =>
+      `<li style="margin-bottom:5px;cursor:pointer" onclick="buVis('${t.kind}',${t.tmdb})">${esc(t.title)} <span class="small">${t.year ? "(" + t.year + ")" : ""} · ${t.score}${flyt(t.flyt)}</span>${t.ord && t.ord.length ? `<div class="small">${esc(t.ord.join(" · "))}</div>` : ""}</li>`).join("")}</ol></div>`).join("")}</div></div>`;
+}
+async function buRapport() {
+  const ekstra = $("buRapEkstra") ? $("buRapEkstra").value : "";
+  BU_RAP = {venter: true, ekstra}; buRender();
+  try { const r = await api("/api/buddy/motor/rapport", {method: "POST", body: JSON.stringify({ekstra, vaegte: BU_LV ? BU_LV.vaegte : null})}); BU_RAP = {...r, ekstra}; } catch (e) { BU_RAP = {fejl: e.message, ekstra}; }
+  buRender();
+}
+function buRapKopi() { navigator.clipboard.writeText(BU_RAP.tekst).then(() => toast("Rapporten er kopieret"), () => toast("Kunne ikke kopiere – markér teksten og kopiér selv", true)); }
+function buRapHent() {
+  const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([BU_RAP.tekst], {type: "text/plain;charset=utf-8"})); a.download = "buddy-testrapport.txt"; a.click(); URL.revokeObjectURL(a.href);
+}
+function buRapKort() {
+  const R = BU_RAP || {};
+  return `<div class="card" style="margin-top:8px"><b>Testrapport</b><div class="small" style="margin:4px 0 8px">Kører et bredt, fast testsæt af kendte titler (de to mest kendte film i hver genre, kendte serier og nordiske titler med og uden nøgleord) gennem alle udgaver. Teksten kan kopieres eller hentes som fil og vises til andre.</div>
+    <label for="buRapEkstra" class="small">Flere titler, én pr. linje – skrevet præcis som under Titler (valgfrit)</label>
+    <textarea id="buRapEkstra" rows="3" style="width:100%;margin:4px 0 8px">${esc(R.ekstra || "")}</textarea>
+    <div class="row" style="gap:8px;flex-wrap:wrap"><button class="b pri" ${R.venter ? "disabled" : ""} onclick="buRapport()">${R.venter ? "Regner …" : "Lav testrapport"}</button>
+      ${R.tekst ? `<button class="b" onclick="buRapKopi()">Kopiér</button><button class="b" onclick="buRapHent()">Hent som fil</button><span class="small">${R.titler} titler</span>` : ""}</div>
+    ${R.fejl ? `<div class="warn" style="margin-top:8px">${esc(R.fejl)}</div>` : ""}
+    ${R.tekst ? `<pre style="margin-top:10px;max-height:420px;overflow:auto;white-space:pre-wrap;font-size:12px">${esc(R.tekst)}</pre>` : ""}</div>`;
 }
 function buLignSaet(k, v) { BU_LV[k] = v; buLigner(); }
 function buLignVaegt(g, v) { const x = parseFloat(String(v).replace(",", ".")); if (isNaN(x) || x < 0 || x > 100) return toast("Skriv et tal fra 0 til 100", true); BU_LV.vaegte[g] = x; buLigner(); }
-function buLignStart() { BU_LV.metode = BU_MOTOR.start.metode; BU_LV.vaegte = {...BU_MOTOR.start.vaegte}; buLigner(); }
+function buLignStart() { BU_LV.metode = BU_MOTOR.start.metode; BU_LV.vaegte = {...BU_MOTOR.start.vaegte}; BU_LV.lag = {...BU_MOTOR.start.lag}; buLigner(); }
 async function buLignGem() {
   const m = BU_MOTOR.metoder.find(x => x.key === BU_LV.metode);
-  if (!confirm(`Gem "${m.navn}" og de viste vægte som standard for Buddys motor?`)) return;
+  if (!confirm(`Gem ${BU_LV.lag.b ? "de valgte lag" : `"${m.navn}"`} og de viste vægte som standard for Buddys motor?`)) return;
   try { BU_MOTOR.standard = await api("/api/buddy/motor", {method: "POST", body: JSON.stringify(BU_LV)}); toast("Gemt som standard"); buRender(); } catch (e) { toast(e.message, true); }
 }
 function buLignKort() {
@@ -137,9 +185,17 @@ function buLignKort() {
   const M = BU_MOTOR, V = BU_LV, r = BU_LIGN;
   let ud = `<h3 style="margin:22px 0 6px">Ligner <span class="small">· motorens bud, kun til dig</span></h3>`;
   if (!M || !V) return ud + '<div class="card empty">Henter …</div>';
-  const std = M.standard, ens = std.metode === V.metode && M.grupper.every(g => Number(std.vaegte[g.key]) === Number(V.vaegte[g.key]));
+  const L = V.lag, sl = std0 => ["b", "c", "d"].every(k => !!std0.lag[k] === !!L[k]) && Number(std0.lag.tillaeg) === Number(L.tillaeg);
+  const std = M.standard, ens = std.metode === V.metode && M.grupper.every(g => Number(std.vaegte[g.key]) === Number(V.vaegte[g.key])) && sl(std);
   ud += `<div class="card"><div class="small" style="margin-bottom:8px">Prøv metoderne på titler, du kender godt, og se, hvilken der giver den liste, du selv ville have lavet. Grænserne (fx Grafisk vold) tæller ikke med i ligheden.</div>
-    <div style="display:flex;flex-direction:column;gap:6px">${M.metoder.map(m => `<label style="display:flex;gap:8px;align-items:flex-start"><input type="radio" name="buMetode" ${V.metode === m.key ? "checked" : ""} onchange="buLignSaet('metode','${m.key}')">
+    <div style="border:1px solid var(--line,#2b3037);border-radius:10px;padding:10px 12px;margin-bottom:10px"><b>Motorversion 2</b> <span class="small">· tre lag, der kan slås til hver for sig</span>
+      <div style="display:flex;flex-direction:column;gap:6px;margin-top:6px">
+        <label style="display:flex;gap:8px;align-items:flex-start"><input type="checkbox" id="buLagB" ${L.b ? "checked" : ""} onchange="buLag('b',this.checked)"><span><b>B · Lighed pr. gruppe</b><div class="small">Stemning, tempo, genrer, miljø og form regnes hver for sig og lægges sammen med vægtene nedenfor. Så betyder 20 for genrer faktisk 20.</div></span></label>
+        <label style="display:flex;gap:8px;align-items:flex-start"><input type="checkbox" id="buLagC" ${L.c ? "checked" : ""} onchange="buLag('c',this.checked)"><span><b>C · Sjældne træk vejer mere</b><div class="small">Kun i Genrer og Miljø og tid: at to titler begge er krigsfilm, siger mere, end at begge er dramaer.</div></span></label>
+        <label style="display:flex;gap:8px;align-items:flex-start"><input type="checkbox" id="buLagD" ${L.d ? "checked" : ""} onchange="buLag('d',this.checked)"><span><b>D · Tillæg for fælles nøgleord</b> <span class="small">· højst <input type="text" inputmode="decimal" id="buLagTillaeg" value="${String(L.tillaeg).replace(".", ",")}" style="width:52px" onchange="buLagTillaeg(this.value)"> point</span>
+          <div class="small">TMDB's nøgleord (fx "world war ii") sorterer de 50 bedste om. Almindelige ord tæller ikke, og tillægget kan kun hæve. Nøgleord vises kun her, aldrig for kunderne.</div></span></label></div></div>
+    <div class="small" style="margin-bottom:6px">${L.b ? "Med lag B slået til bruges metoderne herunder ikke." : "Uden lag B bruges den valgte metode herunder (som i 3.19.0)."}</div>
+    <div style="display:flex;flex-direction:column;gap:6px${L.b ? ";opacity:.5" : ""}">${M.metoder.map(m => `<label style="display:flex;gap:8px;align-items:flex-start"><input type="radio" name="buMetode" ${V.metode === m.key ? "checked" : ""} ${L.b ? "disabled" : ""} onchange="buLignSaet('metode','${m.key}')">
       <span><b>${esc(m.navn)}</b>${std.valgt && std.metode === m.key ? ' <span class="small" style="color:var(--ok)">· din standard</span>' : ""}<div class="small">${esc(m.tekst)}</div></span></label>`).join("")}</div>
     <div class="row" style="gap:12px;flex-wrap:wrap;margin-top:12px;align-items:flex-end">${M.grupper.map(g => `<label style="display:block"><span class="small">${esc(g.navn)}</span><br>
       <input type="text" inputmode="decimal" value="${String(V.vaegte[g.key]).replace(".", ",")}" style="width:70px" onchange="buLignVaegt('${g.key}',this.value)"></label>`).join("")}</div>
@@ -147,19 +203,21 @@ function buLignKort() {
       <label class="small"><input type="checkbox" ${V.begge ? "checked" : ""} onchange="buLignSaet('begge',this.checked)"> Også ${BU_T.kind === "movie" ? "serier" : "film"}</label>
       <label class="small"><input type="checkbox" ${V.lavt ? "checked" : ""} onchange="buLignSaet('lavt',this.checked)"> Vis også titler med lavt kendskab</label></div>
     <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:12px"><button class="b${ens ? "" : " pri"}" ${ens && std.valgt ? "disabled" : ""} onclick="buLignGem()">Gem som standard</button>
-      <button class="b" onclick="buLignStart()">Tilbage til startværdierne</button></div>
+      <button class="b" onclick="buLignStart()">Tilbage til startværdierne</button>
+      <button class="b" onclick="buSammenlign()">${BU_SAML && BU_SAML.id === BU_T.kind + BU_T.tmdb ? "Skjul sammenligningen" : "Sammenlign de fire udgaver"}</button></div>
     <div class="small" style="margin-top:8px">Vægtene er forholdet mellem grupperne; hver gruppes vægt deles ligeligt mellem dens punkter. ${std.valgt ? `Standard valgt ${buTid(std.valgt_at)}.` : "Du har ikke valgt en standard endnu."}</div></div>`;
-  if (!r) return ud + '<div class="card empty" style="margin-top:8px">Regner …</div>';
-  if (r.fejl) return ud + `<div class="warn" style="margin-top:8px">${esc(r.fejl)}</div>`;
+  ud += buSamlKort();
+  if (!r) return ud + '<div class="card empty" style="margin-top:8px">Regner …</div>' + buRapKort();
+  if (r.fejl) return ud + `<div class="warn" style="margin-top:8px">${esc(r.fejl)}</div>` + buRapKort();
   if (!r.kilde.maerket) ud += `<div class="warn" style="margin-top:8px">Titlen er ikke mærket af AI'en endnu, så ligheden bygger kun på det, TMDB ved (genrer, længde, sprog, år). Listen bliver bedre, når titlen er mærket.</div>`;
   const par = x => `${esc(x.navn)} <span class="small">${buTal(x.a)} · ${buTal(x.b)}</span>`;
   ud += `<div class="card" style="padding:0;overflow-x:auto;margin-top:8px"><table><thead><tr><th>Titel</th><th>Ligner</th><th>Fælles og forskel</th><th class="hs">Dækning</th></tr></thead><tbody>
     ${r.titler.length ? r.titler.map(t => `<tr style="cursor:pointer" onclick="buVis('${t.kind}',${t.tmdb})"><td><b>${esc(t.title)}</b> <span class="small">${t.year ? "(" + t.year + ")" : ""}</span><div class="small">${t.kind === "movie" ? "Film" : "Serie"}${t.kendskab != null && t.kendskab < 0.4 ? ' · <span style="color:var(--warn)">lavt kendskab</span>' : ""}</div></td>
-      <td><b>${t.score}</b><div class="small hs">lighed ${t.lighed}</div></td>
-      <td class="small"><b>Fælles:</b> ${t.faelles.length ? t.faelles.map(par).join(" · ") : "intet tydeligt"}${t.forskel.length ? `<br><b>Forskel:</b> ${t.forskel.map(par).join(" · ")}` : ""}</td>
+      <td><b>${t.score}</b><div class="small hs">lighed ${t.lighed}${t.tillaeg ? " · +" + t.tillaeg + " nøgleord" : ""}</div></td>
+      <td class="small"><b>Fælles:</b> ${t.faelles.length ? t.faelles.map(par).join(" · ") : "intet tydeligt"}${t.forskel.length ? `<br><b>Forskel:</b> ${t.forskel.map(par).join(" · ")}` : ""}${t.ord && t.ord.length ? `<br><b>Nøgleord:</b> ${esc(t.ord.join(" · "))}` : (r.lag && r.lag.d && !t.har_ord ? '<br><span style="color:var(--mut,#a3aba8)">ingen nøgleord hos TMDB</span>' : "")}</td>
       <td class="small hs">${t.daekning} %</td></tr>`).join("") : '<tr><td colspan="4" class="empty">Ingen titler at sammenligne med endnu.</td></tr>'}</tbody></table></div>
     <div class="small" style="margin-top:6px">Sammenlignet med ${r.sammenlignet} titler. Tallet under "Ligner" er ligheden ganget med dækningen (hvor meget af vægten der kunne sammenlignes). Tallene efter hvert punkt er denne titel · den anden. Tryk på en titel for at gå videre.</div>`;
-  return ud;
+  return ud + buRapKort();
 }
 async function buIgen() {
   try { BU_T = await api(`/api/buddy/titel/${BU_T.kind}/${BU_T.tmdb}/igen`, {method: "POST"}); toast("Fakta hentet igen"); BU_LIST = null; buRender(); } catch (e) { toast(e.message, true); }
