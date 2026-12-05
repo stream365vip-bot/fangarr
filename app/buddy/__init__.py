@@ -968,7 +968,8 @@ def f_profil(req: Request, body: dict = Body(default={})):
 def f_selvset(req: Request, body: dict = Body(default={})):
     """Hvad har du selv set? – titler fra kontoens historik, som profilen bekræfter. Profilen kontrolleres mod kontoen."""
     _nyt(req)
-    return selvset.for_guiden(body.get("uid"), body.get("pid"), str(body.get("hvad") or ""), body.get("type"), body.get("id"), str(body.get("svar") or ""), body.get("on") is True)
+    return selvset.for_guiden(body.get("uid"), body.get("pid"), str(body.get("hvad") or ""), body.get("type"), body.get("id"), str(body.get("svar") or ""), body.get("on") is True,
+                              fravalg=body.get("fravalg"), form=str(body.get("form") or ""))
 
 
 @find_router.post("/buddyh")

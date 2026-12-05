@@ -32,6 +32,7 @@ def c(monkeypatch):
         motor._C["stempel"] = None
         selvset._H.clear(), selvset._rate.clear(), profil._rate.clear()
         monkeypatch.setattr(kob, "TOKEN", TOKEN)
+        monkeypatch.setattr(selvset, "MIN_RUNDE", 0)                 # de fleste tests handler om historikken – fyldet med kendte titler prøves for sig
         for mod in (selvset, guide, profil):
             monkeypatch.setitem(mod.D, "nu", lambda: NU)
         monkeypatch.setitem(mere.D, "tmdb", lambda path, **p: {"posterPath": "/p%s.jpg" % path.rsplit("/", 1)[1]})
@@ -68,8 +69,11 @@ def _s(c, pid, uid=JESPER, **b):
     return c.post("/api/konto/find/selvset", json={"uid": uid, "pid": pid, **b}, headers=H).json()
 
 
-def _ny(c, navn="Jesper", uid=JESPER):
-    return c.post("/api/konto/find/profil", json={"uid": uid, "hvad": "opret", "navn": navn}, headers=H).json()["id"]
+def _ny(c, navn="Jesper", uid=JESPER, spurgt=True):
+    pid = c.post("/api/konto/find/profil", json={"uid": uid, "hvad": "opret", "navn": navn}, headers=H).json()["id"]
+    if spurgt:                                                       # de to spørgsmål er besvaret, medmindre testen handler om dem
+        main.kunder.run("UPDATE b_profile SET smag_at='2026-12-01T00:00:00', fravalg='[]', form='begge' WHERE id=?", (pid,))
+    return pid
 
 
 def test_kun_faerdigsete_titler_og_kun_konti_med_buddy(c, hist):
@@ -121,10 +125,10 @@ def test_et_tryk_giver_baade_set_og_smag(c, hist):
         assert _s(c, pid, hvad="svar", type="movie", id=tmdb, svar=svar)["ok"] is True
     assert selvset.bekraeftet(pid) == {("movie", 1), ("movie", 2), ("movie", 3)}                 # "Ikke for mig" er også set – "Har ikke set den" er ikke
     assert selvset.smag(pid) == {("movie", 1): "elsker", ("movie", 2): "kan_lide", ("movie", 3): "ikke_for_mig"}
-    assert selvset.tal()[pid] == {"set": 3, "elsker": 1, "kan_lide": 1, "ikke_for_mig": 1}
+    assert {k: selvset.tal()[pid][k] for k in ("set", "elsker", "kan_lide", "ikke_for_mig")} == {"set": 3, "elsker": 1, "kan_lide": 1, "ikke_for_mig": 1}
     assert [x["id"] for x in _s(c, pid)["titler"]] == [6]
     g = c.get("/api/buddy/guide").json()["profiler"][str(JESPER)][0]
-    assert g["smag"] == {"set": 3, "elsker": 1, "kan_lide": 1, "ikke_for_mig": 1}
+    assert g["smag"] == {"set": 3, "elsker": 1, "kan_lide": 1, "ikke_for_mig": 1, "fravalg": [], "form": "begge", "laert": ""}
 
 
 def test_en_konto_kan_ikke_svare_for_en_anden_kontos_profil(c, hist):
@@ -178,7 +182,7 @@ def test_tautulli_svarer_ikke_saa_spoerges_der_bare_ikke(c, hist, monkeypatch):
     pid = _ny(c)
     monkeypatch.setitem(guide.D, "tautulli", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("nede")))
     d = _s(c, pid)
-    assert d == {"on": True, "vis": False, "kort": False, "titler": [], "bekraeftet": 0, "faerdig": False, "rest": 0}
+    assert d == {"on": True, "vis": False, "kort": False, "titler": [], "bekraeftet": 0, "faerdig": False, "rest": 0, "spm": False}
     assert _s(c, pid, hvad="svar", type="movie", id=1, svar="mig")["ok"] is False
 
 
@@ -188,6 +192,81 @@ def test_titler_uden_for_plex_og_ulaeselige_titler_vises_ikke(c, hist):
     main.kunder.run("UPDATE b_title SET title='기생충', facts=? WHERE tmdb=3", (json.dumps({"titel": "기생충", "original": "기생충"}),))
     motor._C["stempel"] = None
     assert [x["id"] for x in _s(c, _ny(c))["titler"]] == [2]
+
+
+def _kat(tmdb, kind="movie", stemmer=1000, sprog="en", samling=None, **v):
+    """En titel i kataloget med AI-mærker (til det kendte fyld og til "lært")."""
+    from app.buddy import katalog
+    aik = set(katalog.ai_keys(kind))
+    tm = {p["key"]: 0 for p in katalog.PUNKTER if p["key"] not in aik}
+    am = {k: 0 for k in aik}
+    for k, x in v.items():
+        (am if k in aik else tm)[k] = x
+    f = {"titel": f"Kendt {tmdb}", "original": f"Kendt {tmdb}", "stemmer": stemmer, "bedoemmelse": 7, "sprog": sprog, "samling": {"id": samling, "navn": "S"} if samling else None}
+    main.kunder.run("DELETE FROM b_title WHERE kind=? AND tmdb=?", (kind, tmdb))
+    main.kunder.run("INSERT INTO b_title (kind, tmdb, title, year, i_plex, facts, tmdb_marks, ai_marks, kendskab, marked_at, status, created) VALUES (?,?,?,?,1,?,?,?,?,?,'fakta','x')",
+                    (kind, tmdb, f"Kendt {tmdb}", 2015, json.dumps(f), json.dumps(tm), json.dumps(am), 0.9, "2026-12-05T00:00:00"))
+    motor._C["stempel"] = None
+
+
+def test_ny_kunde_uden_historik_faar_kendte_titler(c, hist, monkeypatch):
+    monkeypatch.setattr(selvset, "MIN_RUNDE", 8)
+    for i, g in enumerate(["krimi", "komedie", "scifi", "drama", "fantasy", "gys", "western", "krig", "romantik", "musik"]):
+        _kat(100 + i, kind="tv" if i % 2 else "movie", stemmer=9000 - i * 100, **{g: 1})
+    _kat(200, stemmer=9500, krimi=1), _kat(201, stemmer=9400, krimi=1, samling=7), _kat(202, stemmer=9300, komedie=1, samling=7)      # flere af samme slags
+    _kat(300, stemmer=50, sprog="da", drama=1), _kat(301, kind="tv", stemmer=40, sprog="da", krimi=1)                               # to danske med få stemmer
+    hist(JESPER, [("movie", 1, 2, 95)])                                                        # kontoen har kun set én titel færdig
+    pid = _ny(c, spurgt=False)
+    d = _s(c, pid)
+    t = d["titler"]
+    assert d["vis"] is True and len(t) == 8 and (t[0]["id"], t[0].get("kendt")) == (1, None) and all(x.get("kendt") for x in t[1:])    # historikken først
+    ids = [x["id"] for x in t[1:]]
+    assert 300 in ids and 301 in ids                                                           # et par danske, selv om få har stemt
+    assert 200 in ids and 201 not in ids                                                       # den mest kendte krimi – ikke en krimi mere
+    assert "set" not in t[1] and t[1]["title"].startswith("Kendt") and t[1]["poster"].endswith(".jpg")
+    assert 2 <= sum(1 for x in t if x["type"] == "tv") <= 5                                    # film og serier blandet
+    assert _s(c, pid, hvad="svar", type="movie", id=200, svar="elsker")["ok"] is True          # en kendt titel kan besvares, selv om kontoen ikke har set den
+    assert _s(c, pid, hvad="svar", type="movie", id=99999, svar="elsker")["ok"] is False       # … men ikke en titel, der slet ikke ligger i Plex
+    assert selvset.bekraeftet(pid) == {("movie", 200)} and 200 not in [x["id"] for x in _s(c, pid)["titler"]]
+    _s(c, pid, hvad="slut", on=True)
+    assert [x for x in _s(c, pid)["titler"] if x.get("kendt")] == []                           # fyldet kommer kun i første runde
+
+
+def test_de_to_spoergsmaal_og_fravalg(c, hist):
+    hist(JESPER, [("movie", 1, 2, 95)])
+    pid = _ny(c, spurgt=False)
+    d = _s(c, pid)
+    assert d["spm"] is True and [x["key"] for x in d["fravalg_valg"]][:3] == ["gys", "krig", "animation"] and d["fravalg_valg"][0]["navn"] == "Gys"
+    _s(c, pid, hvad="svar", type="movie", id=1, svar="elsker"), _s(c, pid, hvad="slut", on=False)
+    assert _s(c, pid)["kort"] is True and _s(c, pid)["titler"] == [] and _s(c, pid)["spm"] is True      # titlerne er klaret, men spørgsmålene mangler: kortet står der
+    r = _s(c, pid, hvad="smag", fravalg=["gys", "western", "hacket", 7], form="serier")
+    assert r["ok"] is True and selvset.fravalgt(pid) == {"gys", "western"} and selvset.spoergsmaal(JESPER, pid) == {"spurgt": True, "fravalg": ["gys", "western"], "form": "serier"}
+    d = _s(c, pid)
+    assert d["spm"] is False and d["kort"] is False and d["fravalg_valg"] == []
+    assert _s(c, pid, hvad="smag", fravalg="gys", form="alt")["ok"] is True and selvset.spoergsmaal(JESPER, pid)["form"] == "begge" and selvset.fravalgt(pid) == set()
+    fremmed = _ny(c, "Nabo", NABO, spurgt=False)
+    assert _s(c, fremmed, hvad="smag", fravalg=["gys"], form="film").get("ok") is None and selvset.fravalgt(fremmed) == set()          # en anden kontos profil kan ikke ændres
+    g = c.get("/api/buddy/guide").json()["profiler"][str(JESPER)][0]["smag"]
+    assert g["form"] == "begge" and g["fravalg"] == []
+
+
+def test_buddy_siger_hvad_han_har_laert(c, hist):
+    for i in range(1, 6):
+        _kat(i, krimi=1, moerk=1, langsom=0.8)
+    for i in range(20, 60):
+        _kat(i, komedie=1, feelgood=1)                                                        # biblioteket er ellers mest varme komedier
+    hist(JESPER, [("movie", i, i, 95) for i in range(1, 6)] + [("movie", 20, 9, 95)])
+    for i in range(1, 6):
+        main.kunder.run("UPDATE b_title SET title=? WHERE tmdb=?", (f"Titel {i}", i))
+    motor._C["stempel"] = None
+    pid = _ny(c)
+    assert selvset.laert(pid) == "" and _s(c, pid, hvad="laert")["laert"] == ""                # ingen svar endnu
+    _s(c, pid, hvad="svar", type="movie", id=1, svar="elsker"), _s(c, pid, hvad="svar", type="movie", id=2, svar="kan_lide")
+    assert selvset.laert(pid) == ""                                                            # to positive svar er for lidt
+    _s(c, pid, hvad="svar", type="movie", id=3, svar="elsker"), _s(c, pid, hvad="svar", type="movie", id=20, svar="ikke_for_mig")
+    t = _s(c, pid, hvad="laert")["laert"]
+    assert t == "krimi, mørk stemning og roligt tempo" and not any(ch.isdigit() for ch in t)   # almindelige ord, ingen tal
+    assert c.get("/api/buddy/guide").json()["profiler"][str(JESPER)][0]["smag"]["laert"] == t
 
 
 def test_slet_profil_og_start_forfra_sletter_svarene(c, hist):
@@ -209,10 +288,11 @@ def test_guiden_har_hvad_har_du_selv_set(tmp_path):
     import buddy_js
     s = buddy_js.BUDDY_JS
     for x in ("Hvad syntes du?", "Elsker den", "Kan lide den", "Ikke for mig", "Har ikke set den", "Ved ikke", "Gør resten senere", "nye titler er set på kontoen", '"/api/find/selvset"',
-              "blander jeg ikke de andres ind", "Svar nu", "setflere", "slipper du for at lede længe i aften", "Til forsiden", "NÅR I SER SAMMEN", "kælenavn"):
+              "blander jeg ikke de andres ind", "Svar nu", "setflere", "slipper du for at lede længe i aften", "Til forsiden", "NÅR I SER SAMMEN", "kælenavn",
+              "Er der noget, du aldrig vil se?", "Hvad ser du mest?", "Mest film", "Begge dele", "Det ser ud til, at du er til", "Her er nogle kendte titler", 'hvad:"smag"'):
         assert x in s, x
     app = (p / "app.py").read_text(encoding="utf-8")
-    assert '"selvset": 200' in app and '"navn", "svar")' in app
+    assert '"selvset": 300' in app and '"navn", "svar", "fravalg", "form")' in app
     js = open("app/static/js/buddy.js", encoding="utf-8").read()
     assert "bekræftet set" in js and "p.smag.elsker" in js
     assert "data-v='mig'" not in s and "Jeg så den" not in s                                     # ét tryk: ingen grøn "Jeg så den"-knap længere
