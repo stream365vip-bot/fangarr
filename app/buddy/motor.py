@@ -38,7 +38,7 @@ SJ_GRUPPER = ("genrer", "miljo")             # lag C gælder kun her (ikke stemn
 SJ_MIN, SJ_MAX = 0.75, 2.0                   # gulv og loft for sjældenhedsvægten
 ORD_MAX_ANDEL = 0.05                         # et nøgleord på mere end 5 % af titlerne er for almindeligt til at tælle
 ORD_LAV, ORD_HOEJ = 0.2, 0.4                 # hvert fælles ord giver 0,2–0,4 af det fulde tillæg (mindst tre ord til fuldt tillæg)
-KAND = 50                                    # lag D sorterer kun de 50 bedste kandidater om
+KAND = 100                                   # lag D sorterer kun de 100 bedste kandidater om (50 til og med 3.21.0)
 TILLAEG_MAX = 20.0
 SERIER_MAX, SERIER_PR_GENRE = 25, 3              # testsættet
 LAVT = 0.4                                   # under dette kendskab vises titlen ikke som forslag
@@ -192,9 +192,11 @@ def ord_tillaeg(a, b, tillaeg):
     """Lag D (3.21.0): (tillæg 0–1, [{ord, kategori, point}]). Hvert fælles ord giver faste point efter sin kategori. Hver kategori har et loft,
     så "world war ii" og "1940s" ikke tæller dobbelt, og summen kan højst blive tillaeg (point på 0–100). point = det, ordet reelt gav."""
     brugt, ud, sum_ = {}, [], 0.0
-    for o, kat, p in faelles_ord(a, b):
+    F = faelles_ord(a, b)
+    andet = any(kat not in ordsort.KRAEVER_ANDET for _, kat, _ in F)       # 3.21.1: et årti tæller kun sammen med et andet fælles ord
+    for o, kat, p in F:
         loft = ordsort.POINT[kat][1]
-        giv = max(0.0, min(p, loft - brugt.get(kat, 0.0), tillaeg - sum_))
+        giv = max(0.0, min(p, loft - brugt.get(kat, 0.0), tillaeg - sum_)) if andet or kat not in ordsort.KRAEVER_ANDET else 0.0
         brugt[kat] = brugt.get(kat, 0.0) + giv
         sum_ += giv
         ud.append({"ord": o, "kategori": kat, "navn": ordsort.NAVN[kat], "point": round(giv, 1)})
@@ -225,21 +227,45 @@ def samme_serie(a, b):
         return True
     if y.startswith(x) and _HALE.match(y[len(x):]):
         return True
-    return " " in x and len(x) >= 8 and y.endswith(" " + x)
+    if " " in x and len(x) >= 8 and y.endswith(" " + x):
+        return True
+    fx, fy = x.split(": ", 1)[0], y.split(": ", 1)[0]                          # 3.21.1: samme navn før kolon ("The Walking Dead: Dead City" / "…: The Ones Who Live")
+    return ": " in x and ": " in y and fx == fy and len(fx) >= 3
 
 
-def uden_gengangere(ud, n, titel=lambda z: z):
-    """De første n i ud, hvor ingen hører til samme serie som en, der allerede er med. Returnerer (beholdt, {indeks i beholdt: [titler sprunget over]})."""
-    behold, sprunget = [], {}
-    for z in ud:
-        t = titel(z)
-        hit = next((i for i, b in enumerate(behold) if samme_serie(titel(b), t)), None)
-        if hit is None:
-            if len(behold) >= n:
-                break
-            behold.append(z)
-        else:
-            sprunget.setdefault(hit, []).append(t["title"])
+GRUPPE_FELT = 150                              # lag E ser på så mange af de bedste kandidater, når serierne samles
+
+
+def uden_gengangere(ud, n, titel=lambda z: z, kilde=None):
+    """De første n i ud, hvor ingen hører til samme serie som en, der allerede er med. Returnerer (beholdt, {indeks i beholdt: [titler sprunget over]}).
+    3.21.1: de bedste GRUPPE_FELT kandidater samles først i serier (også gennem et mellemled: "Fear the Walking Dead" og "The Walking Dead: Dead City"
+    hører sammen, fordi begge hører til "The Walking Dead"), og kilden tæller med – af kildens egen serie kommer også kun den bedste med."""
+    felt = [titel(z) for z in ud[:GRUPPE_FELT]]
+    alle = felt + ([kilde] if kilde is not None else [])
+    far = list(range(len(alle)))
+
+    def rod(i):
+        while far[i] != i:
+            far[i] = far[far[i]]
+            i = far[i]
+        return i
+
+    for i in range(len(alle)):
+        for j in range(i):
+            if rod(i) != rod(j) and samme_serie(alle[i], alle[j]):
+                far[rod(i)] = rod(j)
+    behold, sprunget, taget = [], {}, {}
+    for nr, z in enumerate(ud):
+        if nr >= len(felt):
+            break
+        g = rod(nr)
+        if g in taget:
+            sprunget.setdefault(taget[g], []).append(felt[nr]["title"])
+            continue
+        if len(behold) >= n:
+            break
+        taget[g] = len(behold)
+        behold.append(z)
     return behold, sprunget
 
 
@@ -370,7 +396,7 @@ def _score(kilde, t, S, w):
     return lighed(kilde["v"], t["v"], w, S["metode"])
 
 
-def ligner(kind, tmdb, metode=None, vaegte=None, begge=False, lavt=False, n=10, lag=None):
+def ligner(kind, tmdb, metode=None, vaegte=None, begge=False, lavt=False, n=10, lag=None, loft=50):
     """De n titler, der ligner mest. Returnerer None, hvis titlen ikke findes eller mangler fakta."""
     T = titler()
     kilde = T.get((kind, tmdb))
@@ -401,8 +427,8 @@ def ligner(kind, tmdb, metode=None, vaegte=None, begge=False, lavt=False, n=10, 
         top.sort(key=lambda z: (-z[0], z[3]["title"].lower()))
         ud[:KAND] = top
     res = []
-    n = max(1, min(50, n))
-    vis, sprunget = uden_gengangere(ud, n, lambda z: z[3]) if L["e"] else (ud[:n], {})
+    n = max(1, min(loft, n))
+    vis, sprunget = uden_gengangere(ud, n, lambda z: z[3], kilde) if L["e"] else (ud[:n], {})
     for i, (score, sim, daek, t, till, ordene) in enumerate(vis):
         f, d = _forklar(kilde["v"], t["v"], w)
         res.append({"kind": t["kind"], "tmdb": t["tmdb"], "title": t["title"], "year": t["year"], "score": round(100 * min(1.0, score)), "lighed": round(100 * sim),
@@ -508,6 +534,42 @@ def testsaet(ekstra=()):
     return ud
 
 
+PAR = [("tv", "Vikings", "movie", "The Northman"), ("movie", "The Northman", "movie", "The 13th Warrior"), ("movie", "The Northman", "tv", "Vikings"),
+       ("tv", "Prison Break", "movie", "The Shawshank Redemption"), ("movie", "Inglourious Basterds", "movie", "Saving Private Ryan")]
+
+
+def plads(a, b, vaegte=None, tillaeg=5.0):
+    """Hvor ligger titel b på listen for titel a (film og serier blandet)? {bc: (nr, score), bcd: (nr, score), ud_af, ord} – eller None."""
+    ud = {}
+    for navn, d in (("bc", False), ("bcd", True)):
+        r = ligner(a[0], a[1], "overlap", vaegte, True, False, 10 ** 6, {"b": True, "c": True, "d": d, "e": False, "tillaeg": tillaeg}, loft=10 ** 6)
+        if not r:
+            return None
+        hit = next(((i + 1, t) for i, t in enumerate(r["titler"]) if (t["kind"], t["tmdb"]) == tuple(b)), None)
+        if not hit:
+            return None
+        ud[navn] = (hit[0], hit[1]["score"])
+        ud["ud_af"], ud["ord"], ud["tiende"] = len(r["titler"]), hit[1]["ord"], r["titler"][min(9, len(r["titler"]) - 1)]["score"]
+    T = titler()
+    ud["mulig"] = round(100 * ord_tillaeg(T[tuple(a)], T[tuple(b)], tillaeg)[0], 1)
+    return ud
+
+
+def _par_linjer(vaegte, till):
+    T, L = titler(), []
+    navn = {}
+    for t in sorted(T.values(), key=lambda t: -t["stemmer"]):
+        navn.setdefault((t["kind"], t["title"].lower()), (t["kind"], t["tmdb"]))
+    for ka, ta, kb, tb in PAR:
+        a, b = navn.get((ka, ta.lower())), navn.get((kb, tb.lower()))
+        p = plads(a, b, vaegte, till) if a and b else None
+        if not p:
+            continue
+        L.append("   %s → %s: B+C nr. %d af %d (lighed %d; nr. 10 har %d) · B+C+D nr. %d (%d) · nøgleord ville give +%g%s"
+                 % (ta, tb, p["bc"][0], p["ud_af"], p["bc"][1], p["tiende"], p["bcd"][0], p["bcd"][1], p["mulig"], "" if p["bc"][0] <= KAND else " – men ligger uden for de %d, nøgleordene må sortere om" % KAND))
+    return L
+
+
 def rapport(ekstra=(), vaegte=None, tillaeg=None, nu="", version=""):
     """Testrapporten som ren tekst: for hver titel i testsættet de ti forslag i hver udgave, og grove tal, der kan regnes uden at kende titlerne."""
     T = titler()
@@ -534,7 +596,8 @@ def rapport(ekstra=(), vaegte=None, tillaeg=None, nu="", version=""):
          "genre = deler titlens sjældneste tydelige genre · ord = fik tillæg for mindst ét nøgleord · uden = har slet ingen nøgleord ·",
          "serie = hører til samme serie som et forslag højere oppe (gengangere).",
          "De siger ikke, om forslagene er gode – det kan kun et menneske, der kender titlerne.",
-         "Under B+C+D står de ord, der gav tillæg, med kategoriens første bogstav (P periode, M miljø, E emne, S situation).", ""]
+         "Under B+C+D står de ord, der gav tillæg, med et bogstav for kategorien: P periode/begivenhed · Å årti/århundrede · M miljø · E emne · S situation.",
+         "Et årti eller århundrede (Å) giver 1 point og KUN, når titlerne også deler et andet ord, der tæller. Står der +0, talte ordet ikke.", ""]
     if not _C.get("sorteret"):
         L += ["OBS: Nøgleordene er ikke sorteret endnu, så lag D giver 0 point overalt. Sortér dem under Buddy › Nøgleord.", ""]
     sum_tal = {n: [0, 0, 0, 0, 0] for n, _ in udg}
@@ -544,14 +607,14 @@ def rapport(ekstra=(), vaegte=None, tillaeg=None, nu="", version=""):
         L.append("== %d. %s (%s) · %s · udvalgt som: %s" % (nr, t["title"], t["year"] or "?", "film" if t["kind"] == "movie" else "serie", hvorfor))
         tael = sorted(o for o in t["ord"] if o in _C["ordk"])
         L.append("   sjældneste genre: %s · nøgleord, der kan tælle: %s" % (("%s (%d titler)" % (sj["navn"], sj["titler"])) if sj else "ingen tydelig",
-                                                                         ", ".join("%s [%s]" % (o, ordsort.NAVN[_C["ordk"][o]][0]) for o in tael[:10]) or "ingen"))
+                                                                         ", ".join("%s [%s]" % (o, ordsort.BOGSTAV[_C["ordk"][o]]) for o in tael[:10]) or "ingen"))
         tal = []
         for navn, lag in udg:
             r = ligner(t["kind"], t["tmdb"], "overlap", vaegte, False, False, 10, lag)
             L.append("   %s: %s" % (navn.ljust(bred), " · ".join("%s (%s) %d" % (x["title"], x["year"] or "?", x["score"]) for x in r["titler"])))
             if navn == "B+C+D":
                 gav = [(x["title"], [o for o in x["ord"] if o["point"] > 0]) for x in r["titler"]]
-                gav = ["%s: %s" % (ti, ", ".join("%s [%s] +%g" % (o["ord"], o["navn"][0], o["point"]) for o in oo)) for ti, oo in gav if oo]
+                gav = ["%s: %s" % (ti, ", ".join("%s [%s] +%g" % (o["ord"], ordsort.BOGSTAV[o["kategori"]], o["point"]) for o in oo)) for ti, oo in gav if oo]
                 if gav:
                     L.append("   %s  tillæg: %s" % (" " * bred, " · ".join(gav)))
             res = [T[(x["kind"], x["tmdb"])] for x in r["titler"]]
@@ -564,6 +627,9 @@ def rapport(ekstra=(), vaegte=None, tillaeg=None, nu="", version=""):
                 sum_tal[navn][i] += v
         L.append("   genre/ord/uden/serie: " + " · ".join(tal))
         L.append("")
+    par = _par_linjer(vaegte, till)
+    if par:
+        L += ["FASTE PAR – hvor langt nede ligger en titel, der handler om det samme? (film og serier blandet, lagene B+C og B+C+D)"] + par + [""]
     n = len(saet)
     L.append("SAMLET over %d titler (gennemsnit af 10 forslag)" % n)
     for navn, _ in udg:
