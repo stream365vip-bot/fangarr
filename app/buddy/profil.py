@@ -137,6 +137,8 @@ def slet(uid, pid):
     if not findes(uid, pid) or int(pid) == 0:
         return _fejl("Profilen findes ikke.")
     _run("UPDATE b_profile SET status='slettet', master=0, rettet=? WHERE id=? AND plex_user_id=?", (_nu(), int(pid), uid))
+    for ryd in D.get("ryd_profil") or ():                        # det, Buddy har lært om profilen, forsvinder med den (selvset m.fl.)
+        ryd(int(pid))
     rest = liste(uid)
     if rest and not any(p["master"] for p in rest):
         _run("UPDATE b_profile SET master=1 WHERE id=?", (rest[0]["id"],))
@@ -164,7 +166,8 @@ def oversigt():
     """{uid: [profiler]} – til fanen I guiden."""
     ud = {}
     for r in _rows("SELECT id, plex_user_id, navn, master, created FROM b_profile WHERE status='aktiv' ORDER BY plex_user_id, id"):
-        ud.setdefault(str(r["plex_user_id"]), []).append({"id": r["id"], "navn": r["navn"], "master": bool(r["master"]), "oprettet": r["created"] or ""})
+        ud.setdefault(str(r["plex_user_id"]), []).append({"id": r["id"], "navn": r["navn"], "master": bool(r["master"]), "oprettet": r["created"] or "",
+                                                        "bekraeftet": (D.get("set_tal") or (lambda: {}))().get(r["id"], 0)})
     return ud
 
 
@@ -173,6 +176,8 @@ def start_forfra(uid):
     uid = _uid(uid)
     n = len(_rows("SELECT 1 x FROM b_profile WHERE plex_user_id=?", (uid,)))
     _run("DELETE FROM b_profile WHERE plex_user_id=?", (uid,))
+    for ryd in D.get("ryd_konto") or ():
+        ryd(uid)
     s = guide.indst()
     if str(uid) in s["konti"]:
         s["konti"][str(uid)]["forfra"] = _nu()
