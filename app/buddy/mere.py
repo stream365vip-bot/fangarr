@@ -44,6 +44,10 @@ STAERK = 0.6                       # et træk skal mindst være så tydeligt for
 FAELLES_ANDEL = 0.6                # over rækken: titlen selv og mindst så stor en del af forslagene har trækket
 SAER_ANDEL = 0.5                   # på kortet: højst så stor en del af de andre forslag må have trækket – ellers er det ikke særligt
 ENS_MAX = 2                        # samme linje højst så mange gange i en række
+# Et miljø-mærke er AI'ens skøn; originalsproget er en kendsgerning fra TMDB. Passer de ikke sammen, nævnes miljøet ikke (3.24.2 – Relatos salvajes,
+# argentinsk, stod med "britisk miljø"). Kendes sproget ikke, nævnes miljøet som før.
+MILJOE_SPROG = {"britisk": {"en"}, "nordisk": {"da", "sv", "no", "nb", "nn", "is", "fi", "en"}}
+HUMOR = ("satire", "absurd")       # siger mere end "humor" (komedie) – står en af dem over rækken, nævnes "humor" ikke også
 
 
 def _rows(sql, args=()):
@@ -90,7 +94,26 @@ def laeselig(titel, fakta):
 
 def _vaerdier(t):
     """{nøgle: værdi} for de træk, der kan siges højt, og som titlen har tydeligt."""
-    return {key: t["v"][i] for i, (key, _, _) in enumerate(motor._punkter()) if key in ORD and t["v"][i] is not None and t["v"][i] >= STAERK}
+    sprog = str(t.get("sprog") or "").lower()
+    return {key: t["v"][i] for i, (key, _, _) in enumerate(motor._punkter()) if key in ORD and t["v"][i] is not None and t["v"][i] >= STAERK
+            and not (sprog and key in MILJOE_SPROG and sprog not in MILJOE_SPROG[key])}
+
+
+def miljoe_uden_sprog(eksempler=12):
+    """Titler i Plex med et miljø-mærke, der ikke passer med originalsproget – til Fangarr, så omfanget kan ses. {"antal", "af", "titler": [...]}"""
+    P = [key for key, _, _ in motor._punkter()]
+    ud, af = [], 0
+    for (kind, tmdb), t in motor.titler().items():
+        sprog = str(t.get("sprog") or "").lower()
+        for key, ok in MILJOE_SPROG.items():
+            v = t["v"][P.index(key)] if key in P else None
+            if v is None or v < STAERK:
+                continue
+            af += 1
+            if sprog and sprog not in ok:
+                ud.append({"kind": kind, "tmdb": tmdb, "title": t.get("title") or "", "year": t.get("year") or "", "maerke": TRAEK[key], "sprog": sprog})
+    ud.sort(key=lambda x: (x["title"].lower(), x["tmdb"]))
+    return {"antal": len(ud), "af": af, "titler": ud[:eksempler]}
 
 
 def tekster(kilde, titler):
@@ -105,6 +128,8 @@ def tekster(kilde, titler):
     n = len(V)
     antal = {k: sum(1 for v in V if k in v) for k in ORD}
     f = [k for k in K if n and antal[k] >= FAELLES_ANDEL * n]
+    if any(k in f for k in HUMOR):
+        f = [k for k in f if k != "komedie"]
     g = sorted((k for k in f if k in GENRE), key=lambda k: (df.get(k, 0), orden[k]))[:2]
     tr = sorted((k for k in f if k in TRAEK), key=lambda k: (-antal[k], -K[k], orden[k]))[:3 - len(g) if g else 2]
     faelles = g + tr
