@@ -166,7 +166,7 @@ def kat(client, monkeypatch):
 
 def test_koersel(kat, client):
     res = buddy.koer()
-    assert res == {"plex": 3, "uden_tmdb": 1, "fakta": 2, "ukendt": 1, "ude": 0}
+    assert res == {"plex": 3, "uden_tmdb": 1, "fakta": 2, "ukendt": 1, "ude": 0, "samling": 0}
     t = client.get("/api/buddy/titel/movie/101").json()
     assert t["title"] == "Den gamle film" and t["bibliotek"] == "Film" and t["status"] == "fakta"
     assert t["fakta"]["tekst_en"] == "An old film."                                   # dansk tekst manglede: engelsk hentet

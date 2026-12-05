@@ -273,6 +273,20 @@ def seed():
     main.buddy.koer_ai()
     main.buddy.gem_indst({"loft_nat": 500})
 
+    # 3.21.0: nøgleord på de opdigtede titler – nogle sorteret, nogle ikke – så fanen Nøgleord og lag D og E kan ses
+    from app.buddy import ordsort as bo
+    saet = [("world war ii", "1940s", "prison", "based on true story", "friendship"), ("world war ii", "1940s", "prison", "hilarious", "small town"),
+            ("small town", "heist", "based on novel or book", "friendship", "road trip"), ("heist", "road trip", "new york city", "hilarious", "waitress")]
+    for i, r in enumerate(main.kunder.rows("SELECT kind, tmdb, facts FROM b_title WHERE facts IS NOT NULL ORDER BY kind, tmdb")):
+        f = _j.loads(r["facts"])
+        f["noegleord"] = list(saet[i % 4]) + ["enligt ord %d" % i]
+        if r["kind"] == "movie":
+            f["samling"] = {"id": 77, "navn": "Opdigtet filmserie"} if i in (1, 2) else None
+        main.kunder.run("UPDATE b_title SET facts=? WHERE kind=? AND tmdb=?", (_j.dumps(f), r["kind"], r["tmdb"]))
+    bo.gem({"world war ii": "periode", "1940s": "periode", "prison": "miljoe", "small town": "miljoe", "heist": "emne", "based on true story": "produktion",
+            "based on novel or book": "produktion", "friendship": "rolle"}, "ai", "claude-haiku-5-5", main.iso(main.now()))
+    bo.gem({"road trip": "situation"}, "jesper", "", main.iso(main.now()))
+
 
 if __name__ == "__main__":
     threading.Thread(target=seed, daemon=True).start()

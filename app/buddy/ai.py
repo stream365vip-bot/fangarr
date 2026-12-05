@@ -250,3 +250,47 @@ def maerk_batch(batch, model, formaal="maerkning", kurs=KURS):
         if forsoeg < FORSOEG:
             time.sleep(D.get("ai_pause", 2) * forsoeg * (5 if kode in (429, 529) else 1))
     raise AIFejl(sidste, kode)
+
+
+def spoerg(system, bruger, model, formaal, antal, tjek, kurs=KURS):
+    """Ét kald med fri instruks (3.21.0, bruges til at sortere nøgleord). tjek(tekst) giver resultatet eller kaster ValueError.
+    Samme forsøg, log og fejlhåndtering som maerk_batch. Returnerer (resultat, pris i kr.)."""
+    key = noegle()
+    if not key:
+        raise AIFejl("ANTHROPIC_API_KEY mangler i fangarr.env")
+    if model not in MODELLER:
+        raise AIFejl(f"ukendt model: {model}")
+    payload = {"model": model, "max_tokens": MAX_TOKENS, "system": system, "messages": [{"role": "user", "content": bruger}], **MODELLER[model].get("ekstra", {})}
+    post = D.get("ai_post") or _post
+    kr_alt, sidste, kode = 0.0, "", 0
+    for forsoeg in range(1, FORSOEG + 1):
+        t0 = time.time()
+        ind = ud = 0
+        try:
+            kode, body = post(payload, key)
+        except Exception as e:
+            kode, body, sidste = 0, {}, f"intet svar ({e.__class__.__name__})"
+        else:
+            u = body.get("usage") or {}
+            ind, ud = int(u.get("input_tokens") or 0), int(u.get("output_tokens") or 0)
+            if kode != 200:
+                sidste = f"HTTP {kode}: {str((body.get('error') or {}).get('message') or '')[:160]}"
+            elif body.get("stop_reason") == "max_tokens":
+                sidste = "svaret blev afbrudt (for langt)"
+            else:
+                tekst = "".join(b.get("text") or "" for b in body.get("content") or [] if isinstance(b, dict) and b.get("type") == "text")
+                try:
+                    res = tjek(tekst)
+                    sidste = ""
+                except ValueError as e:
+                    sidste = f"svar afvist: {e}"
+        kr = pris_kr(model, ind, ud, kurs)
+        kr_alt += kr
+        _log(formaal, model, antal, ind, ud, kr, int((time.time() - t0) * 1000), forsoeg, sidste)
+        if not sidste:
+            return res, kr_alt
+        if kode in (400, 401, 403, 404) or sidste.startswith("svaret blev afbrudt"):
+            break
+        if forsoeg < FORSOEG:
+            time.sleep(D.get("ai_pause", 2) * forsoeg * (5 if kode in (429, 529) else 1))
+    raise AIFejl(sidste, kode)

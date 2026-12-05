@@ -19,11 +19,12 @@ veje 30/9, mens én genre vejede 20/18, og gruppevægtene var derfor ikke faste.
 """
 import json
 import math
+import re
 
-from . import katalog
+from . import katalog, ordsort
 
 D = {}
-MOTOR_VERSION = 2
+MOTOR_VERSION = 3
 METODER = [
     {"key": "overlap", "navn": "Overlap", "tekst": "Hvor meget de to titler har til fælles af det, de tilsammen har. Fælles nuller giver ingen bonus."},
     {"key": "afstand_uden_nul", "navn": "Afstand uden fælles nuller", "tekst": "Hvor tæt de ligger på hvert punkt – men kun punkter, hvor mindst én af dem har en værdi."},
@@ -32,13 +33,14 @@ METODER = [
 ]
 GRUPPER = [("stemning", "Stemning og tone"), ("tempo", "Tempo og oplevelse"), ("genrer", "Genrer"), ("miljo", "Miljø og tid"), ("form", "Form og sprog")]
 STD = {"metode": "overlap", "vaegte": {"stemning": 30, "tempo": 30, "genrer": 20, "miljo": 15, "form": 5}}
-LAG_STD = {"b": True, "c": True, "d": True, "tillaeg": 5.0}   # version 2 er slået til, til Jesper vælger andet
+LAG_STD = {"b": True, "c": True, "d": True, "e": True, "tillaeg": 5.0}   # version 2 er slået til, til Jesper vælger andet
 SJ_GRUPPER = ("genrer", "miljo")             # lag C gælder kun her (ikke stemning og tempo, hvor de almindelige punkter er kernen)
 SJ_MIN, SJ_MAX = 0.75, 2.0                   # gulv og loft for sjældenhedsvægten
 ORD_MAX_ANDEL = 0.05                         # et nøgleord på mere end 5 % af titlerne er for almindeligt til at tælle
 ORD_LAV, ORD_HOEJ = 0.2, 0.4                 # hvert fælles ord giver 0,2–0,4 af det fulde tillæg (mindst tre ord til fuldt tillæg)
 KAND = 50                                    # lag D sorterer kun de 50 bedste kandidater om
 TILLAEG_MAX = 20.0
+SERIER_MAX, SERIER_PR_GENRE = 25, 3              # testsættet
 LAVT = 0.4                                   # under dette kendskab vises titlen ikke som forslag
 _IKKE = ("film", "serie")                    # krav, ikke lighedspunkter
 _FLYT = {"familievenlig": "stemning"}        # ligger under Grænser i kataloget, men er smag
@@ -73,7 +75,7 @@ def _lag(x, grund=None):
     """Hvilke af lagene B, C og D der er slået til, og hvor stort nøgleordstillægget højst må være (point på 0–100)."""
     ud = dict(grund or LAG_STD)
     if isinstance(x, dict):
-        for k in ("b", "c", "d"):
+        for k in ("b", "c", "d", "e"):
             if k in x:
                 ud[k] = bool(x[k])
         if "tillaeg" in x:
@@ -107,7 +109,7 @@ def _ren(metode, vaegte, lag=None):
 
 # ---------------------------------------------------------------- titlerne i hukommelsen
 
-_C = {"stempel": None, "T": {}, "sj": [], "ordv": {}, "df": []}
+_C = {"stempel": None, "T": {}, "sj": [], "ordv": {}, "df": [], "ordk": {}}
 
 
 def _rows(sql, args=()):
@@ -121,7 +123,8 @@ def _rows(sql, args=()):
 def titler():
     """{(kind, tmdb): titel} med værdier klar til sammenligning. Læses ind igen, når noget i kataloget er ændret."""
     st = _rows("SELECT COUNT(*) n, COALESCE(MAX(marked_at),'') m, COALESCE(MAX(facts_at),'') f, COALESCE(SUM(i_plex),0) p FROM b_title")[0]
-    stempel = (st["n"], st["m"], st["f"], st["p"], katalog.KATALOG_VERSION)
+    so = _rows("SELECT COUNT(*) n, COALESCE(MAX(at),'') a, COALESCE(SUM(kilde='jesper'),0) j FROM b_ord")[0]
+    stempel = (st["n"], st["m"], st["f"], st["p"], katalog.KATALOG_VERSION, so["n"], so["a"], so["j"])
     if _C["stempel"] == stempel:
         return _C["T"]
     P = _punkter()
@@ -141,9 +144,13 @@ def titler():
                                      "maerket": bool(r["ai_marks"]), "kendskab": r["kendskab"], "spilletid": f.get("spilletid"),
                                      "afsluttet": (f.get("serie_status") or "") in ("Ended", "Canceled"), "graenser": {k: am.get(k) for k in SPAER},
                                      "ord": frozenset(str(o).strip().lower() for o in (f.get("noegleord") or []) if str(o).strip()),
-                                     "stemmer": f.get("stemmer") or 0, "sprog": f.get("sprog") or ""}
+                                     "stemmer": f.get("stemmer") or 0, "sprog": f.get("sprog") or "",
+                                     "samling": (f.get("samling") or {}).get("id") if isinstance(f.get("samling"), dict) else None,
+                                     "samling_kendt": "samling" in f or r["kind"] != "movie", "nt": _norm(r["title"] or "")}
     sj, df = _sjaelden(P, T)
-    _C.update(stempel=stempel, T=T, sj=sj, df=df, ordv=_ordvaegte(T))
+    ordv = _ordvaegte(T)
+    K = ordsort.kategorier()
+    _C.update(stempel=stempel, T=T, sj=sj, df=df, ordv=ordv, sorteret=len(K), ordk={o: K[o] for o in ordv if K.get(o) in ordsort.POINT})
     return T
 
 
@@ -162,7 +169,8 @@ def _sjaelden(P, T):
 
 
 def _ordvaegte(T):
-    """Lag D: {nøgleord: sjældenhed 0–1} for de ord, der kan tælle – på mindst to titler og højst ORD_MAX_ANDEL af biblioteket."""
+    """{nøgleord: sjældenhed 0–1} for de ord, der står på mindst to titler og højst ORD_MAX_ANDEL af biblioteket. Fra 3.21.0 afgør
+    sjældenheden ikke længere, hvor meget et ord tæller – kun kategorien gør (se ordsort) – men grænserne gælder stadig."""
     n, tael = len(T), {}
     for t in T.values():
         for o in t["ord"]:
@@ -174,16 +182,65 @@ def _ordvaegte(T):
 
 
 def faelles_ord(a, b):
-    """[(ord, sjældenhed)] for de nøgleord, to titler deler, og som kan tælle. Sjældneste først."""
-    V = _C["ordv"]
-    return sorted(((o, V[o]) for o in a["ord"] & b["ord"] if o in V), key=lambda z: (-z[1], z[0]))
+    """[(ord, kategori, point)] for de nøgleord, to titler deler, og som tæller: kun ord i en kategori, der siger, hvad historien
+    handler om, hvor og hvornår. Usorterede ord tæller ikke. Stærkeste kategori først."""
+    K = _C["ordk"]
+    return sorted(((o, K[o], ordsort.POINT[K[o]][0]) for o in a["ord"] & b["ord"] if o in K), key=lambda z: (-z[2], z[1], z[0]))
 
 
 def ord_tillaeg(a, b, tillaeg):
-    """(tillæg 0–1, [de fælles ord]). Hvert ord giver ORD_LAV–ORD_HOEJ af det fulde tillæg, så ét tilfældigt fælles ord ikke bærer en titel ind."""
-    F = faelles_ord(a, b)
-    andel = min(1.0, sum(ORD_LAV + (ORD_HOEJ - ORD_LAV) * r for _, r in F))
-    return (tillaeg / 100.0) * andel, [o for o, _ in F]
+    """Lag D (3.21.0): (tillæg 0–1, [{ord, kategori, point}]). Hvert fælles ord giver faste point efter sin kategori. Hver kategori har et loft,
+    så "world war ii" og "1940s" ikke tæller dobbelt, og summen kan højst blive tillaeg (point på 0–100). point = det, ordet reelt gav."""
+    brugt, ud, sum_ = {}, [], 0.0
+    for o, kat, p in faelles_ord(a, b):
+        loft = ordsort.POINT[kat][1]
+        giv = max(0.0, min(p, loft - brugt.get(kat, 0.0), tillaeg - sum_))
+        brugt[kat] = brugt.get(kat, 0.0) + giv
+        sum_ += giv
+        ud.append({"ord": o, "kategori": kat, "navn": ordsort.NAVN[kat], "point": round(giv, 1)})
+    return sum_ / 100.0, ud
+
+
+# ---------------------------------------------------------------- lag E: højst én fra samme serie
+
+_ROM = r"(?:\d{1,2}|ii|iii|iv|v|vi|vii|viii|ix|x)"
+_HALE = re.compile(r"^(?: %s| (?:part|del|chapter|kapitel|vol|volume|season|sæson) (?:%s|one|two|three|four)| ?[:–—] .+| - .+)$" % (_ROM, _ROM))
+
+
+def _norm(titel):
+    return re.sub(r"\s+", " ", titel.lower().replace("’", "'")).strip()
+
+
+def samme_serie(a, b):
+    """Hører to titler til samme film- eller serieunivers? Film med samme samling hos TMDB gør. Ellers en forsigtig titelregel:
+    ens titler (nyindspilning), den lange titel = den korte + et tal, "Part 2", ": undertitel" eller " - undertitel", eller den lange
+    titel slutter på den korte, når den korte er på mindst to ord ("Fear the Walking Dead" / "The Walking Dead").
+    "House" og "House of the Dragon" er IKKE samme serie, og "Full House" heller ikke."""
+    if a["samling"] and a["samling"] == b["samling"]:
+        return True
+    x, y = sorted((a["nt"], b["nt"]), key=len)
+    if not x:
+        return False
+    if x == y:
+        return True
+    if y.startswith(x) and _HALE.match(y[len(x):]):
+        return True
+    return " " in x and len(x) >= 8 and y.endswith(" " + x)
+
+
+def uden_gengangere(ud, n, titel=lambda z: z):
+    """De første n i ud, hvor ingen hører til samme serie som en, der allerede er med. Returnerer (beholdt, {indeks i beholdt: [titler sprunget over]})."""
+    behold, sprunget = [], {}
+    for z in ud:
+        t = titel(z)
+        hit = next((i for i, b in enumerate(behold) if samme_serie(titel(b), t)), None)
+        if hit is None:
+            if len(behold) >= n:
+                break
+            behold.append(z)
+        else:
+            sprunget.setdefault(hit, []).append(t["title"])
+    return behold, sprunget
 
 
 SPAER = ("vold", "uhygge", "tung", "sex", "sprog")
@@ -340,29 +397,34 @@ def ligner(kind, tmdb, metode=None, vaegte=None, begge=False, lavt=False, n=10, 
         top = ud[:KAND]
         for z in top:
             z[4], z[5] = ord_tillaeg(kilde, z[3], L["tillaeg"])
-            z[0] = min(1.0, z[0] + z[4])
+            z[0] = z[0] + z[4]                                     # ikke klippet ved 100 her: to titler på 100 skal stadig kunne skilles af nøgleordene
         top.sort(key=lambda z: (-z[0], z[3]["title"].lower()))
         ud[:KAND] = top
     res = []
-    for score, sim, daek, t, till, ordene in ud[:max(1, min(50, n))]:
+    n = max(1, min(50, n))
+    vis, sprunget = uden_gengangere(ud, n, lambda z: z[3]) if L["e"] else (ud[:n], {})
+    for i, (score, sim, daek, t, till, ordene) in enumerate(vis):
         f, d = _forklar(kilde["v"], t["v"], w)
-        res.append({"kind": t["kind"], "tmdb": t["tmdb"], "title": t["title"], "year": t["year"], "score": round(100 * score), "lighed": round(100 * sim),
-                    "daekning": round(100 * daek), "kendskab": t["kendskab"], "faelles": f, "forskel": d, "tillaeg": round(100 * till), "ord": ordene[:4],
-                    "har_ord": bool(t["ord"])})
-    return {"metode": S["metode"], "vaegte": S["vaegte"], "lag": L, "kilde": {"maerket": kilde["maerket"], "kendskab": kilde["kendskab"], "ord": len(kilde["ord"])},
+        res.append({"kind": t["kind"], "tmdb": t["tmdb"], "title": t["title"], "year": t["year"], "score": round(100 * min(1.0, score)), "lighed": round(100 * sim),
+                    "daekning": round(100 * daek), "kendskab": t["kendskab"], "faelles": f, "forskel": d, "tillaeg": round(100 * till, 1), "ord": ordene[:6],
+                    "har_ord": bool(t["ord"]), "samme_serie": sprunget.get(i, [])})
+    return {"metode": S["metode"], "vaegte": S["vaegte"], "lag": L, "kilde": {"maerket": kilde["maerket"], "kendskab": kilde["kendskab"], "ord": len(kilde["ord"]),
+                                                                "ord_taeller": sum(1 for o in kilde["ord"] if o in _C["ordk"])},
+            "ord_sorteret": bool(_C.get("sorteret")), "sprunget": sum(len(v) for v in sprunget.values()),
             "sammenlignet": len(ud), "titler": res}
 
 
 # ---------------------------------------------------------------- sammenlign og testrapport
 
-UDGAVER = [("A", "A · som i 3.19.0", {"b": False, "c": False, "d": False}),
-           ("B", "B · lighed pr. gruppe", {"b": True, "c": False, "d": False}),
-           ("BC", "B+C · sjældne træk vejer mere", {"b": True, "c": True, "d": False}),
-           ("BCD", "B+C+D · med nøgleord", {"b": True, "c": True, "d": True})]
+UDGAVER = [("A", "A · som i 3.19.0", {"b": False, "c": False, "d": False, "e": False}),
+           ("B", "B · lighed pr. gruppe", {"b": True, "c": False, "d": False, "e": False}),
+           ("BC", "B+C · sjældne træk vejer mere", {"b": True, "c": True, "d": False, "e": False}),
+           ("BCD", "B+C+D · med sorterede nøgleord", {"b": True, "c": True, "d": True, "e": False}),
+           ("BCDE", "B+C+D+E · højst én fra samme serie", {"b": True, "c": True, "d": True, "e": True})]
 
 
 def sammenlign(kind, tmdb, vaegte=None, begge=False, lavt=False, tillaeg=None, n=10):
-    """Samme titel, samme kandidater og samme vægte i de fire udgaver. A bruger altid overlap. Hver titel får sin flytning i forhold til udgaven før."""
+    """Samme titel, samme kandidater og samme vægte i de fem udgaver. A bruger altid overlap. Hver titel får sin flytning i forhold til udgaven før."""
     T = titler()
     if (kind, tmdb) not in T:
         return None
@@ -417,67 +479,95 @@ def testsaet(ekstra=()):
                 n += 1
                 if n == 2:
                     break
-    genrer_set = set()
-    for t in kendte:                                               # serier: én pr. sjældneste genre, de mest kendte først
+    pr_genre, serier = {}, 0
+    for t in kendte:                                               # serier: højst tre pr. sjældneste genre, de mest kendte først (3.21.0: ca. 25 i stedet for 10)
         if t["kind"] != "tv":
             continue
         sj = _sjaeldneste(t)
-        if sj and sj["navn"] not in genrer_set and tag(t, "serie · " + sj["navn"]):
-            genrer_set.add(sj["navn"])
-        if len(genrer_set) >= 10:
+        if sj and pr_genre.get(sj["navn"], 0) < SERIER_PR_GENRE and tag(t, "serie · " + sj["navn"]):
+            pr_genre[sj["navn"]] = pr_genre.get(sj["navn"], 0) + 1
+            serier += 1
+        if serier >= SERIER_MAX:
             break
+    for key in ("komedie", "dokumentar", "familie"):               # serietyper, den første testrapport manglede: komedie, dokumentar og børn/animation
+        i = next((j for j, (k, _, _) in enumerate(P) if k == key), None)
+        n = 0
+        for t in kendte:
+            if i is not None and t["kind"] == "tv" and t["v"][i] == 1 and tag(t, "serie · " + P[i][1]):
+                n += 1
+                if n == 2:
+                    break
     for kind in ("movie", "tv"):                                   # nordisk, med og uden nøgleord
         for med in (True, False):
             n = 0
             for t in kendte:
                 if t["kind"] == kind and t["sprog"] in ("da", "sv", "no") and bool(t["ord"]) == med and tag(t, "nordisk " + ("med" if med else "uden") + " nøgleord"):
                     n += 1
-                    if n == 2:
+                    if n == (3 if kind == "tv" else 2):
                         break
     return ud
 
 
-def rapport(ekstra=(), vaegte=None, tillaeg=(5.0, 10.0), nu="", version=""):
-    """Testrapporten som ren tekst: for hver titel i testsættet de ti forslag i hver udgave, og tre grove tal, der kan regnes uden at kende titlerne."""
+def rapport(ekstra=(), vaegte=None, tillaeg=None, nu="", version=""):
+    """Testrapporten som ren tekst: for hver titel i testsættet de ti forslag i hver udgave, og grove tal, der kan regnes uden at kende titlerne."""
     T = titler()
     S = _ren(None, vaegte)
-    udg = [("A", {"b": False, "c": False, "d": False, "tillaeg": 0}), ("B", {"b": True, "c": False, "d": False, "tillaeg": 0}),
-           ("B+C", {"b": True, "c": True, "d": False, "tillaeg": 0})] + [("B+C+D%g" % x, {"b": True, "c": True, "d": True, "tillaeg": x}) for x in tillaeg]
+    till = S["lag"]["tillaeg"] if tillaeg is None else float(tillaeg)
+    udg = [("A", {"b": False, "c": False, "d": False, "e": False, "tillaeg": 0}), ("B", {"b": True, "c": False, "d": False, "e": False, "tillaeg": 0}),
+           ("B+C", {"b": True, "c": True, "d": False, "e": False, "tillaeg": 0}), ("B+C+D", {"b": True, "c": True, "d": True, "e": False, "tillaeg": till}),
+           ("B+C+D+E", {"b": True, "c": True, "d": True, "e": True, "tillaeg": till})]
     bred = max(len(n) for n, _ in udg)
+    ov = ordsort.oversigt()
     L = ["BUDDY – TESTRAPPORT FOR MOTOREN", "Fangarr %s · motorversion %d · %s" % (version, MOTOR_VERSION, nu),
-         "Titler i kataloget: %d · nøgleord, der kan tælle: %d" % (len(T), len(_C["ordv"])),
+         "Titler i kataloget: %d · nøgleord i alt: %d · sorteret: %d · nøgleord, der kan give tillæg: %d" % (len(T), ov["i_alt"], ov["i_alt"] - ov["mangler"], len(_C["ordk"])),
+         "Film, hvor filmserien (TMDB's samling) er hentet: %d af %d" % (sum(1 for t in T.values() if t["kind"] == "movie" and t["samling_kendt"]), sum(1 for t in T.values() if t["kind"] == "movie")),
          "Vægte: " + " · ".join("%s %g" % (n, S["vaegte"][g]) for g, n in GRUPPER), "",
          "UDGAVERNE",
          "A        = som i 3.19.0: ét samlet overlap over alle 53 punkter.",
          "B        = overlap regnet pr. gruppe og lagt sammen med de faste gruppevægte.",
          "B+C      = B, og sjældne træk vejer mere i Genrer og Miljø og tid (faktor %g–%g)." % (SJ_MIN, SJ_MAX),
-         "B+C+D5   = B+C, og et tillæg på højst 5 point for fælles nøgleord (kun blandt de %d bedste)." % KAND,
-         "B+C+D10  = det samme med højst 10 point.", "",
+         "B+C+D    = B+C, og et tillæg på højst %g point for fælles nøgleord (kun blandt de %d bedste). NYT i 3.21.0: kun ord i de fire" % (till, KAND),
+         "           kategorier herunder tæller, med faste point pr. ord og et loft pr. kategori:",
+         "           " + " · ".join("%s %g (loft %g)" % (ordsort.NAVN[k], p, l) for k, (p, l) in ordsort.POINT.items()),
+         "B+C+D+E  = det samme, men højst én titel fra samme film- eller serieunivers blandt de ti.", "",
          "TALLENE under hver titel er grove og kan regnes uden at kende filmene (af de 10 forslag):",
-         "genre = deler titlens sjældneste tydelige genre · ord = deler mindst ét nøgleord, der tæller · uden = har slet ingen nøgleord.",
-         "De siger ikke, om forslagene er gode – det kan kun et menneske, der kender titlerne.", ""]
-    sum_tal = {n: [0, 0, 0, 0] for n, _ in udg}
-    for nr, (t, hvorfor) in enumerate(testsaet(ekstra), 1):
+         "genre = deler titlens sjældneste tydelige genre · ord = fik tillæg for mindst ét nøgleord · uden = har slet ingen nøgleord ·",
+         "serie = hører til samme serie som et forslag højere oppe (gengangere).",
+         "De siger ikke, om forslagene er gode – det kan kun et menneske, der kender titlerne.",
+         "Under B+C+D står de ord, der gav tillæg, med kategoriens første bogstav (P periode, M miljø, E emne, S situation).", ""]
+    if not _C.get("sorteret"):
+        L += ["OBS: Nøgleordene er ikke sorteret endnu, så lag D giver 0 point overalt. Sortér dem under Buddy › Nøgleord.", ""]
+    sum_tal = {n: [0, 0, 0, 0, 0] for n, _ in udg}
+    saet = testsaet(ekstra)
+    for nr, (t, hvorfor) in enumerate(saet, 1):
         sj = _sjaeldneste(t)
         L.append("== %d. %s (%s) · %s · udvalgt som: %s" % (nr, t["title"], t["year"] or "?", "film" if t["kind"] == "movie" else "serie", hvorfor))
-        L.append("   sjældneste genre: %s · nøgleord: %s" % (("%s (%d titler)" % (sj["navn"], sj["titler"])) if sj else "ingen tydelig",
-                                                          ", ".join(sorted(t["ord"], key=lambda o: (-_C["ordv"].get(o, -1), o))[:8]) or "ingen"))
+        tael = sorted(o for o in t["ord"] if o in _C["ordk"])
+        L.append("   sjældneste genre: %s · nøgleord, der kan tælle: %s" % (("%s (%d titler)" % (sj["navn"], sj["titler"])) if sj else "ingen tydelig",
+                                                                         ", ".join("%s [%s]" % (o, ordsort.NAVN[_C["ordk"][o]][0]) for o in tael[:10]) or "ingen"))
         tal = []
         for navn, lag in udg:
             r = ligner(t["kind"], t["tmdb"], "overlap", vaegte, False, False, 10, lag)
             L.append("   %s: %s" % (navn.ljust(bred), " · ".join("%s (%s) %d" % (x["title"], x["year"] or "?", x["score"]) for x in r["titler"])))
+            if navn == "B+C+D":
+                gav = [(x["title"], [o for o in x["ord"] if o["point"] > 0]) for x in r["titler"]]
+                gav = ["%s: %s" % (ti, ", ".join("%s [%s] +%g" % (o["ord"], o["navn"][0], o["point"]) for o in oo)) for ti, oo in gav if oo]
+                if gav:
+                    L.append("   %s  tillæg: %s" % (" " * bred, " · ".join(gav)))
             res = [T[(x["kind"], x["tmdb"])] for x in r["titler"]]
             g = sum(1 for x in res if sj and (x["v"][sj["i"]] or 0) >= 0.6)
-            o = sum(1 for x in res if faelles_ord(t, x))
+            o = sum(1 for x in r["titler"] if x["tillaeg"] > 0) if lag["d"] else sum(1 for x in res if faelles_ord(t, x))
             u = sum(1 for x in res if not x["ord"])
-            tal.append("%s %d/%d/%d" % (navn, g, o, u))
-            for i, v in enumerate((g if sj else 0, o, u, 1 if sj else 0)):
+            e = sum(1 for i, x in enumerate(res) if any(samme_serie(y, x) for y in res[:i]))
+            tal.append("%s %d/%d/%d/%d" % (navn, g, o, u, e))
+            for i, v in enumerate((g if sj else 0, o, u, 1 if sj else 0, e)):
                 sum_tal[navn][i] += v
-        L.append("   genre/ord/uden: " + " · ".join(tal))
+        L.append("   genre/ord/uden/serie: " + " · ".join(tal))
         L.append("")
-    n = len(testsaet(ekstra))
+    n = len(saet)
     L.append("SAMLET over %d titler (gennemsnit af 10 forslag)" % n)
     for navn, _ in udg:
-        g, o, u, ng = sum_tal[navn]
-        L.append("   %s: deler sjældneste genre %.1f · deler nøgleord %.1f · uden nøgleord %.1f" % (navn.ljust(bred), g / ng if ng else 0, o / n if n else 0, u / n if n else 0))
+        g, o, u, ng, e = sum_tal[navn]
+        L.append("   %s: deler sjældneste genre %.1f · nøgleord, der tæller %.1f · uden nøgleord %.1f · gengangere fra samme serie %.1f"
+                 % (navn.ljust(bred), g / ng if ng else 0, o / n if n else 0, u / n if n else 0, e / n if n else 0))
     return "\n".join(L) + "\n"
