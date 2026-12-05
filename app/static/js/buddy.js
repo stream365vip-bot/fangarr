@@ -461,7 +461,10 @@ function buGuiden() {
     </tbody></table></div>
     <div class="row" style="gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px"><select id="buGuideNy"><option value="">Vælg en Plex-konto …</option>${ledige.map(x => `<option value="${x.uid}">${esc(x.navn)}</option>`).join("")}</select>
       <button class="b pri" onclick="buGuideTilfoej()">Slå Buddy til for kontoen</button></div>
-    <div class="small" style="margin-top:8px">I denne version (trin B1a) viser guiden endnu ingenting fra Buddy. Det kommer med "Mere som denne" i næste version.</div>`;
+    <div class="card" style="margin-top:14px"><b>Mere som denne</b><div class="small" style="margin-top:4px">På titelkortet i guiden, for titler der ligger i Plex: "Fortsæt filmserien" (næste film i rækken) og "Mere som denne" (op til 10 forslag med en kort grund).
+        Rækken vises kun med mindst ${g.mere.min_antal} forslag over lighed ${g.mere.min_lighed}. Motoren er låst; det her er kun, hvordan forslagene vises.</div>
+      <label style="display:flex;gap:8px;align-items:flex-start;margin-top:10px"><input type="checkbox" id="buMereStraf" ${g.mere.straf ? "checked" : ""} onchange="buGuideGem({mere:{straf:this.checked}})">
+        <span><b>Træk ${g.mere.straf_point} point fra svage film</b><div class="small">Kun når TMDB-bedømmelsen er under ${String(g.mere.straf_bed).replace(".", ",")} og mindst ${g.mere.straf_stemmer} har stemt. En titel med få stemmer rammes aldrig. Slå fra for at sammenligne.</div></span></label></div>`;
 }
 function buAndel(a, b) { return b ? Math.round(100 * a / b) + " %" : "–"; }
 function buMaaling() {

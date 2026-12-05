@@ -84,6 +84,12 @@ var CSS=":host{all:initial}*{box-sizing:border-box}"+
 ".tag{display:inline-block;margin-top:4px;font-size:11px;font-weight:800;letter-spacing:.04em;padding:3px 8px;border-radius:6px;background:var(--surface-2,#1C1F24);color:var(--muted,#A3ABA8)}.tag.g{background:rgba(88,217,174,.15);color:#58D9AE}"+
 ".wl{display:flex;flex-direction:column;gap:8px}.wi{display:flex;justify-content:space-between;gap:12px;align-items:center;padding:12px 14px;border-radius:14px;background:var(--surface,#15171B);border:1px solid var(--line,#262A30)}"+
 ".wi b{display:block}.cl{font:800 20px/1 "+FT+";font-variant-numeric:tabular-nums;color:#58D9AE;white-space:nowrap}"+
+".bul{display:flex;flex-direction:column;gap:8px}.bur{display:flex;flex-direction:column;gap:4px}"+
+".buc{all:unset;cursor:pointer;display:flex;gap:12px;align-items:center;padding:8px;border-radius:14px;background:var(--surface-2,#1C1F24);min-height:44px}.buc:focus-visible{outline:2px solid #58D9AE;outline-offset:2px}"+
+".bup{flex:none;width:54px;aspect-ratio:2/3;border-radius:8px;background:#0E1013 center/cover no-repeat}.but{display:flex;flex-direction:column;gap:2px;min-width:0}"+
+".but b{font:700 15px/1.25 "+FT+"}.but .mu{font-size:13px}.bug{font-size:14px;line-height:1.35;color:var(--text,#E8ECEA)}"+
+".buh{all:unset;cursor:pointer;font-size:12.5px;color:var(--muted,#A3ABA8);text-decoration:underline;padding:4px 8px;align-self:flex-start}"+
+".bux{margin:0 8px;padding:10px;border-radius:10px;background:#0E1013;font:12px/1.45 ui-monospace,Menlo,monospace;white-space:pre-wrap;overflow-wrap:anywhere}"+
 ".hero{position:relative;margin:0 -16px;min-height:200px;background:var(--surface,#15171B) center/cover;display:flex;align-items:flex-end}"+
 ".hero:after{content:'';position:absolute;inset:0;background:linear-gradient(transparent 20%,var(--bg,#0B0C0E))}"+
 ".tp{all:unset;cursor:pointer;box-sizing:border-box;position:absolute;z-index:2;top:12px;right:14px;width:46px;height:32px;border-radius:9px;display:grid;place-items:center;color:#fff;background:rgba(255,0,0,.82);box-shadow:0 2px 10px rgba(0,0,0,.4);transition:transform .15s,background .15s}"+".tp:before{content:'';position:absolute;inset:-8px}.tp svg{margin-left:2px;fill:#fff}.tp:hover{background:#FF0000;transform:scale(1.07)}.tp:active{transform:scale(.96)}.tp:focus-visible{outline:3px solid #fff;outline-offset:2px}"+".tv{position:relative;margin:0 -16px;aspect-ratio:16/9;background:#000}.tv iframe{position:absolute;inset:0;width:100%;height:100%;border:0}"+".tvx{all:unset;cursor:pointer;position:absolute;z-index:2;top:8px;right:8px;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;color:#fff;background:rgba(0,0,0,.6)}.tvx:focus-visible{outline:2px solid #fff}"+".tvf{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:16px;text-align:center;color:#fff;font-size:14px}"+".yt{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:7px;min-height:44px;padding:0 18px;border-radius:999px;background:#FF0000;color:#fff;font-weight:700;font-size:14px}"+
@@ -234,7 +240,7 @@ function addWl(b,again){var body={type:b.getAttribute("data-k"),id:+b.getAttribu
 var set=function(st,html){if(st==="err"){delete WL[key];}else WL[key]=st;wlSet(key,st==="err"?"idle":st,html);};
 if(WL_NEED&&!again){wlPopup(b,key,set);return;}if(again)WL[key+"#again"]=1;set("busy","Lægger i din watchlist …");
 fetch("/api/watchlist",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)}).then(function(r){return r.json().catch(function(){return{};}).then(function(j){return{r:r,j:j};});}).then(function(o){
-if(o.r.ok){set("ok",ic("ok",16)+" I din watchlist i Plex");return;}
+if(o.r.ok){set("ok",ic("ok",16)+" I din watchlist i Plex");buddyFra("liste");return;}
 if(o.r.status===401&&o.j.detail&&o.j.detail.need==="plex"&&!again){wlPopup(b,key,set);return;}
 set("err",ic("p",16)+" Prøv igen – "+esc(typeof o.j.detail==="string"?o.j.detail:"det lykkedes ikke"));}).catch(function(){set("err",WL_IDLE);});}
 function plexBtn(x){return x.plex&&x.plex.url?"<a class='go' style='margin-top:10px' href='"+esc(x.plex.url)+"' target='_blank' rel='noopener'><b>Se den nu i Plex</b><span>"+(x.plex.library?"Ligger i biblioteket "+esc(x.plex.library):"")+"</span></a>":"";}
@@ -315,7 +321,8 @@ show("res",h+"</div>");}).catch(function(e){if(my===sid&&ov)show("res","<div cla
 var T=null;
 function title(k,id){show("t","<div class='ld'>Henter …</div>",true);
 api("title",{type:k,id:id}).then(function(d){if(!ov)return;T=d;WCF=false;PCF=null;
-api("ligner",{type:k,id:id}).then(function(j){if(T===d&&j.items&&j.items.length){d.ligner=j.items;if(VIEW==="t")renderTitle();}}).catch(function(){});if(d.wish&&d.wish.left)updateLeft(d.wish.left);renderTitle();
+api("ligner",{type:k,id:id}).then(function(j){if(T===d&&j.items&&j.items.length){d.ligner=j.items;if(VIEW==="t")renderTitle();}}).catch(function(){});
+if(d.state==="plex")api("buddy",{type:k,id:id}).then(function(j){if(T===d&&j&&j.on&&(j.serie||j.mere)){d.buddy=j;if(VIEW==="t")renderTitle();}}).catch(function(){});if(d.wish&&d.wish.left)updateLeft(d.wish.left);renderTitle();
 if(d.state==="kan"&&(!d.avail||d.avail.found==null||(d.avail.found&&!d.wish.eta&&d.type==="movie")))check();}).catch(function(e){show("t","<div class='ld'>"+esc(e.message)+"</div>");});}
 function check(){T.checking=true;renderTitle();api("check",{type:T.type,id:T.id}).then(function(j){if(!ov||!T)return;T.checking=false;T.avail={found:j.found,busy:j.busy};
 if(j.wish)T.wish=j.wish;if(j.seasons)T.seasons=j.seasons;if(j.sprog)T.sprog=j.sprog;renderTitle();}).catch(function(){T.checking=false;T.avail={found:null,busy:true};renderTitle();});}
@@ -477,6 +484,27 @@ if(g.familie&&g.dansk===true)p.push("<span class='sg ja'>"+(g.kilde==="udgave"?"
 if(g.familie&&g.dansk===false)p.push("<span class='sg nej'>"+(g.kilde==="udgave"?"Ikke fundet med dansk tale":"Kun "+esc((g.tale&&g.tale.length?g.tale.join(" og "):g.orig)||"original")+" tale")+"</span>");
 if(g.orig)p.push("<span class='so'>Originalsprog: "+esc(g.orig)+"</span>");
 return p.length?"<div class='sp'>"+p.join("")+"</div>":"";}
+// 3.24.0 – Buddy på titelkortet: "Fortsæt filmserien" og "Mere som denne". Vises kun for konti, hvor Buddy er slået til i Fangarr.
+// Målingen: rækken meldes "synlig" én gang, når den faktisk er på skærmen, og hvert tryk meldes med listens nummer. Fejler noget, sker der ingenting.
+var BSET={},BFRA=null,BHV={};
+function bEv(l,hvad,k,id){if(!l)return;try{api("buddyh",{liste:l,hvad:hvad,type:k||undefined,id:id||undefined}).catch(function(){});}catch(e){}}
+function bRow(x,l,i,sub,test){return "<div class='bur'><button type='button' class='buc' data-a='t' data-k='"+x.type+"' data-id='"+x.id+"' data-bl='"+(l||0)+"'><span class='bup' style=\"background-image:url('"+esc(x.poster)+"')\"></span>"+
+"<span class='but'><b>"+esc(x.title)+"</b><span class='mu'>"+esc([x.year,x.type==="tv"?"Serie":"",x.set?"Set":""].filter(Boolean).join(" · "))+"</span>"+(sub?"<span class='bug'>"+esc(sub)+"</span>":"")+"</span></button>"+
+(test&&x.hvorfor?"<button type='button' class='buh' data-a='bhv' data-i='"+i+"'>Hvorfor fik jeg den?</button>"+(BHV[x.type+":"+x.id]?"<pre class='bux'>"+esc(x.hvorfor)+"</pre><button type='button' class='buh' data-a='bkop' data-i='"+i+"'>Kopiér til Claude</button>":""):"")+"</div>";}
+function buddyHtml(d){var b=d.buddy,h="";if(!b)return h;
+if(b.serie)h+="<h2>Fortsæt filmserien</h2><div class='bul' data-bs='"+(b.serie.liste||0)+"'>"+bRow(b.serie,b.serie.liste,-1,b.serie.navn?"Næste film i "+b.serie.navn:"Næste film i rækken",false)+"</div>";
+if(b.mere&&b.mere.items&&b.mere.items.length)h+="<h2>Mere som denne</h2><div class='bul' data-bs='"+(b.mere.liste||0)+"'>"+b.mere.items.map(function(x,i){return bRow(x,b.mere.liste,i,x.grund,b.test);}).join("")+"</div>";
+return h;}
+function buddySynlig(){var els=bd.querySelectorAll("[data-bs]");if(!els.length)return;
+function meld(el){var l=+el.getAttribute("data-bs");if(l&&!BSET[l]){BSET[l]=1;bEv(l,"synlig");}}
+if(!("IntersectionObserver" in window)){[].forEach.call(els,meld);return;}
+var io=new IntersectionObserver(function(en){en.forEach(function(e){if(e.isIntersecting){meld(e.target);io.unobserve(e.target);}});},{threshold:0.3});
+[].forEach.call(els,function(el){if(!BSET[+el.getAttribute("data-bs")])io.observe(el);});}
+function buddyTryk(b){var l=+b.getAttribute("data-bl"),k=b.getAttribute("data-k"),id=+b.getAttribute("data-id");if(!l)return;bEv(l,"aaben",k,id);BFRA={l:l,k:k,id:id};}
+function buddyFra(hvad){if(BFRA&&T&&T.type===BFRA.k&&T.id===BFRA.id)bEv(BFRA.l,hvad,BFRA.k,BFRA.id);}
+function buddyHvorfor(b,kop){var d=T,x=d&&d.buddy&&d.buddy.mere&&d.buddy.mere.items[+b.getAttribute("data-i")];if(!x)return;
+if(kop){var t="Buddy – Hvorfor fik jeg den?\nUdgangspunkt: "+d.title+(d.year?" ("+d.year+")":"")+"\n\n"+x.hvorfor;try{navigator.clipboard.writeText(t).then(function(){b.textContent="Kopieret";});}catch(e){b.textContent="Kunne ikke kopiere";}return;}
+var key=x.type+":"+x.id;BHV[key]=!BHV[key];renderTitle();}
 function renderTitle(){var d=T;if(!d)return;var meta=[d.year,d.runtime?Math.floor(d.runtime/60)+" t "+(d.runtime%60)+" min":"",d.type==="tv"?"Serie":"",(d.genres||[]).join(", ")].filter(Boolean).join(" · ");
 var tp=!d.trailer?"":d.trailer_embed?"<button type='button' class='tp' data-a='tr' aria-label='Se trailer'>"+ic("play",16)+"</button>":"<a class='tp' href='"+esc(d.trailer)+"' target='_blank' rel='noopener' aria-label='Se trailer på YouTube'>"+ic("play",16)+"</a>";
 var h="<div class='hero' style=\"background-image:url('"+esc(d.backdrop)+"')\">"+tp+"<div class='hi'><span class='po' style=\"background-image:url('"+esc(d.poster)+"')\"></span><div><h1>"+esc(d.title)+"</h1><div class='meta'>"+esc(meta)+
@@ -484,8 +512,9 @@ var h="<div class='hero' style=\"background-image:url('"+esc(d.backdrop)+"')\">"
 if(d.overview)h+="<h2>Handling</h2><p class='mu' style='font-size:14.5px'>"+esc(d.overview)+"</p>";
 if(d.collection)h+="<p class='mu'>Del af <b>"+esc(d.collection)+"</b></p>";
 if(d.cast&&d.cast.length){h+="<h2>Medvirkende</h2><div class='cast'>";d.cast.forEach(function(c){var inner="<div style=\"background-image:url('"+esc(c.photo)+"')\"></div><b>"+esc(c.name)+"</b><br><span class='mu'>"+esc(c.role)+"</span>";h+=c.id?"<button type='button' class='ca cab' data-a='person' data-id='"+c.id+"' aria-label='Se alt med "+esc(c.name)+"'>"+inner+"</button>":"<div class='ca'>"+inner+"</div>";});h+="</div>";}
+h+=buddyHtml(d);
 if(d.ligner&&d.ligner.length)h+="<h2>Ligner – og kan ønskes</h2><div class='prow'>"+d.ligner.map(pcard).join("")+"</div>";
-var sc=VIEW==="t"?bd.scrollTop:0;bd.innerHTML=h;bd.scrollTop=sc;}
+var sc=VIEW==="t"?bd.scrollTop:0;bd.innerHTML=h;bd.scrollTop=sc;buddySynlig();}
 
 function wish(buy,pay,pk){var d=T,b=root.querySelector(pk?"[data-a=pkwish]":pay?"[data-a=single]":"[data-a=wish]"),er=root.getElementById("werr");if(!b||b.disabled)return;b.disabled=true;(b.querySelector("b")||b).textContent="Sender ønsket …";
 var w=d.wish||{},L=w.left||{},tv=d.type==="tv",n=tv?(d.sel||[]).length:1,need=L.family?0:Math.max(0,n-(L[tv?"tv":"film"]||0));
@@ -539,8 +568,9 @@ var v=Math.min(p<100?99.9:100,p+r*(now-a)/1000);var f=b.querySelector(".pbf"),n=
 function tick(){if(!ov)return;var now=Date.now();if(++TICKN%8===0)rotateFact();root.querySelectorAll("[data-since]").forEach(function(el){el.textContent=mmss((now-+el.getAttribute("data-since"))/1000);});root.querySelectorAll("[data-end]").forEach(function(el){var s=(+el.getAttribute("data-end")-now)/1000;
 el.textContent=s>0?clock(s):"00:00:00";if(s<=0)el.classList.add("zero");});}
 function onChange(e){var c=e.target;if(c.hasAttribute&&c.hasAttribute("data-sn")&&T){var n=+c.getAttribute("data-sn"),s=T.sel||[];s=s.filter(function(x){return x!==n;});if(c.checked)s.push(n);T.sel=s.sort(function(a,b){return a-b;});PCF=null;WCF=false;renderTitle();}}
-function onClick(e){if(e.target===ov){close();return;}var b=e.target.closest&&e.target.closest("[data-a]");if(!b)return;var a=b.getAttribute("data-a");
-if(a==="tr")playTrailer(b);else if(a==="trx")renderTitle();else if(a==="close")close();else if(a==="back")back();else if(a==="t")title(b.getAttribute("data-k"),+b.getAttribute("data-id"));
+function onClick(e){if(e.target===ov){close();return;}if(e.target.closest&&e.target.closest("a.go"))buddyFra("plex");var b=e.target.closest&&e.target.closest("[data-a]");if(!b)return;var a=b.getAttribute("data-a");
+if(a==="tr")playTrailer(b);else if(a==="trx")renderTitle();else if(a==="close")close();else if(a==="back")back();else if(a==="t"){buddyTryk(b);title(b.getAttribute("data-k"),+b.getAttribute("data-id"));}
+else if(a==="bhv")buddyHvorfor(b,false);else if(a==="bkop")buddyHvorfor(b,true);
 else if(a==="wl")addWl(b);
 else if(a==="flw"&&T){var on=!T.following,d0=T;b.disabled=true;api("follow",{type:T.type,id:T.id,title:T.title,on:on}).then(function(j){d0.following=j.following;KAL=null;loadKal();if(T===d0)renderTitle();}).catch(function(e){b.disabled=false;b.textContent=e.message;});}
 else if(a==="person")personView(+b.getAttribute("data-id"));

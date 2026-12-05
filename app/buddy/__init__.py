@@ -23,9 +23,10 @@ import time
 
 from fastapi import APIRouter, Body, HTTPException, Request
 
-from . import ai, guide, katalog, motor, ordsort, titler
+from . import ai, guide, katalog, mere, motor, ordsort, titler
 
 admin = APIRouter(prefix="/api/buddy")      # Fangarr (bag Authelia)
+find_router = APIRouter(prefix="/api/konto/find")     # samme vej som Find og ønsk i guiden: /api/find/buddy og /api/find/buddyh (3.24.0)
 router = APIRouter(prefix="/api/buddy/g")   # guiden (appen nyt) – kun med NYT_TOKEN, inde i Docker-netværket (3.23.0)
 D = {}
 ETAPE = "1c"
@@ -42,6 +43,7 @@ def setup(**deps):
     motor.D.update(deps)
     ordsort.D.update(deps)
     guide.D.update(deps)
+    mere.D.update(deps)
 
 
 def _run(sql, args=()):
@@ -87,6 +89,7 @@ def init():
     _run("CREATE INDEX IF NOT EXISTS b_title_title ON b_title (title)")
     ordsort.init()
     guide.init()
+    mere.init()
     sync_katalog()
     if str(D["kv_get"]("buddy_katalog") or "") != str(katalog.KATALOG_VERSION):     # nyt katalog: regn TMDB-punkterne om med det samme
         n = regn_om()
@@ -886,7 +889,8 @@ def _guide_ud():
     s = guide.indst()
     valgt = {int(k) for k in s["konti"]}
     return {**s, "plex_konti": guide.plex_konti(), "ukendte": sorted(valgt - {k["uid"] for k in guide.plex_konti()}),
-            "steder": guide.STEDER, "typer": guide.TYPER}
+            "steder": guide.STEDER, "typer": guide.TYPER, "mere": {**mere.indst(), "min_lighed": mere.MIN_LIGHED, "min_antal": mere.MIN_ANTAL, "straf_point": mere.STRAF,
+                                                                   "straf_bed": mere.STRAF_BED, "straf_stemmer": mere.STRAF_STEMMER}}
 
 
 @admin.get("/guide")
@@ -897,6 +901,8 @@ def a_guide():
 @admin.post("/guide")
 def a_guide_gem(body: dict = Body(default={})):
     guide.gem(body)
+    if isinstance(body.get("mere"), dict):
+        mere.gem(body["mere"])
     return _guide_ud()
 
 
@@ -923,6 +929,24 @@ def g_haendelse(req: Request, body: dict = Body(default={})):
     _nyt(req)
     kind = body.get("kind") if body.get("kind") in ("movie", "tv") else None
     return {"ok": guide.haendelse(body.get("uid"), body.get("liste"), str(body.get("type") or ""), kind, body.get("tmdb"))}
+
+
+@find_router.post("/buddy")
+def f_buddy(req: Request, body: dict = Body(default={})):
+    """Titelkortet i guiden: Fortsæt filmserien og Mere som denne. En konto uden Buddy får {"on": false} og ser kortet som før."""
+    _nyt(req)
+    try:
+        return mere.for_guiden(body.get("uid"), body.get("type"), body.get("id"))
+    except Exception as e:                                       # Buddy må aldrig vælte titelkortet
+        D["log"].warning("Buddy: Mere som denne fejlede (%s)", e.__class__.__name__)
+        return {"on": False}
+
+
+@find_router.post("/buddyh")
+def f_buddyh(req: Request, body: dict = Body(default={})):
+    _nyt(req)
+    kind = body.get("type") if body.get("type") in ("movie", "tv") else None
+    return {"ok": guide.haendelse(body.get("uid"), body.get("liste"), str(body.get("hvad") or ""), kind, body.get("id"))}
 
 
 @admin.get("/ord")
