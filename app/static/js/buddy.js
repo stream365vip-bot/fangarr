@@ -1,6 +1,6 @@
 // Guide › Buddy (3.16.0–3.19.0, etape 1a–1c og trin A): Status (titelkataloget og natjobbet), Titler, AI (model, lofter, modeltest, log) og Katalog.
 let BU = null, BU_TAB = "status", BU_LIBS = null, BU_FORD = null, BU_LIST = null, BU_ANTAL = null, BU_T = null, BU_Q = "", BU_VIS = "", BU_LIGN = null, BU_MOTOR = null, BU_LV = null, BU_TIMER = null, BU_AI = null, BU_TEST = null, BU_TEST_AABEN = {}, BU_ORD = null, BU_ORD_F = {kat: "", q: "", mindst: 2};
-const BU_TABS = [["status", "Status"], ["titler", "Titler"], ["ai", "AI"], ["ord", "Nøgleord"], ["guiden", "I guiden"], ["maaling", "Måling"], ["katalog", "Katalog"]];
+const BU_TABS = [["status", "Status"], ["titler", "Titler"], ["ai", "AI"], ["ord", "Nøgleord"], ["guiden", "I guiden"], ["smag", "Smag"], ["maaling", "Måling"], ["katalog", "Katalog"]];
 const BU_KILDE = {tmdb: "TMDB", ai: "AI", "tmdb+ai": "TMDB + AI"};
 const BU_ROLLE = {S: "Smag", F: "Format", O: "Opdagelse", G: "Grænse"};
 const BU_STATUS = {ok: "I orden", fejl: "Fejlet", "kører": "Kører …", afbrudt: "Afbrudt"};
@@ -16,6 +16,7 @@ async function buLoad() {
   if (BU_TAB === "ai") { await buHentAi(); if (BU.koerer) BU_TIMER = setTimeout(() => { if (TAB === "guide" && SUB.guide === "buddy" && BU_TAB === "ai") buLoad(); }, 5000); }
   if (BU_TAB === "guiden") { try { BU_GUIDE = await api("/api/buddy/guide"); } catch (e) { BU_GUIDE = {fejl: e.message}; } buRender();
     if (BU_GUIDE.reality && BU_GUIDE.reality.koerer) BU_TIMER = setTimeout(() => { if (TAB === "guide" && SUB.guide === "buddy" && BU_TAB === "guiden") buLoad(); }, 5000); }
+  if (BU_TAB === "smag" && !BU_SMAG) buSmagHent("", "");
   if (BU_TAB === "maaling") { try { BU_MAAL = await api("/api/buddy/maaling?dage=" + BU_MAAL_DAGE); } catch (e) { BU_MAAL = {fejl: e.message}; } buRender(); }
   if (BU_TAB === "ord") { await buHentOrd(); if (BU_ORD && BU_ORD.koerer) BU_TIMER = setTimeout(() => { if (TAB === "guide" && SUB.guide === "buddy" && BU_TAB === "ord") buLoad(); }, 5000); }
 }
@@ -76,7 +77,7 @@ function buRender() {
   const top = `<div class="card" style="margin-bottom:12px"><b>Buddy er under opbygning (etape ${esc(BU.etape)}).</b>
     <div class="small" style="margin-top:4px">Kunderne ser ingenting, og guiden er uændret. Fangarr samler et katalog over titlerne i Plex
     med fakta fra TMDB og regner de punkter ud, den selv kan. Resten mærker AI'en, når du har valgt en model under AI. Til AI'en sendes kun oplysninger om titler, aldrig om kunder.</div></div>`;
-  const body = BU_TAB === "katalog" ? buKatalog() : BU_TAB === "status" ? buStatus() : BU_TAB === "titler" ? buTitler() : BU_TAB === "ord" ? buOrd() : BU_TAB === "guiden" ? buGuiden() : BU_TAB === "maaling" ? buMaaling() : buAi();
+  const body = BU_TAB === "katalog" ? buKatalog() : BU_TAB === "status" ? buStatus() : BU_TAB === "titler" ? buTitler() : BU_TAB === "ord" ? buOrd() : BU_TAB === "guiden" ? buGuiden() : BU_TAB === "smag" ? buSmag() : BU_TAB === "maaling" ? buMaaling() : buAi();
   $("buBody").innerHTML = top + tabs + body;
 }
 function buUdb(u) {
@@ -501,6 +502,56 @@ function buGuiden() {
       ${buReality(g.reality)}
       <div class="small" style="margin-top:12px"><b>Miljø-mærker, der ikke passer med sproget:</b> ${g.mere.miljoe.antal} af ${g.mere.miljoe.af} mærker for britisk eller nordisk miljø står på en titel med et andet originalsprog.
         De nævnes ikke i guiden.${g.mere.miljoe.titler.length ? " Eksempler: " + g.mere.miljoe.titler.map(t => `${esc(t.title)} (${t.year || "?"}, ${esc(t.maerke)}, sprog ${esc(t.sprog)})`).join(" · ") + (g.mere.miljoe.antal > g.mere.miljoe.titler.length ? " …" : "") : ""}</div></div>`;
+}
+// 3.31.0 – Smag (trin C1d): tre måder at lægge en profils svar sammen til forslag på, side om side. Kun her i Fangarr – guiden viser intet af det.
+let BU_SMAG = null, BU_SMAG_VALG = "";
+async function buSmagHent(pid, test) {
+  BU_SMAG_VALG = test ? "t:" + test : pid ? "p:" + pid : "";
+  try { BU_SMAG = await api(`/api/buddy/smag?pid=${encodeURIComponent(pid || "")}&test=${encodeURIComponent(test || "")}`); } catch (e) { BU_SMAG = {fejl: e.message}; }
+  buRender();
+}
+function buSmagSkift(v) { if (!v) return buSmagHent("", ""); v.startsWith("t:") ? buSmagHent("", v.slice(2)) : buSmagHent(v.slice(2), ""); }
+async function buSmagVaelg(metode) {
+  try { const r = await api("/api/buddy/smag/valg", {method: "POST", body: JSON.stringify({metode})}); BU_SMAG.valgt_metode = r.metode; toast("Valgt"); buRender(); } catch (e) { toast(e.message, true); }
+}
+function buSmagTekst() {
+  const s = BU_SMAG, h = s.hvem, a = s.ankre, L = [];
+  L.push(`Buddy – smag (trin C1d) · ${h.test ? "testprofil" : "profil"}: ${h.navn}${h.tekst ? " – " + h.tekst : ""}`);
+  L.push(`Elsker: ${a.elsker.join(", ") || "–"}`); L.push(`Kan lide: ${a.kan_lide.join(", ") || "–"}`);
+  if (a.set.length) L.push(`Set uden bedømmelse: ${a.set.join(", ")}`);
+  L.push(`Ikke for mig: ${a.ikke_for_mig.join(", ") || "–"}`);
+  L.push(`Foretrækker: ${h.form} · Vil aldrig se: ${h.fravalg.join(", ") || "–"}${h.laert ? " · Lært: " + h.laert : ""}`);
+  for (const m of s.metoder_liste || []) {
+    L.push(""); L.push(`== ${m.navn} ==`);
+    (s.metoder[m.key] || []).forEach((x, i) => L.push(`${i + 1}. ${x.title} (${x.year || "?"}, ${x.kind === "tv" ? "serie" : "film"}) ${x.score}${x.kun_her ? " *kun her" : ""} · ligner ${x.fra.map(f => f.titel + " " + f.lighed).join(", ")}${x.straf ? ` · −${x.straf} (ligner ${x.nej})` : ""}`));
+  }
+  return L.join("\n");
+}
+function buSmagKopi() { navigator.clipboard.writeText(buSmagTekst()).then(() => toast("Kopieret"), () => toast("Kunne ikke kopiere", true)); }
+function buSmag() {
+  const s = BU_SMAG;
+  if (!s) return '<div class="card empty">Henter …</div>';
+  if (s.fejl) return `<div class="warn">${esc(s.fejl)}</div>`;
+  const r = s.regler, vaelger = `<select onchange="buSmagSkift(this.value)"><option value="">Vælg en profil …</option>
+    <optgroup label="Rigtige profiler">${s.profiler.map(p => `<option value="p:${p.pid}" ${BU_SMAG_VALG === "p:" + p.pid ? "selected" : ""}>${esc(p.navn)}</option>`).join("")}</optgroup>
+    <optgroup label="Faste testprofiler (opdigtede)">${s.testprofiler.map(p => `<option value="t:${p.key}" ${BU_SMAG_VALG === "t:" + p.key ? "selected" : ""}>${esc(p.navn)} – ${esc(p.tekst)}</option>`).join("")}</optgroup></select>`;
+  let ud = `<div class="card"><b>Hvordan skal en profils svar blive til forslag?</b><div class="small" style="margin-top:4px">Motoren er låst og sammenligner to titler ad gangen. Her ses tre måder at lægge alle profilens svar sammen på.
+      Kig på din egen profil og på testprofilerne, og vælg den måde, der rammer bedst. Kunderne ser intet af det her endnu.</div>
+    <div class="row" style="gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px">${vaelger}${s.hvem && !s.grund ? ' <button class="b" onclick="buSmagKopi()">Kopiér til Claude</button>' : ""}</div>
+    <div class="small" style="margin-top:8px">Regler: "Ikke for mig" trækker op til ${r.straf_max} point fra titler, der ligner den på mindst ${r.straf_fra} · "De bedste match" giver +${r.bonus} pr. ekstra titel, forslaget ligner på mindst ${r.bonus_fra} (højst +${r.bonus_max}) · film/serier-valget giver +${r.form_bonus}.</div></div>`;
+  if (!s.hvem) return ud;
+  const h = s.hvem, a = s.ankre;
+  ud += `<div class="card" style="margin-top:8px"><b>${esc(h.navn)}</b>${h.tekst ? ` <span class="small">– ${esc(h.tekst)}</span>` : ""}
+    <div class="small" style="margin-top:4px"><b>Elsker:</b> ${a.elsker.map(esc).join(", ") || "–"}<br><b>Kan lide:</b> ${a.kan_lide.map(esc).join(", ") || "–"}${a.set.length ? "<br><b>Set uden bedømmelse:</b> " + a.set.map(esc).join(", ") : ""}
+      <br><b>Ikke for mig:</b> ${a.ikke_for_mig.map(esc).join(", ") || "–"}<br><b>Foretrækker:</b> ${esc(h.form)} · <b>Vil aldrig se:</b> ${h.fravalg.map(esc).join(", ") || "–"}${h.laert ? " · <b>Lært:</b> " + esc(h.laert) : ""}
+      ${a.uden_maerker ? `<br><span style="color:var(--warn)">${a.uden_maerker} af svarene er på titler, motoren ikke kender (uden mærker) – de tæller ikke med.</span>` : ""}</div></div>`;
+  if (s.grund) return ud + `<div class="warn" style="margin-top:8px">${esc(s.grund)}</div>`;
+  ud += `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:8px;margin-top:8px">${s.metoder_liste.map(m => `<div class="card" style="padding:12px">
+      <b>${esc(m.navn)}</b>${s.valgt_metode === m.key ? ' <span class="small" style="color:var(--ok)">· valgt</span>' : ""}<div class="small" style="margin:2px 0 8px">${esc(m.tekst)}</div>
+      ${(s.metoder[m.key] || []).map((x, i) => `<div style="padding:5px 0;border-top:1px solid var(--line)"><b>${i + 1}. ${esc(x.title)}</b> <span class="small">${x.year || ""}${x.kind === "tv" ? " · serie" : ""} · ${x.score}${x.kun_her ? ' · <span style="color:var(--warn)">kun her</span>' : ""}</span>
+        <div class="small">ligner ${x.fra.map(f => esc(f.titel) + " " + f.lighed).join(" · ")}${x.straf ? ` · <span style="color:var(--bad)">−${x.straf} (ligner ${esc(x.nej)})</span>` : ""}</div></div>`).join("")}
+      <button class="b ${s.valgt_metode === m.key ? "" : "pri"}" style="margin-top:10px" onclick="buSmagVaelg('${m.key}')">${s.valgt_metode === m.key ? "Valgt" : "Brug denne måde"}</button></div>`).join("")}</div>`;
+  return ud;
 }
 function buAndel(a, b) { return b ? Math.round(100 * a / b) + " %" : "–"; }
 function buMaaling() {
