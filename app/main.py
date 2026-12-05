@@ -1600,6 +1600,7 @@ app.include_router(find.router)     # Find og ønsk i guiden – kun med NYT_TOK
 app.include_router(find.admin)      # Guide › Find og ønsk i Fangarr (2.8.0)
 app.include_router(point.router)     # Stream-point i guiden – kun med NYT_TOKEN (3.0.0) – se app/point.py
 app.include_router(point.admin)      # Kunder › Seerr-ønsker › Stream-point i Fangarr (3.0.0)
+app.include_router(buddy.router)     # Buddy i guiden: tænd/sluk og måling – kun med NYT_TOKEN (3.23.0, trin B1a) – se app/buddy/guide.py
 app.include_router(buddy.admin)      # Guide › Buddy: katalog og titelkatalog (3.16.0–3.17.0, etape 1a–1b) – se app/buddy/
 app.include_router(hylder.admin)     # Guide › Forside: hylderne på guidens forside (3.4.0) – se app/hylder.py
 
@@ -3303,7 +3304,8 @@ henvend.setup(telegram=telegram, log=log)
 find.setup(kv_get=kv_get, kv_set=kv_set, log=log, instances=INSTANCES)
 forslag.setup(tautulli=tautulli, tautulli_enabled=tautulli_enabled, log=log)
 hylder.setup(kv_get=kv_get, kv_set=kv_set, log=log)
-buddy.setup(db=db, log=log, kv_get=kv_get, kv_set=kv_set, telegram=telegram, version=VERSION, tmdb=find._sx, plex_get=find_spor._plex_get, plex_sections=find_spor._sections)
+buddy.setup(db=db, log=log, kv_get=kv_get, kv_set=kv_set, telegram=telegram, version=VERSION, tmdb=find._sx, plex_get=find_spor._plex_get, plex_sections=find_spor._sections,
+            tautulli=tautulli, tautulli_enabled=tautulli_enabled, rk_tmdb=forslag._resolve, nyt_check=kob._check)
 plexvis.setup(data_dir=DATA_DIR, log=log)
 find_spor.setup(telegram=telegram, ov_get=ov_get, ov_post=ov_post, ov_enabled=ov_enabled, plex_url=PLEX_URL, plex_token=PLEX_TOKEN, plex_map=plex_map, plex_refresh=plex_refresh, log=log)
 oensker.D.update(shop_info=kob.info, sections=lambda: [{"id": k, "title": v} for k, v in nyheder._sections().items()])

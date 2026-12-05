@@ -1,6 +1,6 @@
 // Guide › Buddy (3.16.0–3.19.0, etape 1a–1c og trin A): Status (titelkataloget og natjobbet), Titler, AI (model, lofter, modeltest, log) og Katalog.
 let BU = null, BU_TAB = "status", BU_LIBS = null, BU_FORD = null, BU_LIST = null, BU_ANTAL = null, BU_T = null, BU_Q = "", BU_VIS = "", BU_LIGN = null, BU_MOTOR = null, BU_LV = null, BU_TIMER = null, BU_AI = null, BU_TEST = null, BU_TEST_AABEN = {}, BU_ORD = null, BU_ORD_F = {kat: "", q: "", mindst: 2};
-const BU_TABS = [["status", "Status"], ["titler", "Titler"], ["ai", "AI"], ["ord", "Nøgleord"], ["katalog", "Katalog"]];
+const BU_TABS = [["status", "Status"], ["titler", "Titler"], ["ai", "AI"], ["ord", "Nøgleord"], ["guiden", "I guiden"], ["maaling", "Måling"], ["katalog", "Katalog"]];
 const BU_KILDE = {tmdb: "TMDB", ai: "AI", "tmdb+ai": "TMDB + AI"};
 const BU_ROLLE = {S: "Smag", F: "Format", O: "Opdagelse", G: "Grænse"};
 const BU_STATUS = {ok: "I orden", fejl: "Fejlet", "kører": "Kører …", afbrudt: "Afbrudt"};
@@ -14,6 +14,8 @@ async function buLoad() {
   if (BU_TAB === "status") { buHentStatus(); if (BU.koerer) BU_TIMER = setTimeout(() => { if (TAB === "guide" && SUB.guide === "buddy" && BU_TAB === "status") buLoad(); }, 5000); }
   if (BU_TAB === "titler" && !BU_LIST) buSoeg();
   if (BU_TAB === "ai") { await buHentAi(); if (BU.koerer) BU_TIMER = setTimeout(() => { if (TAB === "guide" && SUB.guide === "buddy" && BU_TAB === "ai") buLoad(); }, 5000); }
+  if (BU_TAB === "guiden") { try { BU_GUIDE = await api("/api/buddy/guide"); } catch (e) { BU_GUIDE = {fejl: e.message}; } buRender(); }
+  if (BU_TAB === "maaling") { try { BU_MAAL = await api("/api/buddy/maaling?dage=" + BU_MAAL_DAGE); } catch (e) { BU_MAAL = {fejl: e.message}; } buRender(); }
   if (BU_TAB === "ord") { await buHentOrd(); if (BU_ORD && BU_ORD.koerer) BU_TIMER = setTimeout(() => { if (TAB === "guide" && SUB.guide === "buddy" && BU_TAB === "ord") buLoad(); }, 5000); }
 }
 // 3.21.0 – Nøgleord: AI'en lægger hvert af TMDB's nøgleord i en fast kategori én gang, og kun fire af kategorierne kan give tillæg i ligheden.
@@ -73,7 +75,7 @@ function buRender() {
   const top = `<div class="card" style="margin-bottom:12px"><b>Buddy er under opbygning (etape ${esc(BU.etape)}).</b>
     <div class="small" style="margin-top:4px">Kunderne ser ingenting, og guiden er uændret. Fangarr samler et katalog over titlerne i Plex
     med fakta fra TMDB og regner de punkter ud, den selv kan. Resten mærker AI'en, når du har valgt en model under AI. Til AI'en sendes kun oplysninger om titler, aldrig om kunder.</div></div>`;
-  const body = BU_TAB === "katalog" ? buKatalog() : BU_TAB === "status" ? buStatus() : BU_TAB === "titler" ? buTitler() : BU_TAB === "ord" ? buOrd() : buAi();
+  const body = BU_TAB === "katalog" ? buKatalog() : BU_TAB === "status" ? buStatus() : BU_TAB === "titler" ? buTitler() : BU_TAB === "ord" ? buOrd() : BU_TAB === "guiden" ? buGuiden() : BU_TAB === "maaling" ? buMaaling() : buAi();
   $("buBody").innerHTML = top + tabs + body;
 }
 function buUdb(u) {
@@ -419,4 +421,67 @@ function buKatalog() {
       <div class="small" style="margin-top:6px">Skalaen: ${skala}</div>
       <div class="small" style="margin-top:6px">Kataloget kan kun læses her. Det rettes i koden, og så tælles katalogversionen op.</div></div>`
     + grupper + ekstra + adv + regler;
+}
+
+// 3.23.0 – trin B1a: hvem har Buddy i guiden (standard: ingen), nødbremsen, og målingen af, om forslagene bliver brugt.
+let BU_GUIDE = null, BU_MAAL = null, BU_MAAL_DAGE = 30;
+async function buGuideGem(b) {
+  try { BU_GUIDE = await api("/api/buddy/guide", {method: "POST", body: JSON.stringify(b)}); toast("Gemt"); buRender(); } catch (e) { toast(e.message, true); }
+}
+function buGuideKonto(uid, felt, til) {
+  const k = JSON.parse(JSON.stringify(BU_GUIDE.konti)), navn = (BU_GUIDE.plex_konti.find(x => String(x.uid) === String(uid)) || {}).navn || (k[uid] || {}).navn || "";
+  k[uid] = Object.assign({on: false, test: false, navn}, k[uid] || {});
+  k[uid][felt] = til;
+  if (felt === "on" && !til) k[uid].test = false;
+  if (felt === "test" && til) k[uid].on = true;
+  buGuideGem({konti: k});
+}
+function buGuideTilfoej() {
+  const uid = $("buGuideNy").value;
+  if (uid) buGuideKonto(uid, "on", true);
+}
+function buGuideBremse(til) {
+  if (til && !confirm("Sluk Buddy for alle konti nu?\n\nGuiden viser så ingenting fra Buddy, og intet måles. Resten af guiden virker som før. Du kan tænde igen med samme knap.")) return;
+  buGuideGem({slukket: til});
+}
+function buGuiden() {
+  const g = BU_GUIDE;
+  if (!g) return '<div class="card empty">Henter …</div>';
+  if (g.fejl) return `<div class="warn">${esc(g.fejl)}</div>`;
+  const valgte = Object.keys(g.konti), navn = uid => (g.plex_konti.find(x => String(x.uid) === String(uid)) || {}).navn || g.konti[uid].navn || "Ukendt konto";
+  const ledige = g.plex_konti.filter(x => !g.konti[String(x.uid)]);
+  return `<div class="card"><b>Hvem har Buddy i guiden?</b><div class="small" style="margin-top:4px">Buddy er slukket for alle konti, indtil du slår den til her. En konto uden Buddy ser guiden præcis som før, og intet om den bliver målt.
+      Testværktøjer er de ekstra ting, kun du skal se, fx "Hvorfor fik jeg den?".</div>
+    ${g.slukket ? `<div class="warn" style="margin-top:10px"><b>Buddy er slukket for alle.</b> Listen nedenfor gælder først igen, når du tænder. <button class="b" id="buBremseFra" style="margin-left:8px" onclick="buGuideBremse(false)">Tænd igen</button></div>`
+                : `<div style="margin-top:10px"><button class="b" id="buBremse" style="border-color:var(--bad);color:var(--bad)" onclick="buGuideBremse(true)">Sluk Buddy for alle</button> <span class="small">Nødbremse – virker med det samme.</span></div>`}</div>
+    <div class="card" style="padding:0;overflow-x:auto;margin-top:8px"><table><thead><tr><th>Plex-konto</th><th>Buddy i guiden</th><th>Testværktøjer</th></tr></thead><tbody>
+      ${valgte.length ? valgte.map(uid => `<tr><td><b>${esc(navn(uid))}</b>${g.ukendte.includes(Number(uid)) ? ' <span class="small" style="color:var(--warn)">· findes ikke længere i Tautulli</span>' : ""}</td>
+        <td><label><input type="checkbox" ${g.konti[uid].on ? "checked" : ""} onchange="buGuideKonto('${uid}','on',this.checked)"> Slået til</label></td>
+        <td><label><input type="checkbox" ${g.konti[uid].test ? "checked" : ""} onchange="buGuideKonto('${uid}','test',this.checked)"> Vis</label></td></tr>`).join("") : '<tr><td colspan="3" class="empty">Ingen konti har Buddy endnu.</td></tr>'}
+    </tbody></table></div>
+    <div class="row" style="gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px"><select id="buGuideNy"><option value="">Vælg en Plex-konto …</option>${ledige.map(x => `<option value="${x.uid}">${esc(x.navn)}</option>`).join("")}</select>
+      <button class="b pri" onclick="buGuideTilfoej()">Slå Buddy til for kontoen</button></div>
+    <div class="small" style="margin-top:8px">I denne version (trin B1a) viser guiden endnu ingenting fra Buddy. Det kommer med "Mere som denne" i næste version.</div>`;
+}
+function buAndel(a, b) { return b ? Math.round(100 * a / b) + " %" : "–"; }
+function buMaaling() {
+  const m = BU_MAAL;
+  if (!m) return '<div class="card empty">Henter …</div>';
+  if (m.fejl) return `<div class="warn">${esc(m.fejl)}</div>`;
+  const r = m.regler;
+  let ud = `<div class="card"><b>Bliver Buddys forslag brugt?</b><div class="small" style="margin-top:4px">Hvert forslag, der har været på skærmen i guiden, tælles her: blev det åbnet, lagt på watchlisten, afvist, startet og set?
+      "Set" hentes fra Tautulli hver nat i ${r.foelg_dage} dage efter forslaget: en film fra ${r.faerdig_pct} %, en serie fra ${r.i_gang_afsnit} færdige afsnit ("kommet i gang").
+      Kun konti med Buddy slået til tælles. Der gemmes Plex-id og titel, ingen navne, og intet sendes til AI. Rå linjer slettes efter ${r.raa_dage} dage.</div>
+    <div class="row" style="gap:8px;align-items:center;margin-top:10px"><span class="small">Periode:</span>${[7, 30, 90].map(d => `<button class="b ${BU_MAAL_DAGE === d ? "pri" : ""}" onclick="BU_MAAL_DAGE=${d};buLoad()">${d} dage</button>`).join("")}
+      <span class="small">${m.konti} ${m.konti === 1 ? "konto" : "konti"} har fået forslag i perioden</span></div></div>`;
+  if (!m.steder.length) return ud + '<div class="card empty" style="margin-top:8px">Ingen forslag har været vist endnu. Tallene kommer, når "Mere som denne" er i guiden, og en konto med Buddy har set en række.</div>';
+  ud += `<div class="card" style="padding:0;overflow-x:auto;margin-top:8px"><table><thead><tr><th>Sted</th><th>Rækker vist</th><th>Forslag vist</th><th>Åbnet</th><th class="hs">Åbn i Plex</th><th>På watchlisten</th><th class="hs">Afvist</th><th>Startet</th><th>Set</th><th class="hs">Forladt uden tryk</th></tr></thead><tbody>
+    ${m.steder.map(s => `<tr><td><b>${esc(s.navn)}</b><div class="small">Plads 1–3: ${buAndel(s.top3.aabnet, s.top3.vist)} åbnet · plads 4+: ${buAndel(s.resten.aabnet, s.resten.vist)}</div></td><td>${s.lister}</td><td>${s.vist}</td>
+      <td>${s.aabnet} <span class="small">${buAndel(s.aabnet, s.vist)}</span></td><td class="hs">${s.plex}</td><td>${s.liste} <span class="small">${buAndel(s.liste, s.vist)}</span></td><td class="hs">${s.afvist}</td>
+      <td>${s.startet} <span class="small">${buAndel(s.startet, s.vist)}</span></td><td>${s.faerdig} <span class="small">${buAndel(s.faerdig, s.vist)}</span></td><td class="hs">${s.forladt}</td></tr>`).join("")}</tbody></table></div>`;
+  if (m.overset.length) ud += `<h3 style="margin:16px 0 8px">Vist mindst tre gange uden at blive åbnet</h3><div class="card" style="padding:0"><table><tbody>
+    ${m.overset.map(t => `<tr><td>${esc(t.title)} <span class="small">· ${t.kind === "movie" ? "film" : "serie"}</span></td><td>${t.vist} gange</td></tr>`).join("")}</tbody></table></div>`;
+  if (m.gemt.length) ud += `<h3 style="margin:16px 0 8px">Ældre måneder (lagt sammen)</h3><div class="card" style="padding:0;overflow-x:auto"><table><thead><tr><th>Måned</th><th>Sted</th><th>Vist</th><th>Åbnet</th><th>På watchlisten</th><th>Startet</th><th>Set</th></tr></thead><tbody>
+    ${m.gemt.map(g => `<tr><td>${esc(g.maaned)}</td><td>${esc(g.sted)}</td><td>${g.vist}</td><td>${g.aabnet}</td><td>${g.liste}</td><td>${g.startet}</td><td>${g.faerdig}</td></tr>`).join("")}</tbody></table></div>`;
+  return ud;
 }
