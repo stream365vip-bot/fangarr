@@ -56,7 +56,7 @@ var CHIP_CSS=":host{all:initial;display:inline-flex}*{box-sizing:border-box}"+
 function rk(p,sub){var on=CUR&&CUR.pid===p.id&&gyldig(CUR);
 return "<button type='button' class='pr"+(on?" on":"")+"' data-a='vaelg' data-id='"+p.id+"'><span class='av' style='background:"+farve(p)+"'>"+bogstav(p.navn)+"</span><span class='nm'><b>"+esc(p.navn)+"</b>"+(sub?"<span>"+esc(sub)+"</span>":"")+"</span></button>";}
 function valgHtml(){var kan=gyldig(CUR),h="<div class='tp'><div><div class='ey'>BUDDY</div><h1>Hvem ser?</h1></div>"+(kan?"<button type='button' class='x' data-a='luk' aria-label='Luk'>×</button>":"")+"</div>"+
-"<p>Vælg din profil, så giver jeg dig dine egne forslag. Det er helt i orden at være flere om kontoen derhjemme – så får I hver jeres.</p><div class='li'>";
+"<p>Vælg din profil, så får du forslag, der passer til dig.</p><div class='li'>";
 P.profiler.forEach(function(p){h+=rk(p,CUR&&CUR.pid===p.id&&kan?"Valgt nu":"");});
 if(P.profiler.length<P.max)h+="<button type='button' class='pr ny"+(P.profiler.length?"":" foer")+"' data-a='ny'><span class='av'>+</span><span class='nm'><b>Ny profil</b><span>"+(P.profiler.length?"Til en mere i husstanden":"Lav din egen – det tager ti sekunder")+"</span></span></button>";
 h+="</div><div class='sk'>NÅR I SER SAMMEN</div><div class='li' style='margin-top:0'>"+rk(P.faelles,CUR&&CUR.pid===0&&kan?"Valgt nu":"Fælles forslag til alle")+"</div><div>"+(FEJL?"<div class='fj' role='alert'>"+esc(FEJL)+"</div>":"")+(P.profiler.length?"<button type='button' class='lk' data-a='ret'>Ret profiler</button>":"");return h;}

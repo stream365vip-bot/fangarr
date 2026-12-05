@@ -136,10 +136,10 @@ def test_guiden_har_hvem_ser(tmp_path):
     import buddy_js
     import find_js
     s = buddy_js.BUDDY_JS
-    for x in ("Hvem ser?", "Hele familien", "Ny profil", "Ret profiler", "kun laves profiler til voksne", "helt i orden at være flere om kontoen", '"/api/find/profil"', "localStorage",
+    for x in ("Hvem ser?", "Hele familien", "Ny profil", "Ret profiler", "kun laves profiler til voksne", "så får du forslag, der passer til dig", '"/api/find/profil"', "localStorage",
               "data-a='slet2'", "Det kan ikke fortrydes"):
         assert x in s, x
-    assert "konto-deling" not in s.lower() and "Seerr" not in s
+    assert "konto-deling" not in s.lower() and "Seerr" not in s and "helt i orden" not in s          # Jesper 5. dec.: vi giver ikke lov – kunden ved det godt
     app = (p / "app.py").read_text(encoding="utf-8")
     assert "from buddy_js import BUDDY_JS" in app and '"profil": 200' in app and '/api/buddy.js" defer' in app and '"pid", "navn", "svar")' in app
     assert "buddy_js.py" in (p / "Dockerfile").read_text(encoding="utf-8")                               # ellers mangler filen i guidens container
