@@ -428,6 +428,11 @@ let BU_GUIDE = null, BU_MAAL = null, BU_MAAL_DAGE = 30;
 async function buGuideGem(b) {
   try { BU_GUIDE = await api("/api/buddy/guide", {method: "POST", body: JSON.stringify(b)}); toast("Gemt"); buRender(); } catch (e) { toast(e.message, true); }
 }
+async function buGuideForfra(uid) {
+  const n = (BU_GUIDE.profiler[uid] || []).length;
+  if (!confirm(`Start forfra for denne konto?\n\n${n} profil${n === 1 ? "" : "er"} slettes helt, og guiden spørger "Hvem ser?" igen. Det kan ikke fortrydes.`)) return;
+  try { BU_GUIDE = await api("/api/buddy/guide/forfra", {method: "POST", body: JSON.stringify({uid: Number(uid)})}); toast(`Startet forfra – ${BU_GUIDE.slettet} profil${BU_GUIDE.slettet === 1 ? "" : "er"} slettet`); buRender(); } catch (e) { toast(e.message, true); }
+}
 function buGuideKonto(uid, felt, til) {
   const k = JSON.parse(JSON.stringify(BU_GUIDE.konti)), navn = (BU_GUIDE.plex_konti.find(x => String(x.uid) === String(uid)) || {}).navn || (k[uid] || {}).navn || "";
   k[uid] = Object.assign({on: false, test: false, navn}, k[uid] || {});
@@ -454,10 +459,12 @@ function buGuiden() {
       Testværktøjer er de ekstra ting, kun du skal se, fx "Hvorfor fik jeg den?".</div>
     ${g.slukket ? `<div class="warn" style="margin-top:10px"><b>Buddy er slukket for alle.</b> Listen nedenfor gælder først igen, når du tænder. <button class="b" id="buBremseFra" style="margin-left:8px" onclick="buGuideBremse(false)">Tænd igen</button></div>`
                 : `<div style="margin-top:10px"><button class="b" id="buBremse" style="border-color:var(--bad);color:var(--bad)" onclick="buGuideBremse(true)">Sluk Buddy for alle</button> <span class="small">Nødbremse – virker med det samme.</span></div>`}</div>
-    <div class="card" style="padding:0;overflow-x:auto;margin-top:8px"><table><thead><tr><th>Plex-konto</th><th>Buddy i guiden</th><th>Testværktøjer</th></tr></thead><tbody>
+    <div class="card" style="padding:0;overflow-x:auto;margin-top:8px"><table><thead><tr><th>Plex-konto</th><th>Buddy i guiden</th><th>Testværktøjer</th><th>Profiler (højst ${g.profil_max})</th></tr></thead><tbody>
       ${valgte.length ? valgte.map(uid => `<tr><td><b>${esc(navn(uid))}</b>${g.ukendte.includes(Number(uid)) ? ' <span class="small" style="color:var(--warn)">· findes ikke længere i Tautulli</span>' : ""}</td>
         <td><label><input type="checkbox" ${g.konti[uid].on ? "checked" : ""} onchange="buGuideKonto('${uid}','on',this.checked)"> Slået til</label></td>
-        <td><label><input type="checkbox" ${g.konti[uid].test ? "checked" : ""} onchange="buGuideKonto('${uid}','test',this.checked)"> Vis</label></td></tr>`).join("") : '<tr><td colspan="3" class="empty">Ingen konti har Buddy endnu.</td></tr>'}
+        <td><label><input type="checkbox" ${g.konti[uid].test ? "checked" : ""} onchange="buGuideKonto('${uid}','test',this.checked)"> Vis</label></td>
+        <td>${(g.profiler[uid] || []).length ? (g.profiler[uid] || []).map(p => esc(p.navn) + (p.master ? " (master)" : "")).join(" · ") : '<span class="small">Ingen endnu</span>'}
+          ${g.konti[uid].test ? `<div><button class="b" style="margin-top:6px" onclick="buGuideForfra('${uid}')">Start forfra</button></div>` : ""}</td></tr>`).join("") : '<tr><td colspan="4" class="empty">Ingen konti har Buddy endnu.</td></tr>'}
     </tbody></table></div>
     <div class="row" style="gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px"><select id="buGuideNy"><option value="">Vælg en Plex-konto …</option>${ledige.map(x => `<option value="${x.uid}">${esc(x.navn)}</option>`).join("")}</select>
       <button class="b pri" onclick="buGuideTilfoej()">Slå Buddy til for kontoen</button></div>

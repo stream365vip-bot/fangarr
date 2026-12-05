@@ -298,7 +298,7 @@ def hvorfor(z, lag, version, faelles=""):
     return "\n".join(L)
 
 
-def for_guiden(uid, kind, tmdb):
+def for_guiden(uid, kind, tmdb, pid=None):
     """Svaret til guidens titelkort for denne konto. {"on": False} for konti uden Buddy – så gemmes og regnes intet."""
     if not guide.er_til(uid):
         return {"on": False}
@@ -319,7 +319,7 @@ def for_guiden(uid, kind, tmdb):
         sete = set()
     if svar["serie"] and (svar["serie"]["type"], svar["serie"]["id"]) not in afvist:
         s = dict(svar["serie"])
-        s["liste"] = guide.ny_liste(uid, "serie", [(s["type"], s["id"])], anker=(kind, tmdb), motor=motor.MOTOR_VERSION)
+        s["liste"] = guide.ny_liste(uid, "serie", [(s["type"], s["id"])], anker=(kind, tmdb), motor=motor.MOTOR_VERSION, pid=pid)
         ud["serie"] = s
     titler = [z for z in svar["titler"] if (z["type"], z["id"]) not in afvist]
     if len(titler) >= MIN_ANTAL:
@@ -331,5 +331,5 @@ def for_guiden(uid, kind, tmdb):
             if ud["test"]:
                 it["hvorfor"] = hvorfor(z, svar["lag"], D.get("version", ""), svar.get("faelles") or "")
             items.append(it)
-        ud["mere"] = {"faelles": svar.get("faelles") or "", "liste": guide.ny_liste(uid, "mere", [(z["type"], z["id"]) for z in titler], anker=(kind, tmdb), motor=motor.MOTOR_VERSION), "items": items}
+        ud["mere"] = {"faelles": svar.get("faelles") or "", "liste": guide.ny_liste(uid, "mere", [(z["type"], z["id"]) for z in titler], anker=(kind, tmdb), motor=motor.MOTOR_VERSION, pid=pid), "items": items}
     return ud

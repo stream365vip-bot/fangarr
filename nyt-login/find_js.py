@@ -323,7 +323,7 @@ var T=null;
 function title(k,id){show("t","<div class='ld'>Henter …</div>",true);
 api("title",{type:k,id:id}).then(function(d){if(!ov)return;T=d;WCF=false;PCF=null;
 api("ligner",{type:k,id:id}).then(function(j){if(T===d&&j.items&&j.items.length){d.ligner=j.items;if(VIEW==="t")renderTitle();}}).catch(function(){});
-if(d.state==="plex")api("buddy",{type:k,id:id}).then(function(j){if(T===d&&j&&j.on&&(j.serie||j.mere)){d.buddy=j;if(VIEW==="t")renderTitle();}}).catch(function(){});if(d.wish&&d.wish.left)updateLeft(d.wish.left);renderTitle();
+if(d.state==="plex")api("buddy",{type:k,id:id,pid:bPid()}).then(function(j){if(T===d&&j&&j.on&&(j.serie||j.mere)){d.buddy=j;if(VIEW==="t")renderTitle();}}).catch(function(){});if(d.wish&&d.wish.left)updateLeft(d.wish.left);renderTitle();
 if(d.state==="kan"&&(!d.avail||d.avail.found==null||(d.avail.found&&!d.wish.eta&&d.type==="movie")))check();}).catch(function(e){show("t","<div class='ld'>"+esc(e.message)+"</div>");});}
 function check(){T.checking=true;renderTitle();api("check",{type:T.type,id:T.id}).then(function(j){if(!ov||!T)return;T.checking=false;T.avail={found:j.found,busy:j.busy};
 if(j.wish)T.wish=j.wish;if(j.seasons)T.seasons=j.seasons;if(j.sprog)T.sprog=j.sprog;renderTitle();}).catch(function(){T.checking=false;T.avail={found:null,busy:true};renderTitle();});}
@@ -488,6 +488,7 @@ return p.length?"<div class='sp'>"+p.join("")+"</div>":"";}
 // 3.24.0 – Buddy på titelkortet: "Fortsæt filmserien" og "Mere som denne". Vises kun for konti, hvor Buddy er slået til i Fangarr.
 // Målingen: rækken meldes "synlig" én gang, når den faktisk er på skærmen, og hvert tryk meldes med listens nummer. Fejler noget, sker der ingenting.
 var BSET={},BFRA=null,BHV={};
+function bPid(){var p=window.S365Profil;return p&&typeof p.pid==="number"?p.pid:undefined;}   // 3.25.0: den valgte profil (Hvem ser?)
 function bEv(l,hvad,k,id){if(!l)return;try{api("buddyh",{liste:l,hvad:hvad,type:k||undefined,id:id||undefined}).catch(function(){});}catch(e){}}
 function bRow(x,l,i,sub,test){return "<div class='bur'><button type='button' class='buc' data-a='t' data-k='"+x.type+"' data-id='"+x.id+"' data-bl='"+(l||0)+"'><span class='bup' style=\"background-image:url('"+esc(x.poster)+"')\"></span>"+
 "<span class='but'><b>"+esc(x.title)+"</b><span class='mu'>"+esc([x.year,x.type==="tv"?"Serie":"",x.set?"Set":""].filter(Boolean).join(" · "))+"</span>"+(sub?"<span class='bug'>"+esc(sub)+"</span>":"")+"</span></button>"+

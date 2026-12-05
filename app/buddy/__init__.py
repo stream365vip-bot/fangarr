@@ -23,7 +23,7 @@ import time
 
 from fastapi import APIRouter, Body, HTTPException, Request
 
-from . import ai, guide, katalog, mere, motor, ordsort, titler
+from . import ai, guide, katalog, mere, motor, ordsort, profil, titler
 
 admin = APIRouter(prefix="/api/buddy")      # Fangarr (bag Authelia)
 find_router = APIRouter(prefix="/api/konto/find")     # samme vej som Find og ønsk i guiden: /api/find/buddy og /api/find/buddyh (3.24.0)
@@ -44,6 +44,7 @@ def setup(**deps):
     ordsort.D.update(deps)
     guide.D.update(deps)
     mere.D.update(deps)
+    profil.D.update(deps)
 
 
 def _run(sql, args=()):
@@ -90,6 +91,7 @@ def init():
     ordsort.init()
     guide.init()
     mere.init()
+    profil.init()
     sync_katalog()
     if str(D["kv_get"]("buddy_katalog") or "") != str(katalog.KATALOG_VERSION):     # nyt katalog: regn TMDB-punkterne om med det samme
         n = regn_om()
@@ -890,7 +892,8 @@ def _guide_ud():
     valgt = {int(k) for k in s["konti"]}
     return {**s, "plex_konti": guide.plex_konti(), "ukendte": sorted(valgt - {k["uid"] for k in guide.plex_konti()}),
             "steder": guide.STEDER, "typer": guide.TYPER, "mere": {**mere.indst(), "min_lighed": mere.MIN_LIGHED, "min_antal": mere.MIN_ANTAL, "straf_point": mere.STRAF,
-                                                                   "straf_bed": mere.STRAF_BED, "straf_stemmer": mere.STRAF_STEMMER, "miljoe": mere.miljoe_uden_sprog()}}
+                                                                   "straf_bed": mere.STRAF_BED, "straf_stemmer": mere.STRAF_STEMMER, "miljoe": mere.miljoe_uden_sprog()},
+            "profiler": profil.oversigt(), "profil_max": profil.MAX}
 
 
 @admin.get("/guide")
@@ -904,6 +907,15 @@ def a_guide_gem(body: dict = Body(default={})):
     if isinstance(body.get("mere"), dict):
         mere.gem(body["mere"])
     return _guide_ud()
+
+
+@admin.post("/guide/forfra")
+def a_guide_forfra(body: dict = Body(default={})):
+    """Testværktøj: slet kontoens profiler, så guiden begynder forfra med "Hvem ser?". Kun for konti med testværktøjer."""
+    if not guide.er_test(body.get("uid")):
+        raise HTTPException(400, "Start forfra kan kun bruges på en konto med testværktøjer.")
+    n = profil.start_forfra(body.get("uid"))
+    return {**_guide_ud(), "slettet": n}
 
 
 @admin.get("/maaling")
@@ -936,10 +948,17 @@ def f_buddy(req: Request, body: dict = Body(default={})):
     """Titelkortet i guiden: Fortsæt filmserien og Mere som denne. En konto uden Buddy får {"on": false} og ser kortet som før."""
     _nyt(req)
     try:
-        return mere.for_guiden(body.get("uid"), body.get("type"), body.get("id"))
+        return mere.for_guiden(body.get("uid"), body.get("type"), body.get("id"), pid=profil.gyldig_pid(body.get("uid"), body.get("pid")))
     except Exception as e:                                       # Buddy må aldrig vælte titelkortet
         D["log"].warning("Buddy: Mere som denne fejlede (%s)", e.__class__.__name__)
         return {"on": False}
+
+
+@find_router.post("/profil")
+def f_profil(req: Request, body: dict = Body(default={})):
+    """Hvem ser? – kontoens profiler, og opret/omdøb/slet. Kontoen er altid den, guiden har logget ind (uid kommer fra guidens session)."""
+    _nyt(req)
+    return profil.for_guiden(body.get("uid"), str(body.get("hvad") or ""), body.get("navn"), body.get("pid"))
 
 
 @find_router.post("/buddyh")

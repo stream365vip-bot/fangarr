@@ -30,6 +30,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
 
 from find_js import FIND_JS   # 2.8.0: Find og ønsk
+from buddy_js import BUDDY_JS   # 3.25.0: Buddy – profiler og "Hvem ser?"
 
 SITE_DIR = os.path.realpath(os.environ.get("SITE_DIR", "/site"))
 # Fra 29. nov. 2026 ligger guidens tekst (index.html) i repoet som nyt-login/guide.html og bygges med ind i appen.
@@ -1706,7 +1707,8 @@ window.S365Konto={open:open};
 # ---------------------------------------------------------------- Find og ønsk (Fangarr 2.8.0)
 FIND_ON = (os.environ.get("FIND") or "on").strip().lower() not in ("off", "0", "nej", "no")
 FIND_SIZE = {"search": 300, "title": 200, "check": 200, "wish": 400, "mine": 50, "extra": 200, "season": 200, "forslag": 100, "ligner": 200, "person": 100, "follow": 300, "kalender": 50, "klokke": 50, "point": 50, "pointkoeb": 50, "hylder": 50,
-             "buddy": 200, "buddyh": 300}      # 3.24.0: Buddy på titelkortet (Mere som denne) og målingen af tryk
+             "buddy": 200, "buddyh": 300,      # 3.24.0: Buddy på titelkortet (Mere som denne) og målingen af tryk
+             "profil": 200}                    # 3.25.0: Buddy – profiler ("Hvem ser?")
 
 
 @app.post("/api/find/{what}")
@@ -1731,7 +1733,7 @@ async def api_find(what: str, req: Request):
         b = None
     if not isinstance(b, dict):
         return JSONResponse({"detail": "Ugyldig forespørgsel."}, status_code=400)
-    body = {k: b[k] for k in ("q", "page", "type", "id", "seasons", "buy", "n", "genre", "on", "title", "pay", "pk", "hide", "liste", "hvad") if k in b}
+    body = {k: b[k] for k in ("q", "page", "type", "id", "seasons", "buy", "n", "genre", "on", "title", "pay", "pk", "hide", "liste", "hvad", "pid", "navn") if k in b}
     body.update(uid=s[0], name=s[1])
     try:
         async with httpx.AsyncClient(timeout=60 if what == "check" else 25) as cl:
@@ -1761,6 +1763,14 @@ def api_find_js(req: Request):
     if not konto_allowed(req) or not kob_token() or not FIND_ON:
         return HTMLResponse("", status_code=401, media_type="application/javascript")
     return HTMLResponse(FIND_JS, media_type="application/javascript", headers={"Cache-Control": "private, max-age=300"})
+
+
+@app.get("/api/buddy.js")
+def api_buddy_js(req: Request):
+    """Buddy – profiler. Scriptet spørger selv Fangarr, om kontoen har Buddy; har den ikke det, gør det ingenting."""
+    if not konto_allowed(req) or not kob_token() or not FIND_ON:
+        return HTMLResponse("", status_code=401, media_type="application/javascript")
+    return HTMLResponse(BUDDY_JS, media_type="application/javascript", headers={"Cache-Control": "private, max-age=300"})
 
 
 @app.get("/api/konto.js")
@@ -1999,6 +2009,7 @@ def site(path: str, req: Request):
            ('<script src="/api/nyheder.js" defer></script>' if NEWS_ON else "") + \
            ('<script src="/api/konto.js" defer></script>' if KONTO_ON and has_accepted(s[0]) else "") + \
            ('<script src="/api/find.js" defer></script>' if KONTO_ON and FIND_ON and has_accepted(s[0]) else "") + \
+           ('<script src="/api/buddy.js" defer></script>' if KONTO_ON and FIND_ON and has_accepted(s[0]) else "") + \
            ('<script src="/api/klokke.js" defer></script>' if KONTO_ON and has_accepted(s[0]) else "") + \
            ('<script src="/api/stat.js" defer></script>' if not stat_excluded(s[0], s[1]) else "")
     if is_html and tags:
