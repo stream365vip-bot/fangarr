@@ -255,13 +255,13 @@ def test_guiden_har_buddy_paa_titelkortet(tmp_path):
         sys.path.append(str(p))
     import find_js
     s = find_js.FIND_JS
-    for x in ('api("buddy",{type:k,id:id})', "Fortsæt filmserien", "Mere som denne", "Hvorfor fik jeg den?", "Kopiér til Claude", 'bEv(l,"synlig")', 'buddyFra("plex")', 'buddyFra("liste")',
+    for x in ('api("buddy",{type:k,id:id,pid:bPid()})', "Fortsæt filmserien", "Mere som denne", "Hvorfor fik jeg den?", "Kopiér til Claude", 'bEv(l,"synlig")', 'buddyFra("plex")', 'buddyFra("liste")',
               "IntersectionObserver", 'if(d.state==="plex")api("buddy"'):
         assert x in s, x
     js = open("app/static/js/buddy.js", encoding="utf-8").read()
     assert 'id="buMereStraf"' in js and "buGuideGem({mere:{straf:this.checked}})" in js
     app = (p / "app.py").read_text(encoding="utf-8")
-    assert '"buddy": 200, "buddyh": 300' in app and '"liste", "hvad")' in app
+    assert '"buddy": 200, "buddyh": 300' in app and '"liste", "hvad", "pid", "navn")' in app
     if shutil.which("node"):
         f = tmp_path / "f.js"
         f.write_text(s)

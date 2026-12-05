@@ -55,6 +55,8 @@ def init():
         with con:
             con.execute("CREATE TABLE IF NOT EXISTS b_liste (id INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT NOT NULL, uid INTEGER NOT NULL, sted TEXT NOT NULL,"
                         " anker_kind TEXT, anker_tmdb INTEGER, motor INTEGER, titler TEXT NOT NULL, synlig_at TEXT)")
+            if "pid" not in {r[1] for r in con.execute("PRAGMA table_info(b_liste)").fetchall()}:
+                con.execute("ALTER TABLE b_liste ADD COLUMN pid INTEGER")        # 3.25.0: målingen pr. profil (NULL = før profilerne, 0 = Hele familien)
             con.execute("CREATE INDEX IF NOT EXISTS b_liste_uid ON b_liste (uid, at)")
             con.execute("CREATE TABLE IF NOT EXISTS b_haendelse (id INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT NOT NULL, uid INTEGER NOT NULL, liste INTEGER NOT NULL,"
                         " type TEXT NOT NULL, kind TEXT, tmdb INTEGER)")
@@ -78,9 +80,16 @@ def indst():
     for k, v in (s.get("konti") or {}).items():
         try:
             konti[str(int(k))] = {"on": bool(v.get("on")), "test": bool(v.get("test")), "navn": str(v.get("navn") or "")[:60]}
+            if v.get("forfra"):                                   # 3.25.0: testværktøjet "Start forfra" – guiden spørger "Hvem ser?" igen
+                konti[str(int(k))]["forfra"] = str(v["forfra"])[:25]
         except (TypeError, ValueError, AttributeError):
             continue
     return {"slukket": bool(s.get("slukket")), "konti": konti}
+
+
+def gem_raa(s):
+    """Gem indstillingerne, som de er (bruges af profil.start_forfra)."""
+    D["kv_set"]("buddy_guide", json.dumps({"slukket": bool(s.get("slukket")), "konti": s.get("konti") or {}}))
 
 
 def gem(b):
@@ -96,6 +105,8 @@ def gem(b):
                 continue
             if isinstance(v, dict) and (v.get("on") or v.get("test")):
                 ny[uid] = {"on": bool(v.get("on")), "test": bool(v.get("test")), "navn": str(v.get("navn") or "")[:60]}
+                if (s["konti"].get(uid) or {}).get("forfra"):
+                    ny[uid]["forfra"] = s["konti"][uid]["forfra"]
         s["konti"] = ny
     D["kv_set"]("buddy_guide", json.dumps(s))
     return s
@@ -128,7 +139,7 @@ def plex_konti():
 
 # ---------------------------------------------------------------- lister og hændelser
 
-def ny_liste(uid, sted, titler, anker=None, motor=0):
+def ny_liste(uid, sted, titler, anker=None, motor=0, pid=None):
     """Gem en liste med forslag, som guiden er ved at vise. titler = [(kind, tmdb), …] i den viste rækkefølge.
     Returnerer listens nummer – eller 0, hvis kontoen ikke har Buddy (så gemmes intet)."""
     if sted not in STEDER or not er_til(uid) or not titler:
@@ -136,8 +147,8 @@ def ny_liste(uid, sted, titler, anker=None, motor=0):
     t = [[k, int(m)] for k, m in list(titler)[:LISTE_MAX] if k in ("movie", "tv")]
     if not t:
         return 0
-    return _run("INSERT INTO b_liste (at, uid, sted, anker_kind, anker_tmdb, motor, titler) VALUES (?,?,?,?,?,?,?)",
-                (_nu(), int(uid), sted, anker[0] if anker else None, int(anker[1]) if anker else None, int(motor or 0), json.dumps(t)))
+    return _run("INSERT INTO b_liste (at, uid, sted, anker_kind, anker_tmdb, motor, titler, pid) VALUES (?,?,?,?,?,?,?,?)",
+                (_nu(), int(uid), sted, anker[0] if anker else None, int(anker[1]) if anker else None, int(motor or 0), json.dumps(t), pid))
 
 
 def _rate_ok(uid, n=120, secs=600):

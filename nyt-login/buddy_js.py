@@ -1,0 +1,112 @@
+"""Buddy i guiden – profiler og "Hvem ser?" (Fangarr 3.25.0, trin C1a).
+
+Vises kun for konti, hvor Buddy er slået til i Fangarr – alle andre får {"on": false}, og scriptet gør ingenting.
+Hvilken profil der er valgt, huskes i kundens browser (localStorage) og sendes med som "pid"; Fangarr kontrollerer hver gang,
+at profilen hører til den konto, der er logget ind. Alt kører i shadow DOM, så guidens egen CSS ikke påvirkes."""
+
+BUDDY_JS = r"""(function(){
+if(window.S365Profil)return;
+window.S365Profil={pid:null,navn:""};
+var FT="Outfit,'DM Sans',system-ui,sans-serif",FB="'DM Sans',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif",KEY="s365profil";
+function esc(v){return String(v==null?"":v).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
+function api(b){return fetch("/api/find/profil",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify(b||{})})
+.then(function(r){return r.json().catch(function(){return{};}).then(function(j){if(!r.ok)throw new Error(typeof j.detail==="string"?j.detail:"Det kan ikke lade sig gøre lige nu.");return j;});});}
+var MEM=null;
+function laes(){try{var v=JSON.parse(localStorage.getItem(KEY)||"null");return v&&typeof v==="object"?v:MEM;}catch(e){return MEM;}}
+function skriv(v){MEM=v;try{if(v)localStorage.setItem(KEY,JSON.stringify(v));else localStorage.removeItem(KEY);}catch(e){}}
+var P=null,CUR=null,MODE="valg",FEJL="",SLET=0,host=null,root=null,chips=[];
+var COL=["#58D9AE","#8B7CFF","#FF6FB1","#F7C35F","#6FB7FF"];
+function farve(p){return p.id?COL[(p.id-1)%COL.length]:"#A3ABA8";}
+function bogstav(n){return esc((String(n||"?").trim().charAt(0)||"?").toUpperCase());}
+function find(pid){if(pid===0)return P.faelles;for(var i=0;i<P.profiler.length;i++)if(P.profiler[i].id===pid)return P.profiler[i];return null;}
+function gyldig(c){if(!c||typeof c.pid!=="number")return false;if(!find(c.pid))return false;
+if(Date.now()-(c.at||0)>(P.husk_dage||30)*864e5)return false;
+if(P.forfra){var f=Date.parse(P.forfra);if(f&&(c.valgt||0)<f)return false;}return true;}
+function saet(p){CUR={pid:p.id,navn:p.navn,valgt:Date.now(),at:Date.now()};skriv(CUR);meld();}
+function meld(){var p=CUR&&find(CUR.pid);window.S365Profil.pid=p?p.id:null;window.S365Profil.navn=p?p.navn:"";tegnChips();
+try{document.dispatchEvent(new CustomEvent("s365profil",{detail:{pid:window.S365Profil.pid,navn:window.S365Profil.navn}}));}catch(e){}}
+
+var CSS=":host{all:initial}*{box-sizing:border-box}"+
+".ov{position:fixed;inset:0;z-index:2147483200;background:var(--bg,#0B0C0E);display:flex;align-items:flex-start;justify-content:center;overflow-y:auto;font:16px/1.5 "+FB+";color:var(--fg,#F4F5F6);-webkit-font-smoothing:antialiased}"+
+".bx{width:100%;max-width:460px;padding:max(28px,env(safe-area-inset-top)) 18px 32px;display:flex;flex-direction:column;gap:14px;margin:auto}"+
+".ey{font-size:12px;letter-spacing:.14em;font-weight:700;color:var(--mint,#58D9AE)}h1{margin:0;font:700 30px/1.15 "+FT+"}p{margin:0;color:var(--muted,#A3ABA8);font-size:15px;line-height:1.5}"+
+".li{display:flex;flex-direction:column;gap:10px;margin-top:6px}"+
+".pr{all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;gap:14px;width:100%;min-height:68px;padding:10px 14px;border-radius:16px;background:var(--surface,#15171B);border:1px solid var(--line,#262A30)}"+
+".pr:hover{border-color:var(--mint,#58D9AE)}.pr:focus-visible,.bt:focus-visible,.lk:focus-visible,input:focus-visible,.x:focus-visible{outline:2px solid var(--mint,#58D9AE);outline-offset:2px}"+
+".pr.on{border-color:var(--mint,#58D9AE)}.av{flex:none;display:grid;place-items:center;width:46px;height:46px;border-radius:50%;font:700 20px/1 "+FT+";color:#0B0C0E}"+
+".nm{display:flex;flex-direction:column;min-width:0}.nm b{font:700 18px/1.25 "+FT+";overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.nm span{font-size:14px;color:var(--muted,#A3ABA8)}"+
+".ny .av{background:transparent;border:2px dashed var(--line,#3A3F47);color:var(--fg,#F4F5F6)}"+
+".bt{all:unset;box-sizing:border-box;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:0 20px;border-radius:999px;font:700 16px/1 "+FB+";background:var(--mint,#58D9AE);color:var(--mint-ink,#062219)}"+
+".bt.sek{background:transparent;color:var(--fg,#F4F5F6);border:1px solid var(--line,#262A30)}.bt.far{background:transparent;color:var(--coral,#FF8A80);border:1px solid var(--coral,#FF8A80)}.bt[disabled]{opacity:.5;cursor:default}"+
+".rk{display:flex;gap:10px;flex-wrap:wrap}.lk{all:unset;cursor:pointer;font-size:15px;color:var(--muted,#A3ABA8);text-decoration:underline;text-underline-offset:3px;align-self:flex-start;padding:8px 0}"+
+"label{font-size:15px;font-weight:700}input{all:unset;box-sizing:border-box;width:100%;min-height:52px;padding:0 16px;border-radius:14px;background:var(--surface,#15171B);border:1px solid var(--line,#262A30);font:500 18px/1.2 "+FB+";color:var(--fg,#F4F5F6)}"+
+".fj{color:var(--coral,#FF8A80);font-size:15px}.no{font-size:14px;color:var(--muted,#A3ABA8);background:var(--surface,#15171B);border:1px solid var(--line,#262A30);border-radius:14px;padding:12px 14px}"+
+".rd{display:flex;flex-direction:column;gap:10px;padding:14px;border-radius:16px;background:var(--surface,#15171B);border:1px solid var(--line,#262A30)}"+
+".tp{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}.x{all:unset;cursor:pointer;flex:none;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:var(--surface,#15171B);color:var(--muted,#A3ABA8);font:400 24px/1 "+FB+"}";
+var CHIP_CSS=":host{all:initial;display:inline-flex}*{box-sizing:border-box}"+
+"button{all:unset;box-sizing:border-box;cursor:pointer;display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 12px 0 5px;border-radius:999px;border:1px solid var(--line,#262A30);font:700 14px/1 "+FB+";color:var(--fg,#F4F5F6);white-space:nowrap;max-width:190px}"+
+"button:hover{border-color:var(--mint,#58D9AE)}button:focus-visible{outline:2px solid var(--mint,#58D9AE);outline-offset:2px}"+
+".av{flex:none;display:grid;place-items:center;width:30px;height:30px;border-radius:50%;font:700 14px/1 "+FT+";color:#0B0C0E}.n{overflow:hidden;text-overflow:ellipsis}"+
+".full{width:100%;max-width:none;min-height:44px;justify-content:flex-start}@media(max-width:520px){button:not(.full){padding:0 5px}button:not(.full) .n{display:none}}";
+
+function rk(p,sub){var on=CUR&&CUR.pid===p.id&&gyldig(CUR);
+return "<button type='button' class='pr"+(on?" on":"")+"' data-a='vaelg' data-id='"+p.id+"'><span class='av' style='background:"+farve(p)+"'>"+bogstav(p.navn)+"</span><span class='nm'><b>"+esc(p.navn)+"</b>"+(sub?"<span>"+esc(sub)+"</span>":"")+"</span></button>";}
+function valgHtml(){var kan=gyldig(CUR),h="<div class='tp'><div><div class='ey'>BUDDY</div><h1>Hvem ser?</h1></div>"+(kan?"<button type='button' class='x' data-a='luk' aria-label='Luk'>×</button>":"")+"</div>"+
+"<p>Vælg din profil, så giver jeg dig dine egne forslag. Det er helt i orden at være flere om kontoen derhjemme – så får I hver jeres.</p><div class='li'>";
+P.profiler.forEach(function(p){h+=rk(p,CUR&&CUR.pid===p.id&&kan?"Valgt nu":"");});
+h+=rk(P.faelles,"Fælles forslag, når I ser sammen");
+if(P.profiler.length<P.max)h+="<button type='button' class='pr ny' data-a='ny'><span class='av'>+</span><span class='nm'><b>Ny profil</b><span>"+(P.profiler.length?"Til en mere i husstanden":"Lav din egen – det tager ti sekunder")+"</span></span></button>";
+h+="</div>"+(FEJL?"<div class='fj' role='alert'>"+esc(FEJL)+"</div>":"")+(P.profiler.length?"<button type='button' class='lk' data-a='ret'>Ret profiler</button>":"");return h;}
+function nyHtml(){return "<div class='ey'>BUDDY</div><h1>Ny profil</h1><p>Hvad skal jeg kalde dig? Et fornavn er nok.</p>"+
+"<label for='pn'>Navn</label><input id='pn' maxlength='"+(P.navn_max||20)+"' autocomplete='off' autocapitalize='words' enterkeyhint='done'>"+
+(FEJL?"<div class='fj' role='alert'>"+esc(FEJL)+"</div>":"")+
+"<div class='no'>Lige nu kan der kun laves profiler til voksne. Børneprofiler kommer senere.</div>"+
+"<div class='rk'><button type='button' class='bt' data-a='opret'>Opret profil</button><button type='button' class='bt sek' data-a='tilbage'>Tilbage</button></div>";}
+function retHtml(){var h="<div class='ey'>BUDDY</div><h1>Ret profiler</h1><p>Skift navn eller slet en profil. \"Hele familien\" findes altid.</p>"+(FEJL?"<div class='fj' role='alert'>"+esc(FEJL)+"</div>":"");
+P.profiler.forEach(function(p){h+="<div class='rd'>";
+if(SLET===p.id)h+="<b>Slet "+esc(p.navn)+"?</b><p>Profilen og det, jeg har lært om den, forsvinder. Det kan ikke fortrydes.</p><div class='rk'><button type='button' class='bt far' data-a='slet2' data-id='"+p.id+"'>Ja, slet</button><button type='button' class='bt sek' data-a='behold'>Behold</button></div>";
+else h+="<label for='rn"+p.id+"'>Navn</label><input id='rn"+p.id+"' maxlength='"+(P.navn_max||20)+"' value='"+esc(p.navn)+"' autocomplete='off'><div class='rk'><button type='button' class='bt' data-a='gem' data-id='"+p.id+"'>Gem navn</button><button type='button' class='bt far' data-a='slet' data-id='"+p.id+"'>Slet</button></div>";
+h+="</div>";});
+return h+"<div class='rk'><button type='button' class='bt sek' data-a='tilbage'>Færdig</button></div>";}
+function tegn(){if(!root)return;root.querySelector(".bx").innerHTML=MODE==="ny"?nyHtml():MODE==="ret"?retHtml():valgHtml();
+var i=root.getElementById("pn");if(i){try{i.focus();}catch(e){}}}
+function aaben(mode){MODE=mode||"valg";FEJL="";SLET=0;
+if(!host){host=document.createElement("div");host.setAttribute("data-s365-profil","");root=host.attachShadow?host.attachShadow({mode:"open"}):host;
+root.innerHTML="<style>"+CSS+"</style><div class='ov' role='dialog' aria-modal='true' aria-label='Hvem ser?'><div class='bx'></div></div>";
+root.addEventListener("click",klik);root.addEventListener("keydown",function(e){if(e.key==="Enter"&&e.target&&e.target.id==="pn"){e.preventDefault();handl("opret");}
+if(e.key==="Escape"&&gyldig(CUR))luk();});document.body.appendChild(host);}
+host.style.display="";try{document.documentElement.style.overflow="hidden";}catch(e){}tegn();}
+function luk(){if(host)host.style.display="none";try{document.documentElement.style.overflow="";}catch(e){}}
+function tag(j){if(j&&j.on){P=j;FEJL=j.fejl||"";}return j;}
+function kald(b){return api(b).then(tag).catch(function(e){FEJL=e.message;return null;});}
+function klik(e){var t=e.target;while(t&&t!==root&&!(t.getAttribute&&t.getAttribute("data-a")))t=t.parentNode;if(!t||t===root)return;handl(t.getAttribute("data-a"),+t.getAttribute("data-id"));}
+function handl(a,id){
+if(a==="vaelg"){var p=find(id);if(p){saet(p);luk();}return;}
+if(a==="luk"){luk();return;}
+if(a==="ny"){MODE="ny";FEJL="";tegn();return;}
+if(a==="ret"){MODE="ret";FEJL="";SLET=0;tegn();return;}
+if(a==="tilbage"){MODE="valg";FEJL="";SLET=0;if(CUR&&!find(CUR.pid)){CUR=null;skriv(null);meld();}tegn();return;}
+if(a==="slet"){SLET=id;tegn();return;}
+if(a==="behold"){SLET=0;tegn();return;}
+if(a==="opret"){var i=root.getElementById("pn"),n=i?i.value:"";if(!String(n).trim()){FEJL="Skriv et navn.";tegn();return;}
+kald({hvad:"opret",navn:n}).then(function(j){if(j&&j.id&&!j.fejl){var p=find(j.id);if(p){saet(p);luk();return;}}tegn();var k=root.getElementById("pn");if(k)k.value=n;});return;}
+if(a==="gem"){var r=root.getElementById("rn"+id);kald({hvad:"omdoeb",pid:id,navn:r?r.value:""}).then(function(j){if(j&&!j.fejl&&CUR&&CUR.pid===id){var p=find(id);if(p){CUR.navn=p.navn;skriv(CUR);meld();}}tegn();});return;}
+if(a==="slet2"){kald({hvad:"slet",pid:id}).then(function(j){SLET=0;if(CUR&&CUR.pid===id){CUR=null;skriv(null);meld();}if(P&&!P.profiler.length)MODE="valg";tegn();});return;}
+}
+function chip(full){var h=document.createElement("span");h.setAttribute("data-s365-profil-chip","");var r=h.attachShadow?h.attachShadow({mode:"open"}):h;
+r.innerHTML="<style>"+CHIP_CSS+"</style><button type='button' class='"+(full?"full":"")+"' aria-haspopup='dialog'></button>";
+r.querySelector("button").addEventListener("click",function(){aaben("valg");});chips.push(r);return h;}
+function tegnChips(){var p=CUR&&P&&find(CUR.pid);chips.forEach(function(r){var b=r.querySelector("button");
+b.innerHTML=p?"<span class='av' style='background:"+farve(p)+"'>"+bogstav(p.navn)+"</span><span class='n'>"+esc(p.navn)+"</span>":"<span class='av' style='background:#A3ABA8'>?</span><span class='n'>Hvem ser?</span>";
+b.setAttribute("aria-label",p?"Profil: "+p.navn+". Skift profil":"Vælg profil");});}
+function monter(){var bar=document.querySelector(".gbar"),nav=document.querySelector(".gnav .brand");
+if(bar){var c=chip(false);c.style.cssText="flex:none;margin-left:8px";bar.appendChild(c);}
+if(nav){var n=chip(true);n.style.cssText="display:block;margin:4px 18px 8px";var ef=nav.parentNode.querySelector("[data-s365-konto]");(ef||nav).parentNode.insertBefore(n,(ef||nav).nextSibling);}
+if(!bar&&!nav){var f=chip(false);f.style.cssText="position:fixed;top:60px;right:12px;z-index:50";document.body.appendChild(f);}}
+function start(){api({}).then(function(j){if(!j||!j.on)return;P=j;CUR=laes();monter();
+if(gyldig(CUR)){var p=find(CUR.pid);CUR.navn=p.navn;CUR.at=Date.now();skriv(CUR);meld();}
+else{CUR=null;meld();aaben("valg");}
+window.S365Profil.skift=function(){aaben("valg");};}).catch(function(){});}
+if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",start);else start();
+})();
+"""
