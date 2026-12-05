@@ -15,6 +15,11 @@ async function loadGrab() {
       : "<br>Intet venter lige nu.";
     if (Object.keys(r).length) h += "<br><b>Seneste 30 dage:</b><br>" + Object.entries(r).map(([t, x]) =>
       `${esc(t)}: ${x.map(e => esc(e.label) + " (" + (word[e.status] || esc(e.status)) + ")").join(", ")}`).join("<br>");
+    // 3.22.0: udgaver, der fejlede flere gange og er spærret i sonarr2 (Release Profile "Fangarr – defekte udgaver")
+    h += `<br><b>Defekte udgaver:</b> spærres i sonarr2 efter ${d.dead_tries} fejl på samme udgave, i ${d.dead_days} dage.`;
+    h += (d.dead || []).length
+      ? "<br>" + d.dead.map(x => `${esc(x.series || "")} ${esc(x.labels || "")} – ${esc((x.indexer || "").replace(" (Prowlarr)", ""))}, ${x.count} fejl, spærret ${fmt(x.blocked_at)}:<br><span class="small">${esc(x.release)}</span>`).join("<br>")
+      : " Ingen spærret lige nu.";
     el.innerHTML = h;
   } catch (e) { el.textContent = "Kunne ikke hente status for hentegrænsen."; }
 }
