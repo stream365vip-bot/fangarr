@@ -1,5 +1,5 @@
-// Guide › Buddy (3.16.0–3.18.0, etape 1a–1c): Status (titelkataloget og natjobbet), Titler, AI (model, lofter, modeltest, log) og Katalog.
-let BU = null, BU_TAB = "status", BU_LIBS = null, BU_FORD = null, BU_LIST = null, BU_ANTAL = null, BU_T = null, BU_Q = "", BU_VIS = "", BU_TIMER = null, BU_AI = null, BU_TEST = null, BU_TEST_AABEN = {};
+// Guide › Buddy (3.16.0–3.19.0, etape 1a–1c og trin A): Status (titelkataloget og natjobbet), Titler, AI (model, lofter, modeltest, log) og Katalog.
+let BU = null, BU_TAB = "status", BU_LIBS = null, BU_FORD = null, BU_LIST = null, BU_ANTAL = null, BU_T = null, BU_Q = "", BU_VIS = "", BU_LIGN = null, BU_MOTOR = null, BU_LV = null, BU_TIMER = null, BU_AI = null, BU_TEST = null, BU_TEST_AABEN = {};
 const BU_TABS = [["status", "Status"], ["titler", "Titler"], ["ai", "AI"], ["katalog", "Katalog"]];
 const BU_KILDE = {tmdb: "TMDB", ai: "AI", "tmdb+ai": "TMDB + AI"};
 const BU_ROLLE = {S: "Smag", F: "Format", O: "Opdagelse", G: "Grænse"};
@@ -111,7 +111,55 @@ async function buSoeg() {
   if (BU_TAB === "titler") buRender();
 }
 async function buVis(kind, tmdb) {
-  try { BU_T = await api(`/api/buddy/titel/${kind}/${tmdb}`); buRender(); window.scrollTo(0, 0); } catch (e) { toast(e.message, true); }
+  try { BU_T = await api(`/api/buddy/titel/${kind}/${tmdb}`); BU_LIGN = null; buRender(); window.scrollTo(0, 0); buLigner(); } catch (e) { toast(e.message, true); }
+}
+// 3.19.0 – "Ligner": motorens bud på de titler, der ligner mest. Kun til Jesper, så metode og vægte kan vælges på rigtige titler.
+async function buLigner() {
+  if (!BU_T || !BU_T.fakta) return;
+  try {
+    if (!BU_MOTOR) BU_MOTOR = await api("/api/buddy/motor");
+    if (!BU_LV) BU_LV = {metode: BU_MOTOR.standard.metode, vaegte: {...BU_MOTOR.standard.vaegte}, begge: false, lavt: false};
+    const id = BU_T.kind + BU_T.tmdb;
+    const r = await api(`/api/buddy/ligner/${BU_T.kind}/${BU_T.tmdb}`, {method: "POST", body: JSON.stringify(BU_LV)});
+    if (BU_T && BU_T.kind + BU_T.tmdb === id) { BU_LIGN = r; buRender(); }
+  } catch (e) { BU_LIGN = {fejl: e.message}; buRender(); }
+}
+function buLignSaet(k, v) { BU_LV[k] = v; buLigner(); }
+function buLignVaegt(g, v) { const x = parseFloat(String(v).replace(",", ".")); if (isNaN(x) || x < 0 || x > 100) return toast("Skriv et tal fra 0 til 100", true); BU_LV.vaegte[g] = x; buLigner(); }
+function buLignStart() { BU_LV.metode = BU_MOTOR.start.metode; BU_LV.vaegte = {...BU_MOTOR.start.vaegte}; buLigner(); }
+async function buLignGem() {
+  const m = BU_MOTOR.metoder.find(x => x.key === BU_LV.metode);
+  if (!confirm(`Gem "${m.navn}" og de viste vægte som standard for Buddys motor?`)) return;
+  try { BU_MOTOR.standard = await api("/api/buddy/motor", {method: "POST", body: JSON.stringify(BU_LV)}); toast("Gemt som standard"); buRender(); } catch (e) { toast(e.message, true); }
+}
+function buLignKort() {
+  if (!BU_T || !BU_T.fakta) return "";
+  const M = BU_MOTOR, V = BU_LV, r = BU_LIGN;
+  let ud = `<h3 style="margin:22px 0 6px">Ligner <span class="small">· motorens bud, kun til dig</span></h3>`;
+  if (!M || !V) return ud + '<div class="card empty">Henter …</div>';
+  const std = M.standard, ens = std.metode === V.metode && M.grupper.every(g => Number(std.vaegte[g.key]) === Number(V.vaegte[g.key]));
+  ud += `<div class="card"><div class="small" style="margin-bottom:8px">Prøv metoderne på titler, du kender godt, og se, hvilken der giver den liste, du selv ville have lavet. Grænserne (fx Grafisk vold) tæller ikke med i ligheden.</div>
+    <div style="display:flex;flex-direction:column;gap:6px">${M.metoder.map(m => `<label style="display:flex;gap:8px;align-items:flex-start"><input type="radio" name="buMetode" ${V.metode === m.key ? "checked" : ""} onchange="buLignSaet('metode','${m.key}')">
+      <span><b>${esc(m.navn)}</b>${std.valgt && std.metode === m.key ? ' <span class="small" style="color:var(--ok)">· din standard</span>' : ""}<div class="small">${esc(m.tekst)}</div></span></label>`).join("")}</div>
+    <div class="row" style="gap:12px;flex-wrap:wrap;margin-top:12px;align-items:flex-end">${M.grupper.map(g => `<label style="display:block"><span class="small">${esc(g.navn)}</span><br>
+      <input type="text" inputmode="decimal" value="${String(V.vaegte[g.key]).replace(".", ",")}" style="width:70px" onchange="buLignVaegt('${g.key}',this.value)"></label>`).join("")}</div>
+    <div class="row" style="gap:16px;flex-wrap:wrap;margin-top:10px">
+      <label class="small"><input type="checkbox" ${V.begge ? "checked" : ""} onchange="buLignSaet('begge',this.checked)"> Også ${BU_T.kind === "movie" ? "serier" : "film"}</label>
+      <label class="small"><input type="checkbox" ${V.lavt ? "checked" : ""} onchange="buLignSaet('lavt',this.checked)"> Vis også titler med lavt kendskab</label></div>
+    <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:12px"><button class="b${ens ? "" : " pri"}" ${ens && std.valgt ? "disabled" : ""} onclick="buLignGem()">Gem som standard</button>
+      <button class="b" onclick="buLignStart()">Tilbage til startværdierne</button></div>
+    <div class="small" style="margin-top:8px">Vægtene er forholdet mellem grupperne; hver gruppes vægt deles ligeligt mellem dens punkter. ${std.valgt ? `Standard valgt ${buTid(std.valgt_at)}.` : "Du har ikke valgt en standard endnu."}</div></div>`;
+  if (!r) return ud + '<div class="card empty" style="margin-top:8px">Regner …</div>';
+  if (r.fejl) return ud + `<div class="warn" style="margin-top:8px">${esc(r.fejl)}</div>`;
+  if (!r.kilde.maerket) ud += `<div class="warn" style="margin-top:8px">Titlen er ikke mærket af AI'en endnu, så ligheden bygger kun på det, TMDB ved (genrer, længde, sprog, år). Listen bliver bedre, når titlen er mærket.</div>`;
+  const par = x => `${esc(x.navn)} <span class="small">${buTal(x.a)} · ${buTal(x.b)}</span>`;
+  ud += `<div class="card" style="padding:0;overflow-x:auto;margin-top:8px"><table><thead><tr><th>Titel</th><th>Ligner</th><th>Fælles og forskel</th><th class="hs">Dækning</th></tr></thead><tbody>
+    ${r.titler.length ? r.titler.map(t => `<tr style="cursor:pointer" onclick="buVis('${t.kind}',${t.tmdb})"><td><b>${esc(t.title)}</b> <span class="small">${t.year ? "(" + t.year + ")" : ""}</span><div class="small">${t.kind === "movie" ? "Film" : "Serie"}${t.kendskab != null && t.kendskab < 0.4 ? ' · <span style="color:var(--warn)">lavt kendskab</span>' : ""}</div></td>
+      <td><b>${t.score}</b><div class="small hs">lighed ${t.lighed}</div></td>
+      <td class="small"><b>Fælles:</b> ${t.faelles.length ? t.faelles.map(par).join(" · ") : "intet tydeligt"}${t.forskel.length ? `<br><b>Forskel:</b> ${t.forskel.map(par).join(" · ")}` : ""}</td>
+      <td class="small hs">${t.daekning} %</td></tr>`).join("") : '<tr><td colspan="4" class="empty">Ingen titler at sammenligne med endnu.</td></tr>'}</tbody></table></div>
+    <div class="small" style="margin-top:6px">Sammenlignet med ${r.sammenlignet} titler. Tallet under "Ligner" er ligheden ganget med dækningen (hvor meget af vægten der kunne sammenlignes). Tallene efter hvert punkt er denne titel · den anden. Tryk på en titel for at gå videre.</div>`;
+  return ud;
 }
 async function buIgen() {
   try { BU_T = await api(`/api/buddy/titel/${BU_T.kind}/${BU_T.tmdb}/igen`, {method: "POST"}); toast("Fakta hentet igen"); BU_LIST = null; buRender(); } catch (e) { toast(e.message, true); }
@@ -144,7 +192,7 @@ function buTitel() {
     <div class="card"><div class="row" style="justify-content:space-between;gap:10px;flex-wrap:wrap"><div><b style="font-size:18px">${esc(t.title)}</b>${t.year ? ` <span class="small">(${t.year})</span>` : ""}
       <div class="small">${t.kind === "movie" ? "Film" : "Serie"} · ${esc(t.bibliotek || "")}${t.i_plex ? "" : " · ikke længere i Plex"} · TMDB ${t.tmdb}${t.facts_at ? " · fakta hentet " + buTid(t.facts_at) : ""}</div></div>
       <button class="b sm" onclick="buIgen()">Hent fakta igen</button></div>${fakta}</div>
-    ${aiKort}<p class="small" style="margin:12px 0 0">Tallene er på skalaen 0 · 0,3 · 0,6 · 1. "Afventer AI" betyder, at titlen ikke er mærket af AI'en endnu.</p>` + grupper;
+    ${aiKort}<p class="small" style="margin:12px 0 0">Tallene er på skalaen 0 · 0,3 · 0,6 · 1. "Afventer AI" betyder, at titlen ikke er mærket af AI'en endnu.</p>` + grupper + buLignKort();
 }
 function buKr(x, d = 2) { return x == null ? "–" : Number(x).toFixed(d).replace(".", ","); }
 function buPct(x) { return x == null ? "–" : Math.round(100 * x) + " %"; }
