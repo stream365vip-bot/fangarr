@@ -890,7 +890,7 @@ def _guide_ud():
     valgt = {int(k) for k in s["konti"]}
     return {**s, "plex_konti": guide.plex_konti(), "ukendte": sorted(valgt - {k["uid"] for k in guide.plex_konti()}),
             "steder": guide.STEDER, "typer": guide.TYPER, "mere": {**mere.indst(), "min_lighed": mere.MIN_LIGHED, "min_antal": mere.MIN_ANTAL, "straf_point": mere.STRAF,
-                                                                   "straf_bed": mere.STRAF_BED, "straf_stemmer": mere.STRAF_STEMMER}}
+                                                                   "straf_bed": mere.STRAF_BED, "straf_stemmer": mere.STRAF_STEMMER, "miljoe": mere.miljoe_uden_sprog()}}
 
 
 @admin.get("/guide")

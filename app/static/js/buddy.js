@@ -464,7 +464,9 @@ function buGuiden() {
     <div class="card" style="margin-top:14px"><b>Mere som denne</b><div class="small" style="margin-top:4px">På titelkortet i guiden, for titler der ligger i Plex: "Fortsæt filmserien" (næste film i rækken) og "Mere som denne" (op til 10 forslag med en kort grund).
         Rækken vises kun med mindst ${g.mere.min_antal} forslag over lighed ${g.mere.min_lighed}. Motoren er låst; det her er kun, hvordan forslagene vises.</div>
       <label style="display:flex;gap:8px;align-items:flex-start;margin-top:10px"><input type="checkbox" id="buMereStraf" ${g.mere.straf ? "checked" : ""} onchange="buGuideGem({mere:{straf:this.checked}})">
-        <span><b>Træk ${g.mere.straf_point} point fra svage film</b><div class="small">Kun når TMDB-bedømmelsen er under ${String(g.mere.straf_bed).replace(".", ",")} og mindst ${g.mere.straf_stemmer} har stemt. En titel med få stemmer rammes aldrig. Slå fra for at sammenligne.</div></span></label></div>`;
+        <span><b>Træk ${g.mere.straf_point} point fra svage film</b><div class="small">Kun når TMDB-bedømmelsen er under ${String(g.mere.straf_bed).replace(".", ",")} og mindst ${g.mere.straf_stemmer} har stemt. En titel med få stemmer rammes aldrig. Slå fra for at sammenligne.</div></span></label>
+      <div class="small" style="margin-top:12px"><b>Miljø-mærker, der ikke passer med sproget:</b> ${g.mere.miljoe.antal} af ${g.mere.miljoe.af} mærker for britisk eller nordisk miljø står på en titel med et andet originalsprog.
+        De nævnes ikke i guiden.${g.mere.miljoe.titler.length ? " Eksempler: " + g.mere.miljoe.titler.map(t => `${esc(t.title)} (${t.year || "?"}, ${esc(t.maerke)}, sprog ${esc(t.sprog)})`).join(" · ") + (g.mere.miljoe.antal > g.mere.miljoe.titler.length ? " …" : "") : ""}</div></div>`;
 }
 function buAndel(a, b) { return b ? Math.round(100 * a / b) + " %" : "–"; }
 function buMaaling() {

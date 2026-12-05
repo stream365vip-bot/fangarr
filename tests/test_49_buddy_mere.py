@@ -35,7 +35,7 @@ def m(client, monkeypatch):
     guide.gem({"konti": {str(JESPER): {"on": True, "test": False, "navn": "Jesper"}}})
     n = {"i": 0}
 
-    def mk(tmdb, title, kind="movie", stemmer=1000, bed=7.0, samling=0, dato="2020-01-01", titel_da="", kendskab=0.9, **v):
+    def mk(tmdb, title, kind="movie", stemmer=1000, bed=7.0, samling=0, dato="2020-01-01", titel_da="", kendskab=0.9, sprog="en", **v):
         aik = set(katalog.ai_keys(kind))
         tm = {p["key"]: 0 for p in katalog.PUNKTER if p["key"] not in aik}
         am = {k: 0 for k in aik}
@@ -43,7 +43,7 @@ def m(client, monkeypatch):
             assert k in am or k in tm, f"ukendt punkt: {k}"
             (am if k in aik else tm)[k] = x
         n["i"] += 1
-        f = {"titel": titel_da or title, "original": title, "spilletid": 110, "noegleord": [], "stemmer": stemmer, "bedoemmelse": bed, "sprog": "en", "dato": dato}
+        f = {"titel": titel_da or title, "original": title, "spilletid": 110, "noegleord": [], "stemmer": stemmer, "bedoemmelse": bed, "sprog": sprog, "dato": dato}
         if kind == "movie":
             f["samling"] = {"id": samling, "navn": "Opdigtet-samlingen"} if samling else None
         main.kunder.run("INSERT INTO b_title (kind, tmdb, title, year, i_plex, facts, tmdb_marks, ai_marks, kendskab, marked_at, status, created) VALUES (?,?,?,?,1,?,?,?,?,?,'fakta','x')",
@@ -93,6 +93,23 @@ def test_samme_linje_staar_hoejst_to_gange_i_en_raekke(m):
     faelles, linjer = mere.tekster(T[("movie", 1)], [T[("movie", i)] for i in range(2, 12)])
     assert faelles == "krimi, nordisk miljø" and linjer.count("Med varm stemning.") == 2 and linjer.count("") == 8
     assert mere.tekster(T[("movie", 1)], []) == ("", [])
+
+
+def test_miljoe_naevnes_kun_naar_sproget_passer_og_humor_kun_en_gang(m, client):
+    m(1, "Kilde", komedie=1, satire=1, drama=1)
+    m(2, "Argentinsk", komedie=1, satire=1, drama=1, britisk=1, thriller=1, sprog="es")        # AI'en tog fejl: britisk miljø på en spansksproget film
+    m(3, "Engelsk", komedie=1, satire=1, drama=1, britisk=1)
+    m(4, "Dansk", komedie=1, satire=1, drama=1, nordisk=1, sprog="da")
+    m(5, "Koreansk", komedie=1, satire=1, drama=1, nordisk=1, sprog="ko")
+    m(6, "Ukendt sprog", komedie=1, satire=1, drama=1, britisk=1, visuel=1, sprog="")
+    T = motor.titler()
+    faelles, linjer = mere.tekster(T[("movie", 1)], [T[("movie", i)] for i in (2, 3, 4, 5, 6)])
+    assert faelles == "drama, tør humor"                                            # ikke "humor, drama, tør humor"
+    assert linjer == ["Med thriller.", "Med britisk miljø.", "Med nordisk miljø.", "", "Med store billeder og britisk miljø."]
+    u = mere.miljoe_uden_sprog()
+    assert (u["antal"], u["af"]) == (2, 5) and [(t["title"], t["maerke"], t["sprog"]) for t in u["titler"]] == [("Argentinsk", "britisk miljø", "es"), ("Koreansk", "nordisk miljø", "ko")]
+    g = client.get("/api/buddy/guide").json()["mere"]["miljoe"]
+    assert g["antal"] == 2 and "g.mere.miljoe.antal" in open("app/static/js/buddy.js", encoding="utf-8").read()
 
 
 def test_laeselig_titel():
@@ -160,7 +177,7 @@ def test_svage_film_faar_en_lille_straf_men_aldrig_titler_med_faa_stemmer(m, cli
     it = [x["title"] for x in _b(client, 1)["mere"]["items"]]
     assert it[-1] == "Svag krimi" and set(it[:4]) == {"God krimi", "Dansk med få stemmer", "Uden bedømmelse", "Lige over"}
     d = client.post("/api/buddy/guide", json={"mere": {"straf": False}}).json()
-    assert d["mere"] == {"straf": False, "min_lighed": 55, "min_antal": 3, "straf_point": 4, "straf_bed": 5.5, "straf_stemmer": 100}
+    assert {k: v for k, v in d["mere"].items() if k != "miljoe"} == {"straf": False, "min_lighed": 55, "min_antal": 3, "straf_point": 4, "straf_bed": 5.5, "straf_stemmer": 100}
     assert [x["title"] for x in _b(client, 1)["mere"]["items"]] == sorted(it)                                         # uden straf: alle står lige, alfabetisk
 
 
