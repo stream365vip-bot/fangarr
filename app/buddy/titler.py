@@ -17,6 +17,7 @@ PAUSE = 0.5                      # sekunder mellem TMDB-opslag
 FAKTA_DAGE = 30                  # fakta hentes igen efter så mange dage (stemmer og bedømmelse ændrer sig)
 OPFRISK_MAX = 500                # højst så mange gamle fakta opfriskes pr. kørsel
 FEJL_MAX = 3                     # en titel, TMDB ikke kender, sættes til side efter så mange kørsler
+SAMLING_MAX = 8000               # 3.21.0: film uden oplysning om filmserie hentes igen – alle på én nat (ca. en time)
 STOP_EFTER = 10                  # så mange opslag i træk uden svar = TMDB/Seerr er nede; kørslen stopper
 
 NORD_SPROG = {"da", "sv", "no", "nb", "nn", "fi", "is"}
@@ -70,6 +71,9 @@ def facts_from(kind, d, en=None):
          "stemmer": int(d["voteCount"]) if d.get("voteCount") is not None else None,
          "bedoemmelse": _num(d.get("voteAverage")),
          "alder": cert, "tekst_da": (d.get("overview") or "").strip(), "tekst_en": (en.get("overview") or "").strip()}
+    if kind == "movie":                                          # 3.21.0: filmserien (TMDB's collection), så en liste højst får én fra samme filmserie
+        c = d.get("collection") or d.get("belongsToCollection") or d.get("belongs_to_collection")
+        f["samling"] = {"id": int(c["id"]), "navn": str(c.get("name") or "")} if isinstance(c, dict) and c.get("id") else None
     if kind == "tv":
         f.update({"saesoner": d.get("numberOfSeasons"), "afsnit": d.get("numberOfEpisodes"),
                   "serie_status": d.get("status") or "", "serie_type": d.get("type") or ""})

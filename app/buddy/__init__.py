@@ -23,7 +23,7 @@ import time
 
 from fastapi import APIRouter, Body, HTTPException, Request
 
-from . import ai, katalog, motor, titler
+from . import ai, katalog, motor, ordsort, titler
 
 admin = APIRouter(prefix="/api/buddy")      # Fangarr (bag Authelia)
 D = {}
@@ -39,6 +39,7 @@ def setup(**deps):
     titler.D.update(deps)
     ai.D.update(deps)
     motor.D.update(deps)
+    ordsort.D.update(deps)
 
 
 def _run(sql, args=()):
@@ -82,6 +83,7 @@ def init():
         if col not in cols:
             _run(f"ALTER TABLE b_title ADD COLUMN {col} {typ}")
     _run("CREATE INDEX IF NOT EXISTS b_title_title ON b_title (title)")
+    ordsort.init()
     sync_katalog()
     if str(D["kv_get"]("buddy_katalog") or "") != str(katalog.KATALOG_VERSION):     # nyt katalog: regn TMDB-punkterne om med det samme
         n = regn_om()
@@ -392,6 +394,34 @@ def koer_ai():
     return None
 
 
+def koer_ord():
+    """Sortér de nøgleord, der mangler (knappen under Nøgleord). Samme lås og samme lofter som al anden AI-brug."""
+    with _lock:
+        rid = _job_start("ord")
+    if not rid:
+        return None
+    _stop.clear()
+    try:
+        S = indst()
+        grund = ai_klar(S) or ("" if S["model"] else "Ingen model er valgt")
+        if grund:
+            raise RuntimeError(grund)
+        o = ordsort.sorter(S["model"], S["kurs"], None, _stop.is_set, lambda n: _job_puls(rid, titler=n), lambda: ai_klar(S), _nu)
+        tekst = f"{o['sorteret']} nøgleord sorteret · {o['kr']:.2f} kr."
+        tekst += f" · {o['afvist']} fik intet brugbart svar" if o["afvist"] else ""
+        tekst += f" · {o['tilbage']} mangler stadig" if o["tilbage"] else ""
+        if o["grund"] == "stoppet":
+            _job_slut(rid, "afbrudt", "Stoppet med knappen – " + tekst, titler=o["sorteret"])
+        elif o["grund"] and not o["sorteret"]:
+            raise RuntimeError(o["grund"])
+        else:
+            _job_slut(rid, "ok", tekst + (f" · stoppet: {o['grund']}" if o["grund"] else ""), titler=o["sorteret"])
+        return o
+    except Exception as e:
+        _job_slut(rid, "fejl", str(e) or e.__class__.__name__)
+    return None
+
+
 TEST_MAX = 60
 SPAER = ("vold", "uhygge", "tung", "sex", "sprog")       # punkterne, "vis mig aldrig" kan spærre på
 
@@ -571,8 +601,12 @@ def koer(manuel=False):
         gammel = (datetime.datetime.now() - datetime.timedelta(days=titler.FAKTA_DAGE)).isoformat(timespec="seconds")
         nye = _rows("SELECT kind, tmdb FROM b_title WHERE i_plex=1 AND facts IS NULL AND status<>'sat_til_side' ORDER BY created")
         gamle = _rows("SELECT kind, tmdb FROM b_title WHERE i_plex=1 AND facts IS NOT NULL AND facts_at<? ORDER BY facts_at LIMIT ?", (gammel, titler.OPFRISK_MAX))
+        har = {(t["kind"], t["tmdb"]) for t in nye + gamle}        # 3.21.0: film, hvor filmserien (TMDB's samling) ikke er hentet endnu. Rører ikke AI-mærkerne
+        saml = [t for t in _rows("SELECT kind, tmdb FROM b_title WHERE i_plex=1 AND kind='movie' AND facts IS NOT NULL AND facts NOT LIKE '%\"samling\"%' "
+                                 "ORDER BY facts_at LIMIT ?", (titler.SAMLING_MAX,)) if (t["kind"], t["tmdb"]) not in har]
+        res["samling"] = len(saml)
         i_traek = 0
-        for i, t in enumerate(nye + gamle):                      # 2) fakta fra TMDB
+        for i, t in enumerate(nye + gamle + saml):               # 2) fakta fra TMDB
             if _stop.is_set():
                 raise _Stoppet()
             f, fejl = None, ""
@@ -608,6 +642,9 @@ def koer(manuel=False):
             a = maerk(rid)
             res["ai"] = a["maerket"]
             tekst += (" · " + _ai_tekst(a)) if _ai_tekst(a) else ""
+            if ordsort.kategorier() and not ai_klar(S):          # 5) nye nøgleord sorteres – kun når den første sortering er sat i gang af Jesper
+                o = ordsort.sorter(S["model"], S["kurs"], ordsort.ORD_NAT, _stop.is_set, lambda n: _job_puls(rid), lambda: ai_klar(S), _nu)
+                tekst += f" · {o['sorteret']} nye nøgleord sorteret" if o["sorteret"] else ""
         _job_slut(rid, "ok", tekst, titler=res["plex"])
     except _Stoppet:                                             # stoppet med knappen: ikke en fejl, ingen besked
         _job_slut(rid, "afbrudt", f"Stoppet med knappen – {res['fakta']} fik fakta. Fortsætter ved næste kørsel.", titler=res["plex"])
@@ -832,6 +869,40 @@ def a_ai_maerk():
     if grund:
         raise HTTPException(400, grund)
     threading.Thread(target=koer_ai, daemon=True, name="buddy-ai").start()
+    return {"ok": True}
+
+
+@admin.get("/ord")
+def a_ord(kat: str = "", q: str = "", mindst: int = 1):
+    S = indst()
+    tael = ordsort.alle_ord()
+    ov = ordsort.oversigt(tael)
+    return {**ov, "liste": ordsort.liste(kat, q, max(1, mindst), 300, tael), "model": S["model"], "model_navn": (ai.MODELLER.get(S["model"]) or {}).get("navn", ""),
+            "skoen_kr": round(ordsort.skoen_kr(ov["mangler"], S["model"], S["kurs"]), 2) if S["model"] else None,
+            "klar": ai_klar(S) or ("" if S["model"] else "Vælg en model under AI først"), "koerer": koerer(),
+            "valg": [{"key": k, "navn": n, "taeller": bool(p)} for _, k, n, p, _ in ordsort.KAT]}
+
+
+@admin.post("/ord/sorter")
+def a_ord_sorter():
+    if koerer():
+        raise HTTPException(409, "En kørsel er allerede i gang")
+    S = indst()
+    if not S["model"]:
+        raise HTTPException(400, "Vælg en model under AI først")
+    grund = ai_klar(S)
+    if grund:
+        raise HTTPException(400, grund)
+    threading.Thread(target=koer_ord, daemon=True, name="buddy-ord").start()
+    return {"ok": True}
+
+
+@admin.post("/ord/ret")
+def a_ord_ret(body: dict = Body(default={})):
+    o, kat = str(body.get("ord") or "").strip().lower(), str(body.get("kategori") or "")
+    if not o or kat not in ordsort.NAVN:
+        raise HTTPException(400, "Ukendt ord eller kategori")
+    ordsort.gem({o: kat}, "jesper", "", _nu())
     return {"ok": True}
 
 
