@@ -81,9 +81,9 @@ def _kat(**par):
 # ---------------------------------------------------------------- sorteringen
 
 def test_kategorierne_fire_taeller_resten_goer_ikke():
-    assert [k for k, _, _, p, _ in [(x[1], 0, 0, x[3], 0) for x in ordsort.KAT] if p] == ["periode", "miljoe", "emne", "situation"]
-    assert ordsort.POINT == {"periode": (2.5, 2.5), "miljoe": (1.5, 3.0), "emne": (1.5, 3.0), "situation": (1.0, 2.0)}
-    assert len({k for k, *_ in ordsort.KAT}) == len(ordsort.KAT) == 12 and ordsort.KODE["U"] == "ukendt"
+    assert [k for k, _, _, p, _ in [(x[1], 0, 0, x[3], 0) for x in ordsort.KAT] if p] == ["periode", "aarti", "miljoe", "emne", "situation"]
+    assert ordsort.POINT == {"periode": (2.5, 2.5), "aarti": (1.0, 1.0), "miljoe": (1.5, 3.0), "emne": (1.5, 3.0), "situation": (1.0, 2.0)}
+    assert len({k for k, *_ in ordsort.KAT}) == len(ordsort.KAT) == 13 and ordsort.KODE["U"] == "ukendt" and "aarti" not in ordsort.KODE.values()   # AI'en kan ikke selv vælge årti-kategorien
     for ord_ in ("based on true story", "historical drama", "waitress", "world war ii", "prison"):      # eksemplerne fra den første testrapport står i instruksen
         assert ord_ in ordsort.SYSTEM
 
@@ -219,17 +219,17 @@ def test_d_faste_point_loft_pr_kategori_og_samlet_loft(m):
     T = motor.titler()
     k = T[("movie", 1)]
     t, o = motor.ord_tillaeg(k, T[("movie", 2)], 5)
-    assert t == pytest.approx(0.025) and [x["point"] for x in o] == [2.5, 0, 0] and {x["ord"] for x in o} == set(krig)      # tre periodeord tæller som ét
+    assert t == pytest.approx(0.035) and sorted(x["point"] for x in o) == [0, 1.0, 2.5] and {x["ord"] for x in o} == set(krig)   # to begivenheder tæller som én; årtiet giver 1 oveni
     t, o = motor.ord_tillaeg(k, T[("movie", 3)], 5)
     assert t == pytest.approx(0.03) and sorted(x["point"] for x in o) == [0, 1.5, 1.5]                                       # miljø: højst 3 point
     assert motor.ord_tillaeg(k, T[("movie", 4)], 5)[0] == pytest.approx(0.01)                                                # situation 1 point; "waitress" tæller ikke
     assert motor.ord_tillaeg(k, T[("movie", 6)], 5) == (0.0, [])
     t, o = motor.ord_tillaeg(k, T[("movie", 5)], 5)
-    assert t == pytest.approx(0.05) and sum(x["point"] for x in o) == pytest.approx(5.0) and o[0]["kategori"] == "periode"   # 2,5 + 3 + 3 + 2 ville være 10,5: loftet er 5
-    assert motor.ord_tillaeg(k, T[("movie", 5)], 20)[0] == pytest.approx(0.105)
+    assert t == pytest.approx(0.05) and sum(x["point"] for x in o) == pytest.approx(5.0) and o[0]["kategori"] == "periode"   # 2,5 + 1 + 3 + 3 + 2 ville være 11,5: loftet er 5
+    assert motor.ord_tillaeg(k, T[("movie", 5)], 20)[0] == pytest.approx(0.115)
     r = motor.ligner("movie", 1, lag={**BCD, "tillaeg": 5})
     M = {x["title"]: x for x in r["titler"]}
-    assert M["Alt"]["tillaeg"] == 5 and M["Samme krig"]["tillaeg"] == 2.5 and M["Waitress"]["tillaeg"] == 0 and M["Waitress"]["ord"] == []
+    assert M["Alt"]["tillaeg"] == 5 and M["Samme krig"]["tillaeg"] == 3.5 and M["Waitress"]["tillaeg"] == 0 and M["Waitress"]["ord"] == []
     assert [o["ord"] for o in M["Samme krig"]["ord"] if o["point"]] and M["Samme krig"]["ord"][0]["navn"] == "Periode og begivenhed"
 
 
@@ -266,7 +266,7 @@ def test_vikings_eksemplet_brede_ord_loefter_ikke_laengere(m):
     m(3, "Sidste kongerige", "tv", **f, ordene=("viking", "9th century"))             # ligner præcis lige så meget på punkterne
     ordsort.gem({"viking": "emne", "9th century": "periode", "1920s": "periode", "gangster": "emne", "historical drama": "genre", "violence": "ukendt"})
     r = motor.ligner("tv", 1, lag=BCD)["titler"]
-    assert [t["title"] for t in r[:2]] == ["Sidste kongerige", "Gadebanden"] and r[0]["tillaeg"] == 4 and r[1]["tillaeg"] == 0 and r[1]["ord"] == []
+    assert [t["title"] for t in r[:2]] == ["Sidste kongerige", "Gadebanden"] and r[0]["tillaeg"] == 2.5 and r[1]["tillaeg"] == 0 and r[1]["ord"] == []
     uden = motor.ligner("tv", 1, lag=BC)["titler"]
     assert uden[0]["title"] == "Gadebanden" and uden[0]["score"] == uden[1]["score"]              # uden nøgleord står de lige (alfabetisk)
 
@@ -276,14 +276,15 @@ def test_vikings_eksemplet_brede_ord_loefter_ikke_laengere(m):
 def test_samme_serie_titelreglen_er_forsigtig(m):
     def t(titel, samling=None):
         return {"nt": motor._norm(titel), "samling": samling, "title": titel}
-    ja = [("Toy Story", "Toy Story 2"), ("Rocky", "Rocky IV"), ("Dune", "Dune: Part Two"), ("Dune", "Dune Part 2"), ("Alien", "Alien: Romulus"),
+    ja = [("Toy Story", "Toy Story 2"), ("Rocky", "Rocky IV"), ("Dune", "Dune: Part Two"), ("Dune", "Dune Part 2"), ("Alien", "Alien: Romulus"), ("Kill Bill: Vol. 1", "Kill Bill: Vol. 2"),
+          ("The Walking Dead: Dead City", "The Walking Dead: The Ones Who Live"), ("Avatar: Fire and Ash", "Avatar: The Way of Water"),
           ("Dexter", "Dexter: New Blood"), ("The Walking Dead", "Fear the Walking Dead"), ("The Office", "The Office"), ("Mission: Impossible", "Mission: Impossible - Fallout"),
           ("Olsen-banden", "Olsen-banden – i Jylland")]
     for a, b in ja:
         assert motor.samme_serie(t(a), t(b)) and motor.samme_serie(t(b), t(a)), (a, b)
     nej = [("House", "House of the Dragon"), ("House", "Full House"), ("Dune", "Dunkirk"), ("Alien", "Aliens"), ("Heat", "Dead Heat"), ("Her", "Her Majesty"),
            ("Taken", "Taken Away"), ("", "Hvad som helst"), ("The Crown", "The Crown Jewels"), ("Up", "Up in the Air"),
-           ("Kill Bill: Vol. 1", "Kill Bill: Vol. 2"), ("Harry Potter and the Chamber of Secrets", "Harry Potter and the Goblet of Fire")]   # dem klarer TMDB's samling – ikke titelreglen
+           ("Harry Potter and the Chamber of Secrets", "Harry Potter and the Goblet of Fire"), ("Up: A", "Upside: A"), ("X: Y", "X: Z")]   # Harry Potter klarer TMDB's samling – ikke titelreglen
     for a, b in nej:
         assert not motor.samme_serie(t(a), t(b)), (a, b)
     assert motor.samme_serie(t("Skyfall", 645), t("Dr. No", 645)) and not motor.samme_serie(t("Skyfall", 645), t("Heat", 9)) and not motor.samme_serie(t("A"), t("B"))
@@ -360,7 +361,7 @@ def test_testsaettet_har_flere_serier_og_rapporten_viser_d_og_e(m, client):
     assert sum(1 for _, h in serier if h.startswith("nordisk")) == 3 and len({n for n, _ in serier}) == len(serier)
     t = client.post("/api/buddy/motor/rapport", json={"ekstra": "Krigen"}).json()["tekst"]
     assert "motorversion 3" in t and "nøgleord, der kan give tillæg: 1" in t and "Film, hvor filmserien (TMDB's samling) er hentet: 63 af 63" in t
-    assert "Periode og begivenhed 2.5 (loft 2.5) · Miljø og sted i fortællingen 1.5 (loft 3)" in t and "OBS: Nøgleordene er ikke sorteret" not in t
+    assert "Periode og begivenhed 2.5 (loft 2.5) · Årti eller århundrede 1 (loft 1) · Miljø og sted i fortællingen 1.5 (loft 3)" in t and "OBS: Nøgleordene er ikke sorteret" not in t
     L = t.split("\n")
     i = [n for n, x in enumerate(L) if x.startswith("== ") and "Krigen (2020)" in x][0]
     blok = "\n".join(L[i:i + 9])
@@ -379,3 +380,70 @@ def test_brugerfladen_har_noegleord_og_lag_e():
               "Motorversion 3", "Højst én fra samme serie", "kun selve ordene", "Samme serie, ikke vist", "Kunderne ser aldrig nøgleordene"):
         assert s in js, s
     assert "confirm(" in js[js.index("async function buOrdSorter"):js.index("async function buOrdRet")]      # prisen vises, før noget koster
+
+
+# ---------------------------------------------------------------- 3.21.1: årtier, 100 kandidater, kilden tæller med i lag E, faste par
+
+def test_aarti_er_sin_egen_kategori_og_taeller_kun_sammen_med_et_andet_ord(m, monkeypatch):
+    monkeypatch.setattr(motor, "ORD_MAX_ANDEL", 1.0)
+    for o in ("1940s", "1980s", "2060s", "19th century", "1st century", "22nd century", "3rd century bc"):
+        assert ordsort.er_aarti(o), o
+    for o in ("world war ii", "1917", "1984", "middle ages (476-1453)", "distant future", "century city", "20s"):
+        assert not ordsort.er_aarti(o), o
+    main.kunder.run("INSERT INTO b_ord (ord, kategori, kilde) VALUES ('1950s','periode','ai'), ('vietnam war','periode','ai'), ('1960s','periode','jesper')")
+    ordsort.init()                                                    # opdateringen flytter de årtier, AI'en allerede har sorteret – ikke Jespers egne valg
+    assert ordsort.kategorier() == {"1950s": "aarti", "vietnam war": "periode", "1960s": "periode"}
+    ordsort.gem({"1940s": "periode", "world war ii": "periode", "prison": "miljoe"}, "ai")
+    assert ordsort.kategorier()["1940s"] == "aarti" and ordsort.kategorier()["world war ii"] == "periode"
+    ordsort.gem({"1970s": "emne"}, "jesper")                          # Jesper må lægge et årti, hvor han vil
+    assert ordsort.kategorier()["1970s"] == "emne"
+    _fyld(m)
+    f = dict(alvorlig=1, drama=1)
+    m(1, "Fængslet", **f, ordene=("1940s", "prison"))
+    m(2, "Gudfaren", **f, ordene=("1940s",))                          # kun årtiet til fælles: 0 point (The Godfather til Shawshank)
+    m(3, "Cellen", **f, ordene=("1940s", "prison"))                   # årti + fængsel: 1,5 + 1
+    m(4, "Krigen", **f, ordene=("1940s", "world war ii"))
+    T = motor.titler()
+    t, o = motor.ord_tillaeg(T[("movie", 1)], T[("movie", 2)], 5)
+    assert t == 0 and o == [{"ord": "1940s", "kategori": "aarti", "navn": "Årti eller århundrede", "point": 0.0}]
+    t, o = motor.ord_tillaeg(T[("movie", 1)], T[("movie", 3)], 5)
+    assert t == pytest.approx(0.025) and {x["ord"]: x["point"] for x in o} == {"prison": 1.5, "1940s": 1.0}
+    assert motor.ord_tillaeg(T[("movie", 2)], T[("movie", 4)], 5)[0] == 0 and motor.KAND == 100
+    r = {x["title"]: x for x in motor.ligner("movie", 1, lag=BCD)["titler"]}
+    assert r["Cellen"]["tillaeg"] == 2.5 and r["Gudfaren"]["tillaeg"] == 0 and r["Cellen"]["score"] >= r["Gudfaren"]["score"]
+    K = {k["key"]: k for k in ordsort.oversigt()["kategorier"]}
+    assert K["aarti"]["kraever_andet"] is True and K["aarti"]["taeller"] is True and K["periode"]["kraever_andet"] is False
+
+
+def test_e_kilden_taeller_med_saa_aflaeggerne_ikke_fylder_listen(m):
+    _fyld(m, 12)
+    f = dict(moerk=1, gys=1)
+    m(1, "De døde går", "tv", **f)
+    m(2, "Frygt De døde går", "tv", **f)
+    m(3, "De døde går: Byen", "tv", **f, alvorlig=0.3)
+    m(4, "De døde går: De levende", "tv", **f, alvorlig=0.3)
+    m(5, "Tågen", "tv", **f, alvorlig=0.6)
+    m(6, "Svampen", "tv", **f, alvorlig=0.6)
+    fra = [t["title"] for t in motor.ligner("tv", 1, lag={**BC, "e": False}, n=5)["titler"]]
+    assert fra[:3] == ["Frygt De døde går", "De døde går: Byen", "De døde går: De levende"]
+    r = motor.ligner("tv", 1, lag={**BC, "e": True}, n=5)
+    til = [t["title"] for t in r["titler"]]
+    assert til[:3] == ["Frygt De døde går", "Svampen", "Tågen"] and r["sprunget"] == 2 and r["titler"][0]["samme_serie"] == ["De døde går: Byen", "De døde går: De levende"]
+    r = motor.ligner("tv", 6, lag={**BC, "e": True}, n=5)             # set fra en anden serie: stadig kun én af de fire
+    assert sum(1 for t in r["titler"] if "døde" in t["title"]) == 1 and r["sprunget"] == 3
+
+
+def test_faste_par_viser_hvor_langt_nede_en_titel_ligger(m, client, monkeypatch):
+    _fyld(m, 130)
+    m(1, "Vikings", "tv", moerk=1, alvorlig=1, drama=1, historisk_tid=1, stemmer=9000, ordene=("vikings (norsemen)",))
+    m(2, "The Northman", moerk=0.3, action=1, fantasy=1, historisk_tid=0.3, stemmer=8000, ordene=("vikings (norsemen)",))
+    m(3, "Den Anden", moerk=1, alvorlig=1, drama=1, historisk_tid=1, stemmer=10, ordene=("vikings (norsemen)",))
+    monkeypatch.setattr(motor, "ORD_MAX_ANDEL", 1.0)
+    _kat(**{"vikings (norsemen)": "emne"})
+    p = motor.plads(("tv", 1), ("movie", 2))
+    assert p["bc"][0] > motor.KAND and p["bcd"][0] == p["bc"][0] and p["mulig"] == 1.5 and p["ud_af"] == 132       # uden for de 100: nøgleordet når den ikke
+    assert motor.plads(("tv", 1), ("movie", 3))["bcd"][0] == 1 and motor.plads(("tv", 1), ("movie", 999)) is None
+    t = client.post("/api/buddy/motor/rapport", json={}).json()["tekst"]
+    linje = [x for x in t.split("\n") if x.startswith("   Vikings → The Northman:")]
+    assert "FASTE PAR" in t and len(linje) == 1 and "nøgleord ville give +1.5 – men ligger uden for de 100" in linje[0] and "The Northman → Vikings" in t
+    assert "Prison Break" not in t                                    # par, hvor en af titlerne ikke findes, springes over

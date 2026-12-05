@@ -16,6 +16,7 @@ from . import ai
 D = {}
 # (kode til AI'en, nøgle, navn, point pr. ord, loft for kategorien). Point 0 = tæller ikke i ligheden.
 KAT = [("P", "periode", "Periode og begivenhed", 2.5, 2.5),
+       ("D", "aarti", "Årti eller århundrede", 1.0, 1.0),
        ("M", "miljoe", "Miljø og sted i fortællingen", 1.5, 3.0),
        ("E", "emne", "Emne eller konflikt", 1.5, 3.0),
        ("S", "situation", "Konkret fortællesituation", 1.0, 2.0),
@@ -27,12 +28,22 @@ KAT = [("P", "periode", "Periode og begivenhed", 2.5, 2.5),
        ("F", "franchise", "Studie og filmunivers", 0, 0),
        ("L", "geografi", "By eller land alene", 0, 0),
        ("U", "ukendt", "Ukendt eller tvivlsomt", 0, 0)]
-KODE = {k: key for k, key, _, _, _ in KAT}
+KODE = {k: key for k, key, _, _, _ in KAT if key != "aarti"}
 NAVN = {key: navn for _, key, navn, _, _ in KAT}
 POINT = {key: (p, loft) for _, key, _, p, loft in KAT if p}
+BOGSTAV = {"periode": "P", "aarti": "Å", "miljoe": "M", "emne": "E", "situation": "S"}     # til testrapporten
+# 3.21.1: et bart årti eller århundrede ("1940s", "19th century") er baggrund, ikke et emne. Første rapport med sorterede ord viste, at "1940s"
+# alene hentede The Godfather ind til The Shawshank Redemption. De får derfor deres egen kategori med færre point, og de tæller KUN, når to
+# titler også deler et andet ord, der tæller. Opdelingen sker på ordets form – ingen AI. Begivenheder ("world war ii") er stadig Periode.
+KRAEVER_ANDET = {"aarti"}
+_AARTI = re.compile(r"^(?:\d{2,4}0s|\d{1,2}(?:st|nd|rd|th) century(?: bc)?)$")
+
+
+def er_aarti(o):
+    return bool(_AARTI.match(o))
 BATCH = 200                      # ord pr. kald
 ORD_NAT = 600                    # natjobbet sorterer højst så mange nye ord
-ORD_VERSION = 1
+ORD_VERSION = 2
 MIN_TITLER = 2                   # et ord på kun én titel kan aldrig være fælles for to – det sorteres ikke (og koster ikke noget)
 TOK_SYSTEM, TOK_IND, TOK_UD = 1100, 6, 7     # til prisskønnet: tokens i instruksen pr. kald og pr. ord ind og ud
 
@@ -76,6 +87,9 @@ def init():
     try:
         with con:
             con.execute("CREATE TABLE IF NOT EXISTS b_ord (ord TEXT PRIMARY KEY, kategori TEXT NOT NULL, kilde TEXT NOT NULL DEFAULT 'ai', model TEXT, version INTEGER, at TEXT)")
+            for r in con.execute("SELECT ord FROM b_ord WHERE kilde='ai' AND kategori='periode'").fetchall():      # 3.21.1: årtier, AI'en allerede har lagt under Periode
+                if er_aarti(r[0]):
+                    con.execute("UPDATE b_ord SET kategori='aarti', version=? WHERE ord=?", (ORD_VERSION, r[0]))
     finally:
         con.close()
 
@@ -150,6 +164,7 @@ def gem(par, kilde="ai", model="", nu=""):
                 if kat not in NAVN:
                     continue
                 if kilde == "ai":
+                    kat = "aarti" if kat == "periode" and er_aarti(o) else kat
                     con.execute("INSERT INTO b_ord (ord, kategori, kilde, model, version, at) VALUES (?,?,?,?,?,?) "
                                 "ON CONFLICT(ord) DO UPDATE SET kategori=excluded.kategori, model=excluded.model, version=excluded.version, at=excluded.at WHERE b_ord.kilde<>'jesper'",
                                 (o, kat, kilde, model, ORD_VERSION, nu))
@@ -197,7 +212,7 @@ def oversigt(tael=None):
     """Pr. kategori: antal ord og hvor mange gange de står på en titel. Plus hvor mange ord der mangler."""
     tael = alle_ord() if tael is None else tael
     K = kategorier()
-    ud = {key: {"key": key, "navn": navn, "taeller": bool(p), "point": p, "loft": loft, "ord": 0, "brug": 0, "rettet": 0} for _, key, navn, p, loft in KAT}
+    ud = {key: {"key": key, "navn": navn, "taeller": bool(p), "point": p, "loft": loft, "ord": 0, "brug": 0, "rettet": 0, "kraever_andet": key in KRAEVER_ANDET} for _, key, navn, p, loft in KAT}
     for r in _rows("SELECT kategori, COUNT(*) n FROM b_ord WHERE kilde='jesper' GROUP BY kategori"):
         if r["kategori"] in ud:
             ud[r["kategori"]]["rettet"] = r["n"]
