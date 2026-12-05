@@ -84,6 +84,7 @@ var CSS=":host{all:initial}*{box-sizing:border-box}"+
 ".tag{display:inline-block;margin-top:4px;font-size:11px;font-weight:800;letter-spacing:.04em;padding:3px 8px;border-radius:6px;background:var(--surface-2,#1C1F24);color:var(--muted,#A3ABA8)}.tag.g{background:rgba(88,217,174,.15);color:#58D9AE}"+
 ".wl{display:flex;flex-direction:column;gap:8px}.wi{display:flex;justify-content:space-between;gap:12px;align-items:center;padding:12px 14px;border-radius:14px;background:var(--surface,#15171B);border:1px solid var(--line,#262A30)}"+
 ".wi b{display:block}.cl{font:800 20px/1 "+FT+";font-variant-numeric:tabular-nums;color:#58D9AE;white-space:nowrap}"+
+".buf{margin:-4px 0 10px;font-size:14px;line-height:1.35;color:var(--muted,#9AA3A0)}"+
 ".bul{display:flex;flex-direction:column;gap:8px}.bur{display:flex;flex-direction:column;gap:4px}"+
 ".buc{all:unset;cursor:pointer;display:flex;gap:12px;align-items:center;padding:8px;border-radius:14px;background:var(--surface-2,#1C1F24);min-height:44px}.buc:focus-visible{outline:2px solid #58D9AE;outline-offset:2px}"+
 ".bup{flex:none;width:54px;aspect-ratio:2/3;border-radius:8px;background:#0E1013 center/cover no-repeat}.but{display:flex;flex-direction:column;gap:2px;min-width:0}"+
@@ -493,7 +494,7 @@ function bRow(x,l,i,sub,test){return "<div class='bur'><button type='button' cla
 (test&&x.hvorfor?"<button type='button' class='buh' data-a='bhv' data-i='"+i+"'>Hvorfor fik jeg den?</button>"+(BHV[x.type+":"+x.id]?"<pre class='bux'>"+esc(x.hvorfor)+"</pre><button type='button' class='buh' data-a='bkop' data-i='"+i+"'>Kopiér til Claude</button>":""):"")+"</div>";}
 function buddyHtml(d){var b=d.buddy,h="";if(!b)return h;
 if(b.serie)h+="<h2>Fortsæt filmserien</h2><div class='bul' data-bs='"+(b.serie.liste||0)+"'>"+bRow(b.serie,b.serie.liste,-1,b.serie.navn?"Næste film i "+b.serie.navn:"Næste film i rækken",false)+"</div>";
-if(b.mere&&b.mere.items&&b.mere.items.length)h+="<h2>Mere som denne</h2><div class='bul' data-bs='"+(b.mere.liste||0)+"'>"+b.mere.items.map(function(x,i){return bRow(x,b.mere.liste,i,x.grund,b.test);}).join("")+"</div>";
+if(b.mere&&b.mere.items&&b.mere.items.length)h+="<h2>Mere som denne</h2>"+(b.mere.faelles?"<p class='buf'>Det har de til fælles: "+esc(b.mere.faelles)+"</p>":"")+"<div class='bul' data-bs='"+(b.mere.liste||0)+"'>"+b.mere.items.map(function(x,i){return bRow(x,b.mere.liste,i,x.grund,b.test);}).join("")+"</div>";
 return h;}
 function buddySynlig(){var els=bd.querySelectorAll("[data-bs]");if(!els.length)return;
 function meld(el){var l=+el.getAttribute("data-bs");if(l&&!BSET[l]){BSET[l]=1;bEv(l,"synlig");}}
