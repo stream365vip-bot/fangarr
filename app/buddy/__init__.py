@@ -23,7 +23,7 @@ import time
 
 from fastapi import APIRouter, Body, HTTPException, Request
 
-from . import ai, guide, katalog, mere, motor, ordsort, profil, selvset, titler
+from . import ai, guide, katalog, mere, motor, ordsort, profil, reality, selvset, titler
 
 admin = APIRouter(prefix="/api/buddy")      # Fangarr (bag Authelia)
 find_router = APIRouter(prefix="/api/konto/find")     # samme vej som Find og ønsk i guiden: /api/find/buddy og /api/find/buddyh (3.24.0)
@@ -42,6 +42,7 @@ def setup(**deps):
     ai.D.update(deps)
     motor.D.update(deps)
     ordsort.D.update(deps)
+    reality.D.update(deps)
     guide.D.update(deps)
     mere.D.update(deps)
     profil.D.update(deps)
@@ -90,6 +91,7 @@ def init():
             _run(f"ALTER TABLE b_title ADD COLUMN {col} {typ}")
     _run("CREATE INDEX IF NOT EXISTS b_title_title ON b_title (title)")
     ordsort.init()
+    reality.init()
     guide.init()
     mere.init()
     profil.init()
@@ -433,6 +435,35 @@ def koer_ord():
     return None
 
 
+def koer_reality():
+    """Sortér de reality-serier, der mangler (knappen under I guiden). Samme lås og samme lofter som al anden AI-brug."""
+    with _lock:
+        rid = _job_start("reality")
+    if not rid:
+        return None
+    _stop.clear()
+    try:
+        S = indst()
+        grund = ai_klar(S) or ("" if S["model"] else "Ingen model er valgt")
+        if grund:
+            raise RuntimeError(grund)
+        o = reality.sorter(S["model"], S["kurs"], None, _stop.is_set, lambda n: _job_puls(rid, titler=n), lambda: ai_klar(S), _nu)
+        tekst = f"{o['sorteret']} reality-serier sorteret · {o['kr']:.2f} kr."
+        tekst += f" · {o['afvist']} fik intet brugbart svar" if o["afvist"] else ""
+        tekst += f" · {o['tilbage']} mangler stadig" if o["tilbage"] else ""
+        if o["grund"] == "stoppet":
+            _job_slut(rid, "afbrudt", "Stoppet med knappen – " + tekst, titler=o["sorteret"])
+        elif o["grund"] and not o["sorteret"]:
+            raise RuntimeError(o["grund"])
+        else:
+            _job_slut(rid, "ok", tekst + (f" · stoppet: {o['grund']}" if o["grund"] else ""), titler=o["sorteret"])
+        motor._C["stempel"] = None                               # fravalgene regnes om
+        return o
+    except Exception as e:
+        _job_slut(rid, "fejl", str(e) or e.__class__.__name__)
+    return None
+
+
 TEST_MAX = 60
 SPAER = ("vold", "uhygge", "tung", "sex", "sprog")       # punkterne, "vis mig aldrig" kan spærre på
 
@@ -656,6 +687,9 @@ def koer(manuel=False):
             if ordsort.kategorier() and not ai_klar(S):          # 5) nye nøgleord sorteres – kun når den første sortering er sat i gang af Jesper
                 o = ordsort.sorter(S["model"], S["kurs"], ordsort.ORD_NAT, _stop.is_set, lambda n: _job_puls(rid), lambda: ai_klar(S), _nu)
                 tekst += f" · {o['sorteret']} nye nøgleord sorteret" if o["sorteret"] else ""
+            if reality.typer() and not ai_klar(S):               # 5b) nye reality-serier sorteres – kun når Jesper selv har sat den første sortering i gang
+                o = reality.sorter(S["model"], S["kurs"], reality.NAT, _stop.is_set, lambda n: _job_puls(rid), lambda: ai_klar(S), _nu)
+                tekst += f" · {o['sorteret']} nye reality-serier sorteret" if o["sorteret"] else ""
         try:                                                     # 6) målingen: blev forslagene set? Og oprydning af gamle linjer (3.23.0)
             guide.foelg_op()
             guide.ryd_op()
@@ -896,7 +930,7 @@ def _guide_ud():
     return {**s, "plex_konti": guide.plex_konti(), "ukendte": sorted(valgt - {k["uid"] for k in guide.plex_konti()}),
             "steder": guide.STEDER, "typer": guide.TYPER, "mere": {**mere.indst(), "min_lighed": mere.MIN_LIGHED, "min_antal": mere.MIN_ANTAL, "straf_point": mere.STRAF,
                                                                    "straf_bed": mere.STRAF_BED, "straf_stemmer": mere.STRAF_STEMMER, "miljoe": mere.miljoe_uden_sprog()},
-            "profiler": profil.oversigt(), "profil_max": profil.MAX, "fravalg": selvset.fravalg_tal()}
+            "profiler": profil.oversigt(), "profil_max": profil.MAX, "fravalg": selvset.fravalg_tal(), "reality": a_reality()}
 
 
 @admin.get("/guide")
@@ -1002,6 +1036,43 @@ def a_ord_sorter():
         raise HTTPException(400, grund)
     threading.Thread(target=koer_ord, daemon=True, name="buddy-ord").start()
     return {"ok": True}
+
+
+@admin.get("/reality")
+def a_reality():
+    S = indst()
+    ov = reality.oversigt()
+    return {**ov, "model": S["model"], "model_navn": (ai.MODELLER.get(S["model"]) or {}).get("navn", ""),
+            "skoen_kr": round(reality.skoen_kr(ov["mangler"], S["model"], S["kurs"]), 2) if S["model"] else None,
+            "klar": ai_klar(S) or ("" if S["model"] else "Vælg en model under AI først"), "koerer": koerer()}
+
+
+@admin.post("/reality/sorter")
+def a_reality_sorter():
+    if koerer():
+        raise HTTPException(409, "En kørsel er allerede i gang")
+    S = indst()
+    if not S["model"]:
+        raise HTTPException(400, "Vælg en model under AI først")
+    grund = ai_klar(S)
+    if grund:
+        raise HTTPException(400, grund)
+    threading.Thread(target=koer_reality, daemon=True, name="buddy-reality").start()
+    return {"ok": True}
+
+
+@admin.post("/reality/ret")
+def a_reality_ret(body: dict = Body(default={})):
+    kind, typ = str(body.get("kind") or ""), str(body.get("type") or "")
+    try:
+        tmdb = int(body.get("tmdb"))
+    except (TypeError, ValueError):
+        raise HTTPException(400, "Ukendt serie")
+    if typ not in reality.NAVN or not any((x["kind"], x["tmdb"]) == (kind, tmdb) for x in reality.serier()):
+        raise HTTPException(400, "Ukendt serie eller type")
+    reality.gem({(kind, tmdb): typ}, "jesper", "", _nu())
+    motor._C["stempel"] = None
+    return a_reality()
 
 
 @admin.post("/ord/ret")

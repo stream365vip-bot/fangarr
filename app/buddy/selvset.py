@@ -16,7 +16,7 @@ import json
 import threading
 import time
 
-from . import guide, mere, motor, profil
+from . import guide, mere, motor, profil, reality
 
 D = {}
 ANTAL = 15                           # Jesper 5. dec. kl. 17:21 (Gemini og ChatGPT anbefalede 10, Jesper ville have 20)
@@ -34,9 +34,9 @@ KENDTE_DANSKE = 2                    # heraf mindst så mange danske, hvis der e
 # Hårde fravalg (3.29.0, efter Gemini og ChatGPT): kun SMALLE ting, man reelt aldrig vil se. Titler, der rammes, foreslås aldrig for profilen.
 # De brede genrer (romantik, animation, dokumentar, science fiction, krig) er ikke fravalg – dem lærer Buddy af svarene på titlerne.
 # Kun det, profilen selv vælger, er et fravalg; ét "Ikke for mig" er det ikke.
-FRAVALG = (("gys", "Gys"), ("vold", "Meget vold"), ("reality", "Reality"), ("anime", "Anime"), ("superhelte", "Superhelte"),
+FRAVALG = (("gys", "Gys"), ("vold", "Meget vold"), ("reality", "Dating- og kendisreality"), ("anime", "Anime"), ("superhelte", "Superhelte"),
            ("western", "Western"), ("musical", "Musicals"))
-REALITY_GENRE = 10764                # TMDB's genre "Reality" (serier)
+VOLD_FRA = 0.95                      # 3.30.0: "Meget vold" er kun gennemgående grafisk vold (mærket 1) – ved 0,6 ramte det 1.380 titler, bl.a. The Dark Knight
 ANIME_ORD = {"anime"}
 SUPERHELTE_ORD = {"superhero", "superhero team", "masked superhero", "marvel cinematic universe (mcu)", "dc extended universe (dceu)", "dc universe (dcu)"}
 MUSICAL_ORD = {"musical", "jukebox musical"}
@@ -291,18 +291,13 @@ def fravalg_kort():
     """{(kind, tmdb): {nøgler}} – hvilke fravalg hver titel i kataloget rammes af. Gys, vold og western kommer fra mærkerne;
     reality, anime, superhelte og musicals fra TMDB's genre og nøgleord (kataloget har ingen mærker for dem). Huskes, til kataloget ændres."""
     T = motor.titler()
-    st = motor._C["stempel"]
+    real = reality.ramte()
+    st = (motor._C["stempel"], frozenset(real))                  # regnes om, når kataloget eller sorteringen af reality-serierne ændres
     with _L:
         if _FV["stempel"] == st:
             return _FV["kort"]
     P = [key for key, _, _ in motor._punkter()]
     ix = {k: P.index(k) for k in ("gys", "western", "animation") if k in P}
-    genrer = {}
-    for r in _rows("SELECT kind, tmdb, facts FROM b_title"):
-        try:
-            genrer[(r["kind"], r["tmdb"])] = set(json.loads(r["facts"] or "{}").get("genrer") or [])
-        except ValueError:
-            pass
     kort = {}
     for k, t in T.items():
         v = lambda key: (t["v"][ix[key]] or 0) if key in ix else 0
@@ -311,9 +306,9 @@ def fravalg_kort():
             ramt.add("gys")
         if v("western") >= mere.STAERK:
             ramt.add("western")
-        if ((t.get("graenser") or {}).get("vold") or 0) >= mere.STAERK:
+        if ((t.get("graenser") or {}).get("vold") or 0) >= VOLD_FRA:
             ramt.add("vold")
-        if REALITY_GENRE in genrer.get(k, ()):
+        if k in real:                                            # 3.30.0: kun dating, fest og kendisdrama – sorteret af AI'en, rettet af Jesper
             ramt.add("reality")
         if t["ord"] & ANIME_ORD or (v("animation") >= mere.STAERK and t["sprog"] == "ja"):
             ramt.add("anime")
@@ -323,6 +318,8 @@ def fravalg_kort():
             ramt.add("musical")
         if ramt:
             kort[k] = ramt
+    for k in real:                                               # også reality-serier, motoren ikke kender (uden mærker)
+        kort.setdefault(k, set()).add("reality")
     with _L:
         _FV.update(stempel=st, kort=kort)
     return kort
@@ -334,8 +331,12 @@ def fravalg_tal(eksempler=4):
     K = fravalg_kort()
     ud = []
     for key, navn in FRAVALG:
-        ramte = sorted((T[k] for k, v in K.items() if key in v and k in T), key=lambda t: -t["stemmer"])
-        ud.append({"key": key, "navn": navn, "antal": len(ramte), "eksempler": [t["title"] for t in ramte[:eksempler]]})
+        noegler = [k for k, v in K.items() if key in v]
+        ramte = sorted((T[k] for k in noegler if k in T), key=lambda t: -t["stemmer"])
+        navne = [t["title"] for t in ramte[:eksempler]]
+        if key == "reality" and len(navne) < eksempler:          # reality-serier uden mærker står ikke i motorens katalog
+            navne = [x["title"] for x in reality.serier() if (x["kind"], x["tmdb"]) in set(noegler)][:eksempler]
+        ud.append({"key": key, "navn": navn, "antal": len(noegler), "eksempler": navne})
     return ud
 
 
@@ -352,6 +353,7 @@ L_TRAEK = {"moerk": "mørk stemning", "feelgood": "varme historier", "spaending"
            "jordnaer": "realistiske historier", "visuel": "flotte billeder", "kraevende": "noget at tænke over", "let": "noget let", "karakter": "stærke personer",
            "antihelt": "personer med kant", "nordisk": "nordiske historier", "britisk": "britiske historier", "storby": "storbyen", "smaaby": "livet i en lille by", "natur": "naturen",
            "historisk_tid": "historiske fortællinger", "fremtid": "fremtiden", "sand_historie": "virkelige historier"}
+LAERT_GENRE = 0.4                    # en genre nævnes, når den står på mindst så stor en del af de titler, profilen kan lide – også selv om den er almindelig i biblioteket
 LAERT_ANDEL = 0.5                    # et træk skal gå igen i mindst så stor en del af de titler, profilen kan lide …
 LAERT_LOEFT = 0.1                    # … og være så meget mere almindeligt dér end i biblioteket som helhed
 
@@ -366,7 +368,7 @@ def laert(pid):
     P = [key for key, _, _ in motor._punkter()]
     alle = list(T.values())
     vaegt = sum(w for _, w in pos)
-    kand = []
+    kand, genrer = [], []
     for i, key in enumerate(P):
         if key not in L_GENRE and key not in L_TRAEK:
             continue
@@ -375,11 +377,13 @@ def laert(pid):
             continue
         andel = sum(har) / vaegt
         bib = sum(1 for t in alle if t["v"][i] is not None and t["v"][i] >= mere.STAERK) / max(1, len(alle))
-        if andel >= LAERT_ANDEL and andel - bib >= LAERT_LOEFT:
+        if key in L_GENRE and andel >= LAERT_GENRE:
+            genrer.append((andel - bib >= LAERT_LOEFT, andel - bib, andel, key))
+        if key in L_TRAEK and andel >= LAERT_ANDEL and andel - bib >= LAERT_LOEFT:
             kand.append((andel - bib, key))
     kand.sort(reverse=True)
-    g = next((k for _, k in kand if k in L_GENRE), None)
-    traek = [k for _, k in kand if k in L_TRAEK]
+    g = max(genrer)[3] if genrer else None                       # helst en genre, profilen har mere af end biblioteket – ellers den, der går mest igen
+    traek = [k for _, k in kand]
     dele = []
     if g:
         navn, flertal = L_GENRE[g]
@@ -391,8 +395,12 @@ def laert(pid):
     for k in traek:
         if len(dele) >= 3:
             break
-        if not ("humor" in L_TRAEK[k] and any("humor" in d or "komedier" in d for d in dele)):
-            dele.append(L_TRAEK[k])
+        ny = L_TRAEK[k]
+        if "humor" in ny and any("humor" in d or "komedier" in d for d in dele):
+            continue
+        if any(d.split()[-1] == ny.split()[-1] for d in dele):   # ikke "alvorlige historier og realistiske historier"
+            continue
+        dele.append(ny)
     if not dele:
         return ""
     return dele[0] if len(dele) == 1 else ", ".join(dele[:-1]) + " og " + dele[-1]
