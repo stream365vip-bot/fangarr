@@ -167,7 +167,7 @@ def oversigt():
     ud = {}
     for r in _rows("SELECT id, plex_user_id, navn, master, created FROM b_profile WHERE status='aktiv' ORDER BY plex_user_id, id"):
         ud.setdefault(str(r["plex_user_id"]), []).append({"id": r["id"], "navn": r["navn"], "master": bool(r["master"]), "oprettet": r["created"] or "",
-                                                        "bekraeftet": (D.get("set_tal") or (lambda: {}))().get(r["id"], 0)})
+                                                        "smag": (D.get("set_tal") or (lambda: {}))().get(r["id"]) or {"set": 0, "elsker": 0, "kan_lide": 0, "ikke_for_mig": 0}})
     return ud
 
 

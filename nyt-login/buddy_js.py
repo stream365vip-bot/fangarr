@@ -1,4 +1,4 @@
-"""Buddy i guiden – profiler og "Hvem ser?" (Fangarr 3.25.0, trin C1a) og "Hvad har du selv set?" (3.26.0, trin C1b).
+"""Buddy i guiden – profiler og "Hvem ser?" (Fangarr 3.25.0, trin C1a) og "Hvad syntes du?" (3.26.0–3.27.0, trin C1b: har set og smag i ét tryk).
 
 Vises kun for konti, hvor Buddy er slået til i Fangarr – alle andre får {"on": false}, og scriptet gør ingenting.
 Hvilken profil der er valgt, huskes i kundens browser (localStorage) og sendes med som "pid"; Fangarr kontrollerer hver gang,
@@ -35,15 +35,16 @@ var CSS=":host{all:initial}*{box-sizing:border-box}"+
 ".pr:hover{border-color:var(--mint,#58D9AE)}.pr:focus-visible,.bt:focus-visible,.lk:focus-visible,input:focus-visible,.x:focus-visible{outline:2px solid var(--mint,#58D9AE);outline-offset:2px}"+
 ".pr.on{border-color:var(--mint,#58D9AE)}.av{flex:none;display:grid;place-items:center;width:46px;height:46px;border-radius:50%;font:700 20px/1 "+FT+";color:#0B0C0E}"+
 ".nm{display:flex;flex-direction:column;min-width:0}.nm b{font:700 18px/1.25 "+FT+";overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.nm span{font-size:14px;color:var(--muted,#A3ABA8)}"+
-".ny .av{background:transparent;border:2px dashed var(--line,#3A3F47);color:var(--fg,#F4F5F6)}"+
+".ny .av{background:transparent;border:2px dashed var(--line,#3A3F47);color:var(--fg,#F4F5F6)}.ny.foer{border-color:var(--mint,#58D9AE)}.ny.foer .av{background:var(--mint,#58D9AE);border:0;color:var(--mint-ink,#062219)}"+
+".sk{margin-top:10px;font-size:12px;letter-spacing:.14em;font-weight:700;color:var(--muted,#A3ABA8)}"+
 ".bt{all:unset;box-sizing:border-box;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:0 20px;border-radius:999px;font:700 16px/1 "+FB+";background:var(--mint,#58D9AE);color:var(--mint-ink,#062219)}"+
 ".bt.sek{background:transparent;color:var(--fg,#F4F5F6);border:1px solid var(--line,#262A30)}.bt.far{background:transparent;color:var(--coral,#FF8A80);border:1px solid var(--coral,#FF8A80)}.bt[disabled]{opacity:.5;cursor:default}"+
 ".rk{display:flex;gap:10px;flex-wrap:wrap}.lk{all:unset;cursor:pointer;font-size:15px;color:var(--muted,#A3ABA8);text-decoration:underline;text-underline-offset:3px;align-self:flex-start;padding:8px 0}"+
 "label{font-size:15px;font-weight:700}input{all:unset;box-sizing:border-box;width:100%;min-height:52px;padding:0 16px;border-radius:14px;background:var(--surface,#15171B);border:1px solid var(--line,#262A30);font:500 18px/1.2 "+FB+";color:var(--fg,#F4F5F6)}"+
 ".fj{color:var(--coral,#FF8A80);font-size:15px}.no{font-size:14px;color:var(--muted,#A3ABA8);background:var(--surface,#15171B);border:1px solid var(--line,#262A30);border-radius:14px;padding:12px 14px}"+
 ".rd{display:flex;flex-direction:column;gap:10px;padding:14px;border-radius:16px;background:var(--surface,#15171B);border:1px solid var(--line,#262A30)}"+
-".tc{display:flex;gap:16px;align-items:center;padding:14px;border-radius:18px;background:var(--surface,#15171B);border:1px solid var(--line,#262A30)}.po{flex:none;width:96px;height:144px;border-radius:10px;background:var(--surface-2,#1C1F24) center/cover no-repeat}"+
-".tn{display:flex;flex-direction:column;gap:4px;min-width:0}.tn b{font:700 21px/1.2 "+FT+"}.tn span{font-size:15px;color:var(--muted,#A3ABA8)}.sv{display:flex;flex-direction:column;gap:10px}.sv .bt{width:100%;min-height:54px;font-size:17px}"+
+".tc{display:flex;gap:14px;align-items:center;padding:12px;border-radius:18px;background:var(--surface,#15171B);border:1px solid var(--line,#262A30)}.po{flex:none;width:80px;height:120px;border-radius:10px;background:var(--surface-2,#1C1F24) center/cover no-repeat}"+
+".tn{display:flex;flex-direction:column;gap:4px;min-width:0}.tn b{font:700 21px/1.2 "+FT+"}.tn span{font-size:15px;color:var(--muted,#A3ABA8)}.sv{display:flex;flex-direction:column;gap:8px}.sv .bt{width:100%;min-height:50px;font-size:17px}"+
 ".pg{height:6px;border-radius:99px;background:var(--surface,#15171B);overflow:hidden}.pg i{display:block;height:100%;background:var(--mint,#58D9AE);border-radius:99px}.lr{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}"+
 ".tp{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}.x{all:unset;cursor:pointer;flex:none;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:var(--surface,#15171B);color:var(--muted,#A3ABA8);font:400 24px/1 "+FB+"}";
 var CHIP_CSS=":host{all:initial;display:inline-flex}*{box-sizing:border-box}"+
@@ -57,10 +58,9 @@ return "<button type='button' class='pr"+(on?" on":"")+"' data-a='vaelg' data-id
 function valgHtml(){var kan=gyldig(CUR),h="<div class='tp'><div><div class='ey'>BUDDY</div><h1>Hvem ser?</h1></div>"+(kan?"<button type='button' class='x' data-a='luk' aria-label='Luk'>×</button>":"")+"</div>"+
 "<p>Vælg din profil, så giver jeg dig dine egne forslag. Det er helt i orden at være flere om kontoen derhjemme – så får I hver jeres.</p><div class='li'>";
 P.profiler.forEach(function(p){h+=rk(p,CUR&&CUR.pid===p.id&&kan?"Valgt nu":"");});
-h+=rk(P.faelles,"Fælles forslag, når I ser sammen");
-if(P.profiler.length<P.max)h+="<button type='button' class='pr ny' data-a='ny'><span class='av'>+</span><span class='nm'><b>Ny profil</b><span>"+(P.profiler.length?"Til en mere i husstanden":"Lav din egen – det tager ti sekunder")+"</span></span></button>";
-h+="</div>"+(FEJL?"<div class='fj' role='alert'>"+esc(FEJL)+"</div>":"")+(P.profiler.length?"<button type='button' class='lk' data-a='ret'>Ret profiler</button>":"");return h;}
-function nyHtml(){return "<div class='ey'>BUDDY</div><h1>Ny profil</h1><p>Hvad skal jeg kalde dig? Et fornavn er nok.</p>"+
+if(P.profiler.length<P.max)h+="<button type='button' class='pr ny"+(P.profiler.length?"":" foer")+"' data-a='ny'><span class='av'>+</span><span class='nm'><b>Ny profil</b><span>"+(P.profiler.length?"Til en mere i husstanden":"Lav din egen – det tager ti sekunder")+"</span></span></button>";
+h+="</div><div class='sk'>NÅR I SER SAMMEN</div><div class='li' style='margin-top:0'>"+rk(P.faelles,CUR&&CUR.pid===0&&kan?"Valgt nu":"Fælles forslag til alle")+"</div><div>"+(FEJL?"<div class='fj' role='alert'>"+esc(FEJL)+"</div>":"")+(P.profiler.length?"<button type='button' class='lk' data-a='ret'>Ret profiler</button>":"");return h;}
+function nyHtml(){return "<div class='ey'>BUDDY</div><h1>Ny profil</h1><p>Hvad skal jeg kalde dig? Et navn eller kælenavn er nok.</p>"+
 "<label for='pn'>Navn</label><input id='pn' maxlength='"+(P.navn_max||20)+"' autocomplete='off' autocapitalize='words' enterkeyhint='done'>"+
 (FEJL?"<div class='fj' role='alert'>"+esc(FEJL)+"</div>":"")+
 "<div class='no'>Lige nu kan der kun laves profiler til voksne. Børneprofiler kommer senere.</div>"+
@@ -76,12 +76,12 @@ var S=null,KORT=null;
 function apiS(b){return fetch("/api/find/selvset",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify(b||{})}).then(function(r){return r.ok?r.json():null;}).catch(function(){return null;});}
 function dato(d){try{return new Date(d+"T12:00:00").toLocaleDateString("da-DK",{day:"numeric",month:"short"});}catch(e){return "";}}
 function setHtml(){var n=S.t.length;
-if(S.i>=n)return "<div class='ey'>BUDDY</div><h1>Tak"+(CUR&&CUR.navn?", "+esc(CUR.navn):"")+"!</h1><p>"+(S.ja?"Jeg har noteret "+S.ja+(S.ja===1?" titel":" titler")+" som "+(S.ja===1?"din":"dine")+". Dem bruger jeg, når jeg finder forslag til dig.":"Jeg har ikke noteret nogen titler som dine. Det er helt fint – så lærer jeg dig at kende på en anden måde.")+"</p>"+(S.rest>0?"<p>Der er set "+S.rest+(S.rest===1?" titel":" titler")+" mere på kontoen. Jo flere du svarer på, jo bedre rammer jeg.</p>":"")+"<div class='rk'><button type='button' class='bt' data-a='setslut'>Færdig</button>"+(S.rest>0?"<button type='button' class='bt sek' data-a='setflere'>Tag "+Math.min(10,S.rest)+" mere</button>":"")+"</div>";
+if(S.i>=n)return "<div class='ey'>BUDDY</div><h1>Tak"+(CUR&&CUR.navn?", "+esc(CUR.navn):"")+"!</h1><p>"+(S.ja?"Jeg har gemt dine svar på "+S.ja+(S.ja===1?" titel":" titler")+". Du kan altid fortælle mig mere senere.":"Jeg har ikke gemt nogen svar denne gang. Det er helt fint – du kan altid fortælle mig mere senere.")+"</p><div class='rk'><button type='button' class='bt' data-a='setslut'>Til forsiden</button>"+(S.rest>0?"<button type='button' class='bt sek' data-a='setflere'>Fortsæt med "+Math.min(15,S.rest)+" mere</button>":"")+"</div>";
 var x=S.t[S.i];
-return "<div class='ey'>BUDDY · "+(S.i+1)+" AF "+n+"</div><h1>Hvad har du selv set?</h1><div class='pg'><i style='width:"+Math.round(S.i/n*100)+"%'></i></div>"+
-(S.i===0?"<p>De her titler er set på kontoen. Sig, hvilke du selv har set – så ved jeg, hvad der er dit, og blander ikke de andres ind.</p>":"")+
+return "<div class='ey'>BUDDY · "+(S.i+1)+" AF "+n+"</div><h1>Hvad syntes du?</h1><div class='pg'><i style='width:"+Math.round(S.i/n*100)+"%'></i></div>"+
+(S.i===0?"<p>Hjælp mig med at ramme din smag, så slipper du for at lede længe i aften. Det tager omkring et minut, og du kan altid stoppe undervejs.</p><p>De her titler er set på kontoen. Har du ikke selv set en, så sig det – så blander jeg ikke de andres ind.</p>":"")+
 "<div class='tc'><span class='po' style=\"background-image:url('"+esc(x.poster)+"')\"></span><span class='tn'><b>"+esc(x.title)+"</b><span>"+esc([x.year,x.type==="tv"?"Serie":"Film"].filter(Boolean).join(" · "))+"</span><span>Set "+esc(dato(x.set))+"</span></span></div>"+
-"<div class='sv'><button type='button' class='bt' data-a='sv' data-v='mig'>Jeg så den</button><button type='button' class='bt sek' data-a='sv' data-v='sammen'>Vi så den sammen</button><button type='button' class='bt sek' data-a='sv' data-v='ikke'>Ikke mig</button></div>"+
+"<div class='sv'><button type='button' class='bt sek' data-a='sv' data-v='elsker'>Elsker den</button><button type='button' class='bt sek' data-a='sv' data-v='kan_lide'>Kan lide den</button><button type='button' class='bt sek' data-a='sv' data-v='ikke_for_mig'>Ikke for mig</button><button type='button' class='bt sek' data-a='sv' data-v='ikke_set'>Har ikke set den</button></div>"+
 "<div class='lr'><button type='button' class='lk' data-a='sv' data-v='ved_ikke'>Ved ikke</button><button type='button' class='lk' data-a='setsenere'>Gør resten senere</button></div>";}
 function setLuk(faerdig){var pid=S&&S.pid;luk();MODE="valg";if(!pid)return;apiS({pid:pid,hvad:"slut",on:!!faerdig}).then(function(){tjekSet();});}
 function tjekSet(){fjernKort();if(!CUR||!CUR.pid||!P||!find(CUR.pid))return;var pid=CUR.pid;
@@ -95,7 +95,7 @@ function kort(forsoeg){fjernKort();if(!S||!S.t.length)return;var bars=document.q
 for(var i=0;i<bars.length;i++)if(bars[i].shadowRoot&&bars[i].shadowRoot.getElementById("hi"))anker=bars[i];
 if(!anker){if((forsoeg||0)<12)setTimeout(function(){if(!KORT)kort((forsoeg||0)+1);},500);return;}
 var n=S.t.length,h=document.createElement("div");h.setAttribute("data-s365-set-kort","");var r=h.attachShadow?h.attachShadow({mode:"open"}):h;
-r.innerHTML="<style>"+KORT_CSS+"</style><div class='k'><span class='t'><b>"+(S.faerdig?(n===1?"1 ny titel er set på kontoen":n+" nye titler er set på kontoen"):"Hvad har du selv set?")+"</b><span>"+(S.faerdig?"Var det dig? Så ved jeg, hvad der er dit.":"Jeg mangler dit svar på "+n+(n===1?" titel":" titler")+", før jeg ved, hvad der er dit.")+"</span></span><button type='button' data-a='ja'>Svar nu</button><button type='button' class='s' data-a='nej'>Ikke nu</button></div>";
+r.innerHTML="<style>"+KORT_CSS+"</style><div class='k'><span class='t'><b>"+(S.faerdig?(n===1?"1 ny titel er set på kontoen":n+" nye titler er set på kontoen"):"Hvad syntes du?")+"</b><span>"+(S.faerdig?"Var det dig – og hvad syntes du?":"Jeg mangler dit svar på "+n+(n===1?" titel":" titler")+", så jeg kan ramme din smag.")+"</span></span><button type='button' data-a='ja'>Svar nu</button><button type='button' class='s' data-a='nej'>Ikke nu</button></div>";
 r.addEventListener("click",function(e){var t=e.target;while(t&&t!==r&&t.tagName!=="BUTTON")t=t.parentNode;if(!t||t.tagName!=="BUTTON")return;if(t.getAttribute("data-a")==="ja"){fjernKort();S.i=0;S.ja=0;aaben("set");}else fjernKort();});
 anker.parentNode.insertBefore(h,anker.nextSibling);KORT=h;}
 function tegn(){if(!root)return;root.querySelector(".bx").innerHTML=MODE==="set"?setHtml():MODE==="ny"?nyHtml():MODE==="ret"?retHtml():valgHtml();
@@ -111,7 +111,7 @@ function tag(j){if(j&&j.on){P=j;FEJL=j.fejl||"";}return j;}
 function kald(b){return api(b).then(tag).catch(function(e){FEJL=e.message;return null;});}
 function klik(e){var t=e.target;while(t&&t!==root&&!(t.getAttribute&&t.getAttribute("data-a")))t=t.parentNode;if(!t||t===root)return;handl(t.getAttribute("data-a"),+t.getAttribute("data-id"),t.getAttribute("data-v"));}
 function handl(a,id,v){
-if(a==="sv"&&S&&S.i<S.t.length){var x=S.t[S.i];if(v==="mig"||v==="sammen")S.ja++;apiS({pid:S.pid,hvad:"svar",type:x.type,id:x.id,svar:v});S.i++;tegn();return;}
+if(a==="sv"&&S&&S.i<S.t.length){var x=S.t[S.i];if(v!=="ved_ikke")S.ja++;apiS({pid:S.pid,hvad:"svar",type:x.type,id:x.id,svar:v});S.i++;tegn();return;}
 if(a==="setslut"){setLuk(true);return;}
 if(a==="setflere"){var pid=S.pid,ja=S.ja;apiS({pid:pid,hvad:"slut",on:true}).then(function(){return apiS({pid:pid,hvad:"flere"});}).then(function(j){if(j&&j.on&&j.titler&&j.titler.length){S={t:j.titler,i:0,ja:ja,pid:pid,faerdig:true,rest:j.rest||0};tegn();}else setLuk(true);});return;}
 if(a==="setsenere"){setLuk(false);return;}
