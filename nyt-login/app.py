@@ -1525,6 +1525,7 @@ var CSS=":host{all:initial}*{box-sizing:border-box}"+
 ".hd{flex:none;display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:18px 18px 10px}"+
 ".ey{font-size:12px;letter-spacing:.14em;font-weight:700;color:var(--mint,#58D9AE)}h1{margin:2px 0 0;font:700 26px/1.15 "+FT+"}"+
 ".out{all:unset;cursor:pointer;box-sizing:border-box;display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 14px;margin-left:auto;margin-right:8px;border-radius:999px;border:1px solid var(--line,#262A30);color:var(--fg,#F4F5F6);font-weight:700;font-size:14px}.out:hover{border-color:var(--coral,#FF8A80);color:var(--coral,#FF8A80)}.out:focus-visible{outline:2px solid var(--mint,#58D9AE);outline-offset:2px}.x{all:unset;cursor:pointer;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;color:var(--muted,#A3ABA8);background:var(--surface,#15171B)}"+
+".ps{flex:none;padding:0 16px 10px}.ps:empty{display:none}"+
 ".bd{flex:1;min-height:0;overflow-y:auto;padding:4px 16px 22px;display:flex;flex-direction:column;gap:12px;overscroll-behavior:contain}"+
 ".c{background:var(--surface,#15171B);border:1px solid var(--line,#262A30);border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:10px}"+
 "h2{margin:0;font:700 18px/1.25 "+FT+"}.r{display:flex;justify-content:space-between;gap:12px;font-size:14px;line-height:1.4}.r>span:first-child{color:var(--muted,#A3ABA8)}.r>span:last-child{text-align:right}"+
@@ -1635,7 +1636,8 @@ window.S365Konto={open:function(from,opt){open(from||null,opt);}};
 function open(from,opt){
 if(cur)return;opt=opt||{};var host=document.createElement("div");host.setAttribute("data-s365-konto-ark","");document.body.appendChild(host);
 var root=host.attachShadow?host.attachShadow({mode:"open"}):host;
-root.innerHTML='<style>'+CSS+'</style><div class="ov"><div class="sh" role="dialog" aria-modal="true" aria-labelledby="kt"><div class="hd"><div><div class="ey">MIN KONTO</div><h1 id="kt">Din konto</h1></div><button type="button" class="out" data-act="logout">'+ic("out",16)+'<span>Log ud</span></button><button type="button" class="x" data-act="close" aria-label="Luk">'+ic("x",20)+'</button></div><div class="bd"><div class="ld">Henter dine oplysninger …</div></div></div></div>';
+root.innerHTML='<style>'+CSS+'</style><div class="ov"><div class="sh" role="dialog" aria-modal="true" aria-labelledby="kt"><div class="hd"><div><div class="ey">MIN KONTO</div><h1 id="kt">Din konto</h1></div><button type="button" class="out" data-act="logout">'+ic("out",16)+'<span>Log ud</span></button><button type="button" class="x" data-act="close" aria-label="Luk">'+ic("x",20)+'</button></div><div class="ps" data-profil-slot></div><div class="bd"><div class="ld">Henter dine oplysninger …</div></div></div></div>';
+try{var psl=root.querySelector("[data-profil-slot]"),pw=window.S365Profil&&S365Profil.widget&&S365Profil.widget();if(psl&&pw)psl.appendChild(pw);}catch(e){}   // 3.25.1: "Du ser som …" og Skift profil (kun konti med Buddy)
 var ov=root.querySelector(".ov"),bd=root.querySelector(".bd"),doc=document.documentElement,prev=doc.style.overflow,codes={},D=null,sending=false;
 function show(html,top){bd.innerHTML=html;bd.scrollTop=0;var t=top&&root.getElementById(top);if(t)t.focus();}
 function venInput(){var m=val("method")||"fb",c=VEN_IN[m],i=root.getElementById("fv_val");root.getElementById("fv_lbl").textContent=c[0];i.placeholder=c[1];i.type=c[2]==="tel"?"tel":"text";i.setAttribute("inputmode",c[2]);root.getElementById("fv_help").textContent=c[3];}

@@ -46,7 +46,8 @@ SAER_ANDEL = 0.5                   # på kortet: højst så stor en del af de an
 ENS_MAX = 2                        # samme linje højst så mange gange i en række
 # Et miljø-mærke er AI'ens skøn; originalsproget er en kendsgerning fra TMDB. Passer de ikke sammen, nævnes miljøet ikke (3.24.2 – Relatos salvajes,
 # argentinsk, stod med "britisk miljø"). Kendes sproget ikke, nævnes miljøet som før.
-MILJOE_SPROG = {"britisk": {"en"}, "nordisk": {"da", "sv", "no", "nb", "nn", "is", "fi", "en"}}
+MILJOE_SPROG = {"britisk": {"en", "ga", "cy", "gd"},                                   # mærket hedder britisk/irsk: også irsk, walisisk og skotsk gælisk (3.25.1)
+                "nordisk": {"da", "sv", "no", "nb", "nn", "is", "fi", "en", "se", "fo", "kl"}}    # også samisk, færøsk og grønlandsk
 HUMOR = ("satire", "absurd")       # siger mere end "humor" (komedie) – står en af dem over rækken, nævnes "humor" ikke også
 
 
