@@ -58,28 +58,41 @@ def _b(c, tmdb, kind="movie", uid=JESPER):
 F = dict(moerk=1, alvorlig=1, krimi=1, nordisk=1, langsom=1)
 
 
-def test_grunden_er_en_kort_dansk_saetning_uden_tal():
-    assert mere.grund(["krimi"], ["moerk", "nordisk"], "movie") == "Også en krimi, med samme mørke stemning."
-    assert mere.grund([], ["moerk", "langsom"], "movie") == "Samme mørke stemning og rolige tempo."
-    assert mere.grund(["krig", "drama"], [], "tv") == "Også en krigsserie og et drama." and mere.grund(["krig"], [], "movie") == "Også en krigsfilm."
-    assert mere.grund([], ["feelgood"], "tv") == "Samme varme stemning." and mere.grund(["familie"], ["feelgood"], "tv") == "Også en serie for hele familien, med samme varme stemning."
-    assert mere.grund([], [], "movie") == "" and mere.grund(["film"], ["nutid"], "movie") == ""                        # intet, der er værd at sige højt
-    for g in list(mere.GENRE) + list(mere.SAMME):
+def test_ordene_er_almindeligt_dansk_uden_tal():
+    for g in mere.ORD:
         assert g in {p["key"] for p in katalog.PUNKTER}, g
-    for tekst in [x for par in mere.GENRE.values() for x in par] + list(mere.SAMME.values()):
+    for tekst in mere.ORD.values():
         assert not any(ch.isdigit() for ch in tekst) and "/" not in tekst
+    assert "familie" not in mere.ORD                                             # et skøn, ikke en aldersgrænse – nævnes ikke før trin C
+    assert mere.samlingsnavn("Harry Potter (Samling)") == "Harry Potter" and mere.samlingsnavn("The Matrix Collection") == "The Matrix"
+    assert mere.samlingsnavn("Opdigtet-samlingen") == "Opdigtet" and mere.samlingsnavn(None) == "" and mere.samlingsnavn("Samling") == "Samling"
 
 
-def test_det_sjaeldneste_faelles_genrepunkt_naevnes_foerst(m):
-    for i in range(10, 40):
+def test_det_faelles_staar_over_raekken_og_kortet_siger_det_saerlige(m):
+    for i in range(30, 60):
         m(i, f"Drama {i}", drama=1, nutid=1)
-    m(1, "Kilde", drama=1, krig=1, moerk=1, alvorlig=0.6, historisk_tid=1)
-    m(2, "Krigsdrama", drama=1, krig=1, moerk=1, alvorlig=0.6, historisk_tid=1)
-    m(3, "Bare drama", drama=1, moerk=0.3, nutid=1)
+    m(1, "Kilde", fantasy=1, drama=1, britisk=1, moerk=0.8)
+    m(2, "A", fantasy=1, drama=1, britisk=1, komedie=1, romantisk=0.9)
+    m(3, "B", fantasy=1, drama=1, britisk=1, visuel=1)
+    m(4, "C", fantasy=1, drama=1, britisk=1, moerk=1, familie=1)
+    m(5, "D", fantasy=1, drama=1, britisk=0.3)
     T = motor.titler()
-    assert mere.staerkeste(T[("movie", 1)], T[("movie", 2)]) == (["krig", "drama"], ["historisk_tid", "moerk"])      # det sjældneste først; alvor på 0,6 kommer efter
-    assert mere.staerkeste(T[("movie", 1)], T[("movie", 3)]) == (["drama"], [])                                       # 0,3 er for svagt til at blive nævnt
-    assert mere.grund(*mere.staerkeste(T[("movie", 1)], T[("movie", 2)]), "movie") == "Også en krigsfilm, med samme historiske ramme."
+    faelles, linjer = mere.tekster(T[("movie", 1)], [T[("movie", i)] for i in (2, 3, 4, 5)])
+    assert faelles == "fantasy, drama, britisk miljø"                              # den sjældneste genre først; mørk stemning har kun én af fire
+    assert linjer == ["Med humor og romantisk tone.", "Med store billeder.", "Med mørk stemning.", ""]      # familie nævnes ikke; D har intet særligt
+    assert not any(o in " ".join(linjer).lower() for o in ("mere ", "mindre ", "mørkere", "roligere"))      # aldrig en sammenligning
+
+
+def test_samme_linje_staar_hoejst_to_gange_i_en_raekke(m):
+    m(1, "Kilde", krimi=1, nordisk=1)
+    for i in range(2, 6):
+        m(i, f"Varm {i}", krimi=1, nordisk=1, feelgood=1)
+    for i in range(6, 12):
+        m(i, f"Krimi {i}", krimi=1, nordisk=1)
+    T = motor.titler()
+    faelles, linjer = mere.tekster(T[("movie", 1)], [T[("movie", i)] for i in range(2, 12)])
+    assert faelles == "krimi, nordisk miljø" and linjer.count("Med varm stemning.") == 2 and linjer.count("") == 8
+    assert mere.tekster(T[("movie", 1)], []) == ("", [])
 
 
 def test_laeselig_titel():
@@ -112,7 +125,8 @@ def test_mere_som_denne_med_grund_plakat_og_liste_til_maalingen(m, client):
     assert len(it) == 7 and {x["title"] for x in it} == {f"Krimi {i}" for i in range(2, 9)}                          # komedien ligner ikke nok
     x = it[0]
     assert set(x) == {"type", "id", "title", "year", "grund", "poster", "set"} and x["poster"] == "https://image.tmdb.org/t/p/w185/p%d.jpg" % x["id"]
-    assert x["grund"] == "Også en krimi, med samme mørke stemning." and x["year"] == 2020 and x["set"] is False
+    assert x["grund"] == "" and x["year"] == 2020 and x["set"] is False                                              # alle ligner hinanden: intet særligt at sige
+    assert d["mere"]["faelles"] == "krimi, mørk stemning, alvor"
     L = main.kunder.rows("SELECT * FROM b_liste WHERE id=?", (d["mere"]["liste"],))[0]
     assert (L["uid"], L["sted"], L["anker_kind"], L["anker_tmdb"], L["motor"]) == (JESPER, "mere", "movie", 1, motor.MOTOR_VERSION) and L["synlig_at"] is None
     assert json.loads(L["titler"]) == [[x["type"], x["id"]] for x in it]
@@ -158,7 +172,7 @@ def test_fortsaet_filmserien_er_den_naeste_film_og_staar_ikke_i_mere_som_denne(m
     for i in range(10, 15):
         m(i, f"Krimi {i}", **F)
     d = _b(client, 1)
-    assert d["serie"]["title"] == "Sagaen 2" and d["serie"]["navn"] == "Opdigtet-samlingen" and d["serie"]["poster"].endswith("/p2.jpg") and d["serie"]["liste"] > 0
+    assert d["serie"]["title"] == "Sagaen 2" and d["serie"]["navn"] == "Opdigtet" and d["serie"]["poster"].endswith("/p2.jpg") and d["serie"]["liste"] > 0
     assert not any("Sagaen" in x["title"] for x in d["mere"]["items"]) and len(d["mere"]["items"]) == 5
     assert main.kunder.rows("SELECT sted, titler FROM b_liste WHERE id=?", (d["serie"]["liste"],))[0] == {"sted": "serie", "titler": "[[\"movie\", 2]]"}
     assert _b(client, 2)["serie"]["title"] == "Sagaen 3" and "serie" not in _b(client, 3)                              # den sidste film har ingen næste
@@ -196,7 +210,7 @@ def test_hvorfor_fik_jeg_den_kun_med_testvaerktoejer(m, client):
     assert d["test"] is True
     t = {x["title"]: x["hvorfor"] for x in d["mere"]["items"]}
     assert "Lighed 100 · dækning" in t["Krimi 3"] and "Fælles: " in t["Krimi 3"] and "motor %d · lag BCDE · tillæg 5" % motor.MOTOR_VERSION in t["Krimi 3"]
-    assert "Lighed 100 − 4 for lav bedømmelse = 96" in t["Krimi 2"] and "TMDB: 4.0 (1000 stemmer)" in t["Krimi 2"] and "Grund vist: Også en krimi" in t["Krimi 2"]
+    assert "Lighed 100 − 4 for lav bedømmelse = 96" in t["Krimi 2"] and "TMDB: 4.0 (1000 stemmer)" in t["Krimi 2"] and "Over rækken: krimi, mørk stemning, alvor · på kortet: (ingen linje)" in t["Krimi 2"]
 
 
 def test_plakater_huskes_og_en_fejl_hos_tmdb_vaelter_ikke_raekken(m, client, monkeypatch):

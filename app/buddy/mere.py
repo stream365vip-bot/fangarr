@@ -1,10 +1,10 @@
-"""Buddy i guiden – trin B1b (Fangarr 3.24.0): "Mere som denne" og "Fortsæt filmserien" på titelkortet.
+"""Buddy i guiden – trin B1b (Fangarr 3.24.0, teksterne fra 3.24.1): "Mere som denne" og "Fortsæt filmserien" på titelkortet.
 
 Regler (Jesper, 5. dec. 2026):
 - Den låste motor bruges uændret. Det eneste, der lægges oven på, er visningslaget her: mindstegrænse, en lille straf til dokumenteret
   svage film (Gemini; kan slås fra), læselige titler, og hvad kontoen har afvist eller set.
 - Hellere ingen række end en svag: under MIN_ANTAL forslag over MIN_LIGHED vises "Mere som denne" ikke.
-- Én grund pr. titel i almindeligt dansk, bygget af de et-to stærkeste fælles træk. Aldrig tal, mærker eller nøgleord til kunden.
+- Det fælles står én gang over rækken; kortet siger, hvad der er særligt ved titlen (3.24.1). Almindeligt dansk – aldrig tal, mærker eller nøgleord til kunden.
 - "Fortsæt filmserien" er den næste film i rækken (TMDB's samling, efter udgivelsesdato) og blandes ikke ind i ligheden.
 - En titel, kontoen har afvist, vises ikke igen. En titel, kontoen har set, står sidst med mærket "Set" – den skjules ikke, for flere
   kan se på samme konto.
@@ -27,18 +27,23 @@ IMG = "https://image.tmdb.org/t/p/w185"
 _L = threading.Lock()
 _C = {"stempel": None, "svar": {}}
 
-# Det, en grund kan bygges af. GENRE: som "Også …". SAMME: som "samme …". Punkter, der ikke står her (Film, Serie, Nutid, Ny …), nævnes ikke.
-GENRE = {"action": ("en actionfilm", "en actionserie"), "eventyr": ("et eventyr", "et eventyr"), "komedie": ("en komedie", "en komedie"), "drama": ("et drama", "et drama"),
-         "scifi": ("science fiction", "science fiction"), "fantasy": ("fantasy", "fantasy"), "krimi": ("en krimi", "en krimi"), "mysterie": ("et mysterie", "et mysterie"),
-         "thriller": ("en thriller", "en thriller"), "gys": ("en gyser", "en gyserserie"), "romantik": ("en kærlighedshistorie", "en kærlighedshistorie"),
-         "dokumentar": ("en dokumentar", "en dokumentarserie"), "historisk": ("et historisk drama", "et historisk drama"), "krig": ("en krigsfilm", "en krigsserie"),
-         "western": ("en western", "en western"), "musik": ("en musikfilm", "en musikserie"), "sand_historie": ("en sand historie", "en sand historie"),
-         "familie": ("en film for hele familien", "en serie for hele familien"), "animation": ("animation", "animation")}
-SAMME = {"moerk": "mørke stemning", "feelgood": "varme stemning", "spaending": "spænding", "roerende": "rørende tone", "alvorlig": "alvor", "satire": "tørre humor",
-         "absurd": "skæve humor", "romantisk": "romantiske tone", "langsom": "rolige tempo", "haesblaesende": "høje tempo", "overraskelser": "uforudsigelighed",
-         "dialog": "fokus på dialogen", "jordnaer": "jordnære stil", "visuel": "store billeder", "kraevende": "dybde", "let": "lette tone", "karakter": "fokus på personerne",
-         "antihelt": "moralske gråzoner", "nordisk": "nordiske miljø", "britisk": "britiske miljø", "storby": "storbymiljø", "smaaby": "småbymiljø", "natur": "vilde natur",
-         "historisk_tid": "historiske ramme", "fremtid": "fremtidsunivers"}
+# Teksterne (3.24.1, Jesper 5. dec.): det, forslagene har til fælles med titlen, står ÉN gang over rækken. Kortet siger i stedet, hvad der er
+# særligt ved netop den titel – et positivt træk, aldrig en sammenligning ("mørkere"). Punkter, der ikke står her (Film, Nutid, Ny …), nævnes ikke.
+# "For hele familien" nævnes ikke: mærket er et skøn, ikke en aldersgrænse (kommer med aldersgrænserne i trin C).
+GENRE = {"action": "action", "eventyr": "eventyr", "komedie": "humor", "drama": "drama", "scifi": "science fiction", "fantasy": "fantasy", "krimi": "krimi",
+         "mysterie": "mystik", "thriller": "thriller", "gys": "gys", "romantik": "kærlighed", "historisk": "historisk drama", "krig": "krig", "western": "western",
+         "musik": "musik", "dokumentar": "dokumentar", "animation": "animation", "sand_historie": "sande historier"}
+TRAEK = {"moerk": "mørk stemning", "feelgood": "varm stemning", "spaending": "spænding", "roerende": "rørende tone", "alvorlig": "alvor", "satire": "tør humor",
+         "absurd": "skæv humor", "romantisk": "romantisk tone", "langsom": "roligt tempo", "haesblaesende": "højt tempo", "overraskelser": "uforudsigelighed",
+         "dialog": "fokus på dialogen", "jordnaer": "jordnær stil", "visuel": "store billeder", "kraevende": "dybde", "let": "let tone", "karakter": "fokus på personerne",
+         "antihelt": "moralske gråzoner", "nordisk": "nordisk miljø", "britisk": "britisk miljø", "storby": "storbymiljø", "smaaby": "småbymiljø", "natur": "vild natur",
+         "historisk_tid": "historisk ramme", "fremtid": "fremtidsunivers"}
+KUN_FAELLES = {"dokumentar", "animation", "sand_historie"}       # siges over rækken, men ikke som "Med …" på et kort
+ORD = dict(GENRE, **TRAEK)
+STAERK = 0.6                       # et træk skal mindst være så tydeligt for at blive nævnt
+FAELLES_ANDEL = 0.6                # over rækken: titlen selv og mindst så stor en del af forslagene har trækket
+SAER_ANDEL = 0.5                   # på kortet: højst så stor en del af de andre forslag må have trækket – ellers er det ikke særligt
+ENS_MAX = 2                        # samme linje højst så mange gange i en række
 
 
 def _rows(sql, args=()):
@@ -83,38 +88,43 @@ def laeselig(titel, fakta):
     return None
 
 
-_ORDEN = {k: i for i, k in enumerate(SAMME)}          # står to træk lige, nævnes det, der står først i SAMME
+def _vaerdier(t):
+    """{nøgle: værdi} for de træk, der kan siges højt, og som titlen har tydeligt."""
+    return {key: t["v"][i] for i, (key, _, _) in enumerate(motor._punkter()) if key in ORD and t["v"][i] is not None and t["v"][i] >= STAERK}
 
 
-def staerkeste(kilde, t):
-    """De træk, en grund kan bygges af, som nøgler – det sjældneste fælles genrepunkt først (det siger mest), derefter de fælles træk i
-    stemning, tempo og miljø efter styrke. Motorens egen forklaring tager kun de tre tungeste punkter, og det er næsten altid stemning."""
-    P, df = motor._punkter(), motor._C["df"]
-    g, s = [], []
-    for i, (key, _, _) in enumerate(P):
-        x, y = kilde["v"][i], t["v"][i]
-        if x is None or y is None or min(x, y) < 0.6:
-            continue
-        if key in GENRE:
-            g.append((df[i] if i < len(df) else 0, key))
-        elif key in SAMME:
-            s.append((-min(x, y), df[i] if i < len(df) else 0, _ORDEN[key], key))
-    return [k for _, k in sorted(g)[:2]], [k for _, _, _, k in sorted(s)[:2]]
-
-
-def grund(genrer, andre, kind):
-    """Én kort dansk sætning af de et-to stærkeste fælles træk (nøgler fra staerkeste). "" når intet egner sig til at blive sagt højt."""
-    g = [GENRE[k][kind == "tv"] for k in genrer if k in GENRE][:2]
-    s = [SAMME[k] for k in andre if k in SAMME][:2]
-    if g and s:
-        return "Også %s, med samme %s." % (g[0], s[0])
-    if len(s) >= 2:
-        return "Samme %s og %s." % (s[0], s[1])
-    if len(g) >= 2:
-        return "Også %s og %s." % (g[0], g[1])
-    if g:
-        return "Også %s." % g[0]
-    return ("Samme %s." % s[0]) if s else ""
+def tekster(kilde, titler):
+    """(det fælles over rækken, [linjen til hvert kort]) – titler er forslagene i den rækkefølge, de vises.
+    Fælles: op til tre træk, som titlen selv og de fleste forslag har – genren først (den sjældneste siger mest), så det stærkeste træk.
+    Kortet: "Med …" af et-to træk, titlen har tydeligt, som ikke står over rækken, og som få af de andre forslag har. Intet særligt: ingen linje."""
+    P = [key for key, _, _ in motor._punkter()]
+    df = dict(zip(P, motor._C["df"]))
+    orden = {k: i for i, k in enumerate(ORD)}
+    V = [_vaerdier(t) for t in titler]
+    K = _vaerdier(kilde) if kilde else {}
+    n = len(V)
+    antal = {k: sum(1 for v in V if k in v) for k in ORD}
+    f = [k for k in K if n and antal[k] >= FAELLES_ANDEL * n]
+    g = sorted((k for k in f if k in GENRE), key=lambda k: (df.get(k, 0), orden[k]))[:2]
+    tr = sorted((k for k in f if k in TRAEK), key=lambda k: (-antal[k], -K[k], orden[k]))[:3 - len(g) if g else 2]
+    faelles = g + tr
+    brugt, linjer = {}, []
+    for v in V:
+        kand = sorted((k for k in v if k not in faelles and k not in KUN_FAELLES and (antal[k] - 1) <= SAER_ANDEL * (n - 1)), key=lambda k: (antal[k], -v[k], orden[k]))[:3]
+        valg = [kand[:2]] + [[k] for k in kand] + ([kand[1:3]] if len(kand) > 2 else [])
+        linje = ""
+        for par in valg:
+            ordene = list(dict.fromkeys(ORD[k] for k in par))
+            if len(ordene) == 2 and "humor" in ordene[0] and "humor" in ordene[1]:
+                ordene = ordene[:1]
+            t = "Med " + " og ".join(ordene) + "." if ordene else ""
+            if t and brugt.get(t, 0) < ENS_MAX:
+                linje = t
+                break
+        if linje:
+            brugt[linje] = brugt.get(linje, 0) + 1
+        linjer.append(linje)
+    return ", ".join(ORD[k] for k in faelles), linjer
 
 
 def _plakater(par):
@@ -155,6 +165,11 @@ def _fakta(par):
     return ud
 
 
+def samlingsnavn(navn):
+    """"Harry Potter (Samling)" → "Harry Potter". Ordet samling eller collection til sidst siger ikke kunden noget."""
+    return re.sub(r"\s*[\(\-–:]?\s*\b(samling|samlingen|collection|filmserien|filmserie)\)?\s*$", "", str(navn or ""), flags=re.I).strip() or str(navn or "").strip()
+
+
 def naeste_film(kind, tmdb):
     """Den næste film i filmserien efter denne (TMDB's samling, efter udgivelsesdato) – kun hvis den ligger i Plex. Ellers None."""
     if kind != "movie":
@@ -173,7 +188,7 @@ def naeste_film(kind, tmdb):
     for p in senere:
         titel = laeselig(F[p][0], F[p][2])
         if titel:
-            return {"type": p[0], "id": p[1], "title": titel, "year": F[p][1] or "", "navn": str((F[p][2].get("samling") or {}).get("navn") or "")}
+            return {"type": p[0], "id": p[1], "title": titel, "year": F[p][1] or "", "navn": samlingsnavn((F[p][2].get("samling") or {}).get("navn"))}
     return None
 
 
@@ -208,18 +223,23 @@ def beregn(kind, tmdb):
         score = x["score"] - straf
         if score < MIN_LIGHED:
             continue
-        ud.append({"type": p[0], "id": p[1], "title": titel, "year": F[p][1] or "", "grund": grund(*staerkeste(kilde, T[p]), p[0]) if kilde and p in T else "", "_score": score, "_raa": x["score"], "_straf": straf,
+        ud.append({"type": p[0], "id": p[1], "title": titel, "year": F[p][1] or "", "grund": "", "_score": score, "_raa": x["score"], "_straf": straf,
                    "_x": x, "_bed": bed, "_stemmer": stemmer})
     ud.sort(key=lambda z: -z["_score"])
     ud = ud[:ANTAL]
     if len(ud) < MIN_ANTAL:
         ud = []
+    faelles = ""
+    if ud and kilde and all((z["type"], z["id"]) in T for z in ud):
+        faelles, linjer = tekster(kilde, [T[(z["type"], z["id"])] for z in ud])
+        for z, linje in zip(ud, linjer):
+            z["grund"] = linje
     P = _plakater([(z["type"], z["id"]) for z in ud] + ([(serie["type"], serie["id"])] if serie else []))
     for z in ud:
         z["poster"] = P.get((z["type"], z["id"]), "")
     if serie:
         serie["poster"] = P.get((serie["type"], serie["id"]), "")
-    return {"serie": serie, "titler": ud, "lag": r["lag"], "kilde": r.get("kilde")}
+    return {"serie": serie, "titler": ud, "faelles": faelles, "lag": r["lag"], "kilde": r.get("kilde")}
 
 
 def _husket(kind, tmdb):
@@ -236,7 +256,7 @@ def _husket(kind, tmdb):
     return svar
 
 
-def hvorfor(z, lag, version):
+def hvorfor(z, lag, version, faelles=""):
     """Teksten bag "Hvorfor fik jeg den?" – kun til konti med testværktøjer. Det er her, tal, mærker og nøgleord må stå."""
     x = z["_x"]
     L = ["%s (%s) · %s" % (z["title"], z["year"] or "?", "film" if z["type"] == "movie" else "serie"),
@@ -248,7 +268,7 @@ def hvorfor(z, lag, version):
         L.append("Nøgleord: " + " · ".join("%s (%s +%g)" % (o["ord"], o["navn"].lower(), o["point"]) for o in x["ord"]))
     if x.get("samme_serie"):
         L.append("Samme serie, ikke vist: " + " · ".join(x["samme_serie"][:5]))
-    L.append("Grund vist: " + (z["grund"] or "(ingen)"))
+    L.append("Over rækken: " + (faelles or "(intet)") + " · på kortet: " + (z["grund"] or "(ingen linje)"))
     L.append("Fangarr %s · motor %d · lag %s" % (version, motor.MOTOR_VERSION, "".join(k.upper() for k in "bcde" if lag.get(k)) + " · tillæg %g" % lag.get("tillaeg", 0)))
     return "\n".join(L)
 
@@ -284,7 +304,7 @@ def for_guiden(uid, kind, tmdb):
             it = {k: v for k, v in z.items() if not k.startswith("_")}
             it["set"] = (z["type"], z["id"]) in sete
             if ud["test"]:
-                it["hvorfor"] = hvorfor(z, svar["lag"], D.get("version", ""))
+                it["hvorfor"] = hvorfor(z, svar["lag"], D.get("version", ""), svar.get("faelles") or "")
             items.append(it)
-        ud["mere"] = {"liste": guide.ny_liste(uid, "mere", [(z["type"], z["id"]) for z in titler], anker=(kind, tmdb), motor=motor.MOTOR_VERSION), "items": items}
+        ud["mere"] = {"faelles": svar.get("faelles") or "", "liste": guide.ny_liste(uid, "mere", [(z["type"], z["id"]) for z in titler], anker=(kind, tmdb), motor=motor.MOTOR_VERSION), "items": items}
     return ud
