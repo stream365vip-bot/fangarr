@@ -23,7 +23,7 @@ import time
 
 from fastapi import APIRouter, Body, HTTPException, Request
 
-from . import ai, guide, katalog, mere, motor, ordsort, profil, reality, selvset, titler
+from . import ai, guide, katalog, mere, motor, ordsort, profil, reality, selvset, smag, titler
 
 admin = APIRouter(prefix="/api/buddy")      # Fangarr (bag Authelia)
 find_router = APIRouter(prefix="/api/konto/find")     # samme vej som Find og ønsk i guiden: /api/find/buddy og /api/find/buddyh (3.24.0)
@@ -43,6 +43,7 @@ def setup(**deps):
     motor.D.update(deps)
     ordsort.D.update(deps)
     reality.D.update(deps)
+    smag.D.update(deps)
     guide.D.update(deps)
     mere.D.update(deps)
     profil.D.update(deps)
@@ -1036,6 +1037,19 @@ def a_ord_sorter():
         raise HTTPException(400, grund)
     threading.Thread(target=koer_ord, daemon=True, name="buddy-ord").start()
     return {"ok": True}
+
+
+@admin.get("/smag")
+def a_smag(pid: str = "", test: str = ""):
+    """Trin C1d: de tre måder at regne en profils smag ud på, side om side – for en rigtig profil eller en fast testprofil."""
+    return smag.for_fangarr(pid if pid != "" else None, test)
+
+
+@admin.post("/smag/valg")
+def a_smag_valg(body: dict = Body(default={})):
+    if str(body.get("metode") or "") not in {m[0] for m in smag.METODER}:
+        raise HTTPException(400, "Ukendt måde")
+    return smag.gem(str(body["metode"]))
 
 
 @admin.get("/reality")
