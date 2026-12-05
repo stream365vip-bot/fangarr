@@ -31,9 +31,15 @@ BEKRAEFTET = SMAG + ("mig", "sammen")
 MIN_RUNDE = 8                        # første runde har mindst så mange titler; mangler der historik, fyldes der op med kendte titler
 KENDTE_FELT = 250                    # fyldet vælges blandt de så mange titler i Plex, flest har stemt på hos TMDB
 KENDTE_DANSKE = 2                    # heraf mindst så mange danske, hvis der er nogen
-# Hårde fravalg: titler med mærket (mindst 0,6) foreslås aldrig for profilen. Kun det, profilen selv vælger – ét "Ikke for mig" er ikke et fravalg.
-FRAVALG = (("gys", "Gys"), ("krig", "Krig"), ("animation", "Animation"), ("dokumentar", "Dokumentar"), ("musik", "Musicals og musikfilm"),
-           ("western", "Western"), ("scifi", "Science fiction"), ("romantik", "Romantik"))
+# Hårde fravalg (3.29.0, efter Gemini og ChatGPT): kun SMALLE ting, man reelt aldrig vil se. Titler, der rammes, foreslås aldrig for profilen.
+# De brede genrer (romantik, animation, dokumentar, science fiction, krig) er ikke fravalg – dem lærer Buddy af svarene på titlerne.
+# Kun det, profilen selv vælger, er et fravalg; ét "Ikke for mig" er det ikke.
+FRAVALG = (("gys", "Gys"), ("vold", "Meget vold"), ("reality", "Reality"), ("anime", "Anime"), ("superhelte", "Superhelte"),
+           ("western", "Western"), ("musical", "Musicals"))
+REALITY_GENRE = 10764                # TMDB's genre "Reality" (serier)
+ANIME_ORD = {"anime"}
+SUPERHELTE_ORD = {"superhero", "superhero team", "masked superhero", "marvel cinematic universe (mcu)", "dc extended universe (dceu)", "dc universe (dcu)"}
+MUSICAL_ORD = {"musical", "jukebox musical"}
 FORM = ("film", "serier", "begge")   # en præference – vægter kun, fjerner intet
 LAERT_MIN = 3                        # så mange positive svar skal der til, før Buddy siger, hvad han har lært
 HUSK = 600                           # sekunder – kontoens historik hentes højst så tit hos Tautulli
@@ -278,35 +284,118 @@ def fravalgt(pid):
         return set()
 
 
+_FV = {"stempel": None, "kort": {}}
+
+
+def fravalg_kort():
+    """{(kind, tmdb): {nøgler}} – hvilke fravalg hver titel i kataloget rammes af. Gys, vold og western kommer fra mærkerne;
+    reality, anime, superhelte og musicals fra TMDB's genre og nøgleord (kataloget har ingen mærker for dem). Huskes, til kataloget ændres."""
+    T = motor.titler()
+    st = motor._C["stempel"]
+    with _L:
+        if _FV["stempel"] == st:
+            return _FV["kort"]
+    P = [key for key, _, _ in motor._punkter()]
+    ix = {k: P.index(k) for k in ("gys", "western", "animation") if k in P}
+    genrer = {}
+    for r in _rows("SELECT kind, tmdb, facts FROM b_title"):
+        try:
+            genrer[(r["kind"], r["tmdb"])] = set(json.loads(r["facts"] or "{}").get("genrer") or [])
+        except ValueError:
+            pass
+    kort = {}
+    for k, t in T.items():
+        v = lambda key: (t["v"][ix[key]] or 0) if key in ix else 0
+        ramt = set()
+        if v("gys") >= mere.STAERK:
+            ramt.add("gys")
+        if v("western") >= mere.STAERK:
+            ramt.add("western")
+        if ((t.get("graenser") or {}).get("vold") or 0) >= mere.STAERK:
+            ramt.add("vold")
+        if REALITY_GENRE in genrer.get(k, ()):
+            ramt.add("reality")
+        if t["ord"] & ANIME_ORD or (v("animation") >= mere.STAERK and t["sprog"] == "ja"):
+            ramt.add("anime")
+        if t["ord"] & SUPERHELTE_ORD:
+            ramt.add("superhelte")
+        if t["ord"] & MUSICAL_ORD:
+            ramt.add("musical")
+        if ramt:
+            kort[k] = ramt
+    with _L:
+        _FV.update(stempel=st, kort=kort)
+    return kort
+
+
+def fravalg_tal(eksempler=4):
+    """Til Fangarr: hvor mange titler i Plex hvert fravalg rammer, med et par kendte eksempler – så det kan ses, om genkendelsen holder."""
+    T = motor.titler()
+    K = fravalg_kort()
+    ud = []
+    for key, navn in FRAVALG:
+        ramte = sorted((T[k] for k, v in K.items() if key in v and k in T), key=lambda t: -t["stemmer"])
+        ud.append({"key": key, "navn": navn, "antal": len(ramte), "eksempler": [t["title"] for t in ramte[:eksempler]]})
+    return ud
+
+
+# Hverdagssprog til "Det har jeg lært" (3.29.0): genre og stemning smelter sammen ("mørke krimier"), og trækkene siges, som man selv ville sige dem.
+L_GENRE = {"action": ("actionfilm", 1), "eventyr": ("eventyr", 1), "komedie": ("komedier", 1), "drama": ("dramaer", 1), "scifi": ("science fiction", 0), "fantasy": ("fantasy", 0),
+           "krimi": ("krimier", 1), "mysterie": ("mysterier", 1), "thriller": ("thrillere", 1), "gys": ("gys", 0), "romantik": ("kærlighedshistorier", 1),
+           "historisk": ("historiske dramaer", 1), "krig": ("krigsfilm", 1), "western": ("westerns", 1), "musik": ("musikfilm", 1), "dokumentar": ("dokumentarer", 1),
+           "animation": ("animation", 0)}
+L_TILLAEG = {"moerk": ("mørk", "mørke"), "feelgood": ("varm", "varme"), "spaending": ("spændende", "spændende"), "alvorlig": ("alvorlig", "alvorlige"), "let": ("let", "lette"),
+             "roerende": ("rørende", "rørende"), "absurd": ("skæv", "skæve"), "romantisk": ("romantisk", "romantiske"), "langsom": ("rolig", "rolige"),
+             "haesblaesende": ("hæsblæsende", "hæsblæsende")}
+L_TRAEK = {"moerk": "mørk stemning", "feelgood": "varme historier", "spaending": "spænding", "roerende": "historier, der rører", "alvorlig": "alvorlige historier", "satire": "skarp humor",
+           "absurd": "skæv humor", "romantisk": "romantik", "langsom": "roligt tempo", "haesblaesende": "fart på", "overraskelser": "overraskelser undervejs", "dialog": "gode dialoger",
+           "jordnaer": "realistiske historier", "visuel": "flotte billeder", "kraevende": "noget at tænke over", "let": "noget let", "karakter": "stærke personer",
+           "antihelt": "personer med kant", "nordisk": "nordiske historier", "britisk": "britiske historier", "storby": "storbyen", "smaaby": "livet i en lille by", "natur": "naturen",
+           "historisk_tid": "historiske fortællinger", "fremtid": "fremtiden", "sand_historie": "virkelige historier"}
+LAERT_ANDEL = 0.5                    # et træk skal gå igen i mindst så stor en del af de titler, profilen kan lide …
+LAERT_LOEFT = 0.1                    # … og være så meget mere almindeligt dér end i biblioteket som helhed
+
+
 def laert(pid):
-    """Hvad Buddy har lært af profilens positive svar – i almindelige ord, uden tal: "drama, mørk stemning og roligt tempo". "" ved for få svar.
-    Det er de træk, de titler, profilen kan lide, har MERE af end biblioteket som helhed. Elsker tæller dobbelt."""
+    """Hvad Buddy har lært af profilens positive svar – i hverdagssprog, uden tal: "mørke krimier, realistiske historier og roligt tempo".
+    "" ved for få svar. Kun træk, der tydeligt går igen i det, profilen kan lide, og som er mere almindelige dér end i biblioteket. Elsker tæller dobbelt."""
     T = motor.titler()
     pos = [(T[k], 2.0 if v == "elsker" else 1.0) for k, v in smag(pid).items() if v in ("elsker", "kan_lide") and k in T]
     if len(pos) < LAERT_MIN:
         return ""
     P = [key for key, _, _ in motor._punkter()]
     alle = list(T.values())
+    vaegt = sum(w for _, w in pos)
     kand = []
     for i, key in enumerate(P):
-        if key not in mere.ORD or key in mere.KUN_FAELLES or key == "familie":
+        if key not in L_GENRE and key not in L_TRAEK:
             continue
-        mine = [(t["v"][i], w) for t, w in pos if t["v"][i] is not None]
-        bib = [t["v"][i] for t in alle if t["v"][i] is not None]
-        if len(mine) < LAERT_MIN or not bib:
+        har = [w for t, w in pos if t["v"][i] is not None and t["v"][i] >= mere.STAERK]
+        if len(har) < 2:
             continue
-        snit = sum(x * w for x, w in mine) / sum(w for _, w in mine)
-        if snit >= 0.5:
-            kand.append((snit - sum(bib) / len(bib), key))
+        andel = sum(har) / vaegt
+        bib = sum(1 for t in alle if t["v"][i] is not None and t["v"][i] >= mere.STAERK) / max(1, len(alle))
+        if andel >= LAERT_ANDEL and andel - bib >= LAERT_LOEFT:
+            kand.append((andel - bib, key))
     kand.sort(reverse=True)
-    g = [k for d, k in kand if k in mere.GENRE and d > 0.1][:1]
-    tr = [k for d, k in kand if k in mere.TRAEK and d > 0.1][:3 - len(g)]
-    ordene = list(dict.fromkeys(mere.ORD[k] for k in g + tr))
-    if len(ordene) > 1 and "humor" in ordene[0] and any("humor" in o for o in ordene[1:]):
-        ordene = ordene[1:]
-    if not ordene:
+    g = next((k for _, k in kand if k in L_GENRE), None)
+    traek = [k for _, k in kand if k in L_TRAEK]
+    dele = []
+    if g:
+        navn, flertal = L_GENRE[g]
+        t = next((k for k in traek if k in L_TILLAEG), None)
+        if t:
+            traek.remove(t)
+            navn = L_TILLAEG[t][flertal] + " " + navn
+        dele.append(navn)
+    for k in traek:
+        if len(dele) >= 3:
+            break
+        if not ("humor" in L_TRAEK[k] and any("humor" in d or "komedier" in d for d in dele)):
+            dele.append(L_TRAEK[k])
+    if not dele:
         return ""
-    return ordene[0] if len(ordene) == 1 else ", ".join(ordene[:-1]) + " og " + ordene[-1]
+    return dele[0] if len(dele) == 1 else ", ".join(dele[:-1]) + " og " + dele[-1]
 
 
 def for_guiden(uid, pid, hvad="", kind=None, tmdb=None, svar=None, faerdig=False, fravalg=None, form=None):
@@ -329,6 +418,9 @@ def for_guiden(uid, pid, hvad="", kind=None, tmdb=None, svar=None, faerdig=False
         return {"on": True, "ok": gem_spoergsmaal(uid, pid, fravalg, form), "laert": laert(pid)}
     if hvad == "laert":
         return {"on": True, "laert": laert(pid)}
+    if hvad == "ret":                                            # profilen vil rette sine fravalg og sit svar på film/serier
+        q = spoergsmaal(uid, pid)
+        return {"on": True, "fravalg_valg": [{"key": k, "navn": n} for k, n in FRAVALG], "fravalg": q["fravalg"], "form": q["form"]}
     try:
         titler = udvalg(uid, pid, alle=hvad == "flere")
         rest = max(0, len([k for k in faerdige(uid) if k not in svar_for(pid)]) - len(titler))

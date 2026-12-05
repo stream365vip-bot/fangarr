@@ -38,7 +38,7 @@ var CSS=":host{all:initial}*{box-sizing:border-box}"+
 ".ny .av{background:transparent;border:2px dashed var(--line,#3A3F47);color:var(--fg,#F4F5F6)}.ny.foer{border-color:var(--mint,#58D9AE)}.ny.foer .av{background:var(--mint,#58D9AE);border:0;color:var(--mint-ink,#062219)}"+
 ".sk{margin-top:10px;font-size:12px;letter-spacing:.14em;font-weight:700;color:var(--muted,#A3ABA8)}"+
 ".bt{all:unset;box-sizing:border-box;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:0 20px;border-radius:999px;font:700 16px/1 "+FB+";background:var(--mint,#58D9AE);color:var(--mint-ink,#062219)}"+
-".bt.sek{background:transparent;color:var(--fg,#F4F5F6);border:1px solid var(--line,#262A30)}.bt.far{background:transparent;color:var(--coral,#FF8A80);border:1px solid var(--coral,#FF8A80)}.bt[disabled]{opacity:.5;cursor:default}"+
+".bt.sek{background:transparent;color:var(--fg,#F4F5F6);border:1px solid var(--line,#262A30)}.bt.sek.on{border-color:var(--mint,#58D9AE)}.bt.far{background:transparent;color:var(--coral,#FF8A80);border:1px solid var(--coral,#FF8A80)}.bt[disabled]{opacity:.5;cursor:default}"+
 ".rk{display:flex;gap:10px;flex-wrap:wrap}.lk{all:unset;cursor:pointer;font-size:15px;color:var(--muted,#A3ABA8);text-decoration:underline;text-underline-offset:3px;align-self:flex-start;padding:8px 0}"+
 "label{font-size:15px;font-weight:700}input{all:unset;box-sizing:border-box;width:100%;min-height:52px;padding:0 16px;border-radius:14px;background:var(--surface,#15171B);border:1px solid var(--line,#262A30);font:500 18px/1.2 "+FB+";color:var(--fg,#F4F5F6)}"+
 ".fj{color:var(--coral,#FF8A80);font-size:15px}.no{font-size:14px;color:var(--muted,#A3ABA8);background:var(--surface,#15171B);border:1px solid var(--line,#262A30);border-radius:14px;padding:12px 14px}"+
@@ -78,25 +78,27 @@ var S=null,KORT=null;
 function apiS(b){return fetch("/api/find/selvset",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify(b||{})}).then(function(r){return r.ok?r.json():null;}).catch(function(){return null;});}
 function dato(d){try{return new Date(d+"T12:00:00").toLocaleDateString("da-DK",{day:"numeric",month:"short"});}catch(e){return "";}}
 function setHtml(){var n=S.t.length;
-if(S.i>=n&&S.spm&&S.q===1)return "<div class='ey'>BUDDY · TO HURTIGE SPØRGSMÅL</div><h1>Er der noget, du aldrig vil se?</h1><p>Vælg det, jeg aldrig skal foreslå dig – eller gå bare videre.</p>"+
+if(S.i>=n&&S.spm&&S.q===1)return "<div class='ey'>BUDDY · "+(S.ret?"RET DINE SVAR":"TO HURTIGE SPØRGSMÅL")+"</div><h1>Er der noget, du aldrig vil se?</h1><p>Vælg det, jeg aldrig skal foreslå dig – eller gå bare videre."+(S.ret?"":" Du kan altid rette det under Min konto.")+"</p>"+
 "<div class='ch'>"+S.valg.map(function(o){return "<button type='button' class='cp' data-a='fv' data-v='"+esc(o.key)+"' aria-pressed='"+(S.fv[o.key]?"true":"false")+"'>"+esc(o.navn)+"</button>";}).join("")+"</div>"+
 "<div class='rk'><button type='button' class='bt' data-a='q2'>Videre</button></div>";
-if(S.i>=n&&S.spm&&S.q===2)return "<div class='ey'>BUDDY · SIDSTE SPØRGSMÅL</div><h1>Hvad ser du mest?</h1><p>Så ved jeg, hvad jeg skal vise dig først.</p>"+
-"<div class='sv'><button type='button' class='bt sek' data-a='form' data-v='film'>Mest film</button><button type='button' class='bt sek' data-a='form' data-v='serier'>Mest serier</button><button type='button' class='bt sek' data-a='form' data-v='begge'>Begge dele</button></div>";
+if(S.i>=n&&S.spm&&S.q===2)return "<div class='ey'>BUDDY · SIDSTE SPØRGSMÅL</div><h1>Hvad foretrækker du?</h1><p>Så ved jeg, hvad jeg skal vise dig først.</p>"+
+"<div class='sv'>"+[["film","Mest film"],["serier","Mest serier"],["begge","Begge dele"]].map(function(o){return "<button type='button' class='bt sek"+(S.form===o[0]?" on":"")+"' data-a='form' data-v='"+o[0]+"'>"+o[1]+(S.form===o[0]?" · valgt nu":"")+"</button>";}).join("")+"</div>";
 if(S.i>=n)return "<div class='ey'>BUDDY</div><h1>Tak"+(CUR&&CUR.navn?", "+esc(CUR.navn):"")+"!</h1><p>"+(S.ja?"Jeg har gemt dine svar på "+S.ja+(S.ja===1?" titel":" titler")+". Du kan altid fortælle mig mere senere.":"Jeg har gemt dine svar. Du kan altid fortælle mig mere senere.")+"</p>"+
-(S.laert?"<div class='no'><b style='display:block;color:var(--fg,#F4F5F6);margin-bottom:2px'>Det har jeg lært indtil nu</b>Det ser ud til, at du er til "+esc(S.laert)+".</div>":"")+
+(S.laert?"<div class='no'><b style='display:block;color:var(--fg,#F4F5F6);margin-bottom:2px'>Det har jeg lært indtil nu</b>Indtil videre ser det ud til, at du er til "+esc(S.laert)+".</div>":"")+
 "<div class='rk'><button type='button' class='bt' data-a='setslut'>Til forsiden</button>"+(S.rest>0?"<button type='button' class='bt sek' data-a='setflere'>Fortsæt med "+Math.min(15,S.rest)+" mere</button>":"")+"</div>";
 var x=S.t[S.i];
 return "<div class='ey'>BUDDY · "+(S.i+1)+" AF "+n+"</div><h1>Hvad syntes du?</h1><div class='pg'><i style='width:"+Math.round(S.i/n*100)+"%'></i></div>"+
 (S.i===0?"<p>Hjælp mig med at ramme din smag, så slipper du for at lede længe i aften. Det tager omkring et minut, og du kan altid stoppe undervejs.</p>"+(x.kendt?"<p>Her er nogle kendte titler. Har du ikke set en, så sig det.</p>":"<p>De her titler er set på kontoen. Har du ikke selv set en, så sig det – så blander jeg ikke de andres ind.</p>"):"")+
 "<div class='tc'><span class='po' style=\"background-image:url('"+esc(x.poster)+"')\"></span><span class='tn'><b>"+esc(x.title)+"</b><span>"+esc([x.year,x.type==="tv"?"Serie":"Film"].filter(Boolean).join(" · "))+"</span>"+(x.set?"<span>Set "+esc(dato(x.set))+"</span>":"")+"</span></div>"+
 "<div class='sv'><button type='button' class='bt sek' data-a='sv' data-v='elsker'>Elsker den</button><button type='button' class='bt sek' data-a='sv' data-v='kan_lide'>Kan lide den</button><button type='button' class='bt sek' data-a='sv' data-v='ikke_for_mig'>Ikke for mig</button><button type='button' class='bt sek' data-a='sv' data-v='ikke_set'>Har ikke set den</button></div>"+
-"<div class='lr'><button type='button' class='lk' data-a='sv' data-v='ved_ikke'>Ved ikke</button><button type='button' class='lk' data-a='setsenere'>Gør resten senere</button></div>";}
+"<div class='lr'><button type='button' class='lk' data-a='sv' data-v='ved_ikke'>Kan ikke huske det</button><button type='button' class='lk' data-a='setsenere'>Gør resten senere</button></div>";}
 function setEnde(){if(S.spm){S.q=1;tegn();return;}tegn();apiS({pid:S.pid,hvad:"laert"}).then(function(j){if(j&&j.laert&&S){S.laert=j.laert;tegn();}});}
 function setLuk(faerdig){var pid=S&&S.pid;luk();MODE="valg";if(!pid)return;apiS({pid:pid,hvad:"slut",on:!!faerdig}).then(function(){tjekSet();});}
 function tjekSet(){fjernKort();if(!CUR||!CUR.pid||!P||!find(CUR.pid))return;var pid=CUR.pid;
 apiS({pid:pid}).then(function(j){if(!j||!j.on||!CUR||CUR.pid!==pid)return;S={t:j.titler||[],i:0,ja:0,pid:pid,faerdig:!!j.faerdig,rest:j.rest||0,spm:!!j.spm,valg:j.fravalg_valg||[],fv:{},q:0,laert:""};
 if(j.vis&&(S.t.length||S.spm))setAaben();else if(j.kort&&(S.t.length||S.spm))kort(0);});}
+function retSvar(){if(!CUR||!CUR.pid)return;var pid=CUR.pid;apiS({pid:pid,hvad:"ret"}).then(function(j){if(!j||!j.on||!j.fravalg_valg)return;var fv={};(j.fravalg||[]).forEach(function(k){fv[k]=true;});
+S={t:[],i:0,ja:0,pid:pid,faerdig:true,rest:0,spm:true,valg:j.fravalg_valg,fv:fv,q:1,laert:"",ret:true,form:j.form||""};fjernKort();aaben("set");});}
 function setAaben(){S.i=0;S.ja=0;if(!S.t.length&&S.spm)S.q=1;aaben("set");}
 var KORT_CSS=":host{all:initial;display:block}*{box-sizing:border-box}.k{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:14px 0 4px;padding:14px 16px;border-radius:16px;background:var(--surface,#15171B);border:1px solid var(--line,#262A30);font:15px/1.4 "+FB+";color:var(--fg,#F4F5F6)}"+
 ".t{flex:1;min-width:200px}.t b{display:block;font:700 17px/1.25 "+FT+"}.t span{color:var(--muted,#A3ABA8);font-size:14px}"+
@@ -115,7 +117,7 @@ function aaben(mode){MODE=mode||"valg";FEJL="";SLET=0;
 if(!host){host=document.createElement("div");host.setAttribute("data-s365-profil","");root=host.attachShadow?host.attachShadow({mode:"open"}):host;
 root.innerHTML="<style>"+CSS+"</style><div class='ov' role='dialog' aria-modal='true' aria-label='Hvem ser?'><div class='bx'></div></div>";
 root.addEventListener("click",klik);root.addEventListener("keydown",function(e){if(e.key==="Enter"&&e.target&&e.target.id==="pn"){e.preventDefault();handl("opret");}
-if(e.key==="Escape"&&MODE==="set"){setLuk(S&&S.i>=S.t.length&&!S.spm);return;}if(e.key==="Escape"&&gyldig(CUR))luk();});document.body.appendChild(host);}
+if(e.key==="Escape"&&MODE==="set"){if(S&&S.ret){S=null;luk();MODE="valg";return;}setLuk(S&&S.i>=S.t.length&&!S.spm);return;}if(e.key==="Escape"&&gyldig(CUR))luk();});document.body.appendChild(host);}
 host.style.display="";try{document.documentElement.style.overflow="hidden";}catch(e){}tegn();}
 function luk(){if(host)host.style.display="none";try{document.documentElement.style.overflow="";}catch(e){}}
 function tag(j){if(j&&j.on){P=j;FEJL=j.fejl||"";}return j;}
@@ -125,7 +127,9 @@ function handl(a,id,v){
 if(a==="sv"&&S&&S.i<S.t.length){var x=S.t[S.i];if(v!=="ved_ikke")S.ja++;apiS({pid:S.pid,hvad:"svar",type:x.type,id:x.id,svar:v});S.i++;if(S.i>=S.t.length)setEnde();else tegn();return;}
 if(a==="fv"&&S){S.fv[v]=!S.fv[v];tegn();return;}
 if(a==="q2"&&S){S.q=2;tegn();return;}
-if(a==="form"&&S){var fl=Object.keys(S.fv).filter(function(k){return S.fv[k];});S.spm=false;S.q=0;tegn();apiS({pid:S.pid,hvad:"smag",fravalg:fl,form:v}).then(function(j){if(j&&j.laert&&S){S.laert=j.laert;tegn();}});return;}
+if(a==="form"&&S){var fl=Object.keys(S.fv).filter(function(k){return S.fv[k];});
+if(S.ret){var rp=S.pid;S=null;luk();MODE="valg";apiS({pid:rp,hvad:"smag",fravalg:fl,form:v});return;}
+S.spm=false;S.q=0;tegn();apiS({pid:S.pid,hvad:"smag",fravalg:fl,form:v}).then(function(j){if(j&&j.laert&&S){S.laert=j.laert;tegn();}});return;}
 if(a==="setslut"){setLuk(true);return;}
 if(a==="setflere"){var pid=S.pid,ja=S.ja;apiS({pid:pid,hvad:"slut",on:true}).then(function(){return apiS({pid:pid,hvad:"flere"});}).then(function(j){if(j&&j.on&&j.titler&&j.titler.length){S={t:j.titler,i:0,ja:ja,pid:pid,faerdig:true,rest:j.rest||0,spm:false,valg:[],fv:{},q:0,laert:""};tegn();}else setLuk(true);});return;}
 if(a==="setsenere"){setLuk(false);return;}
@@ -157,14 +161,15 @@ function tegnChips(){tegnKnapper();tegnWidgets();var p=CUR&&P&&find(CUR.pid);chi
 b.innerHTML=p?"<span class='av' style='background:"+farve(p)+"'>"+bogstav(p.navn)+"</span><span class='n'>"+esc(p.navn)+"</span>":"<span class='av' style='background:#A3ABA8'>?</span><span class='n'>Hvem ser?</span>";
 b.setAttribute("aria-label",p?"Profil: "+p.navn+". Skift profil":"Vælg profil");});}
 function monter(){if(kontoKnapper().length)return;var f=chip(false);f.style.cssText="position:fixed;top:60px;right:12px;z-index:50";document.body.appendChild(f);}
-var WID_CSS=":host{all:initial;display:block}*{box-sizing:border-box}.w{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:16px;background:var(--surface,#15171B);border:1px solid var(--line,#262A30);font:15px/1.35 "+FB+";color:var(--fg,#F4F5F6)}"+
+var WID_CSS=":host{all:initial;display:block}*{box-sizing:border-box}.w{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;padding:10px 12px;border-radius:16px;background:var(--surface,#15171B);border:1px solid var(--line,#262A30);font:15px/1.35 "+FB+";color:var(--fg,#F4F5F6)}"+
 ".av{flex:none;display:grid;place-items:center;width:40px;height:40px;border-radius:50%;font:700 18px/1 "+FT+";color:#0B0C0E}.t{flex:1;min-width:0;display:flex;flex-direction:column}.t span{font-size:13px;color:var(--muted,#A3ABA8)}.t b{font:700 17px/1.25 "+FT+";overflow:hidden;text-overflow:ellipsis;white-space:nowrap}"+
-"button{all:unset;box-sizing:border-box;cursor:pointer;flex:none;display:inline-flex;align-items:center;min-height:40px;padding:0 14px;border-radius:999px;border:1px solid var(--line,#262A30);font:700 14px/1 "+FB+";color:var(--fg,#F4F5F6)}button:hover{border-color:var(--mint,#58D9AE)}button:focus-visible{outline:2px solid var(--mint,#58D9AE);outline-offset:2px}";
+"button{all:unset;box-sizing:border-box;cursor:pointer;flex:none;display:inline-flex;align-items:center;min-height:40px;padding:0 14px;border-radius:999px;border:1px solid var(--line,#262A30);font:700 14px/1 "+FB+";color:var(--fg,#F4F5F6)}button:hover{border-color:var(--mint,#58D9AE)}button:focus-visible{outline:2px solid var(--mint,#58D9AE);outline-offset:2px}"+
+"button.r{flex-basis:100%;min-height:36px;padding:0;border:0;font-weight:500;color:var(--muted,#A3ABA8);text-decoration:underline;text-underline-offset:3px}";
 var widgets=[];
 function tegnWidgets(){var p=CUR&&P&&find(CUR.pid);widgets=widgets.filter(function(r){return r.host&&r.host.isConnected!==false;});widgets.forEach(function(r){var w=r.querySelector(".w");if(!w)return;
-w.innerHTML=(p?"<span class='av' style='background:"+farve(p)+"'>"+bogstav(p.navn)+"</span><span class='t'><span>Du ser som</span><b>"+esc(p.navn)+"</b></span>":"<span class='t'><b>Hvem ser?</b></span>")+"<button type='button'>"+(p?"Skift profil":"Vælg profil")+"</button>";});}
+w.innerHTML=(p?"<span class='av' style='background:"+farve(p)+"'>"+bogstav(p.navn)+"</span><span class='t'><span>Du ser som</span><b>"+esc(p.navn)+"</b></span>":"<span class='t'><b>Hvem ser?</b></span>")+"<button type='button' data-w='skift'>"+(p?"Skift profil":"Vælg profil")+"</button>"+(p&&p.id?"<button type='button' class='r' data-w='ret'>Ret det, du aldrig vil se</button>":"");});}
 function widget(){if(!P)return null;var h=document.createElement("div");h.setAttribute("data-s365-profil-linje","");var r=h.attachShadow?h.attachShadow({mode:"open"}):h;
-r.innerHTML="<style>"+WID_CSS+"</style><div class='w'></div>";r.addEventListener("click",function(e){var t=e.target;while(t&&t!==r&&t.tagName!=="BUTTON")t=t.parentNode;if(t&&t.tagName==="BUTTON")aaben("valg");});
+r.innerHTML="<style>"+WID_CSS+"</style><div class='w'></div>";r.addEventListener("click",function(e){var t=e.target;while(t&&t!==r&&t.tagName!=="BUTTON")t=t.parentNode;if(t&&t.tagName==="BUTTON"){if(t.getAttribute("data-w")==="ret")retSvar();else aaben("valg");}});
 widgets.push(r);setTimeout(tegnWidgets,0);return h;}
 function start(){api({}).then(function(j){if(!j||!j.on)return;P=j;CUR=laes();monter();
 if(gyldig(CUR)){var p=find(CUR.pid);CUR.navn=p.navn;CUR.at=Date.now();skriv(CUR);meld();tjekSet();}
