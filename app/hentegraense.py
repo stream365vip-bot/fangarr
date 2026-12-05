@@ -22,6 +22,18 @@ Det gør Fangarr (hvert 2. minut, kun sonarr2):
 Første gang jobbet kører, læser det loggen GRAB_LOOKBACK_HOURS timer (48) tilbage, så afvisninger fra før
 opdateringen også kommer med. Fangarr henter aldrig selv noget her – den beder kun sonarr2 søge, så sonarr2's
 egne regler (profil, ventetid, point) gælder som altid. Slås fra med GRAB_RETRY=false i fangarr.env.
+
+Defekt udgave (3.22.0): 5. dec. 2026 svarede TorrentLeech fejl 500, hver gang sonarr2 ville hente ÉN bestemt
+torrent (Abbott Elementary S06E02, 44 gange). Det er ikke en hentegrænse – udgaven er i stykker hos trackeren.
+Men sonarr2 valgte den samme udgave ved hver ny søgning, og efter hver fejl satte sonarr2 hele trackeren på
+pause ("Indexers unavailable due to failures"), så intet andet blev fundet dér. Derfor:
+- Fangarr tæller, hvor mange gange den SAMME udgave er fejlet (tabellen `grab_fail`; fejl tættere end 5 min.
+  tæller som én, så en rigtig hentegrænse, der afviser mange på få sekunder, ikke rammes).
+- Efter GRAB_DEAD_TRIES fejl (2) spærres udgaven i sonarr2 med en Release Profile ("Fangarr – defekte udgaver
+  (<tracker>)", Must Not Contain = udgavens navn, kun for den tracker). Så vælger sonarr2 den næstbedste.
+  En hentning, der aldrig kom i køen, kan ikke lægges på sonarr2's blocklist – derfor en Release Profile.
+- Fangarr trykker "Test" på trackeren i sonarr2 (API), som ophæver pausen, når testen lykkes, og søger straks.
+- Spærringen fjernes igen efter GRAB_DEAD_DAYS dage (14), og profilen slettes, når den er tom.
 """
 import datetime
 import os
@@ -37,6 +49,10 @@ BATCH = max(1, int(os.environ.get("GRAB_RETRY_BATCH") or "3"))
 MINUTES = max(1, int(os.environ.get("GRAB_RETRY_MINUTES") or "10"))
 HOURS = max(1, int(os.environ.get("GRAB_RETRY_HOURS") or "24"))
 LOOKBACK_HOURS = max(1, int(os.environ.get("GRAB_LOOKBACK_HOURS") or "48"))
+DEAD_TRIES = max(2, int(os.environ.get("GRAB_DEAD_TRIES") or "2"))   # så mange fejl på samme udgave = defekt
+DEAD_DAYS = max(1, int(os.environ.get("GRAB_DEAD_DAYS") or "14"))     # så længe er udgaven spærret i sonarr2
+DEAD_GAP = 300          # fejl på samme udgave tættere end 5 min. tæller som én
+PROFILE = "Fangarr – defekte udgaver"
 MAX_PAGES = 30          # højst 3.000 loglinjer pr. runde
 NEAR_SECONDS = 15       # så tæt skal "Couldn't add release" ligge på "Grab Limit reached" for at høre sammen
 
@@ -73,6 +89,9 @@ def _table():
         if "kind" not in [r[1] for r in con.execute("PRAGMA table_info(grab_retry)").fetchall()]:
             # 1.22.1: 'afvist' = trackeren afviste hentningen, 'ekstra' = seriens øvrige manglende afsnit
             con.execute("ALTER TABLE grab_retry ADD COLUMN kind TEXT DEFAULT 'afvist'")
+        # 3.22.0: hvor mange gange den samme udgave er fejlet, og hvornår den blev spærret i sonarr2
+        con.execute("CREATE TABLE IF NOT EXISTS grab_fail (release TEXT PRIMARY KEY, indexer TEXT, count INTEGER DEFAULT 0,"
+                    " first_at TEXT, last_at TEXT, blocked_at TEXT, series TEXT, labels TEXT)")
     return con
 
 
@@ -103,6 +122,147 @@ def rejected_releases(records):
         if near or _RE_429.search(exc):
             out[name] = (indexer, t)
     return out
+
+
+def failed_adds(records):
+    """3.22.0: ALLE hentninger, sonarr2 ikke kunne lægge i køen (uanset grund), ældste først: [(udgave, indexer, tid)]."""
+    out = []
+    for r in records:
+        m, t = _RE_ADD.search(r.get("message") or ""), _parse_time(r.get("time"))
+        if m and t is not None:
+            out.append((m.group(1).strip(), m.group(2).strip(), t))
+    return sorted(out, key=lambda x: x[2])
+
+
+def count_failures(con, fails):
+    """Tæl fejl pr. udgave. Returnerer de udgaver, der nu har nået DEAD_TRIES og ikke er spærret endnu."""
+    hit = []
+    for name, indexer, t in fails:
+        row = con.execute("SELECT * FROM grab_fail WHERE release=?", (name,)).fetchone()
+        last = _parse_time(row["last_at"]) if row else None
+        if row is None or (last is not None and (t - last).total_seconds() > LOOKBACK_HOURS * 3600 and not row["blocked_at"]):
+            with con:   # ny udgave – eller så gammel en fejl, at der tælles forfra
+                con.execute("INSERT OR REPLACE INTO grab_fail (release, indexer, count, first_at, last_at) VALUES (?,?,1,?,?)",
+                            (name, indexer, t.isoformat(), t.isoformat()))
+            count = 1
+        elif row["blocked_at"]:
+            continue
+        elif last is not None and (t - last).total_seconds() < DEAD_GAP:
+            continue    # samme forsøg (eller en byge fra en rigtig hentegrænse)
+        else:
+            count = int(row["count"] or 0) + 1
+            with con:
+                con.execute("UPDATE grab_fail SET count=?, last_at=?, indexer=? WHERE release=?",
+                            (count, t.isoformat(), indexer or row["indexer"], name))
+        if count >= DEAD_TRIES and name not in hit:
+            hit.append(name)
+    return hit
+
+
+def _terms(v):
+    """Release Profile-feltet 'ignored' som liste (ældre sonarr gav én tekst med kommaer)."""
+    if isinstance(v, str):
+        return [x.strip() for x in v.split(",") if x.strip()]
+    return [str(x) for x in (v or [])]
+
+
+def _profile_name(indexer):
+    who = (indexer or "").replace(" (Prowlarr)", "").strip()
+    return f"{PROFILE} ({who})" if who else PROFILE
+
+
+def block(inst, con, name):
+    """Spær en defekt udgave i sonarr2, ophæv trackerens pause og læg afsnittene til ny søgning.
+    Returnerer {"title", "labels", "indexer", "count", "tested"} – eller None, hvis intet blev spærret."""
+    utc = _utcnow()
+    row = con.execute("SELECT * FROM grab_fail WHERE release=?", (name,)).fetchone()
+    if row is None or row["blocked_at"]:
+        return None
+    try:
+        p = _d["arr"](inst, "GET", "/parse", params={"title": name}) or {}
+        series = p.get("series") or {}
+        eps = [e for e in p.get("episodes") or [] if e.get("id") and e.get("monitored") and not e.get("hasFile")]
+        if not series.get("id") or not eps:
+            return None     # afsnittet er kommet hjem ad anden vej (eller er ukendt) – intet at spærre for
+        idx = next((i for i in _d["arr"](inst, "GET", "/indexer") or [] if i.get("name") == row["indexer"]), None)
+        pname = _profile_name(row["indexer"] if idx else "")
+        prof = next((x for x in _d["arr"](inst, "GET", "/releaseprofile") or [] if x.get("name") == pname), None)
+        terms = _terms(prof.get("ignored")) if prof else []
+        if name not in terms:
+            terms.append(name)
+        if prof:
+            _d["arr"](inst, "PUT", f"/releaseprofile/{prof['id']}", json=dict(prof, ignored=terms, enabled=True))
+        else:
+            _d["arr"](inst, "POST", "/releaseprofile", json={"name": pname, "enabled": True, "required": [], "ignored": terms,
+                                                             "indexerId": idx["id"] if idx else 0, "tags": []})
+    except Exception as e:
+        _d["log"].warning("Defekt udgave: kunne ikke spærre %s i sonarr2 (%s)", name, e.__class__.__name__)
+        return None
+    labels = sorted(ep_label(e) for e in eps)
+    with con:
+        con.execute("UPDATE grab_fail SET blocked_at=?, series=?, labels=? WHERE release=?",
+                    (utc.isoformat(), series.get("title") or "", ", ".join(labels), name))
+        for e in eps:
+            old = con.execute("SELECT status FROM grab_retry WHERE episode_id=?", (e["id"],)).fetchone()
+            if old and old["status"] == "venter":
+                continue
+            con.execute("INSERT OR REPLACE INTO grab_retry (episode_id, series_id, series, label, release, indexer,"
+                        " found_at, tries, last_try, status, notified, kind) VALUES (?,?,?,?,?,?,?,0,NULL,'venter',0,'afvist')",
+                        (e["id"], series["id"], series.get("title") or "", ep_label(e), name, row["indexer"], utc.isoformat()))
+    tested = False
+    if idx:
+        try:    # en vellykket test ophæver sonarr2's pause af trackeren (IndexerFactory.Test → RecordSuccess)
+            _d["arr"](inst, "POST", "/indexer/test", json=idx)
+            tested = True
+        except Exception as e:
+            _d["log"].warning("Defekt udgave: testen af %s i sonarr2 lykkedes ikke (%s)", row["indexer"], e.__class__.__name__)
+    _d["kv_set"]("grab_last_batch", "")     # søg straks – vent ikke på næste portion
+    return {"title": series.get("title") or "", "labels": labels, "indexer": row["indexer"] or "",
+            "count": int(row["count"] or 0), "tested": tested}
+
+
+def announce_dead(dead):
+    for name, g in dead.items():
+        who = (g["indexer"] or "Trackeren").replace(" (Prowlarr)", "")
+        pause = (f"og ophævet sonarr2's pause af {who}" if g["tested"] else
+                 f"men kunne ikke ophæve sonarr2's pause af {who} – tryk Test på den under Settings › Indexers i sonarr2")
+        text = (f"⚠️ Fangarr – defekt udgave\n\n{who} kunne ikke levere en udgave af {g['title']} "
+                f"({short_list(g['labels'])}) – {g['count']} forsøg:\n{name}\n\nFangarr har spærret udgaven i sonarr2, "
+                f"så sonarr2 vælger en anden, {pause}. Afsnittene søges igen nu. Spærringen fjernes efter {DEAD_DAYS} dage.")
+        detail = f"{who}: udgaven {name} fejlede {g['count']} gange – spærret i sonarr2, {short_list(g['labels'])} søges igen"
+        _d["telegram"](text)
+        _d["log"].info("Defekt udgave: %s – %s", g["title"], detail)
+        _d["write_log"]("series", "", g["title"], None, "hentegrænse", "", detail, False)
+
+
+def unblock(inst, con):
+    """Fjern spærringer, der er ældre end DEAD_DAYS (tjekkes højst én gang i timen)."""
+    utc = _utcnow()
+    last = _parse_time(_d["kv_get"]("grab_unblock_at"))
+    if last is not None and utc - last < datetime.timedelta(hours=1):
+        return
+    _d["kv_set"]("grab_unblock_at", utc.isoformat())
+    old = con.execute("SELECT * FROM grab_fail WHERE blocked_at IS NOT NULL AND blocked_at != '' AND blocked_at < ?",
+                      ((utc - datetime.timedelta(days=DEAD_DAYS)).isoformat(),)).fetchall()
+    if old:
+        gone = {r["release"] for r in old}
+        for prof in _d["arr"](inst, "GET", "/releaseprofile") or []:
+            if not str(prof.get("name") or "").startswith(PROFILE):
+                continue
+            terms = _terms(prof.get("ignored"))
+            keep = [x for x in terms if x not in gone]
+            if len(keep) == len(terms):
+                continue
+            if keep:
+                _d["arr"](inst, "PUT", f"/releaseprofile/{prof['id']}", json=dict(prof, ignored=keep))
+            else:
+                _d["arr"](inst, "DELETE", f"/releaseprofile/{prof['id']}")
+        with con:
+            con.executemany("DELETE FROM grab_fail WHERE release=?", [(x,) for x in gone])
+        _d["log"].info("Defekt udgave: %s spærring(er) fjernet efter %s dage", len(gone), DEAD_DAYS)
+    with con:   # udgaver, der kun fejlede en enkelt gang, glemmes efter 30 dage
+        con.execute("DELETE FROM grab_fail WHERE (blocked_at IS NULL OR blocked_at='') AND last_at < ?",
+                    ((utc - datetime.timedelta(days=30)).isoformat(),))
 
 
 def _fetch_log(inst, since):
@@ -150,10 +310,21 @@ def _n(count):
 
 
 def scan(inst, con):
-    """Trin 1-3: find nye afvisninger i sonarr2's log, husk afsnittene, og send én besked pr. serie."""
+    """Trin 1-3: find nye afvisninger i sonarr2's log, husk afsnittene, og send én besked pr. serie.
+    Returnerer (nye afvisninger pr. serie, defekte udgaver spærret i denne runde)."""
     utc = _utcnow()
     since = _parse_time(_d["kv_get"]("grab_seen")) or utc - datetime.timedelta(hours=LOOKBACK_HOURS)
-    records = _fetch_log(inst, since)
+    # 3.22.0: fejl pr. udgave har sit eget mærke, så første runde efter opdateringen også ser fejlene fra før
+    since_fail = _parse_time(_d["kv_get"]("grab_fail_seen")) or utc - datetime.timedelta(hours=LOOKBACK_HOURS)
+    every = _fetch_log(inst, min(since, since_fail))
+    times = [t for t in (_parse_time(r.get("time")) for r in every) if t is not None]
+    dead = {}
+    for name in count_failures(con, failed_adds([r for r in every if (_parse_time(r.get("time")) or since_fail) > since_fail])):
+        info = block(inst, con, name)
+        if info:
+            dead[name] = info
+    _d["kv_set"]("grab_fail_seen", (max(times) if times else utc).isoformat())
+    records = [r for r in every if (_parse_time(r.get("time")) or since) > since]
     newest = max((t for t in (_parse_time(r.get("time")) for r in records) if t is not None), default=None)
     found = rejected_releases(records)
     new = {}   # series_id -> {"title":…, "labels":[…], "indexer":…}
@@ -184,7 +355,7 @@ def scan(inst, con):
         _d["kv_set"]("grab_seen", newest.isoformat())
     elif _d["kv_get"]("grab_seen") is None:
         _d["kv_set"]("grab_seen", utc.isoformat())
-    return new
+    return new, dead
 
 
 def expand(inst, con):
@@ -231,8 +402,9 @@ def announce(new, extra):
                 "de kan være sprunget over, fordi sonarr2 sætter trackeren på pause efter en afvisning.") if e else ""
         if g:
             who = (g["indexer"] or "Trackeren").replace(" (Prowlarr)", "")
-            text = (f"⚠️ Fangarr – hentegrænse\n\n{who} afviste {_n(len(g['labels']))} af {title}, fordi der blev hentet "
-                    f"for meget på én gang: {short_list(g['labels'])}.{more}\n\n{tail}")
+            text = (f"⚠️ Fangarr – hentegrænse\n\n{who} afviste hentningen af {_n(len(g['labels']))} af {title}: "
+                    f"{short_list(g['labels'])}. Det er enten trackerens hentegrænse eller en udgave, der er i stykker – "
+                    f"fejler samme udgave igen, spærrer Fangarr den, så sonarr2 vælger en anden.{more}\n\n{tail}")
             detail = f"{who} afviste {_n(len(g['labels']))} ({short_list(g['labels'])})"
             if e:
                 detail += f" + {_n(len(e['labels']))} øvrige manglende ({short_list(e['labels'])})"
@@ -329,10 +501,12 @@ def tick():
         return
     con = _table()
     try:
-        new = scan(inst, con)
+        new, dead = scan(inst, con)
         extra = expand(inst, con)
+        announce_dead(dead)
         announce(new, extra)
         retry(inst, con)
+        unblock(inst, con)
     finally:
         con.close()
 
@@ -344,7 +518,10 @@ def state():
         return {"enabled": False, "waiting": [], "recent": []}
     con = _table()
     rows = [dict(r) for r in con.execute("SELECT * FROM grab_retry ORDER BY found_at DESC, label").fetchall()]
+    dead = [dict(r) for r in con.execute("SELECT * FROM grab_fail WHERE blocked_at IS NOT NULL AND blocked_at != ''"
+                                         " ORDER BY blocked_at DESC").fetchall()]
     con.close()
     return {"enabled": ENABLED and bool(_d["sonarr"]()), "batch": BATCH, "minutes": MINUTES, "hours": HOURS,
+            "dead_tries": DEAD_TRIES, "dead_days": DEAD_DAYS, "dead": dead,
             "waiting": [r for r in rows if r["status"] == "venter"],
             "recent": [r for r in rows if r["status"] != "venter"][:50]}
