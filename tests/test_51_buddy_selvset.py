@@ -10,7 +10,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app import kob, main
-from app.buddy import guide, mere, motor, profil, selvset
+from app.buddy import guide, mere, motor, profil, reality, selvset
 
 TOKEN = "t" * 40
 H = {"X-Nyt-Token": TOKEN}
@@ -25,7 +25,7 @@ def _ts(dage):
 @pytest.fixture()
 def c(monkeypatch):
     with TestClient(main.app) as cl:
-        for t in ("b_profile", "b_set", "b_title", "b_plakat", "b_liste"):
+        for t in ("b_profile", "b_set", "b_title", "b_plakat", "b_liste", "b_reality"):
             main.kunder.run(f"DELETE FROM {t}")
         for k in ("buddy_motor", "buddy_guide", "buddy_mere"):
             main.kv_set(k, "{}")
@@ -251,20 +251,23 @@ def test_de_to_spoergsmaal_og_fravalg(c, hist):
 
 
 def test_fravalg_er_smalle_og_genkendes_paa_maerker_genre_og_noegleord(c, hist):
-    _kat(1, gys=1), _kat(2, western=0.6), _kat(3, vold=0.6), _kat(4, vold=0.3, romantik=1, animation=1, krig=1, scifi=1, dokumentar=1)
+    _kat(1, gys=1), _kat(2, western=0.6), _kat(3, vold=1), _kat(4, vold=0.6, romantik=1, animation=1, krig=1, scifi=1, dokumentar=1)
     for tmdb, kind, ekstra in ((5, "tv", {"genrer": [10764]}), (6, "tv", {"noegleord": ["Anime"]}), (7, "movie", {"noegleord": ["superhero", "based on comic"]}),
                                (8, "movie", {"noegleord": ["musical"]}), (9, "movie", {"noegleord": ["based on comic"]})):
         _kat(tmdb, kind=kind)
         f = json.loads(main.kunder.rows("SELECT facts FROM b_title WHERE kind=? AND tmdb=?", (kind, tmdb))[0]["facts"])
         main.kunder.run("UPDATE b_title SET facts=? WHERE kind=? AND tmdb=?", (json.dumps({**f, **ekstra}), kind, tmdb))
-    _kat(10, animation=1, sprog="ja")
+    _kat(10, animation=1, sprog="ja"), _kat(11, kind="tv")
+    f = json.loads(main.kunder.rows("SELECT facts FROM b_title WHERE kind='tv' AND tmdb=11")[0]["facts"])
+    main.kunder.run("UPDATE b_title SET facts=? WHERE kind='tv' AND tmdb=11", (json.dumps({**f, "genrer": [10764]}),))
+    reality.gem({("tv", 5): "dating", ("tv", 11): "arbejde"}, "jesper")          # nr. 5 er et datingprogram, nr. 11 et bilprogram
     motor._C["stempel"] = None
     K = selvset.fravalg_kort()
     assert K == {("movie", 1): {"gys"}, ("movie", 2): {"western"}, ("movie", 3): {"vold"}, ("tv", 5): {"reality"}, ("tv", 6): {"anime"}, ("movie", 7): {"superhelte"},
-                 ("movie", 8): {"musical"}, ("movie", 10): {"anime"}}                              # brede genrer og "based on comic" alene rammer intet
+                 ("movie", 8): {"musical"}, ("movie", 10): {"anime"}}          # brede genrer, vold på 0,6, bilprogrammet og "based on comic" alene rammer intet
     assert {k for k, _ in selvset.FRAVALG}.isdisjoint({"romantik", "animation", "dokumentar", "scifi", "krig"})
     tal = {f["key"]: f for f in c.get("/api/buddy/guide").json()["fravalg"]}
-    assert tal["anime"]["antal"] == 2 and tal["gys"] == {"key": "gys", "navn": "Gys", "antal": 1, "eksempler": ["Kendt 1"]} and tal["vold"]["navn"] == "Meget vold"
+    assert tal["anime"]["antal"] == 2 and tal["gys"] == {"key": "gys", "navn": "Gys", "antal": 1, "eksempler": ["Kendt 1"]} and tal["vold"]["navn"] == "Meget vold" and tal["vold"]["antal"] == 1 and tal["reality"]["navn"] == "Dating- og kendisreality" and tal["reality"]["antal"] == 1
     pid = _ny(c, spurgt=False)
     assert _s(c, pid, hvad="smag", fravalg=["romantik", "animation", "anime"], form="film")["ok"] is True and selvset.fravalgt(pid) == {"anime"}       # gamle, brede valg gemmes ikke
     r = _s(c, pid, hvad="ret")
@@ -272,6 +275,18 @@ def test_fravalg_er_smalle_og_genkendes_paa_maerker_genre_og_noegleord(c, hist):
     _s(c, pid, hvad="smag", fravalg=[], form="serier")
     assert _s(c, pid, hvad="ret")["fravalg"] == [] and _s(c, pid, hvad="ret")["form"] == "serier"
     assert _s(c, 0, hvad="ret").get("fravalg_valg") is None
+
+
+def test_laert_tager_genren_med_selv_om_den_er_almindelig_og_gentager_ikke_ord(c, hist):
+    for i in range(1, 7):
+        _kat(i, drama=1, dialog=1, alvorlig=1 if i < 5 else 0, jordnaer=1)
+    for i in range(20, 60):
+        _kat(i, drama=1)                                                                          # drama er lige så almindeligt i biblioteket
+    hist(JESPER, [("movie", i, i, 95) for i in range(1, 7)])
+    pid = _ny(c)
+    for i in range(1, 7):
+        _s(c, pid, hvad="svar", type="movie", id=i, svar="kan_lide")
+    assert selvset.laert(pid) == "alvorlige dramaer, realistiske historier og gode dialoger"      # før: "gode dialoger, alvorlige historier og realistiske historier"
 
 
 def test_laert_naevner_kun_det_der_tydeligt_gaar_igen(c, hist):

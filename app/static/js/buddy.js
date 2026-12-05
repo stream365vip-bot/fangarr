@@ -14,7 +14,8 @@ async function buLoad() {
   if (BU_TAB === "status") { buHentStatus(); if (BU.koerer) BU_TIMER = setTimeout(() => { if (TAB === "guide" && SUB.guide === "buddy" && BU_TAB === "status") buLoad(); }, 5000); }
   if (BU_TAB === "titler" && !BU_LIST) buSoeg();
   if (BU_TAB === "ai") { await buHentAi(); if (BU.koerer) BU_TIMER = setTimeout(() => { if (TAB === "guide" && SUB.guide === "buddy" && BU_TAB === "ai") buLoad(); }, 5000); }
-  if (BU_TAB === "guiden") { try { BU_GUIDE = await api("/api/buddy/guide"); } catch (e) { BU_GUIDE = {fejl: e.message}; } buRender(); }
+  if (BU_TAB === "guiden") { try { BU_GUIDE = await api("/api/buddy/guide"); } catch (e) { BU_GUIDE = {fejl: e.message}; } buRender();
+    if (BU_GUIDE.reality && BU_GUIDE.reality.koerer) BU_TIMER = setTimeout(() => { if (TAB === "guide" && SUB.guide === "buddy" && BU_TAB === "guiden") buLoad(); }, 5000); }
   if (BU_TAB === "maaling") { try { BU_MAAL = await api("/api/buddy/maaling?dage=" + BU_MAAL_DAGE); } catch (e) { BU_MAAL = {fejl: e.message}; } buRender(); }
   if (BU_TAB === "ord") { await buHentOrd(); if (BU_ORD && BU_ORD.koerer) BU_TIMER = setTimeout(() => { if (TAB === "guide" && SUB.guide === "buddy" && BU_TAB === "ord") buLoad(); }, 5000); }
 }
@@ -428,6 +429,29 @@ let BU_GUIDE = null, BU_MAAL = null, BU_MAAL_DAGE = 30;
 async function buGuideGem(b) {
   try { BU_GUIDE = await api("/api/buddy/guide", {method: "POST", body: JSON.stringify(b)}); toast("Gemt"); buRender(); } catch (e) { toast(e.message, true); }
 }
+// 3.30.0 – reality-serierne sorteres i undertyper, så fravalget "Dating- og kendisreality" ikke rammer Top Gear og MasterChef.
+function buReality(r) {
+  if (!r) return "";
+  const valg = t => r.typer.map(x => `<option value="${x.key}" ${x.key === t ? "selected" : ""}>${esc(x.navn)}</option>`).join("");
+  return `<div style="margin-top:14px"><b>Reality-serierne</b> <span class="small">– ${r.i_alt} serier i Plex har TMDB's genre Reality. Fravalget "Dating- og kendisreality" rammer kun de to første typer.</span>
+    <div class="small" style="margin-top:4px">${r.typer.map(x => `${x.fravalg ? "<b>" : ""}${esc(x.navn)}: ${x.antal}${x.fravalg ? "</b>" : ""}`).join(" · ")}${r.mangler ? ` · <span style="color:var(--warn)">${r.mangler} er ikke sorteret</span>` : ""}</div>
+    ${r.mangler ? `<div style="margin-top:8px">${r.koerer ? '<span class="small">En kørsel er i gang …</span>' : r.klar ? `<span class="small" style="color:var(--warn)">${esc(r.klar)}</span>`
+      : `<button class="b pri" onclick="buRealitySorter()">Sortér ${r.mangler} serier med ${esc(r.model_navn)}</button> <span class="small">Skøn: ca. ${String(r.skoen_kr).replace(".", ",")} kr. Kun titel, år, land og nøgleord sendes.</span>`}</div>` : ""}
+    <details style="margin-top:8px"><summary class="small" style="cursor:pointer">Se og ret serierne</summary><div style="max-height:420px;overflow:auto;margin-top:6px"><table><tbody>
+      ${r.serier.map((x, i) => `<tr><td>${esc(x.title)} <span class="small">${x.year || ""}${x.rettet ? " · rettet af dig" : ""}</span></td>
+        <td><select onchange="buRealityRet(${i}, this.value)">${x.type ? "" : '<option value="" selected>Ikke sorteret</option>'}${valg(x.type)}</select></td></tr>`).join("")}
+    </tbody></table></div></details></div>`;
+}
+async function buRealitySorter() {
+  const r = BU_GUIDE.reality;
+  if (!confirm(`Sortér ${r.mangler} reality-serier med ${r.model_navn}?\n\nSkøn: ca. ${String(r.skoen_kr).replace(".", ",")} kr. Den rigtige pris står i AI-loggen bagefter.\nTil AI'en sendes kun titel, år, land og TMDB's nøgleord – intet om kunder.`)) return;
+  try { await api("/api/buddy/reality/sorter", {method: "POST"}); toast("Sorteringen er sat i gang"); setTimeout(buLoad, 1500); } catch (e) { toast(e.message, true); }
+}
+async function buRealityRet(i, type) {
+  const x = BU_GUIDE.reality.serier[i];
+  if (!type) return;
+  try { BU_GUIDE.reality = await api("/api/buddy/reality/ret", {method: "POST", body: JSON.stringify({kind: x.kind, tmdb: x.tmdb, type})}); toast(`${x.title} er flyttet`); BU_GUIDE.fravalg = (await api("/api/buddy/guide")).fravalg; buRender(); } catch (e) { toast(e.message, true); }
+}
 async function buGuideForfra(uid) {
   const n = (BU_GUIDE.profiler[uid] || []).length;
   if (!confirm(`Start forfra for denne konto?\n\n${n} profil${n === 1 ? "" : "er"} og deres svar slettes helt, og guiden spørger "Hvem ser?" igen. Det kan ikke fortrydes.`)) return;
@@ -474,6 +498,7 @@ function buGuiden() {
         <span><b>Træk ${g.mere.straf_point} point fra svage film</b><div class="small">Kun når TMDB-bedømmelsen er under ${String(g.mere.straf_bed).replace(".", ",")} og mindst ${g.mere.straf_stemmer} har stemt. En titel med få stemmer rammes aldrig. Slå fra for at sammenligne.</div></span></label>
       <div class="small" style="margin-top:12px"><b>Det kan en profil vælge aldrig at se</b> – så mange titler i kataloget rammer hvert valg (tjek, at eksemplerne passer):<br>
         ${g.fravalg.map(f => `${esc(f.navn)}: ${f.antal}${f.eksempler.length ? " (fx " + f.eksempler.map(esc).join(", ") + ")" : ""}`).join("<br>")}</div>
+      ${buReality(g.reality)}
       <div class="small" style="margin-top:12px"><b>Miljø-mærker, der ikke passer med sproget:</b> ${g.mere.miljoe.antal} af ${g.mere.miljoe.af} mærker for britisk eller nordisk miljø står på en titel med et andet originalsprog.
         De nævnes ikke i guiden.${g.mere.miljoe.titler.length ? " Eksempler: " + g.mere.miljoe.titler.map(t => `${esc(t.title)} (${t.year || "?"}, ${esc(t.maerke)}, sprog ${esc(t.sprog)})`).join(" · ") + (g.mere.miljoe.antal > g.mere.miljoe.titler.length ? " …" : "") : ""}</div></div>`;
 }
