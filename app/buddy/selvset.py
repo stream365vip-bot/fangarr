@@ -1,9 +1,10 @@
 """Buddy – trin C1b (Fangarr 3.26.0): "Hvad har du selv set?".
 
 Regler (Jesper, 5. dec. 2026 – claude/buddy-trin-c-byggeplan.md):
-- Tautulli kender kun kontoen, ikke personen. En titel bliver først til en profils egen historik, når profilen selv siger det:
-  "Jeg så den" og "Vi så den sammen" er BEKRÆFTET. "Ikke mig" og "Ved ikke" er ikke – og alt andet på kontoen er ukendt.
-  Ukendt påvirker aldrig en personlig profil. "Vi så den sammen" bekræfter kun for den profil, der svarer.
+- Tautulli kender kun kontoen, ikke personen. En titel bliver først til en profils egen historik, når profilen selv siger det.
+  Fra 3.27.0 svarer profilen med ét tryk: "Elsker den", "Kan lide den" og "Ikke for mig" er BEKRÆFTET set – og siger samtidig, hvad
+  profilen syntes. "Har ikke set den" og "Ved ikke" er ikke bekræftet – og alt andet på kontoen er ukendt.
+  Ukendt påvirker aldrig en personlig profil. Et svar gælder kun for den profil, der svarer.
 - Højst ANTAL titler ad gangen: kun titler, der er set færdige (film mindst 85 %, serier mindst 2 afsnit), højst én pr. filmserie,
   en blanding af film og serier, nyere først, men med et par ældre.
 - Trinnet kan forlades når som helst. Er det ikke gjort færdigt, eller er der set noget nyt på kontoen siden, viser guiden et lille kort.
@@ -17,12 +18,14 @@ import time
 from . import guide, mere, motor, profil
 
 D = {}
-ANTAL = 10
-NYE_ANTAL = 7                        # så mange af de ANTAL tages fra de nyeste …
+ANTAL = 15                           # Jesper 5. dec. kl. 17:21 (Gemini og ChatGPT anbefalede 10, Jesper ville have 20)
+NYE_ANTAL = 10                       # så mange af de ANTAL tages fra de nyeste …
 AELDRE_DAGE = 90                     # … og resten fra titler, der er set for mere end så mange dage siden (hvis der er nogen)
-SAMME_SLAGS_MAX = 5                  # blandt de nyeste: højst så mange film eller så mange serier
-SVAR = ("mig", "sammen", "ikke", "ved_ikke")
-BEKRAEFTET = ("mig", "sammen")
+SAMME_SLAGS_MAX = 7                  # blandt de nyeste: højst så mange film eller så mange serier
+# 3.27.0: ét tryk giver både "har set" og smag (Gemini). De tre første betyder, at profilen selv har set titlen.
+SMAG = ("elsker", "kan_lide", "ikke_for_mig")
+SVAR = SMAG + ("ikke_set", "ved_ikke", "mig", "sammen", "ikke")          # de tre sidste er svar fra 3.26.0 (set uden bedømmelse / ikke mig)
+BEKRAEFTET = SMAG + ("mig", "sammen")
 HUSK = 600                           # sekunder – kontoens historik hentes højst så tit hos Tautulli
 _H, _L = {}, threading.Lock()
 _rate, _rate_lock = {}, threading.Lock()
@@ -86,6 +89,11 @@ def svar_for(pid):
 def bekraeftet(pid):
     """Profilens egen, bekræftede historik: {(kind, tmdb)}. Det er den, C1d og C1e må bruge."""
     return {k for k, v in svar_for(pid).items() if v in BEKRAEFTET}
+
+
+def smag(pid):
+    """Hvad profilen syntes om det, den har set: {(kind, tmdb): "elsker" | "kan_lide" | "ikke_for_mig"}. Bruges i C1d."""
+    return {k: v for k, v in svar_for(pid).items() if v in SMAG}
 
 
 def _stand(uid, pid):
@@ -220,5 +228,12 @@ def ryd_konto(uid):
 
 
 def tal():
-    """{pid: antal bekræftede} – til Fangarr."""
-    return {r["pid"]: r["n"] for r in _rows("SELECT pid, COUNT(*) n FROM b_set WHERE svar IN ('mig','sammen') GROUP BY pid")}
+    """{pid: {"set": antal bekræftede, "elsker": n, "kan_lide": n, "ikke_for_mig": n}} – til Fangarr."""
+    ud = {}
+    for r in _rows("SELECT pid, svar, COUNT(*) n FROM b_set GROUP BY pid, svar"):
+        t = ud.setdefault(r["pid"], {"set": 0, "elsker": 0, "kan_lide": 0, "ikke_for_mig": 0})
+        if r["svar"] in BEKRAEFTET:
+            t["set"] += r["n"]
+        if r["svar"] in SMAG:
+            t[r["svar"]] += r["n"]
+    return ud

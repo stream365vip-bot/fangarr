@@ -87,16 +87,16 @@ def test_kun_faerdigsete_titler_og_kun_konti_med_buddy(c, hist):
 
 
 def test_hoejst_ti_blandet_med_et_par_aeldre_og_en_pr_filmserie(c, hist):
-    hist(JESPER, [("movie", i, i, 95) for i in range(1, 9)])                                   # 8 nye film
-    hist(JESPER, [("tv", 20 + i, 10 + i, 95, e) for i in range(3) for e in (1, 2)])           # 3 nye serier
-    hist(JESPER, [("movie", 40 + i, 100 + i, 95) for i in range(4)])                           # 4 ældre film
+    hist(JESPER, [("movie", i, i, 95) for i in range(1, 12)])                                  # 11 nye film
+    hist(JESPER, [("tv", 20 + i, 20 + i, 95, e) for i in range(4) for e in (1, 2)])           # 4 nye serier
+    hist(JESPER, [("movie", 40 + i, 100 + i, 95) for i in range(7)])                           # 7 ældre film
     hist(JESPER, [("movie", 60, 0, 95), ("movie", 61, 1, 95)], samling=7)                     # to film fra samme filmserie
     d = _s(c, _ny(c))["titler"]
     ids = [(x["type"], x["id"]) for x in d]
-    assert len(d) == 10 and [x["set"] for x in d] == sorted((x["set"] for x in d), reverse=True)        # vises nyeste først
+    assert len(d) == 15 and [x["set"] for x in d] == sorted((x["set"] for x in d), reverse=True)        # vises nyeste først
     assert ("movie", 60) in ids and ("movie", 61) not in ids                                   # højst én pr. filmserie
     assert sum(1 for k, _ in ids if k == "tv") >= 2                                            # serierne kommer med, selv om filmene er nyere
-    assert sum(1 for x in d if x["set"] < "2026-09-06") == 3                                   # tre af de ti er set for mere end 90 dage siden
+    assert sum(1 for x in d if x["set"] < "2026-09-06") == 5                                   # fem af de femten er set for mere end 90 dage siden
 
 
 def test_svar_gemmes_og_kun_mig_og_sammen_er_bekraeftet(c, hist):
@@ -107,11 +107,24 @@ def test_svar_gemmes_og_kun_mig_og_sammen_er_bekraeftet(c, hist):
     assert selvset.bekraeftet(pid) == {("movie", 1), ("movie", 2)} and _s(c, pid, hvad="svar", type="movie", id=1, svar="mig")["bekraeftet"] == 2
     assert [x["id"] for x in _s(c, pid)["titler"]] == [5]                                      # besvarede titler spørges der ikke om igen
     assert _s(c, pid, hvad="svar", type="movie", id=1, svar="ikke")["bekraeftet"] == 1          # et svar kan ændres
-    for b in (dict(type="movie", id=99, svar="mig"), dict(type="movie", id=5, svar="elsker"), dict(type="bog", id=5, svar="mig"), dict(type="movie", id="x", svar="mig")):
-        assert _s(c, pid, hvad="svar", **b)["ok"] is False                                     # kun titler, kontoen har set, og kun de fire svar
+    for b in (dict(type="movie", id=99, svar="mig"), dict(type="movie", id=5, svar="hader"), dict(type="bog", id=5, svar="mig"), dict(type="movie", id="x", svar="mig")):
+        assert _s(c, pid, hvad="svar", **b)["ok"] is False                                     # kun titler, kontoen har set, og kun de kendte svar
     assert _s(c, 0, hvad="svar", type="movie", id=5, svar="mig").get("ok") is None              # Hele familien kan ikke svare
     r = main.kunder.rows("SELECT uid, svar, set_dato FROM b_set WHERE pid=? AND tmdb=2", (pid,))[0]
     assert (r["uid"], r["svar"], r["set_dato"][:10]) == (JESPER, "sammen", "2026-12-03")
+
+
+def test_et_tryk_giver_baade_set_og_smag(c, hist):
+    hist(JESPER, [("movie", i, i, 95) for i in range(1, 7)])
+    pid = _ny(c)
+    for tmdb, svar in ((1, "elsker"), (2, "kan_lide"), (3, "ikke_for_mig"), (4, "ikke_set"), (5, "ved_ikke")):
+        assert _s(c, pid, hvad="svar", type="movie", id=tmdb, svar=svar)["ok"] is True
+    assert selvset.bekraeftet(pid) == {("movie", 1), ("movie", 2), ("movie", 3)}                 # "Ikke for mig" er også set – "Har ikke set den" er ikke
+    assert selvset.smag(pid) == {("movie", 1): "elsker", ("movie", 2): "kan_lide", ("movie", 3): "ikke_for_mig"}
+    assert selvset.tal()[pid] == {"set": 3, "elsker": 1, "kan_lide": 1, "ikke_for_mig": 1}
+    assert [x["id"] for x in _s(c, pid)["titler"]] == [6]
+    g = c.get("/api/buddy/guide").json()["profiler"][str(JESPER)][0]
+    assert g["smag"] == {"set": 3, "elsker": 1, "kan_lide": 1, "ikke_for_mig": 1}
 
 
 def test_en_konto_kan_ikke_svare_for_en_anden_kontos_profil(c, hist):
@@ -148,17 +161,17 @@ def test_forlad_og_kortet_og_nyt_set_paa_kontoen(c, hist):
 
 
 def test_profilen_kan_selv_bede_om_flere(c, hist):
-    hist(JESPER, [("movie", i, i, 95) for i in range(1, 16)])
+    hist(JESPER, [("movie", i, i, 95) for i in range(1, 21)])
     pid = _ny(c)
     d = _s(c, pid)
-    assert len(d["titler"]) == 10 and d["rest"] == 5
+    assert len(d["titler"]) == 15 and d["rest"] == 5
     for x in d["titler"]:
         _s(c, pid, hvad="svar", type="movie", id=x["id"], svar="mig")
     _s(c, pid, hvad="slut", on=True)
     assert _s(c, pid)["titler"] == [] and _s(c, pid)["rest"] == 5 and _s(c, pid)["kort"] is False     # færdig: de gamle dukker ikke op af sig selv
     f = _s(c, pid, hvad="flere")
     assert len(f["titler"]) == 5 and f["rest"] == 0 and f["kort"] is False and f["vis"] is False        # … men profilen kan selv tage dem
-    assert "Tag " in open("nyt-login/buddy_js.py", encoding="utf-8").read()
+    assert "Fortsæt med " in open("nyt-login/buddy_js.py", encoding="utf-8").read()
 
 
 def test_tautulli_svarer_ikke_saa_spoerges_der_bare_ikke(c, hist, monkeypatch):
@@ -182,7 +195,7 @@ def test_slet_profil_og_start_forfra_sletter_svarene(c, hist):
     a, b = _ny(c), _ny(c, "Sigi")
     _s(c, a, hvad="svar", type="movie", id=1, svar="mig"), _s(c, b, hvad="svar", type="movie", id=2, svar="mig")
     g = c.get("/api/buddy/guide").json()["profiler"][str(JESPER)]
-    assert [(p["navn"], p["bekraeftet"]) for p in g] == [("Jesper", 1), ("Sigi", 1)]
+    assert [(p["navn"], p["smag"]["set"]) for p in g] == [("Jesper", 1), ("Sigi", 1)]
     c.post("/api/konto/find/profil", json={"uid": JESPER, "hvad": "slet", "pid": a}, headers=H)
     assert selvset.svar_for(a) == {} and selvset.bekraeftet(b) == {("movie", 2)}
     assert c.post("/api/buddy/guide/forfra", json={"uid": JESPER}).json()["slettet"] == 2
@@ -195,13 +208,15 @@ def test_guiden_har_hvad_har_du_selv_set(tmp_path):
         sys.path.append(str(p))
     import buddy_js
     s = buddy_js.BUDDY_JS
-    for x in ("Hvad har du selv set?", "Jeg så den", "Vi så den sammen", "Ikke mig", "Ved ikke", "Gør resten senere", "nye titler er set på kontoen", "Var det dig?", '"/api/find/selvset"',
-              "blander ikke de andres ind", "Svar nu", "setflere"):
+    for x in ("Hvad syntes du?", "Elsker den", "Kan lide den", "Ikke for mig", "Har ikke set den", "Ved ikke", "Gør resten senere", "nye titler er set på kontoen", '"/api/find/selvset"',
+              "blander jeg ikke de andres ind", "Svar nu", "setflere", "slipper du for at lede længe i aften", "Til forsiden", "NÅR I SER SAMMEN", "kælenavn"):
         assert x in s, x
     app = (p / "app.py").read_text(encoding="utf-8")
     assert '"selvset": 200' in app and '"navn", "svar")' in app
     js = open("app/static/js/buddy.js", encoding="utf-8").read()
-    assert "bekræftet set" in js
+    assert "bekræftet set" in js and "p.smag.elsker" in js
+    assert "data-v='mig'" not in s and "Jeg så den" not in s                                     # ét tryk: ingen grøn "Jeg så den"-knap længere
+    assert s.index("data-a='ny'") < s.index("NÅR I SER SAMMEN")                                  # Ny profil står før Hele familien
     if shutil.which("node"):
         f = tmp_path / "b.js"
         f.write_text(s)
