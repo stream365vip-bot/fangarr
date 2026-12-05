@@ -287,6 +287,20 @@ def seed():
             "based on novel or book": "produktion", "friendship": "rolle"}, "ai", "claude-haiku-5-5", main.iso(main.now()))
     bo.gem({"road trip": "situation"}, "jesper", "", main.iso(main.now()))
 
+    # 3.23.0: en opdigtet konto med Buddy i guiden og lidt måling, så fanerne I guiden og Måling kan ses
+    from app.buddy import guide as bg
+    main.kunder.run("INSERT OR REPLACE INTO k_plex (user_id, username, friendly_name) VALUES (9001, 'jesper_opdigtet', 'Jesper Opdigtet'), (9002, 'familien_opdigtet', 'Familien Opdigtet')")
+    bg.gem({"konti": {"9001": {"on": True, "test": True, "navn": "Jesper Opdigtet"}}})
+    T = [(r["kind"], r["tmdb"]) for r in main.kunder.rows("SELECT kind, tmdb FROM b_title WHERE kind='movie' ORDER BY tmdb LIMIT 6")]
+    for i in range(4):
+        L = bg.ny_liste(9001, "mere", T, anker=T[0], motor=3)
+        bg.haendelse(9001, L, "synlig")
+        if i < 2:
+            bg.haendelse(9001, L, "aaben", *T[i])
+        if i == 0:
+            bg.haendelse(9001, L, "liste", *T[0])
+    main.kunder.run("INSERT OR REPLACE INTO b_fulgt (uid, kind, tmdb, vist_at, startet_at, faerdig) VALUES (9001, ?, ?, '2026-01-01', '2026-01-02', 1)", T[0])
+
 
 if __name__ == "__main__":
     threading.Thread(target=seed, daemon=True).start()

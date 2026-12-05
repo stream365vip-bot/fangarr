@@ -23,9 +23,10 @@ import time
 
 from fastapi import APIRouter, Body, HTTPException, Request
 
-from . import ai, katalog, motor, ordsort, titler
+from . import ai, guide, katalog, motor, ordsort, titler
 
 admin = APIRouter(prefix="/api/buddy")      # Fangarr (bag Authelia)
+router = APIRouter(prefix="/api/buddy/g")   # guiden (appen nyt) – kun med NYT_TOKEN, inde i Docker-netværket (3.23.0)
 D = {}
 ETAPE = "1c"
 JOB_TIME = 2                 # natjobbet starter i denne time (containerens tid = dansk tid)
@@ -40,6 +41,7 @@ def setup(**deps):
     ai.D.update(deps)
     motor.D.update(deps)
     ordsort.D.update(deps)
+    guide.D.update(deps)
 
 
 def _run(sql, args=()):
@@ -84,6 +86,7 @@ def init():
             _run(f"ALTER TABLE b_title ADD COLUMN {col} {typ}")
     _run("CREATE INDEX IF NOT EXISTS b_title_title ON b_title (title)")
     ordsort.init()
+    guide.init()
     sync_katalog()
     if str(D["kv_get"]("buddy_katalog") or "") != str(katalog.KATALOG_VERSION):     # nyt katalog: regn TMDB-punkterne om med det samme
         n = regn_om()
@@ -645,6 +648,11 @@ def koer(manuel=False):
             if ordsort.kategorier() and not ai_klar(S):          # 5) nye nøgleord sorteres – kun når den første sortering er sat i gang af Jesper
                 o = ordsort.sorter(S["model"], S["kurs"], ordsort.ORD_NAT, _stop.is_set, lambda n: _job_puls(rid), lambda: ai_klar(S), _nu)
                 tekst += f" · {o['sorteret']} nye nøgleord sorteret" if o["sorteret"] else ""
+        try:                                                     # 6) målingen: blev forslagene set? Og oprydning af gamle linjer (3.23.0)
+            guide.foelg_op()
+            guide.ryd_op()
+        except Exception as e:
+            D["log"].warning("Buddy: målingen kunne ikke følges op (%s)", e.__class__.__name__)
         _job_slut(rid, "ok", tekst, titler=res["plex"])
     except _Stoppet:                                             # stoppet med knappen: ikke en fejl, ingen besked
         _job_slut(rid, "afbrudt", f"Stoppet med knappen – {res['fakta']} fik fakta. Fortsætter ved næste kørsel.", titler=res["plex"])
@@ -870,6 +878,51 @@ def a_ai_maerk():
         raise HTTPException(400, grund)
     threading.Thread(target=koer_ai, daemon=True, name="buddy-ai").start()
     return {"ok": True}
+
+
+# ---------------------------------------------------------------- 3.23.0: Buddy i guiden – tænd/sluk og måling (trin B1a)
+
+def _guide_ud():
+    s = guide.indst()
+    valgt = {int(k) for k in s["konti"]}
+    return {**s, "plex_konti": guide.plex_konti(), "ukendte": sorted(valgt - {k["uid"] for k in guide.plex_konti()}),
+            "steder": guide.STEDER, "typer": guide.TYPER}
+
+
+@admin.get("/guide")
+def a_guide():
+    return _guide_ud()
+
+
+@admin.post("/guide")
+def a_guide_gem(body: dict = Body(default={})):
+    guide.gem(body)
+    return _guide_ud()
+
+
+@admin.get("/maaling")
+def a_maaling(dage: int = 30):
+    return guide.oversigt(dage)
+
+
+def _nyt(req: Request):
+    """Kun guiden må spørge: samme hemmelige nøgle som Min konto og Find og ønsk. Uden nøgle findes adresserne ikke (404)."""
+    D["nyt_check"](req)
+
+
+@router.post("/status")
+def g_status(req: Request, body: dict = Body(default={})):
+    _nyt(req)
+    uid = body.get("uid")
+    return {"on": guide.er_til(uid), "test": guide.er_test(uid)}
+
+
+@router.post("/haendelse")
+def g_haendelse(req: Request, body: dict = Body(default={})):
+    """Guiden melder, at en række har været på skærmen, eller at kunden trykkede. Svarer altid ok – guiden skal aldrig vise en fejl for måling."""
+    _nyt(req)
+    kind = body.get("kind") if body.get("kind") in ("movie", "tv") else None
+    return {"ok": guide.haendelse(body.get("uid"), body.get("liste"), str(body.get("type") or ""), kind, body.get("tmdb"))}
 
 
 @admin.get("/ord")
