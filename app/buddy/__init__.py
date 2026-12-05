@@ -896,7 +896,7 @@ def _guide_ud():
     return {**s, "plex_konti": guide.plex_konti(), "ukendte": sorted(valgt - {k["uid"] for k in guide.plex_konti()}),
             "steder": guide.STEDER, "typer": guide.TYPER, "mere": {**mere.indst(), "min_lighed": mere.MIN_LIGHED, "min_antal": mere.MIN_ANTAL, "straf_point": mere.STRAF,
                                                                    "straf_bed": mere.STRAF_BED, "straf_stemmer": mere.STRAF_STEMMER, "miljoe": mere.miljoe_uden_sprog()},
-            "profiler": profil.oversigt(), "profil_max": profil.MAX}
+            "profiler": profil.oversigt(), "profil_max": profil.MAX, "fravalg": selvset.fravalg_tal()}
 
 
 @admin.get("/guide")

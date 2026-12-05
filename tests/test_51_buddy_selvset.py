@@ -236,7 +236,7 @@ def test_de_to_spoergsmaal_og_fravalg(c, hist):
     hist(JESPER, [("movie", 1, 2, 95)])
     pid = _ny(c, spurgt=False)
     d = _s(c, pid)
-    assert d["spm"] is True and [x["key"] for x in d["fravalg_valg"]][:3] == ["gys", "krig", "animation"] and d["fravalg_valg"][0]["navn"] == "Gys"
+    assert d["spm"] is True and [x["key"] for x in d["fravalg_valg"]] == ["gys", "vold", "reality", "anime", "superhelte", "western", "musical"] and d["fravalg_valg"][0]["navn"] == "Gys"
     _s(c, pid, hvad="svar", type="movie", id=1, svar="elsker"), _s(c, pid, hvad="slut", on=False)
     assert _s(c, pid)["kort"] is True and _s(c, pid)["titler"] == [] and _s(c, pid)["spm"] is True      # titlerne er klaret, men spørgsmålene mangler: kortet står der
     r = _s(c, pid, hvad="smag", fravalg=["gys", "western", "hacket", 7], form="serier")
@@ -248,6 +248,41 @@ def test_de_to_spoergsmaal_og_fravalg(c, hist):
     assert _s(c, fremmed, hvad="smag", fravalg=["gys"], form="film").get("ok") is None and selvset.fravalgt(fremmed) == set()          # en anden kontos profil kan ikke ændres
     g = c.get("/api/buddy/guide").json()["profiler"][str(JESPER)][0]["smag"]
     assert g["form"] == "begge" and g["fravalg"] == []
+
+
+def test_fravalg_er_smalle_og_genkendes_paa_maerker_genre_og_noegleord(c, hist):
+    _kat(1, gys=1), _kat(2, western=0.6), _kat(3, vold=0.6), _kat(4, vold=0.3, romantik=1, animation=1, krig=1, scifi=1, dokumentar=1)
+    for tmdb, kind, ekstra in ((5, "tv", {"genrer": [10764]}), (6, "tv", {"noegleord": ["Anime"]}), (7, "movie", {"noegleord": ["superhero", "based on comic"]}),
+                               (8, "movie", {"noegleord": ["musical"]}), (9, "movie", {"noegleord": ["based on comic"]})):
+        _kat(tmdb, kind=kind)
+        f = json.loads(main.kunder.rows("SELECT facts FROM b_title WHERE kind=? AND tmdb=?", (kind, tmdb))[0]["facts"])
+        main.kunder.run("UPDATE b_title SET facts=? WHERE kind=? AND tmdb=?", (json.dumps({**f, **ekstra}), kind, tmdb))
+    _kat(10, animation=1, sprog="ja")
+    motor._C["stempel"] = None
+    K = selvset.fravalg_kort()
+    assert K == {("movie", 1): {"gys"}, ("movie", 2): {"western"}, ("movie", 3): {"vold"}, ("tv", 5): {"reality"}, ("tv", 6): {"anime"}, ("movie", 7): {"superhelte"},
+                 ("movie", 8): {"musical"}, ("movie", 10): {"anime"}}                              # brede genrer og "based on comic" alene rammer intet
+    assert {k for k, _ in selvset.FRAVALG}.isdisjoint({"romantik", "animation", "dokumentar", "scifi", "krig"})
+    tal = {f["key"]: f for f in c.get("/api/buddy/guide").json()["fravalg"]}
+    assert tal["anime"]["antal"] == 2 and tal["gys"] == {"key": "gys", "navn": "Gys", "antal": 1, "eksempler": ["Kendt 1"]} and tal["vold"]["navn"] == "Meget vold"
+    pid = _ny(c, spurgt=False)
+    assert _s(c, pid, hvad="smag", fravalg=["romantik", "animation", "anime"], form="film")["ok"] is True and selvset.fravalgt(pid) == {"anime"}       # gamle, brede valg gemmes ikke
+    r = _s(c, pid, hvad="ret")
+    assert r["fravalg"] == ["anime"] and r["form"] == "film" and len(r["fravalg_valg"]) == 7        # profilen kan rette sine svar bagefter
+    _s(c, pid, hvad="smag", fravalg=[], form="serier")
+    assert _s(c, pid, hvad="ret")["fravalg"] == [] and _s(c, pid, hvad="ret")["form"] == "serier"
+    assert _s(c, 0, hvad="ret").get("fravalg_valg") is None
+
+
+def test_laert_naevner_kun_det_der_tydeligt_gaar_igen(c, hist):
+    _kat(1, komedie=1, feelgood=1, smaaby=1), _kat(2, komedie=1, feelgood=1), _kat(3, komedie=1, feelgood=1), _kat(4, drama=1, storby=1)
+    for i in range(20, 60):
+        _kat(i, krimi=1, moerk=1)
+    hist(JESPER, [("movie", i, i, 95) for i in range(1, 5)])
+    pid = _ny(c)
+    for i in range(1, 5):
+        _s(c, pid, hvad="svar", type="movie", id=i, svar="kan_lide")
+    assert selvset.laert(pid) == "varme komedier"                                                  # småby og storby står kun på én titel hver – nævnes ikke
 
 
 def test_buddy_siger_hvad_han_har_laert(c, hist):
@@ -265,7 +300,7 @@ def test_buddy_siger_hvad_han_har_laert(c, hist):
     assert selvset.laert(pid) == ""                                                            # to positive svar er for lidt
     _s(c, pid, hvad="svar", type="movie", id=3, svar="elsker"), _s(c, pid, hvad="svar", type="movie", id=20, svar="ikke_for_mig")
     t = _s(c, pid, hvad="laert")["laert"]
-    assert t == "krimi, mørk stemning og roligt tempo" and not any(ch.isdigit() for ch in t)   # almindelige ord, ingen tal
+    assert t == "mørke krimier og roligt tempo" and not any(ch.isdigit() for ch in t)          # hverdagssprog, ingen tal
     assert c.get("/api/buddy/guide").json()["profiler"][str(JESPER)][0]["smag"]["laert"] == t
 
 
@@ -287,9 +322,10 @@ def test_guiden_har_hvad_har_du_selv_set(tmp_path):
         sys.path.append(str(p))
     import buddy_js
     s = buddy_js.BUDDY_JS
-    for x in ("Hvad syntes du?", "Elsker den", "Kan lide den", "Ikke for mig", "Har ikke set den", "Ved ikke", "Gør resten senere", "nye titler er set på kontoen", '"/api/find/selvset"',
+    for x in ("Hvad syntes du?", "Elsker den", "Kan lide den", "Ikke for mig", "Har ikke set den", "Gør resten senere", "nye titler er set på kontoen", '"/api/find/selvset"',
               "blander jeg ikke de andres ind", "Svar nu", "setflere", "slipper du for at lede længe i aften", "Til forsiden", "NÅR I SER SAMMEN", "kælenavn",
-              "Er der noget, du aldrig vil se?", "Hvad ser du mest?", "Mest film", "Begge dele", "Det ser ud til, at du er til", "Her er nogle kendte titler", 'hvad:"smag"'):
+              "Er der noget, du aldrig vil se?", "Hvad foretrækker du?", "Mest film", "Begge dele", "Indtil videre ser det ud til, at du er til", "Her er nogle kendte titler", 'hvad:"smag"',
+              "Kan ikke huske det", "Ret det, du aldrig vil se", 'hvad:"ret"', "Du kan altid rette det under Min konto"):
         assert x in s, x
     app = (p / "app.py").read_text(encoding="utf-8")
     assert '"selvset": 300' in app and '"navn", "svar", "fravalg", "form")' in app
