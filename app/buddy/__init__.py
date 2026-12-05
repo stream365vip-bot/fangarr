@@ -23,7 +23,7 @@ import time
 
 from fastapi import APIRouter, Body, HTTPException, Request
 
-from . import ai, guide, katalog, mere, motor, ordsort, profil, titler
+from . import ai, guide, katalog, mere, motor, ordsort, profil, selvset, titler
 
 admin = APIRouter(prefix="/api/buddy")      # Fangarr (bag Authelia)
 find_router = APIRouter(prefix="/api/konto/find")     # samme vej som Find og ønsk i guiden: /api/find/buddy og /api/find/buddyh (3.24.0)
@@ -45,6 +45,7 @@ def setup(**deps):
     guide.D.update(deps)
     mere.D.update(deps)
     profil.D.update(deps)
+    selvset.D.update(deps)
 
 
 def _run(sql, args=()):
@@ -92,6 +93,8 @@ def init():
     guide.init()
     mere.init()
     profil.init()
+    selvset.init()
+    profil.D.update(ryd_profil=(selvset.ryd_profil,), ryd_konto=(selvset.ryd_konto,), set_tal=selvset.tal)
     sync_katalog()
     if str(D["kv_get"]("buddy_katalog") or "") != str(katalog.KATALOG_VERSION):     # nyt katalog: regn TMDB-punkterne om med det samme
         n = regn_om()
@@ -959,6 +962,13 @@ def f_profil(req: Request, body: dict = Body(default={})):
     """Hvem ser? – kontoens profiler, og opret/omdøb/slet. Kontoen er altid den, guiden har logget ind (uid kommer fra guidens session)."""
     _nyt(req)
     return profil.for_guiden(body.get("uid"), str(body.get("hvad") or ""), body.get("navn"), body.get("pid"))
+
+
+@find_router.post("/selvset")
+def f_selvset(req: Request, body: dict = Body(default={})):
+    """Hvad har du selv set? – titler fra kontoens historik, som profilen bekræfter. Profilen kontrolleres mod kontoen."""
+    _nyt(req)
+    return selvset.for_guiden(body.get("uid"), body.get("pid"), str(body.get("hvad") or ""), body.get("type"), body.get("id"), str(body.get("svar") or ""), body.get("on") is True)
 
 
 @find_router.post("/buddyh")

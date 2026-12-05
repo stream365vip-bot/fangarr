@@ -1,0 +1,208 @@
+"""3.26.0, trin C1b: "Hvad har du selv set?" – profilen bekræfter selv, hvad der er dens. Alle titler og konti er opdigtede."""
+import datetime
+import json
+import pathlib
+import shutil
+import subprocess
+import sys
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app import kob, main
+from app.buddy import guide, mere, motor, profil, selvset
+
+TOKEN = "t" * 40
+H = {"X-Nyt-Token": TOKEN}
+JESPER, NABO, KUNDE = 9001, 9003, 9002
+NU = datetime.datetime(2026, 12, 5, 16, 0, 0)
+
+
+def _ts(dage):
+    return int((NU - datetime.timedelta(days=dage)).timestamp())
+
+
+@pytest.fixture()
+def c(monkeypatch):
+    with TestClient(main.app) as cl:
+        for t in ("b_profile", "b_set", "b_title", "b_plakat", "b_liste"):
+            main.kunder.run(f"DELETE FROM {t}")
+        for k in ("buddy_motor", "buddy_guide", "buddy_mere"):
+            main.kv_set(k, "{}")
+        motor._C["stempel"] = None
+        selvset._H.clear(), selvset._rate.clear(), profil._rate.clear()
+        monkeypatch.setattr(kob, "TOKEN", TOKEN)
+        for mod in (selvset, guide, profil):
+            monkeypatch.setitem(mod.D, "nu", lambda: NU)
+        monkeypatch.setitem(mere.D, "tmdb", lambda path, **p: {"posterPath": "/p%s.jpg" % path.rsplit("/", 1)[1]})
+        guide.gem({"konti": {str(JESPER): {"on": True, "test": True, "navn": "Jesper"}, str(NABO): {"on": True, "test": False, "navn": "Nabo"}}})
+        yield cl
+
+
+@pytest.fixture()
+def hist(c, monkeypatch):
+    """hist(uid, [(kind, tmdb, dage siden, procent, afsnit)]) – kontoens afspilninger hos Tautulli. Titlerne lægges også i kataloget."""
+    data = {}
+
+    def taut(cmd, **kw):
+        return {"data": data.get(kw.get("user_id"), [])}
+    monkeypatch.setitem(guide.D, "tautulli", taut)
+    monkeypatch.setitem(guide.D, "rk_tmdb", lambda rk, kind, title: int(str(rk).split("-")[0]))
+
+    def laeg(uid, spil, samling=None, i_plex=True):
+        for kind, tmdb, dage, pct, *afsnit in spil:
+            ep = afsnit[0] if afsnit else 1
+            r = {"media_type": "movie" if kind == "movie" else "episode", "date": _ts(dage), "percent_complete": pct,
+                 "rating_key": f"{tmdb}-{ep}", "grandparent_rating_key": f"{tmdb}", "title": f"T{tmdb}", "full_title": f"T{tmdb}", "grandparent_title": f"T{tmdb}"}
+            data.setdefault(uid, []).append(r)
+            if not main.kunder.rows("SELECT 1 x FROM b_title WHERE kind=? AND tmdb=?", (kind, tmdb)):
+                f = {"titel": f"Titel {tmdb}", "original": f"Titel {tmdb}", "samling": {"id": samling, "navn": "S"} if samling else None, "sprog": "en", "stemmer": 500, "bedoemmelse": 7}
+                main.kunder.run("INSERT INTO b_title (kind, tmdb, title, year, i_plex, facts, tmdb_marks, ai_marks, kendskab, marked_at, status, created) VALUES (?,?,?,?,?,?,?,?,?,?,'fakta','x')",
+                                (kind, tmdb, f"Titel {tmdb}", 2020, 1 if i_plex else 0, json.dumps(f), "{}", "{}", 0.9, "2026-12-05T00:00:00"))
+        motor._C["stempel"] = None
+        selvset._H.clear()
+    return laeg
+
+
+def _s(c, pid, uid=JESPER, **b):
+    return c.post("/api/konto/find/selvset", json={"uid": uid, "pid": pid, **b}, headers=H).json()
+
+
+def _ny(c, navn="Jesper", uid=JESPER):
+    return c.post("/api/konto/find/profil", json={"uid": uid, "hvad": "opret", "navn": navn}, headers=H).json()["id"]
+
+
+def test_kun_faerdigsete_titler_og_kun_konti_med_buddy(c, hist):
+    hist(JESPER, [("movie", 1, 2, 95), ("movie", 2, 3, 40), ("tv", 3, 4, 90, 1), ("tv", 3, 4, 90, 2), ("tv", 4, 5, 90, 1), ("tv", 5, 6, 90, 1), ("tv", 5, 6, 50, 2)])
+    pid = _ny(c)
+    d = _s(c, pid)
+    assert d["on"] is True and d["vis"] is True and d["kort"] is False and d["bekraeftet"] == 0 and d["faerdig"] is False
+    assert [(x["type"], x["id"]) for x in d["titler"]] == [("movie", 1), ("tv", 3)]          # film under 85 % og serier med ét færdigt afsnit er ikke med
+    x = d["titler"][0]
+    assert x == {"type": "movie", "id": 1, "title": "Titel 1", "year": 2020, "set": "2026-12-03", "poster": "https://image.tmdb.org/t/p/w185/p1.jpg"}
+    assert _s(c, pid, uid=KUNDE) == {"on": False}
+    assert c.post("/api/konto/find/selvset", json={"uid": JESPER, "pid": pid}).status_code == 404
+    tom = _s(c, 0)                                                                            # Hele familien bliver ikke spurgt
+    assert tom["vis"] is False and tom["titler"] == [] and _s(c, "x")["vis"] is False
+
+
+def test_hoejst_ti_blandet_med_et_par_aeldre_og_en_pr_filmserie(c, hist):
+    hist(JESPER, [("movie", i, i, 95) for i in range(1, 9)])                                   # 8 nye film
+    hist(JESPER, [("tv", 20 + i, 10 + i, 95, e) for i in range(3) for e in (1, 2)])           # 3 nye serier
+    hist(JESPER, [("movie", 40 + i, 100 + i, 95) for i in range(4)])                           # 4 ældre film
+    hist(JESPER, [("movie", 60, 0, 95), ("movie", 61, 1, 95)], samling=7)                     # to film fra samme filmserie
+    d = _s(c, _ny(c))["titler"]
+    ids = [(x["type"], x["id"]) for x in d]
+    assert len(d) == 10 and [x["set"] for x in d] == sorted((x["set"] for x in d), reverse=True)        # vises nyeste først
+    assert ("movie", 60) in ids and ("movie", 61) not in ids                                   # højst én pr. filmserie
+    assert sum(1 for k, _ in ids if k == "tv") >= 2                                            # serierne kommer med, selv om filmene er nyere
+    assert sum(1 for x in d if x["set"] < "2026-09-06") == 3                                   # tre af de ti er set for mere end 90 dage siden
+
+
+def test_svar_gemmes_og_kun_mig_og_sammen_er_bekraeftet(c, hist):
+    hist(JESPER, [("movie", i, i, 95) for i in range(1, 6)])
+    pid = _ny(c)
+    for tmdb, svar in ((1, "mig"), (2, "sammen"), (3, "ikke"), (4, "ved_ikke")):
+        assert _s(c, pid, hvad="svar", type="movie", id=tmdb, svar=svar)["ok"] is True
+    assert selvset.bekraeftet(pid) == {("movie", 1), ("movie", 2)} and _s(c, pid, hvad="svar", type="movie", id=1, svar="mig")["bekraeftet"] == 2
+    assert [x["id"] for x in _s(c, pid)["titler"]] == [5]                                      # besvarede titler spørges der ikke om igen
+    assert _s(c, pid, hvad="svar", type="movie", id=1, svar="ikke")["bekraeftet"] == 1          # et svar kan ændres
+    for b in (dict(type="movie", id=99, svar="mig"), dict(type="movie", id=5, svar="elsker"), dict(type="bog", id=5, svar="mig"), dict(type="movie", id="x", svar="mig")):
+        assert _s(c, pid, hvad="svar", **b)["ok"] is False                                     # kun titler, kontoen har set, og kun de fire svar
+    assert _s(c, 0, hvad="svar", type="movie", id=5, svar="mig").get("ok") is None              # Hele familien kan ikke svare
+    r = main.kunder.rows("SELECT uid, svar, set_dato FROM b_set WHERE pid=? AND tmdb=2", (pid,))[0]
+    assert (r["uid"], r["svar"], r["set_dato"][:10]) == (JESPER, "sammen", "2026-12-03")
+
+
+def test_en_konto_kan_ikke_svare_for_en_anden_kontos_profil(c, hist):
+    hist(JESPER, [("movie", 1, 1, 95)])
+    hist(NABO, [("movie", 1, 1, 95)])
+    mit, fremmed = _ny(c), _ny(c, "Nabo", NABO)
+    assert _s(c, mit, uid=NABO, hvad="svar", type="movie", id=1, svar="mig").get("ok") is None and _s(c, mit, uid=NABO)["titler"] == []
+    assert _s(c, mit, uid=NABO, hvad="slut", on=True).get("ok") is None
+    assert selvset.bekraeftet(mit) == set() and main.kunder.rows("SELECT set_at FROM b_profile WHERE id=?", (mit,))[0]["set_at"] is None
+    assert _s(c, fremmed, uid=NABO, hvad="svar", type="movie", id=1, svar="sammen")["ok"] is True
+    assert selvset.bekraeftet(mit) == set() and selvset.bekraeftet(fremmed) == {("movie", 1)}     # "Vi så den sammen" bekræfter kun for den, der svarer
+
+
+def test_forlad_og_kortet_og_nyt_set_paa_kontoen(c, hist):
+    hist(JESPER, [("movie", i, 10 + i, 95) for i in range(1, 4)])
+    pid = _ny(c)
+    assert _s(c, pid)["vis"] is True
+    _s(c, pid, hvad="svar", type="movie", id=1, svar="mig")
+    assert _s(c, pid, hvad="slut", on=False)["ok"] is True                                       # "Gør resten senere"
+    d = _s(c, pid)
+    assert d["vis"] is False and d["kort"] is True and d["faerdig"] is False and [x["id"] for x in d["titler"]] == [2, 3]      # kortet: du mangler to
+    for i in (2, 3):
+        _s(c, pid, hvad="svar", type="movie", id=i, svar="ikke")
+    _s(c, pid, hvad="slut", on=True)
+    d = _s(c, pid)
+    assert d["vis"] is False and d["kort"] is False and d["titler"] == [] and d["faerdig"] is True and d["bekraeftet"] == 1
+    hist(JESPER, [("movie", 50, 0, 95), ("movie", 51, 400, 95)])                                 # noget nyt er set … og en gammel dukker op i historikken
+    selvset.D["nu"] = lambda: NU + datetime.timedelta(hours=1)
+    d = _s(c, pid)
+    assert d["kort"] is False and d["faerdig"] is True and d["titler"] == []                     # set FØR profilen blev færdig tæller ikke som nyt
+    selvset._H.clear()
+    main.kunder.run("UPDATE b_profile SET set_at='2026-12-04T00:00:00' WHERE id=?", (pid,))
+    assert [x["id"] for x in _s(c, pid)["titler"]] == [50]                                       # kun det, der er set siden
+
+
+def test_profilen_kan_selv_bede_om_flere(c, hist):
+    hist(JESPER, [("movie", i, i, 95) for i in range(1, 16)])
+    pid = _ny(c)
+    d = _s(c, pid)
+    assert len(d["titler"]) == 10 and d["rest"] == 5
+    for x in d["titler"]:
+        _s(c, pid, hvad="svar", type="movie", id=x["id"], svar="mig")
+    _s(c, pid, hvad="slut", on=True)
+    assert _s(c, pid)["titler"] == [] and _s(c, pid)["rest"] == 5 and _s(c, pid)["kort"] is False     # færdig: de gamle dukker ikke op af sig selv
+    f = _s(c, pid, hvad="flere")
+    assert len(f["titler"]) == 5 and f["rest"] == 0 and f["kort"] is False and f["vis"] is False        # … men profilen kan selv tage dem
+    assert "Tag " in open("nyt-login/buddy_js.py", encoding="utf-8").read()
+
+
+def test_tautulli_svarer_ikke_saa_spoerges_der_bare_ikke(c, hist, monkeypatch):
+    pid = _ny(c)
+    monkeypatch.setitem(guide.D, "tautulli", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("nede")))
+    d = _s(c, pid)
+    assert d == {"on": True, "vis": False, "kort": False, "titler": [], "bekraeftet": 0, "faerdig": False, "rest": 0}
+    assert _s(c, pid, hvad="svar", type="movie", id=1, svar="mig")["ok"] is False
+
+
+def test_titler_uden_for_plex_og_ulaeselige_titler_vises_ikke(c, hist):
+    hist(JESPER, [("movie", 1, 1, 95)], i_plex=False)
+    hist(JESPER, [("movie", 2, 2, 95), ("movie", 3, 3, 95)])
+    main.kunder.run("UPDATE b_title SET title='기생충', facts=? WHERE tmdb=3", (json.dumps({"titel": "기생충", "original": "기생충"}),))
+    motor._C["stempel"] = None
+    assert [x["id"] for x in _s(c, _ny(c))["titler"]] == [2]
+
+
+def test_slet_profil_og_start_forfra_sletter_svarene(c, hist):
+    hist(JESPER, [("movie", 1, 1, 95), ("movie", 2, 2, 95)])
+    a, b = _ny(c), _ny(c, "Sigi")
+    _s(c, a, hvad="svar", type="movie", id=1, svar="mig"), _s(c, b, hvad="svar", type="movie", id=2, svar="mig")
+    g = c.get("/api/buddy/guide").json()["profiler"][str(JESPER)]
+    assert [(p["navn"], p["bekraeftet"]) for p in g] == [("Jesper", 1), ("Sigi", 1)]
+    c.post("/api/konto/find/profil", json={"uid": JESPER, "hvad": "slet", "pid": a}, headers=H)
+    assert selvset.svar_for(a) == {} and selvset.bekraeftet(b) == {("movie", 2)}
+    assert c.post("/api/buddy/guide/forfra", json={"uid": JESPER}).json()["slettet"] == 2
+    assert main.kunder.rows("SELECT COUNT(*) n FROM b_set")[0]["n"] == 0
+
+
+def test_guiden_har_hvad_har_du_selv_set(tmp_path):
+    p = pathlib.Path(__file__).resolve().parent.parent / "nyt-login"
+    if str(p) not in sys.path:
+        sys.path.append(str(p))
+    import buddy_js
+    s = buddy_js.BUDDY_JS
+    for x in ("Hvad har du selv set?", "Jeg så den", "Vi så den sammen", "Ikke mig", "Ved ikke", "Gør resten senere", "nye titler er set på kontoen", "Var det dig?", '"/api/find/selvset"',
+              "blander ikke de andres ind", "Svar nu", "setflere"):
+        assert x in s, x
+    app = (p / "app.py").read_text(encoding="utf-8")
+    assert '"selvset": 200' in app and '"navn", "svar")' in app
+    js = open("app/static/js/buddy.js", encoding="utf-8").read()
+    assert "bekræftet set" in js
+    if shutil.which("node"):
+        f = tmp_path / "b.js"
+        f.write_text(s)
+        assert subprocess.run(["node", "--check", str(f)]).returncode == 0
