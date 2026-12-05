@@ -96,7 +96,7 @@ def test_ligner_rangerer_og_forklarer(m, client):
     assert v["faelles"][0] == {"navn": "Mørk/dyster", "a": 1, "b": 1} and v["forskel"] == []
     sidste = r["titler"][-1]
     assert sidste["score"] == 0 and sidste["faelles"] == [] and sidste["forskel"][0]["navn"]
-    d = client.post("/api/buddy/ligner/movie/1", json={"metode": "afstand"}).json()
+    d = client.post("/api/buddy/ligner/movie/1", json={"metode": "afstand", "lag": {"b": False}}).json()
     assert d["metode"] == "afstand" and d["titler"][-1]["score"] > 50          # referencemetoden lader fælles nuller tælle
     assert client.post("/api/buddy/ligner/movie/999", json={}).status_code == 404
 

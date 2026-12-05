@@ -891,20 +891,47 @@ def a_titel_maerk(kind: str, tmdb: int):
 @admin.get("/motor")
 def a_motor():
     return {"version": motor.MOTOR_VERSION, "metoder": motor.METODER, "grupper": [{"key": k, "navn": n} for k, n in motor.GRUPPER],
-            "standard": motor.indst(), "start": motor.STD, "punkter": len(motor._punkter())}
+            "standard": motor.indst(), "start": {**motor.STD, "lag": dict(motor.LAG_STD)}, "punkter": len(motor._punkter()), "tillaeg_max": motor.TILLAEG_MAX}
 
 
 @admin.post("/motor")
 def a_motor_gem(b: dict = Body(...)):
-    """Gem den regnemetode og de vægte, Jesper har valgt, som standard for Buddys motor."""
+    """Gem den regnemetode, de lag og de vægte, Jesper har valgt, som standard for Buddys motor."""
     if b.get("metode") not in [m["key"] for m in motor.METODER]:
         raise HTTPException(400, "ukendt metode")
-    return motor.gem_indst(b["metode"], b.get("vaegte") or {}, _nu())
+    return motor.gem_indst(b["metode"], b.get("vaegte") or {}, _nu(), b.get("lag"))
 
 
 @admin.post("/ligner/{kind}/{tmdb}")
 def a_ligner(kind: str, tmdb: int, b: dict = Body(default={})):
-    r = motor.ligner(kind, tmdb, b.get("metode"), b.get("vaegte"), bool(b.get("begge")), bool(b.get("lavt")), 10) if kind in ("movie", "tv") else None
+    r = motor.ligner(kind, tmdb, b.get("metode"), b.get("vaegte"), bool(b.get("begge")), bool(b.get("lavt")), 10, b.get("lag")) if kind in ("movie", "tv") else None
     if r is None:
         raise HTTPException(404, "Titlen har ingen fakta endnu")
     return r
+
+
+@admin.post("/sammenlign/{kind}/{tmdb}")
+def a_sammenlign(kind: str, tmdb: int, b: dict = Body(default={})):
+    """Samme titel i de fire udgaver af motoren (A, B, B+C, B+C+D) side om side."""
+    r = motor.sammenlign(kind, tmdb, b.get("vaegte"), bool(b.get("begge")), bool(b.get("lavt")), (b.get("lag") or {}).get("tillaeg")) if kind in ("movie", "tv") else None
+    if r is None:
+        raise HTTPException(404, "Titlen har ingen fakta endnu")
+    return r
+
+
+@admin.post("/motor/rapport")
+def a_motor_rapport(b: dict = Body(default={})):
+    """Testrapporten som tekst: et bredt, fast testsæt af kendte titler i alle udgaver. Ekstra titler kan nævnes ved navn, én pr. linje."""
+    T = motor.titler()
+    navne = [x.strip().lower() for x in str(b.get("ekstra") or "").replace(";", "\n").split("\n") if x.strip()]
+    ekstra, ukendt = [], []
+    for n in navne:
+        hit = sorted((t for t in T.values() if t["title"].lower() == n), key=lambda t: -t["stemmer"])
+        if hit:
+            ekstra.append((hit[0]["kind"], hit[0]["tmdb"]))
+        else:
+            ukendt.append(n)
+    tekst = motor.rapport(ekstra, b.get("vaegte"), nu=_nu(), version=D.get("version") or "")
+    if ukendt:
+        tekst += "\nIkke fundet i kataloget (skriv titlen præcis, som den står under Titler): " + ", ".join(ukendt) + "\n"
+    return {"tekst": tekst, "titler": len(motor.testsaet(ekstra)), "ukendt": ukendt}
