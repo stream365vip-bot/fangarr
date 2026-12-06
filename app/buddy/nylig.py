@@ -74,6 +74,12 @@ def seneste(nu=None):
             return _C["items"]
     try:
         items = _hent(nu)
+        # 3.36.1: titlen, som en dansk kunde kan læse den (Plex' titel kan stå med fx arabiske bogstaver) – kan den ikke læses, vises linjen ikke
+        F = mere._fakta([(x["type"], x["id"]) for x in items])
+        for x in items:
+            f = F.get((x["type"], x["id"]))
+            x["title"] = mere.laeselig(x["title"], None) or (mere.laeselig(f[0], f[2]) if f else None)
+        items = [x for x in items if x["title"]]
         P = mere._plakater([(x["type"], x["id"]) for x in items])
         for x in items:
             x["poster"] = P.get((x["type"], x["id"]), "")

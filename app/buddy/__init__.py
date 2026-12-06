@@ -23,7 +23,7 @@ import time
 
 from fastapi import APIRouter, Body, HTTPException, Request
 
-from . import ai, forside, guide, katalog, mere, motor, nylig, ordsort, profil, reality, selvset, smag, titler
+from . import ai, bud, forside, guide, katalog, mere, motor, nylig, ordsort, profil, reality, selvset, smag, titler
 
 admin = APIRouter(prefix="/api/buddy")      # Fangarr (bag Authelia)
 find_router = APIRouter(prefix="/api/konto/find")     # samme vej som Find og ønsk i guiden: /api/find/buddy og /api/find/buddyh (3.24.0)
@@ -46,6 +46,7 @@ def setup(**deps):
     smag.D.update(deps)
     forside.D.update(deps)
     nylig.D.update(deps)
+    bud.D.update(deps)
     guide.D.update(deps)
     mere.D.update(deps)
     profil.D.update(deps)
@@ -1065,6 +1066,12 @@ def a_smag(pid: str = "", test: str = ""):
         if konto is not None:
             r["nyt"] = forside.nyt_status(konto, h["pid"], lambda: hylder.plex_new(forside.NYT_DAGE, size=forside.NYT_HENT))
     return r
+
+
+@admin.get("/bud")
+def a_bud(pid: str = "", dage: int = 7):
+    """3.37.0: dine tre bud, trin 1 – profilens bud for i dag og de næste dage, med kandidaterne bag. Kun til Fangarr; intet gemmes."""
+    return bud.for_fangarr(pid, dage)
 
 
 @admin.post("/smag/valg")

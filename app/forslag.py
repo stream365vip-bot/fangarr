@@ -492,6 +492,20 @@ def ligner(kind, tmdb):
     return {"items": out[:ROW_MAX]}
 
 
+def ligner_alle(kind, tmdb):
+    """3.37.0 (Buddys bud "Kan ønskes"): lignende titler, der kan ønskes, med det, valget skal bruge –
+    [{type, id, title, year, poster, genres, pos, dansk}] i TMDB's rækkefølge. Kun titler, Prowlarr har fundet."""
+    ligner(kind, tmdb)                                   # fylder hukommelsen og køen
+    hit = _LIGNER.get((kind, int(tmdb)))
+    ud = []
+    for pos, it in enumerate(hit[1] if hit else []):
+        av = _avail(it["kind"], it["tmdb"])
+        if av and av.get("found"):
+            ud.append({"type": it["kind"], "id": it["tmdb"], "title": it["title"], "year": it["year"], "poster": it["poster"], "genres": it.get("genres") or [],
+                       "pos": pos, "dansk": bool((av.get("best") or {}).get("dansk"))})
+    return ud
+
+
 # ---------------------------------------------------------------- Prowlarr-tjek i baggrunden
 
 def _budget():
