@@ -1,4 +1,4 @@
-"""3.33.0–3.35.0, trin C1e: profilens egne hylder på guidens forside. Alle titler og profiler er opdigtede."""
+"""3.33.0–3.36.0, trin C1e og siden Nyt: profilens egne hylder på guidens forside. Alle titler og profiler er opdigtede."""
 import pytest
 
 from app import hylder, kob, main
@@ -53,8 +53,11 @@ def test_profilens_hylder_staar_oeverst_og_de_gamle_skjules(f):
     # tjenesten, gammel Fordi, Klassikere og skuespiller er væk. 3.34.0: "Nyt på Stream365" bliver, når profilen ikke har sin egen Nyt-hylde,
     # og "Kan ønskes – fordi du så …" kun for titler, profilen selv har bekræftet (Krimi 1 – ikke Smash)
     # 3.35.0: "Gør serien færdig" (og filmserien) vises ikke for konti med Buddy – heller ikke for "Hele familien"
-    assert titler[-4:] == ["Nyt på Stream365", "Kan ønskes – fordi du så Y", "Kan ønskes – fordi du så Krimi 1 (2015)", "Jul"]
-    assert not {"Nyt på Netflix", "Fordi du så X", "Klassikere", "Mere med en skuespiller", "Kan ønskes – fordi du så Smash (2012)", "Gør serien færdig"} & set(titler)
+    # 3.36.0: "Nyt på Stream365" og tjenesten står ikke længere på forsiden – de er flyttet til siden "Nyt"
+    assert titler[-3:] == ["Kan ønskes – fordi du så Y", "Kan ønskes – fordi du så Krimi 1 (2015)", "Jul"]
+    assert not {"Nyt på Stream365", "Nyt på Netflix", "Fordi du så X", "Klassikere", "Mere med en skuespiller", "Kan ønskes – fordi du så Smash (2012)", "Gør serien færdig"} & set(titler)
+    assert [x["title"] for x in r["nyt"]["shelves"]] == ["Nyt på Stream365", "Nyt på Netflix"] and r["nyt"]["uge"] == 0
+    assert [x["title"] for x in _h(0)["nyt"]["shelves"]] == ["Nyt på Stream365", "Nyt på Netflix"]        # også for "Hele familien"
     assert "Gør serien færdig" not in [x["title"] for x in _h(0)["shelves"]]
     assert "Kan ønskes – fordi du så Smash (2012)" in [x["title"] for x in _h(0)["shelves"]]            # "Hele familien" ser dem alle
     sm = r["shelves"][0]
@@ -166,7 +169,7 @@ def test_nyt_som_passer_til_dig_og_maalingen_pr_hylde(f):
     nyt = lambda: kald.append(1) or [("movie", 205, "", ""), ("movie", 9, "", ""), ("movie", 1, "", ""), ("movie", 109, "", ""), ("movie", 8, "", ""), ("movie", 300, "", ""), ("movie", 99999, "", "")]  # noqa: E731
     r = _h(pid, nyt=nyt)
     titler = [x["title"] for x in r["shelves"]]
-    assert titler[:2] == ["Rammer din smag", "Nyt, som passer til dig"] and "Nyt på Stream365" not in titler          # profilen har sin egen – den fælles skjules
+    assert titler[:2] == ["Rammer din smag", "Nyt, som passer til dig"] and "Nyt på Stream365" not in titler
     ny = r["shelves"][1]
     smag_ids = {i["id"] for i in r["shelves"][0]["items"]}
     assert {i["id"] for i in ny["items"]} <= {205, 9, 109, 8, 300} and len(ny["items"]) >= 4 and 1 not in {i["id"] for i in ny["items"]}
@@ -181,7 +184,8 @@ def test_nyt_som_passer_til_dig_og_maalingen_pr_hylde(f):
     assert cl.post("/api/konto/find/buddyh", json={"uid": ANDEN, "liste": ny["liste"], "hvad": "aaben", "type": x["type"], "id": x["id"]}, headers=H).json() == {"ok": False}
     forside._NYT.update(at=0.0, par=[])
     r = _h(pid, nyt=lambda: (_ for _ in ()).throw(RuntimeError("Plex nede")))
-    assert r["shelves"][0]["title"] == "Rammer din smag" and "Nyt på Stream365" in [x["title"] for x in r["shelves"]]   # svarer Plex ikke: den fælles hylde bliver
+    assert r["shelves"][0]["title"] == "Rammer din smag" and "Nyt, som passer til dig" not in [x["title"] for x in r["shelves"]]   # svarer Plex ikke: ingen personlig Nyt-hylde
+    assert "Nyt på Stream365" in [x["title"] for x in r["nyt"]["shelves"]]                                                          # … men siden Nyt har stadig den fælles
     assert "nu" in {x["sted"] for x in main.kunder.rows("SELECT sted FROM b_liste WHERE id IN (%s)" % ",".join(str(x["liste"]) for x in _h(0)["shelves"] if x.get("buddy")))}
 
 
@@ -232,3 +236,44 @@ def test_nyt_status_til_fangarr_forklarer_hvorfor_hylden_mangler(f, monkeypatch)
     js = open("app/static/js/buddy.js", encoding="utf-8").read()
     for x in ("function buSmagNyt(", "vises ikke", "buSmagNytTekst(s.nyt)", "De bedste nye"):
         assert x in js, x
+
+
+def test_nyt_fordeles_paa_skift_mellem_profilens_titler(f):
+    """3.35.1: én smag må ikke fylde hele "Nyt, som passer til dig" – rækkefølgen går på skift, men intet falder fra."""
+    assert forside._paa_skift([(1, "A"), (2, "A"), (3, "A"), (4, "B"), (5, "A"), (6, "C"), (7, "B")]) == [1, 4, 6, 2, 7, 3, 5]
+    assert forside._paa_skift([]) == [] and forside._paa_skift([(1, "A"), (2, "A")]) == [1, 2]
+    cl, pid = f
+    _svar(pid, m1="elsker", m101="elsker", m201="kan_lide")
+    forside._NYT.update(at=0.0, par=[])
+    r = _h(pid, nyt=lambda: [("movie", i, "", "") for i in (6, 7, 8, 9, 10, 106, 107, 206)])
+    ny = next(x for x in r["shelves"] if x["title"] == "Nyt, som passer til dig")
+    assert [i["title"][:5] for i in ny["items"]][:6] == ["Krimi", "Komed", "Actio", "Krimi", "Komed", "Krimi"] and len(ny["items"]) == 8
+
+
+def test_siden_nyt_faar_tjenesternes_hylder_og_ugens_antal(f, monkeypatch):
+    """3.36.0 (vej A): "Nyt på Stream365" og MDBList-hylderne flytter fra forsiden til siden "Nyt" – kun for konti med Buddy."""
+    cl, pid = f
+    gamle = {"shelves": [{"id": "1", "shelf": 1, "title": "Nyt på Stream365", "items": [{"type": "movie", "id": 11}, {"type": "movie", "id": 12}]},
+                         {"id": "2", "shelf": 2, "title": "Nyt på Netflix", "items": [{"type": "tv", "id": 21}, {"type": "movie", "id": 12}, {"type": "movie", "id": 13}]},
+                         {"id": "6", "shelf": 6, "title": "Jul", "items": [{"type": "movie", "id": 99}]}]}
+    spurgt = []
+    nye = lambda ids, dage=7: spurgt.append((set(ids), dage)) or {("movie", 12), ("tv", 21), ("movie", 555)}  # noqa: E731
+    r = forside.for_guiden(JESPER, 0, gamle, KILDER, dag=DAG, nye=nye)
+    assert [x["title"] for x in r["nyt"]["shelves"]] == ["Nyt på Stream365", "Nyt på Netflix"] and r["nyt"]["uge"] == 2      # kun titler, der faktisk vises, tæller – og kun én gang
+    assert spurgt == [({1, 2}, 7)] and "Jul" in [x["title"] for x in r["shelves"]] and "Nyt på Netflix" not in [x["title"] for x in r["shelves"]]
+    assert "nyt" not in forside.for_guiden(JESPER, 0, {"shelves": [gamle["shelves"][2]]}, KILDER, dag=DAG, nye=nye)          # ingen nyhedshylder: ingen side
+    assert forside.for_guiden(JESPER, 0, gamle, KILDER, dag=DAG, nye=lambda *a: (_ for _ in ()).throw(RuntimeError("av")))["nyt"]["uge"] == 0
+    assert forside.for_guiden(ANDEN, 0, gamle, KILDER, dag=DAG, nye=nye) is gamle                                           # uden Buddy: forsiden som før
+    # ugens nye læses fra hyldernes titler: premieredato inden for 7 dage – eller, uden dato, kommet på hylden inden for 7 dage
+    import datetime
+    i_dag = datetime.date.today()
+    main.kunder.run("DELETE FROM g_shelf_item WHERE shelf_id IN (901, 902)")
+    for sid, tmdb, start, added in ((901, 1, (i_dag - datetime.timedelta(days=2)).isoformat(), "2020-01-01T00:00:00"), (901, 2, (i_dag - datetime.timedelta(days=20)).isoformat(), i_dag.isoformat()),
+                                    (902, 3, "", i_dag.isoformat() + "T03:00:00"), (902, 4, "", "2020-01-01T00:00:00"), (902, 5, (i_dag + datetime.timedelta(days=9)).isoformat(), "")):
+        main.kunder.run("INSERT INTO g_shelf_item (shelf_id, pos, kind, tmdb, title, year, poster, added, st, start) VALUES (?,?,?,?,?,?,?,?,?,?)", (sid, tmdb, "movie", tmdb, "T", "2026", "", added, "plex", start))
+    assert hylder.nye_titler({901, 902, "b-smag"}) == {("movie", 1), ("movie", 3)} and hylder.nye_titler([]) == set()
+    main.kunder.run("DELETE FROM g_shelf_item WHERE shelf_id IN (901, 902)")
+    fj = open("nyt-login/find_js.py", encoding="utf-8").read()
+    for x in ("HYN=j.nyt&&j.nyt.shelves&&j.nyt.shelves.length?j.nyt:null", "data-a='ny'", "data-a='nyx'", 'location.hash==="#nyt"', "i denne uge", "a[data-nav='nyt']"):
+        assert x in fj, x
+    assert '<a href="#nyt" data-nav="nyt" style="display:none">' in open("nyt-login/guide.html", encoding="utf-8").read()

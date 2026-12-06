@@ -1538,7 +1538,7 @@ async def r_hylder(req: Request):
         return svar
     # 3.33.0: konti med Buddy får profilens egne hylder øverst, og de gamle hylder, der ikke bygger på profilen, skjules (app/buddy/forside.py)
     return forside.for_guiden(int(b.get("uid")), b.get("pid"), svar, {s["id"]: s["source"] for s in hylder.shelves()},
-                              sete=hylder._seen_set if b.get("hide", True) is not False else None, nyt=lambda: hylder.plex_new(forside.NYT_DAGE, size=forside.NYT_HENT))
+                              sete=hylder._seen_set if b.get("hide", True) is not False else None, nyt=lambda: hylder.plex_new(forside.NYT_DAGE, size=forside.NYT_HENT), nye=hylder.nye_titler)
 
 
 @router.post("/ligner")
