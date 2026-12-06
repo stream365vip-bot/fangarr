@@ -29,6 +29,8 @@ def p(c, monkeypatch):  # noqa: F811
     for t, s in ((301, 8.1), (302, 6.0), (303, 8.5), (304, 8.4), (305, 7.6)):
         _bedoem(t, s)
     motor._C["stempel"] = None
+    from app.buddy import profil
+    profil._rate.clear()
     pid = c.post("/api/konto/find/profil", json={"uid": JESPER, "hvad": "opret", "navn": "Jesper"}, headers=H).json()["id"]
     oensker = {1: [{"type": "movie", "id": 9001, "title": "Ønske A", "year": "2024", "genres": [80], "pos": 0, "dansk": False},
                    {"type": "movie", "id": 9002, "title": "Ønske fælles", "year": "2023", "genres": [80], "pos": 3, "dansk": False},
@@ -38,6 +40,7 @@ def p(c, monkeypatch):  # noqa: F811
                    {"type": "movie", "id": 9004, "title": "Ønske med tekster", "year": "2022", "genres": [80], "pos": 9, "dansk": True}]}
     monkeypatch.setattr(bud, "_ligner", lambda kind, tmdb: oensker.get(tmdb, []))
     monkeypatch.setattr(bud, "_pris", lambda kind, tmdb: 2)
+    monkeypatch.setattr(bud, "JOKER_FRA", 0)          # det opdigtede bibliotek er for lille til "plads 100–700" (3.38.0)
     return c, pid
 
 
@@ -116,5 +119,5 @@ def test_fanen_i_fangarr(p):
     assert cl.get("/api/buddy/bud?pid=99999").json() == {"fejl": "Profilen findes ikke."} and cl.get("/api/buddy/bud").json() == {"fejl": "Vælg en profil."}
     assert main.kunder.rows("SELECT name FROM sqlite_master WHERE name='b_bud'") == []                                              # trin 1 gemmer intet
     js = open("app/static/js/buddy.js", encoding="utf-8").read()
-    for x in ("async function buBud(pid)", "function buBudKopi()", "Dine tre bud", "vises ikke i guiden endnu", "/api/buddy/bud?pid="):
+    for x in ("async function buBud(pid, hent)", "function buBudKopi()", "Dine tre bud", "vises ikke i guiden endnu", "/api/buddy/bud?pid="):
         assert x in js, x

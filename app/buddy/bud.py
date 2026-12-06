@@ -1,4 +1,4 @@
-"""Buddy – dine tre bud, trin 1 (Fangarr 3.37.0): valget af dagens bud, UDEN AI. I denne version ses buddene kun i Fangarr › Guide › Buddy › Smag,
+"""Buddy – dine tre bud, trin 1 (Fangarr 3.37.0–3.38.0): valget af dagens bud, UDEN AI. I denne version ses buddene kun i Fangarr › Guide › Buddy › Smag,
 så Jesper kan dømme valgene, før de kommer på guidens forside.
 
 Rollerne (Jesper 6. dec. 2026): Se nu · Kan ønskes · Jokeren. Regler efter Gemini og ChatGPT (claude/buddy-trin-c-byggeplan.md):
@@ -10,6 +10,9 @@ Rollerne (Jesper 6. dec. 2026): Se nu · Kan ønskes · Jokeren. Regler efter Ge
 - Jokeren: "én bro og ét brud" – en anden hovedgenre, end profilen plejer, men med mindst ét stærkt træk i stemning eller tempo, som profilen kan lide.
   Stramt kvalitetsgulv (TMDB-bedømmelse mindst 7,3 og blandt de 500 mest kendte i Plex). Må ikke allerede være et godt match, ikke ramme et fravalg
   og ikke ligne noget, profilen har sagt "Ikke for mig" til. En anden slags end dagens Se nu.
+- 3.38.0, set-registeret (setreg.py): det, profilen har set ("Set af mig"), og det, kontoen har afspillet ("Set på kontoen"), foreslås ikke i nogen af
+  de tre roller. Et "Ikke set" fra profilen åbner titlen igen. Jokeren vælges nu blandt plads 100–700 i kendthed, så den ikke bare bliver de klassikere,
+  alle har set.
 - En titel vises ikke igen inden for 14 dage – uanset rolle. Mindst ét af de to bud i Plex er en film, når det kan lade sig gøre.
 - Hellere to bud end et dårligt tredje: en rolle må være tom.
 - Profiler med under tre positive svar (og "Hele familien") får generelle favoritter som Se nu og Jokeren (Jesper 6. dec.). Kan ønskes kræver mindst én positiv titel.
@@ -18,11 +21,12 @@ Rollerne (Jesper 6. dec. 2026): Se nu · Kan ønskes · Jokeren. Regler efter Ge
 """
 import datetime
 
-from . import katalog, mere, motor, profil, selvset, smag
+from . import katalog, mere, motor, profil, selvset, setreg, smag
 
 D = {}
 SE_MIN, SE_ANTAL = 65, 15                # Se nu: lighed mindst 65, blandt de 15 bedste
-JOKER_MAX, JOKER_BEDOEMT, JOKER_KENDTE, JOKER_ANTAL = 60, 7.3, 500, 20   # Jokeren: ikke allerede et match · bedømmelse mindst 7,3 · blandt de 500 mest kendte · roterer blandt 20
+JOKER_MAX, JOKER_BEDOEMT, JOKER_ANTAL = 60, 7.3, 20   # Jokeren: ikke allerede et match · bedømmelse mindst 7,3 · roterer blandt 20
+JOKER_FRA, JOKER_KENDTE = 100, 700       # … og blandt plads 100–700 i kendthed: de 100 mest kendte har de fleste set (Gemini og ChatGPT 6. dec.)
 JOKER_GENRE, JOKER_TRAEK, PROFIL_GENRE, PROFIL_TRAEK = 0.6, 0.6, 0.34, 0.4
 OENSK_ANKRE, OENSK_ANTAL = 8, 5          # Kan ønskes: højst 8 af profilens titler spørges · roterer blandt de 5 bedste
 IGEN_DAGE = 14
@@ -58,7 +62,7 @@ def _profil_traek(pos, T, genrer, traek, ix):
 
 
 def _kendte(T):
-    return {k for k, _ in sorted(((k, t["stemmer"]) for k, t in T.items()), key=lambda x: -x[1])[:JOKER_KENDTE]}
+    return {k for k, _ in sorted(((k, t["stemmer"]) for k, t in T.items()), key=lambda x: -x[1])[JOKER_FRA:JOKER_KENDTE]}
 
 
 def _ligner(kind, tmdb):
@@ -126,7 +130,7 @@ def _joker(alle, T, pos, n, nylig, se, fravalgte):
     return None, top, {"hovedgenrer": sorted(hoved), "kan_lide": sorted(kan_lide)}
 
 
-def _oensk(pos, T, svar, fravalg, n, nylig):
+def _oensk(pos, T, svar, fravalg, n, nylig, sete=()):
     """Dagens Kan ønskes: det, TMDB foreslår ud fra profilens egne positive titler – flest fælles titler og danske tekster først."""
     spaer = set().union(*[TMDB_FRAVALG.get(f, set()) for f in fravalg]) if fravalg else set()
     ankre = sorted(pos, key=lambda x: (smag.RAEKKEFOELGE.get(x[1], 9), x[0]))[:OENSK_ANKRE]
@@ -138,7 +142,7 @@ def _oensk(pos, T, svar, fravalg, n, nylig):
             continue
         for it in fundet:
             key = (it["type"], int(it["id"]))
-            if key in svar or key in T or (spaer and spaer & set(it.get("genres") or [])):
+            if key in svar or key in T or key in sete or (spaer and spaer & set(it.get("genres") or [])):
                 continue
             c = kand.setdefault(key, {"kind": key[0], "tmdb": key[1], "title": it["title"], "year": it["year"], "poster": it.get("poster") or "", "dansk": bool(it.get("dansk")),
                                       "ankre": [], "vaegt": 0.0, "pos": it["pos"]})
@@ -190,13 +194,14 @@ def dagens(uid, pid, dag, historik=(), _husk=None):
     q = selvset.spoergsmaal(uid, pid) if pid else {"fravalg": [], "form": "begge"}
     fravalg = set(q["fravalg"])
     pos = [(k, v) for k, v in sorted(svar.items()) if v in smag.VAEGT and k in T]
-    ude = {k for k, v in svar.items() if v in smag.VAEGT or v == "ikke_for_mig"}
-    if _husk is not None and "r" in _husk:          # forloeb(): smagen er den samme alle dagene – regn den én gang
-        r = _husk["r"]
+    if _husk is not None and "r" in _husk:          # forloeb(): smagen og det sete er de samme alle dagene – regn det én gang
+        r, sete = _husk["r"], _husk["sete"]
     else:
-        r = smag.regn(svar, fravalg, q["form"] or "begge", med_alle=True) if pid else {"grund": "Hele familien"}
+        sete = setreg.spring_over(uid, pid)         # 3.38.0: Set af mig + Set på kontoen
+        r = smag.regn(svar, fravalg, q["form"] or "begge", med_alle=True, spring=sete) if pid else {"grund": "Hele familien"}
         if _husk is not None:
-            _husk["r"] = r
+            _husk["r"], _husk["sete"] = r, sete
+    ude = {k for k, v in svar.items() if v in smag.VAEGT or v == "ikke_for_mig"} | sete
     ud = {"dag": dag.isoformat(), "bud": {"se": None, "oensk": None, "joker": None}, "kandidater": {}, "profil": {}}
     if r["grund"]:
         ud["tilstand"] = "favoritter"
@@ -213,7 +218,7 @@ def dagens(uid, pid, dag, historik=(), _husk=None):
         ud["bud"]["joker"], ud["profil"] = joker, prof
         ud["kandidater"]["joker"] = [{"title": x["title"], "point": x["point"], "bedoemmelse": x["bedoemmelse"], "genrer": x["genrer"], "bro": x["bro"]} for x in top]
     if pos:
-        oensk, top = _oensk(pos, T, svar, fravalg, n, nylig)
+        oensk, top = _oensk(pos, T, svar, fravalg, n, nylig, sete)
         ud["bud"]["oensk"] = oensk
         ud["kandidater"]["oensk"] = [{"title": x["title"], "ankre": x["ankre"], "dansk": x["dansk"]} for x in top]
     return ud
@@ -233,8 +238,8 @@ def forloeb(uid, pid, dage=7, start=None):
     return ud
 
 
-def for_fangarr(pid, dage=7):
-    """Til fanen Smag: profilens bud for i dag og de næste dage, med kandidaterne bag."""
+def for_fangarr(pid, dage=7, hent=False):
+    """Til fanen Smag: profilens bud for i dag og de næste dage, med kandidaterne bag – og set-registerets tal."""
     try:
         pid = int(pid)
     except (TypeError, ValueError):
@@ -243,8 +248,11 @@ def for_fangarr(pid, dage=7):
     if konto is None:
         return {"fejl": "Profilen findes ikke."}
     try:
+        setreg.hent(konto) if hent else setreg.frisk(konto)      # kontoens historik: hentes, når den mangler eller er gammel
         f = forloeb(konto, pid, dage)
+        sete = setreg.oversigt(konto, pid)
     except Exception as e:
         return {"fejl": e.__class__.__name__}
-    return {"roller": [{"key": k, "navn": n} for k, n in ROLLER], "dage": f,
-            "regler": {"se_min": SE_MIN, "se_antal": SE_ANTAL, "joker_max": JOKER_MAX, "joker_bedoemt": JOKER_BEDOEMT, "joker_kendte": JOKER_KENDTE, "igen_dage": IGEN_DAGE}}
+    return {"roller": [{"key": k, "navn": n} for k, n in ROLLER], "dage": f, "set": sete,
+            "regler": {"se_min": SE_MIN, "se_antal": SE_ANTAL, "joker_max": JOKER_MAX, "joker_bedoemt": JOKER_BEDOEMT, "joker_fra": JOKER_FRA, "joker_kendte": JOKER_KENDTE,
+                       "igen_dage": IGEN_DAGE}}

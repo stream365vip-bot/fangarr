@@ -23,7 +23,7 @@ import time
 
 from fastapi import APIRouter, Body, HTTPException, Request
 
-from . import ai, bud, forside, guide, katalog, mere, motor, nylig, ordsort, profil, reality, selvset, smag, titler
+from . import ai, bud, forside, guide, katalog, mere, motor, nylig, ordsort, profil, reality, selvset, setreg, smag, titler
 
 admin = APIRouter(prefix="/api/buddy")      # Fangarr (bag Authelia)
 find_router = APIRouter(prefix="/api/konto/find")     # samme vej som Find og ønsk i guiden: /api/find/buddy og /api/find/buddyh (3.24.0)
@@ -47,6 +47,7 @@ def setup(**deps):
     forside.D.update(deps)
     nylig.D.update(deps)
     bud.D.update(deps)
+    setreg.D.update(deps)
     guide.D.update(deps)
     mere.D.update(deps)
     profil.D.update(deps)
@@ -100,6 +101,7 @@ def init():
     mere.init()
     profil.init()
     selvset.init()
+    setreg.init()
     profil.D.update(ryd_profil=(selvset.ryd_profil,), ryd_konto=(selvset.ryd_konto,), set_tal=selvset.tal)
     sync_katalog()
     if str(D["kv_get"]("buddy_katalog") or "") != str(katalog.KATALOG_VERSION):     # nyt katalog: regn TMDB-punkterne om med det samme
@@ -694,6 +696,11 @@ def koer(manuel=False):
             if reality.typer() and not ai_klar(S):               # 5b) nye reality-serier sorteres – kun når Jesper selv har sat den første sortering i gang
                 o = reality.sorter(S["model"], S["kurs"], reality.NAT, _stop.is_set, lambda n: _job_puls(rid), lambda: ai_klar(S), _nu)
                 tekst += f" · {o['sorteret']} nye reality-serier sorteret" if o["sorteret"] else ""
+        try:                                                     # 5c) set-registeret: kontoens historik hentes igen for konti med Buddy (3.38.0)
+            n = setreg.nat()
+            tekst += f" · historik hentet for {n} konti" if n else ""
+        except Exception as e:
+            D["log"].warning("Buddy: kontoens historik kunne ikke hentes (%s)", e.__class__.__name__)
         try:                                                     # 6) målingen: blev forslagene set? Og oprydning af gamle linjer (3.23.0)
             guide.foelg_op()
             guide.ryd_op()
@@ -1069,9 +1076,10 @@ def a_smag(pid: str = "", test: str = ""):
 
 
 @admin.get("/bud")
-def a_bud(pid: str = "", dage: int = 7):
-    """3.37.0: dine tre bud, trin 1 – profilens bud for i dag og de næste dage, med kandidaterne bag. Kun til Fangarr; intet gemmes."""
-    return bud.for_fangarr(pid, dage)
+def a_bud(pid: str = "", dage: int = 7, hent: int = 0):
+    """3.37.0: dine tre bud, trin 1 – profilens bud for i dag og de næste dage, med kandidaterne bag. Kun til Fangarr; intet gemmes.
+    3.38.0: med set-registeret – hent=1 henter kontoens historik hos Tautulli igen først."""
+    return bud.for_fangarr(pid, dage, bool(hent))
 
 
 @admin.post("/smag/valg")
