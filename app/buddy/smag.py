@@ -119,14 +119,15 @@ def _blandet(pos, rk, top):
     """"Lidt af det hele": hver positiv titel har sin egen rangliste over kandidater (ligheden med netop den titel, minus "Ikke for mig", plus film/serie-skub).
     Titlerne vælger på skift – Elsker først – deres bedste ledige kandidat, indtil loftet for titlen er nået, eller den ikke har flere, der er gode nok.
     Returnerer ([(kandidat, titlens nummer, titlens navn, point)], [pr. titel: {"titel", "svar", "gav", "bedste", "gode"}])."""
-    orden = sorted(range(len(pos)), key=lambda i: (RAEKKEFOELGE[pos[i][1]], i))
     lister, tal = {}, {}
-    for i in orden:
+    for i in range(len(pos)):
         L = sorted(((z["raa"][i] + z["ret"], -z["t"]["stemmer"], z["t"]["title"].lower(), n) for n, z in enumerate(rk)), key=lambda x: (-round(x[0], 1), x[1], x[2]))
         bedst = L[0][0] if L else 0.0
         graense = max(BUND, bedst - BUND_UNDER)
         lister[i] = [(p, n) for p, _, _, n in L if p >= graense][:200]
         tal[i] = {"titel": pos[i][0]["title"], "svar": pos[i][1], "gav": 0, "bedste": round(bedst), "gode": len(lister[i])}
+    # 3.33.0: Elsker før Kan lide – og inden for hver den titel først, der har det bedste match, så listen begynder med det stærkeste (Jesper 6. dec.)
+    orden = sorted(range(len(pos)), key=lambda i: (RAEKKEFOELGE[pos[i][1]], -tal[i]["bedste"], i))
     valgt, taget, hvor = [], set(), {i: 0 for i in orden}
     for _ in range(max(LOFT.values())):
         for i in orden:
