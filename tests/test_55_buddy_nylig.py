@@ -71,3 +71,25 @@ def test_guidens_scripts():
     for x in ('api("nylig",{})', "function tkSiden(x)", '"Tilføjet "+esc(tkSiden(x))', '+x.afsnit+" afsnit"', "function tkL(){return window.S365BuddyKonto?TKN:TK;}"):
         assert x in fj, x
     assert '"nylig": 50' in open("nyt-login/app.py", encoding="utf-8").read()
+
+
+def test_titlen_skal_kunne_laeses(plex, monkeypatch):
+    """3.36.1: står Plex' titel med fx arabiske bogstaver, bruges katalogets læselige titel – findes der ingen, vises linjen ikke."""
+    import json
+    from app import main
+    cl, kald = plex
+    gl = find_spor._plex_get
+
+    def get(path, **p):
+        r = gl(path, **p)
+        if path == "/library/sections/1/all":
+            r = {"Metadata": [{"title": "الحب أعمى", "year": 2026, "addedAt": NU - 60, "Guid": [{"id": "tmdb://701"}]},
+                              {"title": "ゴジラ", "year": 2026, "addedAt": NU - 120, "Guid": [{"id": "tmdb://702"}]}] + r["Metadata"]}
+        return r
+    monkeypatch.setattr(find_spor, "_plex_get", get)
+    main.kunder.run("DELETE FROM b_title WHERE tmdb IN (701, 702)")
+    main.kunder.run("INSERT INTO b_title (kind, tmdb, title, year, i_plex, facts, status, created) VALUES ('movie', 701, ?, 2026, 1, ?, 'fakta', 'x')",
+                    ("الحب أعمى", json.dumps({"titel": "Love Is Blind: Habibi", "original": "الحب أعمى"})))
+    t = [x["title"] for x in nylig.for_guiden(JESPER, NU)["items"]]
+    assert t[:2] == ["Love Is Blind: Habibi", "Ny film"] and "ゴジラ" not in t
+    main.kunder.run("DELETE FROM b_title WHERE tmdb IN (701, 702)")
