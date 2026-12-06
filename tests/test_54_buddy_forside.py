@@ -145,7 +145,7 @@ def test_gennem_guidens_vej_og_i_scripts(f, monkeypatch):
     bj = open("nyt-login/buddy_js.py", encoding="utf-8").read()
     for x in ("data-bl='\"+(+l)+\"'", "data-bs='\"+(+r.liste)+\"'", "function hySynlig()", 'if(b.getAttribute("data-bl"))buddyTryk(b)'):
         assert x in fj, x
-    for x in ("Dine første forslag", "function saetForslag", "/api/find/buddyh", 'a==="fs"', "forslagHtml()+"):
+    for x in ("Dine første forslag", "function saetForslag", "/api/find/buddyh", 'a==="fs"', "forslagHtml()+", 'hvad:"forslag"', "Finder dine første forslag", "S.venter=true"):
         assert x in bj, x
     for x in ('api("hylder",{hide:hyHide(),pid:bPid()})', 'addEventListener("s365profil",hyIgen)', 'addEventListener("s365buddy",hyIgen)', 'x.id.indexOf("b-")===0'):
         assert x in fj, x
@@ -188,9 +188,13 @@ def test_de_tre_foerste_forslag_paa_slutskaermen(f):
     assert len(fs["items"]) == 3 and fs["liste"] > 0 and all(set(x) == {"type", "id", "title", "year", "poster", "badge", "sub"} for x in fs["items"])
     assert main.kunder.rows("SELECT sted, pid FROM b_liste WHERE id=?", (fs["liste"],))[0]["sted"] == "start"
     assert forside.foerste(ANDEN, pid) is None
-    j = cl.post("/api/konto/find/selvset", json={"uid": JESPER, "pid": pid, "hvad": "laert"}, headers=H).json()
-    assert len(j["forslag"]["items"]) == 3 and "laert" in j
+    # 3.34.1: forslagene hentes for sig, så "Det har jeg lært" ikke skal vente på, at smagen regnes ud
+    j = cl.post("/api/konto/find/selvset", json={"uid": JESPER, "pid": pid, "hvad": "forslag"}, headers=H).json()
+    assert len(j["forslag"]["items"]) == 3 and j["on"] is True
+    assert "forslag" not in cl.post("/api/konto/find/selvset", json={"uid": JESPER, "pid": pid, "hvad": "laert"}, headers=H).json()
     assert "forslag" not in cl.post("/api/konto/find/selvset", json={"uid": JESPER, "pid": pid}, headers=H).json()
+    assert cl.post("/api/konto/find/selvset", json={"uid": ANDEN, "pid": pid, "hvad": "forslag"}, headers=H).json() == {"on": False}
+    assert cl.post("/api/konto/find/selvset", json={"uid": JESPER, "pid": 0, "hvad": "forslag"}, headers=H).json() == {"on": True, "forslag": None}
     main.kunder.run("DELETE FROM b_title WHERE tmdb BETWEEN 2 AND 10 OR tmdb BETWEEN 102 AND 110 OR tmdb BETWEEN 202 AND 210")
     main.kunder.run("DELETE FROM b_set WHERE tmdb=201")
     _kat(900, titel="Halv", krimi=1)
