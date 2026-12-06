@@ -504,6 +504,7 @@ function buGuiden() {
         De nævnes ikke i guiden.${g.mere.miljoe.titler.length ? " Eksempler: " + g.mere.miljoe.titler.map(t => `${esc(t.title)} (${t.year || "?"}, ${esc(t.maerke)}, sprog ${esc(t.sprog)})`).join(" · ") + (g.mere.miljoe.antal > g.mere.miljoe.titler.length ? " …" : "") : ""}</div></div>`;
 }
 // 3.31.0 – Smag (trin C1d): tre måder at lægge en profils svar sammen til forslag på, side om side. Kun her i Fangarr – guiden viser intet af det.
+// 3.32.0 – en fjerde måde, "Lidt af det hele", og en oversigt over, hvor mange forslag hver af profilens titler gav.
 let BU_SMAG = null, BU_SMAG_VALG = "";
 async function buSmagHent(pid, test) {
   BU_SMAG_VALG = test ? "t:" + test : pid ? "p:" + pid : "";
@@ -521,8 +522,9 @@ function buSmagTekst() {
   if (a.set.length) L.push(`Set uden bedømmelse: ${a.set.join(", ")}`);
   L.push(`Ikke for mig: ${a.ikke_for_mig.join(", ") || "–"}`);
   L.push(`Foretrækker: ${h.form} · Vil aldrig se: ${h.fravalg.join(", ") || "–"}${h.laert ? " · Lært: " + h.laert : ""}`);
+  if ((a.tal || []).length) { L.push(""); L.push("== Lidt af det hele: det gav hver titel =="); a.tal.forEach(t => L.push(`${t.titel} (${t.svar}): gav ${t.gav} · bedste match ${t.bedste} · gode nok ${t.gode}`)); }
   for (const m of s.metoder_liste || []) {
-    L.push(""); L.push(`== ${m.navn} ==`);
+    L.push(""); L.push(`== ${m.navn} (${(s.metoder[m.key] || []).length}) ==`);
     (s.metoder[m.key] || []).forEach((x, i) => L.push(`${i + 1}. ${x.title} (${x.year || "?"}, ${x.kind === "tv" ? "serie" : "film"}) ${x.score}${x.kun_her ? " *kun her" : ""} · ligner ${x.fra.map(f => f.titel + " " + f.lighed).join(", ")}${x.straf ? ` · −${x.straf} (ligner ${x.nej})` : ""}`));
   }
   return L.join("\n");
@@ -535,10 +537,11 @@ function buSmag() {
   const r = s.regler, vaelger = `<select onchange="buSmagSkift(this.value)"><option value="">Vælg en profil …</option>
     <optgroup label="Rigtige profiler">${s.profiler.map(p => `<option value="p:${p.pid}" ${BU_SMAG_VALG === "p:" + p.pid ? "selected" : ""}>${esc(p.navn)}</option>`).join("")}</optgroup>
     <optgroup label="Faste testprofiler (opdigtede)">${s.testprofiler.map(p => `<option value="t:${p.key}" ${BU_SMAG_VALG === "t:" + p.key ? "selected" : ""}>${esc(p.navn)} – ${esc(p.tekst)}</option>`).join("")}</optgroup></select>`;
-  let ud = `<div class="card"><b>Hvordan skal en profils svar blive til forslag?</b><div class="small" style="margin-top:4px">Motoren er låst og sammenligner to titler ad gangen. Her ses tre måder at lægge alle profilens svar sammen på.
+  let ud = `<div class="card"><b>Hvordan skal en profils svar blive til forslag?</b><div class="small" style="margin-top:4px">Motoren er låst og sammenligner to titler ad gangen. Her ses fire måder at lægge alle profilens svar sammen på.
       Kig på din egen profil og på testprofilerne, og vælg den måde, der rammer bedst. Kunderne ser intet af det her endnu.</div>
     <div class="row" style="gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px">${vaelger}${s.hvem && !s.grund ? ' <button class="b" onclick="buSmagKopi()">Kopiér til Claude</button>' : ""}</div>
-    <div class="small" style="margin-top:8px">Regler: "Ikke for mig" trækker op til ${r.straf_max} point fra titler, der ligner den på mindst ${r.straf_fra} · "De bedste match" giver +${r.bonus} pr. ekstra titel, forslaget ligner på mindst ${r.bonus_fra} (højst +${r.bonus_max}) · film/serier-valget giver +${r.form_bonus}.</div></div>`;
+    <div class="small" style="margin-top:8px">Regler: "Ikke for mig" trækker op til ${r.straf_max} point fra titler, der ligner den på mindst ${r.straf_fra} · "De bedste match" giver +${r.bonus} pr. ekstra titel, forslaget ligner på mindst ${r.bonus_fra} (højst +${r.bonus_max}) · film/serier-valget giver +${r.form_bonus}
+      · "Lidt af det hele": højst ${r.loft_elsker} forslag pr. Elsker og ${r.loft_kan_lide} pr. Kan lide, og et forslag skal ligne titlen mindst ${r.bund} og højst ligge ${r.bund_under} under titlens bedste match – der fyldes ikke op.</div></div>`;
   if (!s.hvem) return ud;
   const h = s.hvem, a = s.ankre;
   ud += `<div class="card" style="margin-top:8px"><b>${esc(h.navn)}</b>${h.tekst ? ` <span class="small">– ${esc(h.tekst)}</span>` : ""}
@@ -546,8 +549,11 @@ function buSmag() {
       <br><b>Ikke for mig:</b> ${a.ikke_for_mig.map(esc).join(", ") || "–"}<br><b>Foretrækker:</b> ${esc(h.form)} · <b>Vil aldrig se:</b> ${h.fravalg.map(esc).join(", ") || "–"}${h.laert ? " · <b>Lært:</b> " + esc(h.laert) : ""}
       ${a.uden_maerker ? `<br><span style="color:var(--warn)">${a.uden_maerker} af svarene er på titler, motoren ikke kender (uden mærker) – de tæller ikke med.</span>` : ""}</div></div>`;
   if (s.grund) return ud + `<div class="warn" style="margin-top:8px">${esc(s.grund)}</div>`;
+  const SV = {elsker: "elsker", kan_lide: "kan lide", mig: "set", sammen: "set"};
+  if ((a.tal || []).length) ud += `<div class="card" style="margin-top:8px"><b>Lidt af det hele: det gav hver titel</b>
+    <div class="small" style="margin-top:4px">${a.tal.map(t => `${esc(t.titel)} <span style="opacity:.7">(${SV[t.svar] || esc(t.svar)})</span>: <b${t.gav ? "" : ' style="color:var(--warn)"'}>${t.gav} forslag</b> · bedste match ${t.bedste} · ${t.gode} gode nok`).join("<br>")}</div></div>`;
   ud += `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:8px;margin-top:8px">${s.metoder_liste.map(m => `<div class="card" style="padding:12px">
-      <b>${esc(m.navn)}</b>${s.valgt_metode === m.key ? ' <span class="small" style="color:var(--ok)">· valgt</span>' : ""}<div class="small" style="margin:2px 0 8px">${esc(m.tekst)}</div>
+      <b>${esc(m.navn)}</b> <span class="small">(${(s.metoder[m.key] || []).length})</span>${s.valgt_metode === m.key ? ' <span class="small" style="color:var(--ok)">· valgt</span>' : ""}<div class="small" style="margin:2px 0 8px">${esc(m.tekst)}</div>
       ${(s.metoder[m.key] || []).map((x, i) => `<div style="padding:5px 0;border-top:1px solid var(--line)"><b>${i + 1}. ${esc(x.title)}</b> <span class="small">${x.year || ""}${x.kind === "tv" ? " · serie" : ""} · ${x.score}${x.kun_her ? ' · <span style="color:var(--warn)">kun her</span>' : ""}</span>
         <div class="small">ligner ${x.fra.map(f => esc(f.titel) + " " + f.lighed).join(" · ")}${x.straf ? ` · <span style="color:var(--bad)">−${x.straf} (ligner ${esc(x.nej)})</span>` : ""}</div></div>`).join("")}
       <button class="b ${s.valgt_metode === m.key ? "" : "pri"}" style="margin-top:10px" onclick="buSmagVaelg('${m.key}')">${s.valgt_metode === m.key ? "Valgt" : "Brug denne måde"}</button></div>`).join("")}</div>`;

@@ -1,4 +1,4 @@
-"""3.31.0, trin C1d: smagen regnes ud på tre måder, side om side i Fangarr. Alle titler og profiler er opdigtede."""
+"""3.31.0–3.32.0, trin C1d: smagen regnes ud på fire måder, side om side i Fangarr. Alle titler og profiler er opdigtede."""
 import json
 
 import pytest
@@ -54,10 +54,12 @@ def _top(r, m, n=5):
 def test_tre_maader_og_det_man_har_set_foreslaas_ikke(c):
     svar = {("movie", 1): "elsker", ("movie", 2): "elsker", ("movie", 3): "kan_lide", ("movie", 4): "ikke_set"}
     r = smag.regn(svar)
-    assert r["grund"] == "" and set(r["metoder"]) == {"snit", "naer", "bedste"} and r["ankre"]["elsker"] == ["Krimi 1", "Krimi 2"]
+    assert r["grund"] == "" and set(r["metoder"]) == {"snit", "naer", "bedste", "blandet"} and r["ankre"]["elsker"] == ["Krimi 1", "Krimi 2"]
     for m in r["metoder"]:
         titler = [x["title"] for x in r["metoder"][m]]
-        assert not {"Krimi 1", "Krimi 2", "Krimi 3"} & set(titler)                               # set og bedømt: foreslås ikke
+        assert not {"Krimi 1", "Krimi 2", "Krimi 3"} & set(titler)
+        if m == "blandet":
+            continue                               # set og bedømt: foreslås ikke
         assert "Krimi 4" in titler[:7] and all(t.startswith("Krimi") for t in titler[:7])        # "Har ikke set den" kan godt foreslås
     x = r["metoder"]["naer"][0]
     assert x["score"] == 100 and x["fra"][0]["lighed"] == 100 and x["fra"][0]["titel"] in ("Krimi 1", "Krimi 2") and x["straf"] == 0 and len(x["fra"]) == 3
@@ -119,9 +121,39 @@ def test_testprofilerne_bygges_af_bibliotekets_egne_titler(c):
     assert smag.testprofil("findes-ikke") is None
 
 
+def test_lidt_af_det_hele_fordeler_paa_skift_med_loft(c):
+    """3.32.0: hver titel leverer fra sin egen rangliste – 4 pr. Elsker, 2 pr. Kan lide – på skift, Elsker først. Ingen fyld."""
+    svar = {("movie", 201): "kan_lide", ("movie", 1): "elsker", ("movie", 101): "elsker"}
+    r = smag.regn(svar)
+    b = r["metoder"]["blandet"]
+    assert [x["title"][:5] for x in b] == ["Krimi", "Komed", "Actio", "Krimi", "Komed", "Actio", "Krimi", "Komed", "Krimi", "Komed"]     # 4 + 4 + 2, ikke 30
+    assert all(x["via"] == x["fra"][0]["titel"] and x["score"] == 100 for x in b) and len({x["title"] for x in b}) == 10
+    assert [(t["titel"], t["svar"], t["gav"], t["bedste"]) for t in r["ankre"]["tal"]] == [("Krimi 1", "elsker", 4, 100), ("Komedie 1", "elsker", 4, 100), ("Action 1", "kan_lide", 2, 100)]
+    assert all(x["title"].startswith(("Krimi", "Komed")) for x in r["metoder"]["naer"][:18])       # … hvor "den nærmeste" lader de to Elsker fylde alt
+    assert smag.regn(svar, top=5)["metoder"]["blandet"][4]["title"].startswith("Komed") and len(smag.regn(svar, top=5)["metoder"]["blandet"]) == 5
+
+
+def test_lidt_af_det_hele_fylder_ikke_op_og_tager_ikke_samme_titel_to_gange(c):
+    _kat(600, titel="Ene", western=1, musik=1, kostume=1)                    # ligner intet i biblioteket godt nok
+    _kat(601, titel="Næsten krimi", krimi=1, moerk=1, langsom=0.6)           # under krimiernes bedste, men inden for 15 point? ellers falder den fra
+    for i in range(500, 503):
+        _kat(i, titel=f"Sagaen {i - 499}", samling=7, stemmer=9000, **KRIMI)
+    motor._C["stempel"] = None
+    svar = {("movie", 1): "elsker", ("movie", 2): "elsker", ("movie", 600): "elsker"}
+    r = smag.regn(svar)
+    b = r["metoder"]["blandet"]
+    tal = {t["titel"]: t for t in r["ankre"]["tal"]}
+    assert tal["Ene"]["gav"] == 0 and tal["Ene"]["gode"] == 0 and tal["Ene"]["bedste"] < 50          # bundgrænsen: ingen fyld
+    assert tal["Krimi 1"]["gav"] == 4 and tal["Krimi 2"]["gav"] == 4 and len(b) == 8 and len({x["tmdb"] for x in b}) == 8
+    assert sum(1 for x in b if x["title"].startswith("Sagaen")) == 1                                  # højst én fra samme filmserie
+    assert all(x["fra"][0]["lighed"] >= tal[x["via"]]["bedste"] - 15 for x in b)
+    ikke = smag.regn({**svar, ("movie", 3): "ikke_for_mig"}, top=40)["metoder"]["blandet"]
+    assert ikke and all(x["straf"] == 10 and x["score"] == 90 for x in ikke if x["title"].startswith("Krimi"))   # "Ikke for mig" trækker også fra her
+
+
 def test_fanen_smag_i_fangarr(c):
     g = c.get("/api/buddy/smag").json()
-    assert [m["key"] for m in g["metoder_liste"]] == ["snit", "naer", "bedste"] and len(g["testprofiler"]) == 8 and g["profiler"] == [] and "hvem" not in g and g["valgt_metode"] == ""
+    assert [m["key"] for m in g["metoder_liste"]] == ["snit", "naer", "bedste", "blandet"] and len(g["testprofiler"]) == 8 and g["profiler"] == [] and "hvem" not in g and g["valgt_metode"] == ""
     t = c.get("/api/buddy/smag?test=komedie").json()
     assert t["hvem"]["navn"] == "Hygge og humor" and len(t["metoder"]["naer"]) > 0 and t["grund"] == ""
     pid = c.post("/api/konto/find/profil", json={"uid": JESPER, "hvad": "opret", "navn": "Jesper"}, headers=H).json()["id"]
@@ -135,5 +167,5 @@ def test_fanen_smag_i_fangarr(c):
     assert c.post("/api/buddy/smag/valg", json={"metode": "bedste"}).json() == {"metode": "bedste"} and c.get("/api/buddy/smag").json()["valgt_metode"] == "bedste"
     assert c.post("/api/buddy/smag/valg", json={"metode": "magi"}).status_code == 400
     js = open("app/static/js/buddy.js", encoding="utf-8").read()
-    for x in ('["smag", "Smag"]', "buSmagVaelg", "Kopiér til Claude", "Faste testprofiler", "Brug denne måde", "kun her"):
+    for x in ('["smag", "Smag"]', "buSmagVaelg", "Kopiér til Claude", "Faste testprofiler", "Brug denne måde", "kun her", "det gav hver titel", "loft_elsker"):
         assert x in js, x
