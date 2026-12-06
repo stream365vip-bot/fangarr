@@ -114,7 +114,7 @@ def regn(svar, fravalg=(), form="begge", top=TOP, med_alle=False):
             x["kun_her"] = (x["kind"], x["tmdb"]) not in andre
     r = {"ankre": ankre, "metoder": ud, "grund": ""}
     if med_alle:      # 3.34.0: hvor godt hver enkelt titel i kataloget passer til profilen ("den nærmeste") – til "Nyt, som passer til dig"
-        r["alle"] = {(z["t"]["kind"], z["t"]["tmdb"]): (z["naer"], z["fra"][0]["titel"] if z["fra"] else "") for z in rk}
+        r["alle"] = {(z["t"]["kind"], z["t"]["tmdb"]): (z["naer"], z["fra"][0]["titel"] if z["fra"] else "", z["straf"]) for z in rk}
     return r
 
 

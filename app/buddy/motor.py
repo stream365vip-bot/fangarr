@@ -144,7 +144,7 @@ def titler():
                                      "maerket": bool(r["ai_marks"]), "kendskab": r["kendskab"], "spilletid": f.get("spilletid"),
                                      "afsluttet": (f.get("serie_status") or "") in ("Ended", "Canceled"), "graenser": {k: am.get(k) for k in SPAER},
                                      "ord": frozenset(str(o).strip().lower() for o in (f.get("noegleord") or []) if str(o).strip()),
-                                     "stemmer": f.get("stemmer") or 0, "sprog": f.get("sprog") or "",
+                                     "stemmer": f.get("stemmer") or 0, "bedoemmelse": f.get("bedoemmelse"), "sprog": f.get("sprog") or "",
                                      "samling": (f.get("samling") or {}).get("id") if isinstance(f.get("samling"), dict) else None,
                                      "samling_kendt": "samling" in f or r["kind"] != "movie", "nt": _norm(r["title"] or "")}
     sj, df = _sjaelden(P, T)

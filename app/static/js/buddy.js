@@ -530,6 +530,39 @@ function buSmagTekst() {
   L.push(...buSmagNytTekst(s.nyt));
   return L.join("\n");
 }
+// 3.37.0: dine tre bud, trin 1 – valgene for syv dage, så de kan dømmes, før de kommer i guiden
+let BU_BUD = null;
+async function buBud(pid) {
+  const el = document.getElementById("bubud"); if (!el) return;
+  el.innerHTML = `<div class="small" style="margin-top:6px">Finder buddene …</div>`;
+  let j; try { j = await api("/api/buddy/bud?pid=" + pid); } catch (e) { j = {fejl: "Kunne ikke hentes"}; }
+  BU_BUD = j;
+  if (j.fejl) { el.innerHTML = `<div class="warn" style="margin-top:6px">${esc(j.fejl)}</div>`; return; }
+  const kort = b => b ? `<b>${esc(b.title)}</b> <span style="opacity:.7">${esc(String(b.year || ""))} · ${b.kind === "tv" ? "serie" : "film"}${b.point != null ? " · " + b.point : ""}${b.bedoemmelse ? " · ★ " + b.bedoemmelse : ""}${b.dansk ? " · danske tekster" : ""}${b.pris ? " · " + b.pris + " point" : ""}</span><br><span class="small">${esc(b.linje || "")}</span>` : `<span style="opacity:.6">intet bud</span>`;
+  const d0 = j.dage[0] || {kandidater: {}, profil: {}};
+  const K = d0.kandidater || {};
+  el.innerHTML = `<div class="small" style="margin-top:8px">${d0.tilstand === "favoritter" ? "Profilen har for få svar – Se nu og Jokeren er generelle favoritter." : `Profilens hovedgenrer: ${esc((d0.profil.hovedgenrer || []).join(", ") || "–")} · træk, profilen kan lide: ${esc((d0.profil.kan_lide || []).join(", ") || "–")}`}</div>
+    <div style="overflow-x:auto"><table style="margin-top:6px"><thead><tr><th>Dag</th>${j.roller.map(r => `<th>${esc(r.navn)}</th>`).join("")}</tr></thead><tbody>
+    ${j.dage.map(d => `<tr><td style="white-space:nowrap">${esc(d.dag)}</td>${j.roller.map(r => `<td>${kort(d.bud[r.key])}</td>`).join("")}</tr>`).join("")}</tbody></table></div>
+    <div class="small" style="margin-top:8px"><b>Valgt blandt (i dag):</b><br>
+      Se nu: ${(K.se || []).map(x => `${esc(x.title)} ${x.point} (${esc(x.via)})`).join(" · ") || "–"}<br>
+      Kan ønskes: ${(K.oensk || []).map(x => `${esc(x.title)} (${esc(x.ankre.join(", "))})${x.dansk ? " dk" : ""}`).join(" · ") || "–"}<br>
+      Jokeren: ${(K.joker || []).map(x => `${esc(x.title)} ★${x.bedoemmelse} · lighed ${x.point} · ${esc(x.genrer.join("/"))} · bro: ${esc(x.bro.join(", "))}`).join(" · ") || "–"}</div>`;
+  const k = document.getElementById("bubudk"); if (k) k.style.display = "";
+}
+function buBudKopi() {
+  const j = BU_BUD; if (!j || j.fejl) return;
+  const L = ["Buddy – dine tre bud (trin 1, uden AI)"], d0 = j.dage[0] || {kandidater: {}, profil: {}}, K = d0.kandidater || {};
+  L.push(`Tilstand: ${d0.tilstand} · hovedgenrer: ${(d0.profil.hovedgenrer || []).join(", ")} · kan lide: ${(d0.profil.kan_lide || []).join(", ")}`);
+  for (const d of j.dage) {
+    L.push("", "== " + d.dag + " ==");
+    for (const r of j.roller) { const b = d.bud[r.key]; L.push(`${r.navn}: ${b ? `${b.title} (${b.year || "?"}, ${b.kind === "tv" ? "serie" : "film"})${b.point != null ? " lighed " + b.point : ""}${b.bedoemmelse ? " ★" + b.bedoemmelse : ""}${b.dansk ? " danske tekster" : ""}${b.pris ? " " + b.pris + " point" : ""} · ${b.linje || ""}` : "intet bud"}`); }
+  }
+  L.push("", "== Valgt blandt (i dag) ==", "Se nu: " + (K.se || []).map(x => `${x.title} ${x.point} (${x.via})`).join(" · "),
+    "Kan ønskes: " + (K.oensk || []).map(x => `${x.title} (${x.ankre.join(", ")})${x.dansk ? " dk" : ""}`).join(" · "),
+    "Jokeren: " + (K.joker || []).map(x => `${x.title} ★${x.bedoemmelse} lighed ${x.point} ${x.genrer.join("/")} bro: ${x.bro.join(", ")}`).join(" · "));
+  navigator.clipboard.writeText(L.join("\n")).then(() => toast("Kopieret"));
+}
 // 3.35.0: hvorfor profilen får – eller ikke får – hylden "Nyt, som passer til dig"
 function buSmagNyt(n) {
   if (n.fejl) return `<div class="card" style="margin-top:8px"><b>Nyt, som passer til dig</b><div class="small" style="color:var(--warn)">Kunne ikke regnes (${esc(n.fejl)}).</div></div>`;
@@ -568,6 +601,10 @@ function buSmag() {
   if ((a.tal || []).length) ud += `<div class="card" style="margin-top:8px"><b>Lidt af det hele: det gav hver titel</b>
     <div class="small" style="margin-top:4px">${a.tal.map(t => `${esc(t.titel)} <span style="opacity:.7">(${SV[t.svar] || esc(t.svar)})</span>: <b${t.gav ? "" : ' style="color:var(--warn)"'}>${t.gav} forslag</b> · bedste match ${t.bedste} · ${t.gode} gode nok`).join("<br>")}</div></div>`;
   if (s.nyt) ud += buSmagNyt(s.nyt);
+  if (s.hvem && s.hvem.pid) ud += `<div class="card" style="margin-top:8px"><b>Dine tre bud</b> <span class="small">· trin 1, uden AI – vises ikke i guiden endnu</span>
+    <div class="small" style="margin-top:4px">Se nu, Kan ønskes og Jokeren for i dag og de næste seks dage, som Buddy ville vælge dem. Første gang kan det tage lidt, fordi lignende titler slås op.</div>
+    <div class="row" style="margin-top:6px;gap:6px"><button class="btn sm" onclick="buBud(${s.hvem.pid})">Vis buddene</button><button class="btn sm ghost" id="bubudk" style="display:none" onclick="buBudKopi()">Kopiér til Claude</button></div>
+    <div id="bubud"></div></div>`;
   ud += `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:8px;margin-top:8px">${s.metoder_liste.map(m => `<div class="card" style="padding:12px">
       <b>${esc(m.navn)}</b> <span class="small">(${(s.metoder[m.key] || []).length})</span>${s.valgt_metode === m.key ? ' <span class="small" style="color:var(--ok)">· valgt</span>' : ""}<div class="small" style="margin:2px 0 8px">${esc(m.tekst)}</div>
       ${(s.metoder[m.key] || []).map((x, i) => `<div style="padding:5px 0;border-top:1px solid var(--line)"><b>${i + 1}. ${esc(x.title)}</b> <span class="small">${x.year || ""}${x.kind === "tv" ? " · serie" : ""} · ${x.score}${x.kun_her ? ' · <span style="color:var(--warn)">kun her</span>' : ""}</span>
