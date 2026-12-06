@@ -60,7 +60,7 @@ def _par(a, t, S, w):
     return 100.0 * min(1.0, p)
 
 
-def regn(svar, fravalg=(), form="begge", top=TOP, med_alle=False):
+def regn(svar, fravalg=(), form="begge", top=TOP, med_alle=False, spring=()):
     """svar = {(kind, tmdb): "elsker" | "kan_lide" | "ikke_for_mig" | "mig" | "sammen" | "ikke_set" | "ved_ikke"}.
     Returnerer {"ankre": …, "metoder": {key: [forslag]}, "grund": ""} – eller en grund til, at der ikke kan regnes."""
     T = motor.titler()
@@ -74,6 +74,7 @@ def regn(svar, fravalg=(), form="begge", top=TOP, med_alle=False):
     S = motor._ren(None, None, None)
     w = motor._vaegt_pr_punkt(S["vaegte"])
     ude = {k for k, v in svar.items() if v in VAEGT or v == "ikke_for_mig"}          # set eller sagt nej til: foreslås ikke
+    ude |= set(spring or ())                                                         # 3.38.0: set-registeret (de tre bud) – det, profilen eller kontoen har set
     FK = selvset.fravalg_kort()
     fravalg = set(fravalg or ())
     rk = []

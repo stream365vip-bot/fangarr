@@ -24,6 +24,8 @@ def f(c, monkeypatch):  # noqa: F811
     forside._C.clear()
     forside._NYT.update(at=0.0, par=[])
     smag.gem("blandet")
+    from app.buddy import profil
+    profil._rate.clear()
     pid = c.post("/api/konto/find/profil", json={"uid": JESPER, "hvad": "opret", "navn": "Jesper"}, headers=H).json()["id"]
     return c, pid
 
