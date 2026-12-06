@@ -1,4 +1,4 @@
-"""Buddy – trin C1e (Fangarr 3.33.0–3.35.0): de personlige hylder på guidens forside. Kun for konti med Buddy – alle andre ser forsiden som før.
+"""Buddy – trin C1e (Fangarr 3.33.0–3.35.1): de personlige hylder på guidens forside. Kun for konti med Buddy – alle andre ser forsiden som før.
 
 Regler (Jesper, 5.–6. dec. 2026 – claude/buddy-trin-c-byggeplan.md):
 - Hylderne bygges på DEN ENKELTE PROFILS svar – aldrig på hele kontoens historik, som blander husstanden.
@@ -116,6 +116,20 @@ def _smag(pid, svar, fravalg, form):
     return ud
 
 
+def _paa_skift(par):
+    """3.35.1: [(titel, den af profilens titler den ligner mest)] i bedste-match-rækkefølge → titlerne på skift mellem profilens titler, så én smag
+    ikke fylder hele rækken (på Jespers profil byggede 8 af de 10 bedste nye på samme dokumentarserie). Intet falder fra – kun rækkefølgen ændres."""
+    grupper = {}
+    for k, via in par:
+        grupper.setdefault(via, []).append(k)
+    ud, lister = [], list(grupper.values())          # grupperne står i den rækkefølge, deres bedste titel kom
+    i = 0
+    while any(i < len(g) for g in lister):
+        ud += [g[i] for g in lister if i < len(g)]
+        i += 1
+    return ud
+
+
 def _personlige(uid, pid, dag, nyt=None):
     """Hylderne til en personlig profil: (hylder, har "Rammer din smag", titler der er brugt, har "Nyt, som passer til dig")."""
     svar = selvset.svar_for(pid)
@@ -137,7 +151,7 @@ def _personlige(uid, pid, dag, nyt=None):
     har_nyt = False
     if har_smag:      # det nye i Plex, der passer til profilen – bedste match først
         kand = sorted(((alle[k][0], n, k) for n, k in enumerate(dict.fromkeys(_nyt_i_plex(nyt))) if k in alle and k not in brugt and alle[k][0] >= NYT_MIN), key=lambda x: (-round(x[0]), x[1]))
-        par = [k for _, _, k in kand[:NYT_ANTAL * 2]]
+        par = _paa_skift([(k, alle[k][1]) for _, _, k in kand])[:NYT_ANTAL * 2]
         L = _laeselige(par)
         par = [k for k in par if k in L][:NYT_ANTAL]
         if len(par) >= FORDI_MIN:

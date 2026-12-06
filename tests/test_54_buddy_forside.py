@@ -232,3 +232,15 @@ def test_nyt_status_til_fangarr_forklarer_hvorfor_hylden_mangler(f, monkeypatch)
     js = open("app/static/js/buddy.js", encoding="utf-8").read()
     for x in ("function buSmagNyt(", "vises ikke", "buSmagNytTekst(s.nyt)", "De bedste nye"):
         assert x in js, x
+
+
+def test_nyt_fordeles_paa_skift_mellem_profilens_titler(f):
+    """3.35.1: én smag må ikke fylde hele "Nyt, som passer til dig" – rækkefølgen går på skift, men intet falder fra."""
+    assert forside._paa_skift([(1, "A"), (2, "A"), (3, "A"), (4, "B"), (5, "A"), (6, "C"), (7, "B")]) == [1, 4, 6, 2, 7, 3, 5]
+    assert forside._paa_skift([]) == [] and forside._paa_skift([(1, "A"), (2, "A")]) == [1, 2]
+    cl, pid = f
+    _svar(pid, m1="elsker", m101="elsker", m201="kan_lide")
+    forside._NYT.update(at=0.0, par=[])
+    r = _h(pid, nyt=lambda: [("movie", i, "", "") for i in (6, 7, 8, 9, 10, 106, 107, 206)])
+    ny = next(x for x in r["shelves"] if x["title"] == "Nyt, som passer til dig")
+    assert [i["title"][:5] for i in ny["items"]][:6] == ["Krimi", "Komed", "Actio", "Krimi", "Komed", "Krimi"] and len(ny["items"]) == 8
