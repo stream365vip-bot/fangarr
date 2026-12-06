@@ -23,7 +23,7 @@ import time
 
 from fastapi import APIRouter, Body, HTTPException, Request
 
-from . import ai, guide, katalog, mere, motor, ordsort, profil, reality, selvset, smag, titler
+from . import ai, forside, guide, katalog, mere, motor, ordsort, profil, reality, selvset, smag, titler
 
 admin = APIRouter(prefix="/api/buddy")      # Fangarr (bag Authelia)
 find_router = APIRouter(prefix="/api/konto/find")     # samme vej som Find og ønsk i guiden: /api/find/buddy og /api/find/buddyh (3.24.0)
@@ -44,6 +44,7 @@ def setup(**deps):
     ordsort.D.update(deps)
     reality.D.update(deps)
     smag.D.update(deps)
+    forside.D.update(deps)
     guide.D.update(deps)
     mere.D.update(deps)
     profil.D.update(deps)

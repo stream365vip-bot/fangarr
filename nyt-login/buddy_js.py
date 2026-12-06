@@ -119,7 +119,8 @@ root.innerHTML="<style>"+CSS+"</style><div class='ov' role='dialog' aria-modal='
 root.addEventListener("click",klik);root.addEventListener("keydown",function(e){if(e.key==="Enter"&&e.target&&e.target.id==="pn"){e.preventDefault();handl("opret");}
 if(e.key==="Escape"&&MODE==="set"){if(S&&S.ret){S=null;luk();MODE="valg";return;}setLuk(S&&S.i>=S.t.length&&!S.spm);return;}if(e.key==="Escape"&&gyldig(CUR))luk();});document.body.appendChild(host);}
 host.style.display="";try{document.documentElement.style.overflow="hidden";}catch(e){}tegn();}
-function luk(){if(host)host.style.display="none";try{document.documentElement.style.overflow="";}catch(e){}}
+function luk(){if(host)host.style.display="none";try{document.documentElement.style.overflow="";}catch(e){}
+try{document.dispatchEvent(new CustomEvent("s365buddy"));}catch(e){}}
 function tag(j){if(j&&j.on){P=j;FEJL=j.fejl||"";}return j;}
 function kald(b){return api(b).then(tag).catch(function(e){FEJL=e.message;return null;});}
 function klik(e){var t=e.target;while(t&&t!==root&&!(t.getAttribute&&t.getAttribute("data-a")))t=t.parentNode;if(!t||t===root)return;handl(t.getAttribute("data-a"),+t.getAttribute("data-id"),t.getAttribute("data-v"));}
@@ -128,7 +129,7 @@ if(a==="sv"&&S&&S.i<S.t.length){var x=S.t[S.i];if(v!=="ved_ikke")S.ja++;apiS({pi
 if(a==="fv"&&S){S.fv[v]=!S.fv[v];tegn();return;}
 if(a==="q2"&&S){S.q=2;tegn();return;}
 if(a==="form"&&S){var fl=Object.keys(S.fv).filter(function(k){return S.fv[k];});
-if(S.ret){var rp=S.pid;S=null;luk();MODE="valg";apiS({pid:rp,hvad:"smag",fravalg:fl,form:v});return;}
+if(S.ret){var rp=S.pid;S=null;luk();MODE="valg";apiS({pid:rp,hvad:"smag",fravalg:fl,form:v}).then(function(){try{document.dispatchEvent(new CustomEvent("s365buddy"));}catch(e){}});return;}
 S.spm=false;S.q=0;tegn();apiS({pid:S.pid,hvad:"smag",fravalg:fl,form:v}).then(function(j){if(j&&j.laert&&S){S.laert=j.laert;tegn();}});return;}
 if(a==="setslut"){setLuk(true);return;}
 if(a==="setflere"){var pid=S.pid,ja=S.ja;apiS({pid:pid,hvad:"slut",on:true}).then(function(){return apiS({pid:pid,hvad:"flere"});}).then(function(j){if(j&&j.on&&j.titler&&j.titler.length){S={t:j.titler,i:0,ja:ja,pid:pid,faerdig:true,rest:j.rest||0,spm:false,valg:[],fv:{},q:0,laert:""};tegn();}else setLuk(true);});return;}

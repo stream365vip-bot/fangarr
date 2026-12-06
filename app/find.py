@@ -1525,9 +1525,15 @@ async def r_hylder(req: Request):
     c, acc = _cust(b)
     from . import hylder
     try:
-        return hylder.for_guide(int(b.get("uid")), c, hide=b.get("hide", True) is not False)
+        svar = hylder.for_guide(int(b.get("uid")), c, hide=b.get("hide", True) is not False)
     except Exception:
         return {"shelves": []}
+    if b.get("pid") is None:
+        return svar
+    # 3.33.0: konti med Buddy får profilens egne hylder øverst, og de gamle hylder, der ikke bygger på profilen, skjules (app/buddy/forside.py)
+    from .buddy import forside
+    return forside.for_guiden(int(b.get("uid")), b.get("pid"), svar, {s["id"]: s["source"] for s in hylder.shelves()},
+                              sete=hylder._seen_set if b.get("hide", True) is not False else None)
 
 
 @router.post("/ligner")

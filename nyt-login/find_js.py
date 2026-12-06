@@ -634,6 +634,9 @@ var pf=window.S365Profil,nv=pf&&typeof pf.pid==="number"?(pf.pid===0?"":String(p
 return {e:(g+(nv?", "+nv:"")).toUpperCase(),q:"Hvad vil du se "+(h<5?"i nat":h<18?"i dag":"i aften")+"?"};}
 function paintGreet(){document.querySelectorAll("[data-s365-find-bar]").forEach(function(x){var r=x.shadowRoot;if(!r)return;var a=r.getElementById("hi"),b=r.getElementById("hq"),g=greet();if(a)a.textContent=g.e;if(b)b.textContent=g.q;});}
 setInterval(paintGreet,60000);document.addEventListener("s365profil",paintGreet);
+// 3.33.0: Buddys hylder følger profilen – forsiden hentes igen, når profilen skiftes, eller opstarten lukkes
+var hyT=0;function hyIgen(){if(!HYR)return;clearTimeout(hyT);hyT=setTimeout(function(){hyLoad();},250);}
+document.addEventListener("s365profil",hyIgen);document.addEventListener("s365buddy",hyIgen);
 var AC=null;document.addEventListener("pointerdown",function(){try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();if(AC.state==="suspended")AC.resume();}catch(e){}},{passive:true});
 function tone(seq){try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();if(AC.state==="suspended")AC.resume();var t=AC.currentTime;seq.forEach(function(n){var o=AC.createOscillator(),g=AC.createGain();o.type="triangle";o.frequency.value=n[0];
 g.gain.setValueAtTime(0,t+n[1]);g.gain.linearRampToValueAtTime(.18,t+n[1]+.02);g.gain.exponentialRampToValueAtTime(.001,t+n[1]+n[2]);o.connect(g);g.connect(AC.destination);o.start(t+n[1]);o.stop(t+n[1]+n[2]+.05);});}catch(e){}}
@@ -689,7 +692,7 @@ function hyHide(){return hyP().hy_hide!==false;}
 function hySave(b){Object.keys(b).forEach(function(k){if(k!=="hy_reset")hyP()[k]=b[k];});if(b.hy_reset){delete hyP().hy_hide;delete hyP().hy_off;delete hyP().hy_order;}
 try{fetch("/api/prefs",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify(b)});}catch(e){}}
 function hyGroups(){var g=[],m={};(HY||[]).forEach(function(r){var k=String(r.shelf);if(!m[k]){m[k]={id:k,name:r.name||r.title,icon:r.icon,icon_img:r.icon_img,head:r.head,rows:[]};g.push(m[k]);}m[k].rows.push(r);});
-var ord=hyP().hy_order||[];if(ord.length){g=g.map(function(x,i){var j=ord.indexOf(x.id);return {x:x,k:j<0?1000+i:j};}).sort(function(a,b){return a.k-b.k;}).map(function(a){return a.x;});}return g;}
+var ord=hyP().hy_order||[];if(ord.length){g=g.map(function(x,i){var j=ord.indexOf(x.id);return {x:x,k:j<0?(x.id.indexOf("b-")===0?i-1000:1000+i):j};}).sort(function(a,b){return a.k-b.k;}).map(function(a){return a.x;});}return g;}
 function hyRows(){var off=hyP().hy_off||[],out=[];hyGroups().forEach(function(g){if(off.indexOf(g.id)<0)out=out.concat(g.rows);});return out;}
 function hyHead(r,n){var t=esc(r.title);if(r.head==="icon")return hyIc(r,true)+"<span class='vh'>"+t+"</span>";return (r.head==="both"?hyIc(r):"")+"<span class='ht"+(r.head==="both"?" il":"")+"'>"+t+(n!=null?"<small>"+n+(n===1?" titel":" titler")+"</small>":"")+"</span>";}
 var CHV="<svg class='cv' width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M6 9l6 6 6-6'/></svg>";
@@ -720,7 +723,7 @@ var f=d.contains(d.getRootNode().activeElement)&&d.getRootNode().activeElement,f
 d.innerHTML=h;d.hidden=false;var nf=fa&&d.querySelector("[data-a='"+fa+"']"+(fs!=null?"[data-"+(f.getAttribute("data-s")!=null?"s":"i")+"='"+fs+"']":""));
 if(nf&&!nf.disabled)nf.focus();else if(!fa)d.querySelector("[data-a=tpx]").focus();else d.querySelector("[data-a=tpx]").focus();}
 function hyTpClose(){HYTP=false;var d=HYD.querySelector(".tp");d.hidden=true;d.innerHTML="";var b=HYR.querySelector("[data-a=tp]");if(b)b.focus();}
-function hyLoad(){return api("hylder",{hide:hyHide()}).then(function(j){HY=j.shelves||[];hyPaint();paintFront();}).catch(function(){HY=null;hyPaint();});}
+function hyLoad(){return api("hylder",{hide:hyHide(),pid:bPid()}).then(function(j){HY=j.shelves||[];hyPaint();paintFront();}).catch(function(){HY=null;hyPaint();});}
 function hyClick(e){var b=e.target.closest&&e.target.closest("[data-a]");if(!b)return;var a=b.getAttribute("data-a"),r=b.getAttribute("data-r");
 if(a==="t"){open();title(b.getAttribute("data-k"),+b.getAttribute("data-id"));}
 else if(a==="fold"){HYFOLD[r]=!HYFOLD[r];hyPaint();var nb=HYR.querySelector("[data-a=fold][data-r='"+r.replace(/'/g,"")+"']");if(nb)nb.focus();}
