@@ -527,7 +527,22 @@ function buSmagTekst() {
     L.push(""); L.push(`== ${m.navn} (${(s.metoder[m.key] || []).length}) ==`);
     (s.metoder[m.key] || []).forEach((x, i) => L.push(`${i + 1}. ${x.title} (${x.year || "?"}, ${x.kind === "tv" ? "serie" : "film"}) ${x.score}${x.kun_her ? " *kun her" : ""} · ligner ${x.fra.map(f => f.titel + " " + f.lighed).join(", ")}${x.straf ? ` · −${x.straf} (ligner ${x.nej})` : ""}`));
   }
+  L.push(...buSmagNytTekst(s.nyt));
   return L.join("\n");
+}
+// 3.35.0: hvorfor profilen får – eller ikke får – hylden "Nyt, som passer til dig"
+function buSmagNyt(n) {
+  if (n.fejl) return `<div class="card" style="margin-top:8px"><b>Nyt, som passer til dig</b><div class="small" style="color:var(--warn)">Kunne ikke regnes (${esc(n.fejl)}).</div></div>`;
+  const hvorfor = !n.hentet || !n.plex ? "Plex gav ingen nye titler (svarede måske ikke)." : !n.har_smag ? "Profilen har ingen \"Rammer din smag\" endnu." : n.vises ? "" : `Kun ${n.passer} passer – kravet er ${n.krav}.`;
+  return `<div class="card" style="margin-top:8px"><b>Nyt, som passer til dig</b> <span class="small" style="color:var(${n.vises ? "--ok" : "--warn"})">· ${n.vises ? "vises på forsiden" : "vises ikke"}</span>
+    <div class="small" style="margin-top:4px">Nyt i Plex de seneste ${n.dage} dage: <b>${n.plex}</b> titler · ${n.i_katalog} kender Buddy · ${n.maerket} har mærker · ${n.kan} kan foreslås profilen ·
+      <b>${n.passer}</b> ligner mindst ${n.graense}${n.i_smag ? ` (+ ${n.i_smag}, der allerede står i "Rammer din smag")` : ""}. ${esc(hvorfor)}
+      ${n.top.length ? "<br><b>De bedste nye:</b> " + n.top.map(t => `${esc(t.title)} ${t.point} (${esc(t.via)})${t.i_smag ? " *" : ""}`).join(" · ") : ""}</div></div>`;
+}
+function buSmagNytTekst(n) {
+  if (!n || n.fejl) return [];
+  return ["", "== Nyt, som passer til dig ==", `Vises: ${n.vises ? "ja" : "nej"} · ${n.dage} dage · Plex ${n.plex} · kender ${n.i_katalog} · mærket ${n.maerket} · kan foreslås ${n.kan} · passer (mindst ${n.graense}) ${n.passer} · i Rammer din smag ${n.i_smag} · krav ${n.krav}`,
+    ...n.top.map(t => `${t.title} (${t.year || "?"}) ${t.point} · ligner ${t.via}${t.i_smag ? " · står i Rammer din smag" : ""}`)];
 }
 function buSmagKopi() { navigator.clipboard.writeText(buSmagTekst()).then(() => toast("Kopieret"), () => toast("Kunne ikke kopiere", true)); }
 function buSmag() {
@@ -552,6 +567,7 @@ function buSmag() {
   const SV = {elsker: "elsker", kan_lide: "kan lide", mig: "set", sammen: "set"};
   if ((a.tal || []).length) ud += `<div class="card" style="margin-top:8px"><b>Lidt af det hele: det gav hver titel</b>
     <div class="small" style="margin-top:4px">${a.tal.map(t => `${esc(t.titel)} <span style="opacity:.7">(${SV[t.svar] || esc(t.svar)})</span>: <b${t.gav ? "" : ' style="color:var(--warn)"'}>${t.gav} forslag</b> · bedste match ${t.bedste} · ${t.gode} gode nok`).join("<br>")}</div></div>`;
+  if (s.nyt) ud += buSmagNyt(s.nyt);
   ud += `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:8px;margin-top:8px">${s.metoder_liste.map(m => `<div class="card" style="padding:12px">
       <b>${esc(m.navn)}</b> <span class="small">(${(s.metoder[m.key] || []).length})</span>${s.valgt_metode === m.key ? ' <span class="small" style="color:var(--ok)">· valgt</span>' : ""}<div class="small" style="margin:2px 0 8px">${esc(m.tekst)}</div>
       ${(s.metoder[m.key] || []).map((x, i) => `<div style="padding:5px 0;border-top:1px solid var(--line)"><b>${i + 1}. ${esc(x.title)}</b> <span class="small">${x.year || ""}${x.kind === "tv" ? " · serie" : ""} · ${x.score}${x.kun_her ? ' · <span style="color:var(--warn)">kun her</span>' : ""}</span>

@@ -1528,12 +1528,17 @@ async def r_hylder(req: Request):
         svar = hylder.for_guide(int(b.get("uid")), c, hide=b.get("hide", True) is not False)
     except Exception:
         return {"shelves": []}
+    from .buddy import forside, guide as bguide
+    try:      # 3.35.0: guiden skal vide, at kontoen har Buddy, også før profilen er valgt (linjen under søgefeltet vises ikke for de konti)
+        if bguide.er_til(int(b.get("uid"))):
+            svar = {**svar, "buddy_konto": True}
+    except Exception:
+        pass
     if b.get("pid") is None:
         return svar
     # 3.33.0: konti med Buddy får profilens egne hylder øverst, og de gamle hylder, der ikke bygger på profilen, skjules (app/buddy/forside.py)
-    from .buddy import forside
     return forside.for_guiden(int(b.get("uid")), b.get("pid"), svar, {s["id"]: s["source"] for s in hylder.shelves()},
-                              sete=hylder._seen_set if b.get("hide", True) is not False else None, nyt=lambda: hylder.plex_new(forside.NYT_DAGE))
+                              sete=hylder._seen_set if b.get("hide", True) is not False else None, nyt=lambda: hylder.plex_new(forside.NYT_DAGE, size=forside.NYT_HENT))
 
 
 @router.post("/ligner")

@@ -1711,7 +1711,8 @@ FIND_ON = (os.environ.get("FIND") or "on").strip().lower() not in ("off", "0", "
 FIND_SIZE = {"search": 300, "title": 200, "check": 200, "wish": 400, "mine": 50, "extra": 200, "season": 200, "forslag": 100, "ligner": 200, "person": 100, "follow": 300, "kalender": 50, "klokke": 50, "point": 50, "pointkoeb": 50, "hylder": 50,
              "buddy": 200, "buddyh": 300,      # 3.24.0: Buddy på titelkortet (Mere som denne) og målingen af tryk
              "profil": 200,                    # 3.25.0: Buddy – profiler ("Hvem ser?")
-             "selvset": 300}                   # 3.26.0: Buddy – "Hvad syntes du?" (3.28.0: også de to spørgsmål)
+             "selvset": 300,
+             "nylig": 50}                      # 3.35.0: linjen under søgefeltet – det nyeste på Stream365                   # 3.26.0: Buddy – "Hvad syntes du?" (3.28.0: også de to spørgsmål)
 
 
 @app.post("/api/find/{what}")

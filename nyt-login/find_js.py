@@ -288,10 +288,17 @@ el.addEventListener("mouseenter",function(){hold=Infinity;});el.addEventListener
 var acc=0;(function step(t){if(!el.isConnected)return;var dt=last?Math.min(64,t-last):16;last=t;if(Date.now()>hold&&document.visibilityState==="visible"){acc+=dt*0.03;if(acc>=1){var n=Math.floor(acc);acc-=n;el.scrollLeft+=n;var half=el.scrollWidth/2;if(el.scrollLeft>=half)el.scrollLeft-=half;}}requestAnimationFrame(step);})(0);}
 var TK=[],TKI=0,TKR=null,TK_OFF=false;try{TK_OFF=localStorage.getItem("s365_tk_off")==="1";}catch(e){}
 function tickerSetup(r){TKR=r;var t=r.querySelector(".tk");
-t.addEventListener("click",function(e){if(e.target.closest(".tx")){TK_OFF=true;try{localStorage.setItem("s365_tk_off","1");}catch(x){}paintTicker();return;}var x=TK[TKI];if(x){open();title(x.type,x.id);}});
-t.addEventListener("keydown",function(e){if(e.key==="Enter"){var x=TK[TKI];if(x){open();title(x.type,x.id);}}});
-setInterval(function(){if(!TK.length||TK_OFF||document.visibilityState!=="visible")return;var tt=t.querySelector(".tt");if(tt)tt.style.opacity=0;setTimeout(function(){TKI=(TKI+1)%TK.length;paintTicker();},300);},6000);}
-function paintTicker(){if(!TKR)return;var t=TKR.querySelector(".tk"),x=TK[TKI];if(TK_OFF||!x){t.innerHTML="";return;}
+t.addEventListener("click",function(e){if(e.target.closest(".tx")){TK_OFF=true;try{localStorage.setItem("s365_tk_off","1");}catch(x){}paintTicker();return;}var x=tkL()[TKI];if(x){open();title(x.type,x.id);}});
+t.addEventListener("keydown",function(e){if(e.key==="Enter"){var x=tkL()[TKI];if(x){open();title(x.type,x.id);}}});
+setInterval(function(){if(!tkL().length||TK_OFF||document.visibilityState!=="visible")return;var tt=t.querySelector(".tt");if(tt)tt.style.opacity=0;setTimeout(function(){TKI=(TKI+1)%tkL().length;paintTicker();},300);},6000);}
+// 3.35.0: konti med Buddy ser i stedet, hvad der er kommet på Stream365 det seneste døgn – og hvornår (Jesper 6. dec.)
+var TKN=[],TKN_AT=0;function tkL(){return window.S365BuddyKonto?TKN:TK;}
+function tkHent(){api("nylig",{}).then(function(j){TKN=j&&j.on&&j.items?j.items:[];TKN_AT=Date.now();if(TKI>=TKN.length)TKI=0;paintTicker();}).catch(function(){});}
+function tkSiden(x){var s=(x.siden||0)+(Date.now()-TKN_AT)/1000,m=Math.max(1,Math.round(s/60));if(m<60)return "for "+m+" min. siden";var h=Math.round(m/60);return "for "+h+(h===1?" time":" timer")+" siden";}
+function tkNyt(x){var e="";if(x.type==="tv"){if(x.afsnit===1)e=x.nr?" · S"+x.nr[0]+" E"+x.nr[1]:" · nyt afsnit";else if(x.afsnit>1)e=" · "+(x.saeson!=null?"sæson "+x.saeson+" · ":"")+x.afsnit+" afsnit";}
+return "Tilføjet "+esc(tkSiden(x))+": <b>"+esc(x.title)+"</b>"+esc(e);}
+function paintTicker(){if(!TKR)return;var t=TKR.querySelector(".tk"),x=tkL()[TKI];if(TK_OFF||!x){t.innerHTML="";return;}
+if(window.S365BuddyKonto){t.setAttribute("aria-label",x.title+" – åbn kortet");t.innerHTML="<span class='tp' style=\"background-image:url('"+esc(x.poster)+"')\"></span><span class='tt'>"+tkNyt(x)+"</span><span class='tx' role='button' aria-label='Skjul linjen'>"+ic("x",14)+"</span>";return;}
 t.setAttribute("aria-label",x.title+" – åbn kortet");t.innerHTML="<span class='tp' style=\"background-image:url('"+esc(x.poster)+"')\"></span><span class='tt'>"+esc(x.sub||"Til dig")+": <b>"+esc(x.title)+"</b>"+(x.eta!=null?" · klar "+esc(about(x.eta)):"")+"</span><span class='tx' role='button' aria-label='Skjul forslag'>"+ic("x",14)+"</span>";}
 function shopOk(){return !!(LEFT&&!LEFT.family&&window.S365ShopOpen&&window.S365News&&S365News.shop);}
 function dkDay(iso){var d=new Date(iso+"T12:00:00");if(isNaN(d))return "";return d.getDate()+". "+["jan.","feb.","mar.","apr.","maj","jun.","jul.","aug.","sep.","okt.","nov.","dec."][d.getMonth()];}
@@ -729,7 +736,7 @@ var f=d.contains(d.getRootNode().activeElement)&&d.getRootNode().activeElement,f
 d.innerHTML=h;d.hidden=false;var nf=fa&&d.querySelector("[data-a='"+fa+"']"+(fs!=null?"[data-"+(f.getAttribute("data-s")!=null?"s":"i")+"='"+fs+"']":""));
 if(nf&&!nf.disabled)nf.focus();else if(!fa)d.querySelector("[data-a=tpx]").focus();else d.querySelector("[data-a=tpx]").focus();}
 function hyTpClose(){HYTP=false;var d=HYD.querySelector(".tp");d.hidden=true;d.innerHTML="";var b=HYR.querySelector("[data-a=tp]");if(b)b.focus();}
-function hyLoad(){return api("hylder",{hide:hyHide(),pid:bPid()}).then(function(j){HY=j.shelves||[];hyPaint();paintFront();}).catch(function(){HY=null;hyPaint();});}
+function hyLoad(){return api("hylder",{hide:hyHide(),pid:bPid()}).then(function(j){HY=j.shelves||[];if(j.buddy_konto&&!window.S365BuddyKonto){window.S365BuddyKonto=true;TKI=0;paintTicker();tkHent();setInterval(function(){if(document.visibilityState==="visible")tkHent();},600000);}hyPaint();paintFront();}).catch(function(){HY=null;hyPaint();});}
 function hyClick(e){var b=e.target.closest&&e.target.closest("[data-a]");if(!b)return;var a=b.getAttribute("data-a"),r=b.getAttribute("data-r");
 if(a==="t"){if(b.getAttribute("data-bl"))buddyTryk(b);else BFRA=null;open();title(b.getAttribute("data-k"),+b.getAttribute("data-id"));}
 else if(a==="fold"){HYFOLD[r]=!HYFOLD[r];hyPaint();var nb=HYR.querySelector("[data-a=fold][data-r='"+r.replace(/'/g,"")+"']");if(nb)nb.focus();}

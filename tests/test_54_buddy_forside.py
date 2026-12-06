@@ -1,4 +1,4 @@
-"""3.33.0–3.34.0, trin C1e: profilens egne hylder på guidens forside. Alle titler og profiler er opdigtede."""
+"""3.33.0–3.35.0, trin C1e: profilens egne hylder på guidens forside. Alle titler og profiler er opdigtede."""
 import pytest
 
 from app import hylder, kob, main
@@ -52,8 +52,10 @@ def test_profilens_hylder_staar_oeverst_og_de_gamle_skjules(f):
     assert r["buddy"] is True and titler[0] == "Rammer din smag"
     # tjenesten, gammel Fordi, Klassikere og skuespiller er væk. 3.34.0: "Nyt på Stream365" bliver, når profilen ikke har sin egen Nyt-hylde,
     # og "Kan ønskes – fordi du så …" kun for titler, profilen selv har bekræftet (Krimi 1 – ikke Smash)
-    assert titler[-5:] == ["Nyt på Stream365", "Kan ønskes – fordi du så Y", "Kan ønskes – fordi du så Krimi 1 (2015)", "Gør serien færdig", "Jul"]
-    assert not {"Nyt på Netflix", "Fordi du så X", "Klassikere", "Mere med en skuespiller", "Kan ønskes – fordi du så Smash (2012)"} & set(titler)
+    # 3.35.0: "Gør serien færdig" (og filmserien) vises ikke for konti med Buddy – heller ikke for "Hele familien"
+    assert titler[-4:] == ["Nyt på Stream365", "Kan ønskes – fordi du så Y", "Kan ønskes – fordi du så Krimi 1 (2015)", "Jul"]
+    assert not {"Nyt på Netflix", "Fordi du så X", "Klassikere", "Mere med en skuespiller", "Kan ønskes – fordi du så Smash (2012)", "Gør serien færdig"} & set(titler)
+    assert "Gør serien færdig" not in [x["title"] for x in _h(0)["shelves"]]
     assert "Kan ønskes – fordi du så Smash (2012)" in [x["title"] for x in _h(0)["shelves"]]            # "Hele familien" ser dem alle
     sm = r["shelves"][0]
     assert (sm["id"], sm["shelf"], sm["view"], sm["head"]) == ("b:smag", "b-smag", "row", "text") and len(sm["items"]) == 10
@@ -136,7 +138,8 @@ def test_gennem_guidens_vej_og_i_scripts(f, monkeypatch):
     monkeypatch.setattr(hylder, "shelves", lambda: [{"id": k, "source": v} for k, v in KILDER.items()])
     uden = cl.post("/api/konto/find/hylder", json={"uid": JESPER}, headers=H).json()
     assert [x["title"] for x in uden["shelves"]] == [x["title"] for x in GAMLE["shelves"]] and "buddy" not in uden      # uden profil: som før
-    monkeypatch.setattr(hylder, "plex_new", lambda dage: [("movie", i, "x", "2015") for i in (8, 9, 10, 108, 109, 110)])
+    assert uden["buddy_konto"] is True and "buddy_konto" not in cl.post("/api/konto/find/hylder", json={"uid": ANDEN}, headers=H).json()
+    monkeypatch.setattr(hylder, "plex_new", lambda dage, size=80: (dage, size) == (90, 400) and [("movie", i, "x", "2015") for i in (8, 9, 10, 108, 109, 110)])
     med = cl.post("/api/konto/find/hylder", json={"uid": JESPER, "pid": pid}, headers=H).json()
     assert [x["title"] for x in med["shelves"]][:2] == ["Rammer din smag", "Nyt, som passer til dig"] and "Nyt på Netflix" not in [x["title"] for x in med["shelves"]]
     anden = cl.post("/api/konto/find/hylder", json={"uid": ANDEN, "pid": pid}, headers=H).json()
@@ -147,6 +150,8 @@ def test_gennem_guidens_vej_og_i_scripts(f, monkeypatch):
         assert x in fj, x
     for x in ("Dine første forslag", "function saetForslag", "/api/find/buddyh", 'a==="fs"', "forslagHtml()+", 'hvad:"forslag"', "Finder dine første forslag", "S.venter=true"):
         assert x in bj, x
+    for x in ("if(window.S365BuddyKonto){t.setAttribute", "if(j.buddy_konto&&!window.S365BuddyKonto)"):
+        assert x in fj, x
     for x in ('api("hylder",{hide:hyHide(),pid:bPid()})', 'addEventListener("s365profil",hyIgen)', 'addEventListener("s365buddy",hyIgen)', 'x.id.indexOf("b-")===0'):
         assert x in fj, x
     assert bj.count('CustomEvent("s365buddy")') == 2
@@ -212,3 +217,18 @@ def test_fordi_du_saa_sammenlignes_uden_aarstal_og_tegn(f):
     assert forside._er_profilens(R("Kan ønskes – fordi du så Krimi 1"), egne) and forside._er_profilens(R("Kan ønskes – fordi du så KRIMI 1 (2015)"), egne)
     assert not forside._er_profilens(R("Kan ønskes – fordi du så Smash (2012)"), egne)
     assert forside._er_profilens(R("Kan ønskes", "Kan ønskes"), egne) and forside._er_profilens(R("Noget helt andet"), egne)     # uden titel i navnet: beholdes
+
+
+def test_nyt_status_til_fangarr_forklarer_hvorfor_hylden_mangler(f, monkeypatch):
+    """3.35.0: fanen Smag viser, hvor mange nye titler Plex gav, og hvor mange der passer til profilen."""
+    cl, pid = f
+    _svar(pid, m1="elsker", m101="elsker", m201="kan_lide")
+    monkeypatch.setattr(hylder, "plex_new", lambda dage, size=80: [("movie", 2, "", ""), ("movie", 9, "", ""), ("movie", 1, "", ""), ("movie", 99999, "", "")])
+    n = cl.get(f"/api/buddy/smag?pid={pid}").json()["nyt"]
+    assert (n["dage"], n["krav"], n["plex"], n["i_katalog"], n["maerket"], n["kan"], n["passer"], n["i_smag"], n["vises"], n["har_smag"]) == (90, 4, 4, 3, 3, 2, 1, 1, False, True)
+    assert [t["title"] for t in n["top"]] == ["Krimi 2", "Krimi 9"] or {t["title"] for t in n["top"]} == {"Krimi 2", "Krimi 9"}
+    assert n["top"][0]["point"] == 100 and n["top"][0]["via"] == "Krimi 1" and any(t["i_smag"] for t in n["top"])
+    assert "nyt" not in cl.get("/api/buddy/smag?test=komedie").json()
+    js = open("app/static/js/buddy.js", encoding="utf-8").read()
+    for x in ("function buSmagNyt(", "vises ikke", "buSmagNytTekst(s.nyt)", "De bedste nye"):
+        assert x in js, x

@@ -23,7 +23,7 @@ import time
 
 from fastapi import APIRouter, Body, HTTPException, Request
 
-from . import ai, forside, guide, katalog, mere, motor, ordsort, profil, reality, selvset, smag, titler
+from . import ai, forside, guide, katalog, mere, motor, nylig, ordsort, profil, reality, selvset, smag, titler
 
 admin = APIRouter(prefix="/api/buddy")      # Fangarr (bag Authelia)
 find_router = APIRouter(prefix="/api/konto/find")     # samme vej som Find og ønsk i guiden: /api/find/buddy og /api/find/buddyh (3.24.0)
@@ -45,6 +45,7 @@ def setup(**deps):
     reality.D.update(deps)
     smag.D.update(deps)
     forside.D.update(deps)
+    nylig.D.update(deps)
     guide.D.update(deps)
     mere.D.update(deps)
     profil.D.update(deps)
@@ -1014,6 +1015,13 @@ def f_selvset(req: Request, body: dict = Body(default={})):
                               fravalg=body.get("fravalg"), form=str(body.get("form") or ""))
 
 
+@find_router.post("/nylig")
+def f_nylig(req: Request, body: dict = Body(default={})):
+    """3.35.0: linjen under søgefeltet – hvad der er kommet på Stream365 det seneste døgn."""
+    _nyt(req)
+    return nylig.for_guiden(body.get("uid"))
+
+
 @find_router.post("/buddyh")
 def f_buddyh(req: Request, body: dict = Body(default={})):
     _nyt(req)
@@ -1049,7 +1057,14 @@ def a_ord_sorter():
 @admin.get("/smag")
 def a_smag(pid: str = "", test: str = ""):
     """Trin C1d: de tre måder at regne en profils smag ud på, side om side – for en rigtig profil eller en fast testprofil."""
-    return smag.for_fangarr(pid if pid != "" else None, test)
+    r = smag.for_fangarr(pid if pid != "" else None, test)
+    h = r.get("hvem") or {}
+    if h.get("pid") and not r.get("grund"):      # 3.35.0: hvorfor profilen får – eller ikke får – "Nyt, som passer til dig"
+        from .. import hylder
+        konto = next((p["konto"] for p in r.get("profiler") or [] if p["pid"] == h["pid"]), None)
+        if konto is not None:
+            r["nyt"] = forside.nyt_status(konto, h["pid"], lambda: hylder.plex_new(forside.NYT_DAGE, size=forside.NYT_HENT))
+    return r
 
 
 @admin.post("/smag/valg")
