@@ -1,4 +1,4 @@
-"""Buddy – trin C1e (Fangarr 3.33.0–3.35.1): de personlige hylder på guidens forside. Kun for konti med Buddy – alle andre ser forsiden som før.
+"""Buddy – trin C1e og siden Nyt (Fangarr 3.33.0–3.36.0): de personlige hylder på guidens forside. Kun for konti med Buddy – alle andre ser forsiden som før.
 
 Regler (Jesper, 5.–6. dec. 2026 – claude/buddy-trin-c-byggeplan.md):
 - Hylderne bygges på DEN ENKELTE PROFILS svar – aldrig på hele kontoens historik, som blander husstanden.
@@ -17,6 +17,9 @@ Regler (Jesper, 5.–6. dec. 2026 – claude/buddy-trin-c-byggeplan.md):
 - 3.34.0: de tre første forslag vises på opstartens slutskærm – kun når de er gode nok.
 - 3.35.0 (Jesper 6. dec.): "Nyt, som passer til dig" ser 90 dage tilbage (kravet er stadig fire titler). "Gør serien færdig" og
   "Gør din filmserie færdig" vises ikke for konti med Buddy – de bygger på hele kontoens historik.
+- 3.36.0 (Jesper 6. dec., vej A): siden "Nyt". "Nyt på Stream365" og tjenesternes hylder (MDBList) står ikke længere på forsiden for konti
+  med Buddy – de sendes med for sig ("nyt") og vises på deres egen side i guiden. Forsiden får et kort med, hvor mange der er nye i denne uge.
+  "Nyt, som passer til dig" bliver på forsiden.
 - Går noget galt i Buddy, får kontoen forsiden, som den var – aldrig en tom forside.
 - Kunden ser aldrig tal, mærker eller nøgleord. "Minder om [titel]" på kortet nævner kun en titel, profilen selv har bedømt.
 """
@@ -28,7 +31,9 @@ import time
 from . import guide, mere, motor, profil, selvset, smag
 
 D = {}
-SKJUL = ("mdblist", "forslag_plex", "actor", "klassik", "serie", "fs")     # hyldekilder, der skjules for konti med Buddy ("plex_nyt" kun, når profilen har sin egen)
+SKJUL = ("forslag_plex", "actor", "klassik", "serie", "fs")
+NYT_SIDE = ("plex_nyt", "mdblist")       # 3.36.0: disse hylder flytter til siden "Nyt"
+NYT_UGE = 7                              # "nye i denne uge"     # hyldekilder, der skjules for konti med Buddy ("plex_nyt" kun, når profilen har sin egen)
 NYT_DAGE, NYT_MIN, NYT_ANTAL, NYT_HUSK = 90, 60.0, 15, 3 * 3600   # "Nyt, som passer til dig": 90 dage, lighed mindst 60, højst 15 – Plex spørges højst hver 3. time
 NYT_HENT = 400                           # så mange af de nyeste hentes pr. bibliotek i Plex
 FOERSTE_ANTAL, FOERSTE_MIN = 3, 70      # slutskærmen: tre forslag, og kun når alle tre ligner mindst 70
@@ -274,25 +279,36 @@ def _neutrale(uid, pid, dag, sete=(), brugt=()):
     return ud
 
 
-def for_guiden(uid, pid, svar, kilder, sete=None, dag=None, nyt=None):
+def for_guiden(uid, pid, svar, kilder, sete=None, dag=None, nyt=None, nye=None):
     """Forsidens hylder for en konto med Buddy: svar = det, hylder.for_guide gav ({"shelves": [...]}), kilder = {hylde-id: kilde},
-    nyt = funktion, der giver det nyeste i Plex. Uden Buddy, uden valgt profil eller ved fejl returneres svar uændret."""
+    nyt = funktion, der giver det nyeste i Plex, nye = funktion, der giver ugens nye titler på nogle hylder.
+    Uden Buddy, uden valgt profil eller ved fejl returneres svar uændret."""
     try:
         if pid is None or not guide.er_til(uid) or not profil.findes(uid, pid):
             return svar
         uid, pid = int(uid), int(pid)
         dag = dag or datetime.date.today().isoformat()
-        nye, har_smag, brugt, har_nyt = _personlige(uid, pid, dag, nyt) if pid else ([], False, set(), False)
-        skjul = SKJUL + (("plex_nyt",) if har_nyt else ())
-        behold = [r for r in svar.get("shelves") or [] if kilder.get(r.get("shelf")) not in skjul]
+        nye_hylder, har_smag, brugt, har_nyt = _personlige(uid, pid, dag, nyt) if pid else ([], False, set(), False)
+        alle = svar.get("shelves") or []
+        side = [r for r in alle if kilder.get(r.get("shelf")) in NYT_SIDE]            # til siden "Nyt"
+        behold = [r for r in alle if kilder.get(r.get("shelf")) not in SKJUL + NYT_SIDE]
         if pid:       # "Kan ønskes – fordi du så [titel]": kun når profilen selv har bekræftet titlen
             egne = _egne_titler(pid)
             behold = [r for r in behold if kilder.get(r.get("shelf")) != "forslag" or _er_profilens(r, egne)]
         if not har_smag:
             # "Hele familien": det, kontoen har set, kommer ikke med. En personlig profil: kun det, profilen selv har svaret på
             ude = {k for k, v in selvset.svar_for(pid).items() if v in smag.VAEGT or v == "ikke_for_mig"} if pid else set(sete(uid) or ()) if sete else set()
-            nye += _neutrale(uid, pid, dag, ude, brugt)
-        return {**svar, "shelves": nye + behold, "buddy": True}
+            nye_hylder += _neutrale(uid, pid, dag, ude, brugt)
+        ud = {**svar, "shelves": nye_hylder + behold, "buddy": True}
+        if side:
+            uge = 0
+            try:
+                vist = {(x.get("type"), x.get("id")) for r in side for x in r.get("items") or []}
+                uge = len(vist & set(nye({r.get("shelf") for r in side}, NYT_UGE))) if nye else 0
+            except Exception:
+                uge = 0
+            ud["nyt"] = {"shelves": side, "uge": uge}
+        return ud
     except Exception as e:
         if D.get("log"):
             D["log"].warning("Buddy: forsidens hylder kunne ikke bygges (%s)", e.__class__.__name__)

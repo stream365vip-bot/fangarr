@@ -435,6 +435,20 @@ def plex_new(days, libs=None, size=80):
     return [x[:4] for x in out]
 
 
+def nye_titler(shelf_ids, dage=7):
+    """{(kind, tmdb)} – titler på de hylder, der har premiere inden for de seneste dage (uden premieredato: kom på hylden inden for de seneste dage)."""
+    ids = [int(x) for x in shelf_ids if str(x).isdigit()]
+    if not ids:
+        return set()
+    cut = (datetime.date.today() - datetime.timedelta(days=int(dage))).isoformat()
+    ud = set()
+    for r in kunder.rows("SELECT kind, tmdb, start, added FROM g_shelf_item WHERE shelf_id IN (%s)" % ",".join("?" * len(ids)), tuple(ids)):
+        d = str(r["start"] or "")[:10] or str(r["added"] or "")[:10]
+        if d >= cut and d <= datetime.date.today().isoformat():
+            ud.add((r["kind"], int(r["tmdb"])))
+    return ud
+
+
 def plex_collection(key):
     mc = find_spor._plex_get(f"/library/collections/{int(key)}/children", includeGuids=1) or {}
     out = []
