@@ -17,7 +17,8 @@ import threading
 import time
 
 D = {}
-STEDER = {"mere": "Mere som denne", "serie": "Fortsæt filmserien", "hylde": "Hylden Mere som …", "humoer": "Humørvalg", "nyt": "Nyt"}
+STEDER = {"mere": "Mere som denne", "serie": "Fortsæt filmserien", "hylde": "Hylden Mere som …", "humoer": "Humørvalg", "nyt": "Nyt",
+          "smag": "Rammer din smag", "nytdig": "Nyt, som passer til dig", "nu": "Du kan se nu", "start": "Dine første forslag"}      # 3.34.0: forsidens hylder
 TYPER = {"synlig": "Rækken var på skærmen", "aaben": "Åbnet", "plex": "Åbn i Plex", "liste": "Lagt på watchlisten", "afvis": "Ikke noget for mig",
          "forlad": "Forladt uden et tryk"}
 RAA_DAGE = 180                     # så længe gemmes de rå linjer

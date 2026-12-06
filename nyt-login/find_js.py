@@ -682,7 +682,7 @@ if(x.icon_img)return "<span class='hi"+(big?" big":"")+(sq?"":" im")+"'><img src
 return "<span class='hi"+(big?" big":"")+"' style='background:"+c[0]+";color:"+c[1]+"'><svg width='"+(big?24:17)+"' height='"+(big?24:17)+"' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'>"+HYI[k]+"</svg></span>";}
 function hyBadge(x){var b=x.badge||"";if(b==="KLAR")b=x.eta!=null?"KLAR "+shortEta(x.eta):"KAN ØNSKES";
 var k=b==="SE NU"||b==="DELVIST"?"se":b.indexOf("KLAR")===0||b==="KAN ØNSKES"?"kl":b.indexOf("KAN IKKE")===0?"no":"st";return {t:b,k:k};}
-function hyCard(x){var b=hyBadge(x);return "<button type='button' class='sgc' data-a='t' data-k='"+x.type+"' data-id='"+x.id+"'><span class='sgp' style=\"background-image:url('"+esc(x.poster)+"')\">"+
+function hyCard(x,l){var b=hyBadge(x);return "<button type='button' class='sgc' data-a='t' data-k='"+x.type+"' data-id='"+x.id+"'"+(l?" data-bl='"+(+l)+"'":"")+"><span class='sgp' style=\"background-image:url('"+esc(x.poster)+"')\">"+
 (b.t?"<i class='"+b.k+"'>"+esc(b.t)+"</i>":"")+"</span><b>"+esc(x.title)+"</b><span class='mu'>"+esc(x.sub||x.year||"")+"</span></button>";}
 function hyLi(x){var b=hyBadge(x);return "<li><button type='button' class='hl' data-a='t' data-k='"+x.type+"' data-id='"+x.id+"'><span class='lp' style=\"background-image:url('"+esc(x.poster)+"')\"></span>"+
 "<span class='lt'><b>"+esc(x.title)+"</b><span class='mu'>"+esc(x.sub||x.year||"")+"</span></span>"+(b.t?"<i class='"+b.k+"'>"+esc(b.t)+"</i>":"")+"</button></li>";}
@@ -706,12 +706,18 @@ rows.forEach(function(r,i){var fold=!!HYFOLD[r.id],all=!!HYALL[r.id],id="hy"+i,n
 if(r.view==="list"){h+="<section class='sh ls"+(fold?" fo":"")+"'><h4><button type='button' class='hh' data-a='fold' data-r='"+esc(r.id)+"' aria-expanded='"+!fold+"' aria-controls='"+id+"'>"+hyHead(r,n)+CHV+"</button></h4>";
 if(!fold){var shown=all?r.items:r.items.slice(0,5);h+="<ul class='hlst' id='"+id+"'>"+shown.map(hyLi).join("")+"</ul>"+(n>5?"<button type='button' class='va' data-a='all' data-r='"+esc(r.id)+"'>"+(all?"Vis færre ▴":"Vis alle "+n+" ▾")+"</button>":"");}
 h+="</section>";}
-else{h+="<section class='sh rw"+(fold?" fo":"")+"'><div class='rh'><h4><button type='button' class='hh' data-a='fold' data-r='"+esc(r.id)+"' aria-expanded='"+!fold+"' aria-controls='"+id+"'>"+hyHead(r)+CHV+"</button></h4>"+
+else{h+="<section class='sh rw"+(fold?" fo":"")+"'"+(r.liste&&!fold?" data-bs='"+(+r.liste)+"'":"")+"><div class='rh'><h4><button type='button' class='hh' data-a='fold' data-r='"+esc(r.id)+"' aria-expanded='"+!fold+"' aria-controls='"+id+"'>"+hyHead(r)+CHV+"</button></h4>"+
 (!fold&&n>6?"<button type='button' class='va' data-a='all' data-r='"+esc(r.id)+"'>"+(all?"Vis færre":"Vis alle "+n+" ›")+"</button>":"")+"</div>";
-if(!fold)h+="<div class='prow"+(all?" grid":"")+"' id='"+id+"'>"+r.items.map(hyCard).join("")+"</div>";h+="</section>";}});
+if(!fold)h+="<div class='prow"+(all?" grid":"")+"' id='"+id+"'>"+r.items.map(function(x){return hyCard(x,r.liste);}).join("")+"</div>";h+="</section>";}});
 h+="<p class='hp'><b>Brug for hjælp?</b> <a href='#oensk-trin'>Sådan ønsker du</a> · <a href='#app'>Plex-appen</a> · <a href='#vejledninger'>Alle vejledninger</a></p>";
 var sl=[].map.call(c.querySelectorAll(".prow"),function(x){return x.scrollLeft;});c.innerHTML=h;[].forEach.call(c.querySelectorAll(".hi.im img"),function(im){function w(){if(im.naturalHeight&&im.naturalWidth/im.naturalHeight>1.2)im.parentNode.classList.add("wd");}if(im.complete)w();else im.addEventListener("load",w);});[].forEach.call(c.querySelectorAll(".prow"),function(x,i){if(sl[i])x.scrollLeft=sl[i];});
-if(HYTP)hyTilpas();}
+hySynlig();if(HYTP)hyTilpas();}
+// 3.34.0: Buddys hylder måles som "Mere som denne" – rækken meldes, når den har været på skærmen, og tryk på et kort huskes
+var HYIO=null;function hySynlig(){var els=HYR.querySelectorAll("[data-bs]");if(HYIO){HYIO.disconnect();HYIO=null;}if(!els.length)return;
+function meld(el){var l=+el.getAttribute("data-bs");if(l&&!BSET[l]){BSET[l]=1;bEv(l,"synlig");}}
+if(!("IntersectionObserver" in window)){[].forEach.call(els,meld);return;}
+HYIO=new IntersectionObserver(function(en){en.forEach(function(e){if(e.isIntersecting){meld(e.target);HYIO.unobserve(e.target);}});},{threshold:0.3});
+[].forEach.call(els,function(el){if(!BSET[+el.getAttribute("data-bs")])HYIO.observe(el);});}
 function hyTilpas(){HYTP=true;var d=HYD.querySelector(".tp"),g=hyGroups(),off=hyP().hy_off||[],hide=hyHide();
 var h="<div class='tpw' role='dialog' aria-modal='true' aria-labelledby='tph'><div class='tph'><h3 id='tph'>Tilpas forsiden</h3><button type='button' class='dn' data-a='tpx'>Færdig</button></div>"+
 "<button type='button' class='sw' role='switch' aria-checked='"+hide+"' data-a='hs'><span><b>Skjul det, jeg har set</b><span class='mu'>Gælder alle rækker</span></span><span class='tg'></span></button>"+
@@ -725,7 +731,7 @@ if(nf&&!nf.disabled)nf.focus();else if(!fa)d.querySelector("[data-a=tpx]").focus
 function hyTpClose(){HYTP=false;var d=HYD.querySelector(".tp");d.hidden=true;d.innerHTML="";var b=HYR.querySelector("[data-a=tp]");if(b)b.focus();}
 function hyLoad(){return api("hylder",{hide:hyHide(),pid:bPid()}).then(function(j){HY=j.shelves||[];hyPaint();paintFront();}).catch(function(){HY=null;hyPaint();});}
 function hyClick(e){var b=e.target.closest&&e.target.closest("[data-a]");if(!b)return;var a=b.getAttribute("data-a"),r=b.getAttribute("data-r");
-if(a==="t"){open();title(b.getAttribute("data-k"),+b.getAttribute("data-id"));}
+if(a==="t"){if(b.getAttribute("data-bl"))buddyTryk(b);else BFRA=null;open();title(b.getAttribute("data-k"),+b.getAttribute("data-id"));}
 else if(a==="fold"){HYFOLD[r]=!HYFOLD[r];hyPaint();var nb=HYR.querySelector("[data-a=fold][data-r='"+r.replace(/'/g,"")+"']");if(nb)nb.focus();}
 else if(a==="all"){HYALL[r]=!HYALL[r];hyPaint();}
 else if(a==="fa"){var rows=hyRows(),allIn=rows.every(function(x){return HYFOLD[x.id];});rows.forEach(function(x){HYFOLD[x.id]=!allIn;});hyPaint();var nb=HYR.querySelector("[data-a=fa]");if(nb)nb.focus();}

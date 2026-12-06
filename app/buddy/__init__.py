@@ -1004,8 +1004,13 @@ def f_profil(req: Request, body: dict = Body(default={})):
 def f_selvset(req: Request, body: dict = Body(default={})):
     """Hvad har du selv set? – titler fra kontoens historik, som profilen bekræfter. Profilen kontrolleres mod kontoen."""
     _nyt(req)
-    return selvset.for_guiden(body.get("uid"), body.get("pid"), str(body.get("hvad") or ""), body.get("type"), body.get("id"), str(body.get("svar") or ""), body.get("on") is True,
-                              fravalg=body.get("fravalg"), form=str(body.get("form") or ""))
+    r = selvset.for_guiden(body.get("uid"), body.get("pid"), str(body.get("hvad") or ""), body.get("type"), body.get("id"), str(body.get("svar") or ""), body.get("on") is True,
+                           fravalg=body.get("fravalg"), form=str(body.get("form") or ""))
+    if isinstance(r, dict) and "laert" in r:      # 3.34.0: slutskærmen viser de tre første forslag – kun når de er gode nok
+        f = forside.foerste(body.get("uid"), body.get("pid"))
+        if f:
+            r["forslag"] = f
+    return r
 
 
 @find_router.post("/buddyh")

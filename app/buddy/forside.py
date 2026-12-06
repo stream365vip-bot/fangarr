@@ -1,4 +1,4 @@
-"""Buddy – trin C1e, første del (Fangarr 3.33.0): de personlige hylder på guidens forside. Kun for konti med Buddy – alle andre ser forsiden som før.
+"""Buddy – trin C1e (Fangarr 3.33.0–3.34.0): de personlige hylder på guidens forside. Kun for konti med Buddy – alle andre ser forsiden som før.
 
 Regler (Jesper, 5.–6. dec. 2026 – claude/buddy-trin-c-byggeplan.md):
 - Hylderne bygges på DEN ENKELTE PROFILS svar – aldrig på hele kontoens historik, som blander husstanden.
@@ -10,6 +10,11 @@ Regler (Jesper, 5.–6. dec. 2026 – claude/buddy-trin-c-byggeplan.md):
 - Titler, profilen selv har set eller sagt nej til, og profilens fravalg vises aldrig i Buddys hylder.
 - For konti med Buddy skjules de gamle hylder, som ikke bygger på profilen: Nyt på Stream365, MDBList-hylderne (tjenesterne), den gamle
   "Fordi du så …", skuespiller-hylden og Klassikere. "Kan ønskes", "Gør serien færdig", "Gør din filmserie færdig" og håndplukkede hylder bliver.
+- 3.34.0: "Nyt, som passer til dig": det, der er kommet i Plex de seneste 30 dage, og som passer til profilen – bedste match først. Vises den,
+  skjules "Nyt på Stream365"; ellers bliver "Nyt på Stream365" stående, så ingen mister overblikket over nyt.
+- 3.34.0: "Kan ønskes – fordi du så [titel]" vises kun for en personlig profil, når profilen selv har bekræftet titlen. "Hele familien" ser dem alle.
+- 3.34.0: hver af Buddys hylder måles for sig og pr. profil (vist, åbnet, åbnet i Plex, lagt på watchlisten) – som "Mere som denne".
+- 3.34.0: de tre første forslag vises på opstartens slutskærm – kun når de er gode nok.
 - Går noget galt i Buddy, får kontoen forsiden, som den var – aldrig en tom forside.
 - Kunden ser aldrig tal, mærker eller nøgleord. "Minder om [titel]" på kortet nævner kun en titel, profilen selv har bedømt.
 """
@@ -21,13 +26,16 @@ import time
 from . import guide, mere, motor, profil, selvset, smag
 
 D = {}
-SKJUL = ("plex_nyt", "mdblist", "forslag_plex", "actor", "klassik")     # hyldekilder, der skjules for konti med Buddy
+SKJUL = ("mdblist", "forslag_plex", "actor", "klassik")     # hyldekilder, der skjules for konti med Buddy ("plex_nyt" kun, når profilen har sin egen)
+NYT_DAGE, NYT_MIN, NYT_ANTAL, NYT_HUSK = 30, 60.0, 15, 3 * 3600   # "Nyt, som passer til dig": 30 dage, lighed mindst 60, højst 15 – Plex spørges højst hver 3. time
+FOERSTE_ANTAL, FOERSTE_MIN = 3, 70      # slutskærmen: tre forslag, og kun når alle tre ligner mindst 70
 FORDI_RAEKKER, FORDI_MIN = 3, 4          # højst tre rækker pr. titel – og mindst fire forslag, ellers ingen række
 SMAG_MIN = 4                             # "Rammer din smag" vises først ved så mange forslag
 NEUTRAL_FELT, NEUTRAL_ANTAL, NEUTRAL_GRAENSE = 200, 20, 0.6     # de 200 mest kendte, 20 tilfældige pr. dag, uden vold/uhygge/sex på mindst 0,6
 HUSK = 900                               # sekunder, en profils "Rammer din smag" huskes (uændrede svar)
 STANDARD = "blandet"
 _C, _L = {}, threading.Lock()
+_NYT = {"at": 0.0, "par": []}
 
 
 def _kort(kind, tmdb, titel, aar, plakat, sub=""):
@@ -37,8 +45,40 @@ def _kort(kind, tmdb, titel, aar, plakat, sub=""):
     return c
 
 
-def _hylde(nr, gruppe, navn, titel, items, ikon="stjerne"):
-    return {"id": "b:" + nr, "shelf": "b-" + gruppe, "title": titel, "name": navn, "view": "row", "head": "text", "icon": ikon, "items": items, "buddy": True}
+def _hylde(nr, gruppe, navn, titel, items, ikon="stjerne", maal=None):
+    """maal = (uid, pid, sted, anker eller None): hylden får et listenummer til målingen."""
+    h = {"id": "b:" + nr, "shelf": "b-" + gruppe, "title": titel, "name": navn, "view": "row", "head": "text", "icon": ikon, "items": items, "buddy": True}
+    if maal:
+        try:
+            h["liste"] = guide.ny_liste(maal[0], maal[2], [(x["type"], x["id"]) for x in items], anker=maal[3], motor=motor.MOTOR_VERSION, pid=maal[1])
+        except Exception:
+            h["liste"] = 0
+    return h
+
+
+def _norm(t):
+    """Titel til sammenligning: små bogstaver, uden "(2012)" til sidst og uden tegn."""
+    import re
+    return re.sub(r"[^a-z0-9æøåäöü]+", " ", re.sub(r"\s*\(\d{4}\)\s*$", "", str(t or "").lower())).strip()
+
+
+def _nyt_i_plex(hent):
+    """[(kind, tmdb)] – det nyeste i Plex, nyeste først. Huskes i tre timer; svarer Plex ikke, bruges det gamle svar (eller intet)."""
+    if not hent:
+        return []
+    with _L:
+        if time.time() - _NYT["at"] < NYT_HUSK:
+            return _NYT["par"]
+    try:
+        par = [(x[0], int(x[1])) for x in hent() or [] if x[0] in ("movie", "tv")]
+    except Exception:
+        par = None
+    with _L:
+        if par is not None:
+            _NYT.update(at=time.time(), par=par)
+        else:
+            _NYT["at"] = time.time() - NYT_HUSK + 300      # Plex svarede ikke: prøv igen om fem minutter – ikke ved hver visning
+        return _NYT["par"]
 
 
 def _laeselige(par):
@@ -52,25 +92,29 @@ def _laeselige(par):
 
 
 def _smag(pid, svar, fravalg, form):
-    """Profilens "Rammer din smag" – [(kind, tmdb, via)] – husket i et kvarter, så længe svarene er de samme. [] hvis ingen måde er valgt eller for få svar."""
+    """Profilens smag, husket i et kvarter, så længe svarene er de samme: ([(kind, tmdb, via, point)] til "Rammer din smag",
+    {(kind, tmdb): (point, via)} for hele kataloget). ([], {}) hvis ingen måde er valgt eller for få svar."""
     metode = smag.indst()["metode"]
     if not metode:
-        return []
+        return [], {}
     motor.titler()
     noegle = (metode, motor._C.get("stempel"), frozenset(svar.items()), tuple(sorted(fravalg)), form)
     with _L:
         hit = _C.get(pid)
         if hit and hit[1] == noegle and time.time() - hit[0] < HUSK:
             return hit[2]
-    r = smag.regn(svar, fravalg, form)
-    ud = [(x["kind"], x["tmdb"], x.get("via") or (x["fra"][0]["titel"] if x["fra"] else "")) for x in (r["metoder"].get(metode) or [])] if not r["grund"] else []
+    r = smag.regn(svar, fravalg, form, med_alle=True)
+    if r["grund"]:
+        ud = ([], {})
+    else:
+        ud = ([(x["kind"], x["tmdb"], x.get("via") or (x["fra"][0]["titel"] if x["fra"] else ""), x["score"]) for x in (r["metoder"].get(metode) or [])], r.get("alle") or {})
     with _L:
         _C[pid] = (time.time(), noegle, ud)
     return ud
 
 
-def _personlige(uid, pid, dag):
-    """Hylderne til en personlig profil: (hylder, har "Rammer din smag", titler der er brugt)."""
+def _personlige(uid, pid, dag, nyt=None):
+    """Hylderne til en personlig profil: (hylder, har "Rammer din smag", titler der er brugt, har "Nyt, som passer til dig")."""
     svar = selvset.svar_for(pid)
     q = selvset.spoergsmaal(uid, pid)
     fravalg = set(q["fravalg"])
@@ -78,15 +122,27 @@ def _personlige(uid, pid, dag):
     FK = selvset.fravalg_kort() if fravalg else {}
     ude = {k for k, v in svar.items() if v in smag.VAEGT or v == "ikke_for_mig"}
     ud, brugt = [], set()
-    liste = _smag(pid, svar, fravalg, q["form"] or "begge")
+    liste, alle = _smag(pid, svar, fravalg, q["form"] or "begge")
     if liste:
-        L = _laeselige([(k, m) for k, m, _ in liste])
+        L = _laeselige([(k, m) for k, m, _, _ in liste])
         P = mere._plakater([p for p in L])
-        items = [_kort(k, m, L[(k, m)][0], L[(k, m)][1], P.get((k, m), ""), ("Minder om " + via) if via else "") for k, m, via in liste if (k, m) in L]
+        items = [_kort(k, m, L[(k, m)][0], L[(k, m)][1], P.get((k, m), ""), ("Minder om " + via) if via else "") for k, m, via, _ in liste if (k, m) in L]
         if len(items) >= SMAG_MIN:
-            ud.append(_hylde("smag", "smag", "Rammer din smag", "Rammer din smag", items))
+            ud.append(_hylde("smag", "smag", "Rammer din smag", "Rammer din smag", items, maal=(uid, pid, "smag", None)))
             brugt |= {(x["type"], x["id"]) for x in items}
     har_smag = bool(ud)
+    har_nyt = False
+    if har_smag:      # det nye i Plex, der passer til profilen – bedste match først
+        kand = sorted(((alle[k][0], n, k) for n, k in enumerate(dict.fromkeys(_nyt_i_plex(nyt))) if k in alle and k not in brugt and alle[k][0] >= NYT_MIN), key=lambda x: (-round(x[0]), x[1]))
+        par = [k for _, _, k in kand[:NYT_ANTAL * 2]]
+        L = _laeselige(par)
+        par = [k for k in par if k in L][:NYT_ANTAL]
+        if len(par) >= FORDI_MIN:
+            P = mere._plakater(par)
+            items = [_kort(k[0], k[1], L[k][0], L[k][1], P.get(k, ""), ("Minder om " + alle[k][1]) if alle[k][1] else "") for k in par]
+            ud.append(_hylde("nyt", "nyt", "Nyt, som passer til dig", "Nyt, som passer til dig", items, "lyn", maal=(uid, pid, "nytdig", None)))
+            brugt |= set(par)
+            har_nyt = True
     # én række pr. titel: to af dem, profilen elsker, og én af de andre – i en rækkefølge, der skifter fra dag til dag
     rnd = random.Random("%s:%s" % (dag, pid))
     grupper = [[k for k, v in sorted(svar.items()) if v == "elsker" and k in T], [k for k, v in sorted(svar.items()) if v in smag.VAEGT and v != "elsker" and k in T]]
@@ -108,13 +164,55 @@ def _personlige(uid, pid, dag):
         if len(items) < FORDI_MIN:
             continue
         titel = ("Fordi du kunne lide %s" if svar[k] in ("elsker", "kan_lide") else "Mere som %s") % navne[k][0]
-        ud.append(_hylde("fordi:%s:%d" % k, "fordi", "Fordi du kunne lide …", titel, items, "hjerte"))
+        ud.append(_hylde("fordi:%s:%d" % k, "fordi", "Fordi du kunne lide …", titel, items, "hjerte", maal=(uid, pid, "hylde", k)))
         brugt |= {(x["type"], x["id"]) for x in items}
         raekker += 1
-    return ud, har_smag, brugt
+    return ud, har_smag, brugt, har_nyt
 
 
-def _neutrale(uid, dag, sete=(), brugt=()):
+def _egne_titler(pid):
+    """De titler, profilen selv har bekræftet at have set – i en form, der kan sammenlignes med "fordi du så [titel]"."""
+    par = list(selvset.bekraeftet(pid))
+    T = motor.titler()
+    ud = {_norm(T[k]["title"]) for k in par if k in T}
+    for titel, _, fakta in mere._fakta(par).values():
+        ud |= {_norm(titel), _norm((fakta or {}).get("titel")), _norm((fakta or {}).get("original"))}
+    return ud - {""}
+
+
+def _er_profilens(r, egne):
+    """Er rækken "… fordi du så [titel]" bygget på en titel, profilen selv har bekræftet? Rækker uden titel i navnet beholdes."""
+    navn, titel = str(r.get("name") or ""), str(r.get("title") or "")
+    if "…" not in navn:
+        return True
+    foer, _, efter = navn.partition("…")
+    if not titel.startswith(foer) or (efter and not titel.endswith(efter)):
+        return True
+    return _norm(titel[len(foer):len(titel) - len(efter) if efter else len(titel)]) in egne
+
+
+def foerste(uid, pid):
+    """De tre første forslag til opstartens slutskærm: {"items": [...], "liste": nr} – eller None, når de ikke er gode nok."""
+    try:
+        if not guide.er_til(uid) or not profil.findes(uid, pid) or not int(pid):
+            return None
+        uid, pid = int(uid), int(pid)
+        q = selvset.spoergsmaal(uid, pid)
+        liste, _ = _smag(pid, selvset.svar_for(pid), set(q["fravalg"]), q["form"] or "begge")
+        top = [x for x in liste[:FOERSTE_ANTAL] if x[3] >= FOERSTE_MIN]
+        L = _laeselige([(k, m) for k, m, _, _ in top])
+        if len(top) < FOERSTE_ANTAL or len(L) < FOERSTE_ANTAL:
+            return None
+        P = mere._plakater(list(L))
+        items = [_kort(k, m, L[(k, m)][0], L[(k, m)][1], P.get((k, m), ""), ("Minder om " + via) if via else "") for k, m, via, _ in top]
+        return {"items": items, "liste": guide.ny_liste(uid, "start", [(x["type"], x["id"]) for x in items], motor=motor.MOTOR_VERSION, pid=pid)}
+    except Exception as e:
+        if D.get("log"):
+            D["log"].warning("Buddy: de første forslag kunne ikke bygges (%s)", e.__class__.__name__)
+        return None
+
+
+def _neutrale(uid, pid, dag, sete=(), brugt=()):
     """"Film, du kan se nu" og "Serier, du kan se nu": kendte titler uden tydelig vold, uhygge eller sex – 20 tilfældige pr. dag."""
     T = motor.titler()
     ud = []
@@ -134,24 +232,28 @@ def _neutrale(uid, dag, sete=(), brugt=()):
         valgt = [k for k in felt[:NEUTRAL_ANTAL * 2] if k in L][:NEUTRAL_ANTAL]
         PL = mere._plakater(valgt)
         if len(valgt) >= FORDI_MIN:
-            ud.append(_hylde("nu:" + kind, "nu-" + kind, navn, navn, [_kort(k[0], k[1], L[k][0], L[k][1], PL.get(k, "")) for k in valgt], ikon))
+            ud.append(_hylde("nu:" + kind, "nu-" + kind, navn, navn, [_kort(k[0], k[1], L[k][0], L[k][1], PL.get(k, "")) for k in valgt], ikon, maal=(uid, pid, "nu", None)))
     return ud
 
 
-def for_guiden(uid, pid, svar, kilder, sete=None, dag=None):
-    """Forsidens hylder for en konto med Buddy: svar = det, hylder.for_guide gav ({"shelves": [...]}), kilder = {hylde-id: kilde}.
-    Uden Buddy, uden valgt profil eller ved fejl returneres svar uændret."""
+def for_guiden(uid, pid, svar, kilder, sete=None, dag=None, nyt=None):
+    """Forsidens hylder for en konto med Buddy: svar = det, hylder.for_guide gav ({"shelves": [...]}), kilder = {hylde-id: kilde},
+    nyt = funktion, der giver det nyeste i Plex. Uden Buddy, uden valgt profil eller ved fejl returneres svar uændret."""
     try:
         if pid is None or not guide.er_til(uid) or not profil.findes(uid, pid):
             return svar
-        pid = int(pid)
+        uid, pid = int(uid), int(pid)
         dag = dag or datetime.date.today().isoformat()
-        behold = [r for r in svar.get("shelves") or [] if kilder.get(r.get("shelf")) not in SKJUL]
-        nye, har_smag, brugt = _personlige(int(uid), pid, dag) if pid else ([], False, set())
+        nye, har_smag, brugt, har_nyt = _personlige(uid, pid, dag, nyt) if pid else ([], False, set(), False)
+        skjul = SKJUL + (("plex_nyt",) if har_nyt else ())
+        behold = [r for r in svar.get("shelves") or [] if kilder.get(r.get("shelf")) not in skjul]
+        if pid:       # "Kan ønskes – fordi du så [titel]": kun når profilen selv har bekræftet titlen
+            egne = _egne_titler(pid)
+            behold = [r for r in behold if kilder.get(r.get("shelf")) != "forslag" or _er_profilens(r, egne)]
         if not har_smag:
             # "Hele familien": det, kontoen har set, kommer ikke med. En personlig profil: kun det, profilen selv har svaret på
             ude = {k for k, v in selvset.svar_for(pid).items() if v in smag.VAEGT or v == "ikke_for_mig"} if pid else set(sete(uid) or ()) if sete else set()
-            nye += _neutrale(uid, dag, ude, brugt)
+            nye += _neutrale(uid, pid, dag, ude, brugt)
         return {**svar, "shelves": nye + behold, "buddy": True}
     except Exception as e:
         if D.get("log"):
