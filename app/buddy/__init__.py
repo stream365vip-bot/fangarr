@@ -23,7 +23,7 @@ import time
 
 from fastapi import APIRouter, Body, HTTPException, Request
 
-from . import ai, forside, guide, katalog, mere, motor, ordsort, profil, reality, selvset, smag, titler
+from . import ai, forside, guide, katalog, mere, motor, nylig, ordsort, profil, reality, selvset, smag, titler
 
 admin = APIRouter(prefix="/api/buddy")      # Fangarr (bag Authelia)
 find_router = APIRouter(prefix="/api/konto/find")     # samme vej som Find og ønsk i guiden: /api/find/buddy og /api/find/buddyh (3.24.0)
@@ -45,6 +45,7 @@ def setup(**deps):
     reality.D.update(deps)
     smag.D.update(deps)
     forside.D.update(deps)
+    nylig.D.update(deps)
     guide.D.update(deps)
     mere.D.update(deps)
     profil.D.update(deps)
@@ -1012,6 +1013,13 @@ def f_selvset(req: Request, body: dict = Body(default={})):
         return {"on": True, "forslag": forside.foerste(body.get("uid"), body.get("pid"))}
     return selvset.for_guiden(body.get("uid"), body.get("pid"), str(body.get("hvad") or ""), body.get("type"), body.get("id"), str(body.get("svar") or ""), body.get("on") is True,
                               fravalg=body.get("fravalg"), form=str(body.get("form") or ""))
+
+
+@find_router.post("/nylig")
+def f_nylig(req: Request, body: dict = Body(default={})):
+    """3.35.0: linjen under søgefeltet – hvad der er kommet på Stream365 det seneste døgn."""
+    _nyt(req)
+    return nylig.for_guiden(body.get("uid"))
 
 
 @find_router.post("/buddyh")

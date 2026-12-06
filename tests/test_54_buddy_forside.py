@@ -150,7 +150,7 @@ def test_gennem_guidens_vej_og_i_scripts(f, monkeypatch):
         assert x in fj, x
     for x in ("Dine første forslag", "function saetForslag", "/api/find/buddyh", 'a==="fs"', "forslagHtml()+", 'hvad:"forslag"', "Finder dine første forslag", "S.venter=true"):
         assert x in bj, x
-    for x in ("window.S365BuddyKonto){t.innerHTML=\"\";return;}", "if(j.buddy_konto&&!window.S365BuddyKonto)"):
+    for x in ("if(window.S365BuddyKonto){t.setAttribute", "if(j.buddy_konto&&!window.S365BuddyKonto)"):
         assert x in fj, x
     for x in ('api("hylder",{hide:hyHide(),pid:bPid()})', 'addEventListener("s365profil",hyIgen)', 'addEventListener("s365buddy",hyIgen)', 'x.id.indexOf("b-")===0'):
         assert x in fj, x
