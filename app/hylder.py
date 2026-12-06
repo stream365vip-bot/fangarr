@@ -416,7 +416,7 @@ def plex_collections():
     return sorted(out, key=lambda x: (x["library"], x["title"].lower()))
 
 
-def plex_new(days, libs=None):
+def plex_new(days, libs=None, size=80):
     cut = time.time() - int(days) * 86400
     out = []
     for lib in plex_libraries():
@@ -424,7 +424,7 @@ def plex_new(days, libs=None):
             continue
         typ = 1 if lib["type"] == "movie" else 2
         mc = find_spor._plex_get(f"/library/sections/{lib['key']}/all", type=typ, sort="addedAt:desc", includeGuids=1,
-                                 **{"X-Plex-Container-Start": 0, "X-Plex-Container-Size": 80}) or {}
+                                 **{"X-Plex-Container-Start": 0, "X-Plex-Container-Size": int(size)}) or {}
         for m in mc.get("Metadata") or []:
             if int(m.get("addedAt") or 0) < cut:
                 break

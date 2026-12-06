@@ -1,4 +1,4 @@
-"""Buddy – trin C1e (Fangarr 3.33.0–3.34.0): de personlige hylder på guidens forside. Kun for konti med Buddy – alle andre ser forsiden som før.
+"""Buddy – trin C1e (Fangarr 3.33.0–3.35.0): de personlige hylder på guidens forside. Kun for konti med Buddy – alle andre ser forsiden som før.
 
 Regler (Jesper, 5.–6. dec. 2026 – claude/buddy-trin-c-byggeplan.md):
 - Hylderne bygges på DEN ENKELTE PROFILS svar – aldrig på hele kontoens historik, som blander husstanden.
@@ -15,6 +15,8 @@ Regler (Jesper, 5.–6. dec. 2026 – claude/buddy-trin-c-byggeplan.md):
 - 3.34.0: "Kan ønskes – fordi du så [titel]" vises kun for en personlig profil, når profilen selv har bekræftet titlen. "Hele familien" ser dem alle.
 - 3.34.0: hver af Buddys hylder måles for sig og pr. profil (vist, åbnet, åbnet i Plex, lagt på watchlisten) – som "Mere som denne".
 - 3.34.0: de tre første forslag vises på opstartens slutskærm – kun når de er gode nok.
+- 3.35.0 (Jesper 6. dec.): "Nyt, som passer til dig" ser 90 dage tilbage (kravet er stadig fire titler). "Gør serien færdig" og
+  "Gør din filmserie færdig" vises ikke for konti med Buddy – de bygger på hele kontoens historik.
 - Går noget galt i Buddy, får kontoen forsiden, som den var – aldrig en tom forside.
 - Kunden ser aldrig tal, mærker eller nøgleord. "Minder om [titel]" på kortet nævner kun en titel, profilen selv har bedømt.
 """
@@ -26,8 +28,9 @@ import time
 from . import guide, mere, motor, profil, selvset, smag
 
 D = {}
-SKJUL = ("mdblist", "forslag_plex", "actor", "klassik")     # hyldekilder, der skjules for konti med Buddy ("plex_nyt" kun, når profilen har sin egen)
-NYT_DAGE, NYT_MIN, NYT_ANTAL, NYT_HUSK = 30, 60.0, 15, 3 * 3600   # "Nyt, som passer til dig": 30 dage, lighed mindst 60, højst 15 – Plex spørges højst hver 3. time
+SKJUL = ("mdblist", "forslag_plex", "actor", "klassik", "serie", "fs")     # hyldekilder, der skjules for konti med Buddy ("plex_nyt" kun, når profilen har sin egen)
+NYT_DAGE, NYT_MIN, NYT_ANTAL, NYT_HUSK = 90, 60.0, 15, 3 * 3600   # "Nyt, som passer til dig": 90 dage, lighed mindst 60, højst 15 – Plex spørges højst hver 3. time
+NYT_HENT = 400                           # så mange af de nyeste hentes pr. bibliotek i Plex
 FOERSTE_ANTAL, FOERSTE_MIN = 3, 70      # slutskærmen: tre forslag, og kun når alle tre ligner mindst 70
 FORDI_RAEKKER, FORDI_MIN = 3, 4          # højst tre rækker pr. titel – og mindst fire forslag, ellers ingen række
 SMAG_MIN = 4                             # "Rammer din smag" vises først ved så mange forslag
@@ -168,6 +171,27 @@ def _personlige(uid, pid, dag, nyt=None):
         brugt |= {(x["type"], x["id"]) for x in items}
         raekker += 1
     return ud, har_smag, brugt, har_nyt
+
+
+def nyt_status(uid, pid, hent):
+    """Til Fangarr › Smag: hvorfor profilen får – eller ikke får – "Nyt, som passer til dig". Tal og titler; vises aldrig for kunder."""
+    try:
+        uid, pid = int(uid), int(pid)
+        par = list(dict.fromkeys(_nyt_i_plex(hent)))
+        T = motor.titler()
+        svar = selvset.svar_for(pid)
+        q = selvset.spoergsmaal(uid, pid)
+        liste, alle = _smag(pid, svar, set(q["fravalg"]), q["form"] or "begge")
+        i_smag = {(k, m) for k, m, _, _ in liste}
+        kan = [k for k in par if k in alle]
+        passer = [k for k in kan if alle[k][0] >= NYT_MIN and k not in i_smag]
+        top = sorted(kan, key=lambda k: -alle[k][0])[:10]
+        return {"dage": NYT_DAGE, "graense": NYT_MIN, "krav": FORDI_MIN, "hentet": bool(_NYT["at"]), "plex": len(par), "i_katalog": sum(1 for k in par if k in T),
+                "maerket": sum(1 for k in par if k in T and T[k]["maerket"]), "kan": len(kan), "passer": len(passer), "i_smag": sum(1 for k in kan if k in i_smag and alle[k][0] >= NYT_MIN),
+                "har_smag": bool(liste), "vises": bool(liste) and len(passer) >= FORDI_MIN,
+                "top": [{"title": T[k]["title"], "year": T[k]["year"], "kind": k[0], "point": round(alle[k][0]), "via": alle[k][1], "i_smag": k in i_smag} for k in top]}
+    except Exception as e:
+        return {"fejl": e.__class__.__name__}
 
 
 def _egne_titler(pid):
