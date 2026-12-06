@@ -60,7 +60,7 @@ def _par(a, t, S, w):
     return 100.0 * min(1.0, p)
 
 
-def regn(svar, fravalg=(), form="begge", top=TOP):
+def regn(svar, fravalg=(), form="begge", top=TOP, med_alle=False):
     """svar = {(kind, tmdb): "elsker" | "kan_lide" | "ikke_for_mig" | "mig" | "sammen" | "ikke_set" | "ved_ikke"}.
     Returnerer {"ankre": …, "metoder": {key: [forslag]}, "grund": ""} – eller en grund til, at der ikke kan regnes."""
     T = motor.titler()
@@ -112,7 +112,10 @@ def regn(svar, fravalg=(), form="begge", top=TOP):
         andre = set().union(*(alle[o] for o in alle if o != m))
         for x in ud[m]:
             x["kun_her"] = (x["kind"], x["tmdb"]) not in andre
-    return {"ankre": ankre, "metoder": ud, "grund": ""}
+    r = {"ankre": ankre, "metoder": ud, "grund": ""}
+    if med_alle:      # 3.34.0: hvor godt hver enkelt titel i kataloget passer til profilen ("den nærmeste") – til "Nyt, som passer til dig"
+        r["alle"] = {(z["t"]["kind"], z["t"]["tmdb"]): (z["naer"], z["fra"][0]["titel"] if z["fra"] else "") for z in rk}
+    return r
 
 
 def _blandet(pos, rk, top):

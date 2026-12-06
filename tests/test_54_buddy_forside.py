@@ -1,4 +1,4 @@
-"""3.33.0, trin C1e (første del): profilens egne hylder på guidens forside. Alle titler og profiler er opdigtede."""
+"""3.33.0–3.34.0, trin C1e: profilens egne hylder på guidens forside. Alle titler og profiler er opdigtede."""
 import pytest
 
 from app import hylder, kob, main
@@ -8,6 +8,8 @@ from test_53_buddy_smag import ACTION, H, JESPER, KOMEDIE, KRIMI, TOKEN, _kat, c
 ANDEN = 9002
 GAMLE = {"shelves": [{"id": "1", "shelf": 1, "title": "Nyt på Stream365", "items": [1]}, {"id": "2", "shelf": 2, "title": "Nyt på Netflix", "items": [1]},
                      {"id": "3:X", "shelf": 3, "title": "Fordi du så X", "items": [1]}, {"id": "4:Y", "shelf": 4, "title": "Kan ønskes – fordi du så Y", "items": [1]},
+                     {"id": "4:K", "shelf": 4, "title": "Kan ønskes – fordi du så Krimi 1 (2015)", "name": "Kan ønskes – fordi du så …", "items": [1]},
+                     {"id": "4:S", "shelf": 4, "title": "Kan ønskes – fordi du så Smash (2012)", "name": "Kan ønskes – fordi du så …", "items": [1]},
                      {"id": "5", "shelf": 5, "title": "Gør serien færdig", "items": [1]}, {"id": "6", "shelf": 6, "title": "Jul", "items": [1]},
                      {"id": "7", "shelf": 7, "title": "Klassikere", "items": [1]}, {"id": "8", "shelf": 8, "title": "Mere med en skuespiller", "items": [1]}]}
 KILDER = {1: "plex_nyt", 2: "mdblist", 3: "forslag_plex", 4: "forslag", 5: "serie", 6: "manuel", 7: "klassik", 8: "actor"}
@@ -20,6 +22,7 @@ def f(c, monkeypatch):  # noqa: F811
     monkeypatch.setitem(mere.D, "tmdb", lambda path, **p: {"posterPath": "/p%s.jpg" % path.rsplit("/", 1)[1]})
     monkeypatch.setitem(mere.D, "set_af", lambda uid: set())
     forside._C.clear()
+    forside._NYT.update(at=0.0, par=[])
     smag.gem("blandet")
     pid = c.post("/api/konto/find/profil", json={"uid": JESPER, "hvad": "opret", "navn": "Jesper"}, headers=H).json()["id"]
     return c, pid
@@ -47,12 +50,15 @@ def test_profilens_hylder_staar_oeverst_og_de_gamle_skjules(f):
     r = _h(pid)
     titler = [x["title"] for x in r["shelves"]]
     assert r["buddy"] is True and titler[0] == "Rammer din smag"
-    assert titler[-3:] == ["Kan ønskes – fordi du så Y", "Gør serien færdig", "Jul"]                  # de blev; Nyt, tjenesten, gammel Fordi, Klassikere og skuespiller er væk
-    assert not {"Nyt på Stream365", "Nyt på Netflix", "Fordi du så X", "Klassikere", "Mere med en skuespiller"} & set(titler)
+    # tjenesten, gammel Fordi, Klassikere og skuespiller er væk. 3.34.0: "Nyt på Stream365" bliver, når profilen ikke har sin egen Nyt-hylde,
+    # og "Kan ønskes – fordi du så …" kun for titler, profilen selv har bekræftet (Krimi 1 – ikke Smash)
+    assert titler[-5:] == ["Nyt på Stream365", "Kan ønskes – fordi du så Y", "Kan ønskes – fordi du så Krimi 1 (2015)", "Gør serien færdig", "Jul"]
+    assert not {"Nyt på Netflix", "Fordi du så X", "Klassikere", "Mere med en skuespiller", "Kan ønskes – fordi du så Smash (2012)"} & set(titler)
+    assert "Kan ønskes – fordi du så Smash (2012)" in [x["title"] for x in _h(0)["shelves"]]            # "Hele familien" ser dem alle
     sm = r["shelves"][0]
     assert (sm["id"], sm["shelf"], sm["view"], sm["head"]) == ("b:smag", "b-smag", "row", "text") and len(sm["items"]) == 10
     x = sm["items"][0]
-    assert set(x) == {"type", "id", "title", "year", "poster", "badge", "sub"} and x["badge"] == "SE NU" and x["poster"].endswith("/p%d.jpg" % x["id"])
+    assert sm["liste"] > 0 and set(x) == {"type", "id", "title", "year", "poster", "badge", "sub"} and x["badge"] == "SE NU" and x["poster"].endswith("/p%d.jpg" % x["id"])
     assert x["sub"] in ("Minder om Krimi 1", "Minder om Komedie 1") and not any(ch.isdigit() for ch in x["sub"].replace("Krimi 1", "").replace("Komedie 1", ""))
     assert not {1, 101, 201} & {i["id"] for i in sm["items"]}                                         # det, profilen har bedømt, foreslås ikke
     fordi = [x for x in r["shelves"] if x["shelf"] == "b-fordi"]
@@ -130,12 +136,75 @@ def test_gennem_guidens_vej_og_i_scripts(f, monkeypatch):
     monkeypatch.setattr(hylder, "shelves", lambda: [{"id": k, "source": v} for k, v in KILDER.items()])
     uden = cl.post("/api/konto/find/hylder", json={"uid": JESPER}, headers=H).json()
     assert [x["title"] for x in uden["shelves"]] == [x["title"] for x in GAMLE["shelves"]] and "buddy" not in uden      # uden profil: som før
+    monkeypatch.setattr(hylder, "plex_new", lambda dage: [("movie", i, "x", "2015") for i in (8, 9, 10, 108, 109, 110)])
     med = cl.post("/api/konto/find/hylder", json={"uid": JESPER, "pid": pid}, headers=H).json()
-    assert med["shelves"][0]["title"] == "Rammer din smag" and "Nyt på Netflix" not in [x["title"] for x in med["shelves"]]
+    assert [x["title"] for x in med["shelves"]][:2] == ["Rammer din smag", "Nyt, som passer til dig"] and "Nyt på Netflix" not in [x["title"] for x in med["shelves"]]
     anden = cl.post("/api/konto/find/hylder", json={"uid": ANDEN, "pid": pid}, headers=H).json()
     assert [x["title"] for x in anden["shelves"]] == [x["title"] for x in GAMLE["shelves"]]                              # en anden konto kan ikke bruge profilen
     fj = open("nyt-login/find_js.py", encoding="utf-8").read()
     bj = open("nyt-login/buddy_js.py", encoding="utf-8").read()
+    for x in ("data-bl='\"+(+l)+\"'", "data-bs='\"+(+r.liste)+\"'", "function hySynlig()", 'if(b.getAttribute("data-bl"))buddyTryk(b)'):
+        assert x in fj, x
+    for x in ("Dine første forslag", "function saetForslag", "/api/find/buddyh", 'a==="fs"', "forslagHtml()+"):
+        assert x in bj, x
     for x in ('api("hylder",{hide:hyHide(),pid:bPid()})', 'addEventListener("s365profil",hyIgen)', 'addEventListener("s365buddy",hyIgen)', 'x.id.indexOf("b-")===0'):
         assert x in fj, x
     assert bj.count('CustomEvent("s365buddy")') == 2
+
+
+def test_nyt_som_passer_til_dig_og_maalingen_pr_hylde(f):
+    """3.34.0: det nye i Plex, sorteret efter profilens smag – og hver hylde får sit eget listenummer med profilen på."""
+    cl, pid = f
+    _svar(pid, m1="elsker", m101="elsker", m201="kan_lide")
+    forside._NYT.update(at=0.0, par=[])
+    kald = []
+    nyt = lambda: kald.append(1) or [("movie", 205, "", ""), ("movie", 9, "", ""), ("movie", 1, "", ""), ("movie", 109, "", ""), ("movie", 8, "", ""), ("movie", 300, "", ""), ("movie", 99999, "", "")]  # noqa: E731
+    r = _h(pid, nyt=nyt)
+    titler = [x["title"] for x in r["shelves"]]
+    assert titler[:2] == ["Rammer din smag", "Nyt, som passer til dig"] and "Nyt på Stream365" not in titler          # profilen har sin egen – den fælles skjules
+    ny = r["shelves"][1]
+    smag_ids = {i["id"] for i in r["shelves"][0]["items"]}
+    assert {i["id"] for i in ny["items"]} <= {205, 9, 109, 8, 300} and len(ny["items"]) >= 4 and 1 not in {i["id"] for i in ny["items"]}
+    assert not smag_ids & {i["id"] for i in ny["items"]} and all(i["sub"].startswith("Minder om ") for i in ny["items"])
+    _h(pid, nyt=nyt)
+    assert len(kald) == 1                                                                                              # Plex spørges ikke ved hver visning
+    L = {x["sted"]: x for x in main.kunder.rows("SELECT sted, pid, uid, anker_tmdb, motor FROM b_liste WHERE id IN (%s)" % ",".join(str(x["liste"]) for x in r["shelves"] if x.get("buddy")))}
+    assert set(L) == {"smag", "nytdig", "hylde"} and all(x["pid"] == pid and x["uid"] == JESPER and x["motor"] == motor.MOTOR_VERSION for x in L.values()) and L["hylde"]["anker_tmdb"]
+    x = ny["items"][0]
+    assert cl.post("/api/konto/find/buddyh", json={"uid": JESPER, "liste": ny["liste"], "hvad": "synlig"}, headers=H).json() == {"ok": True}
+    assert cl.post("/api/konto/find/buddyh", json={"uid": JESPER, "liste": ny["liste"], "hvad": "aaben", "type": x["type"], "id": x["id"]}, headers=H).json() == {"ok": True}
+    assert cl.post("/api/konto/find/buddyh", json={"uid": ANDEN, "liste": ny["liste"], "hvad": "aaben", "type": x["type"], "id": x["id"]}, headers=H).json() == {"ok": False}
+    forside._NYT.update(at=0.0, par=[])
+    r = _h(pid, nyt=lambda: (_ for _ in ()).throw(RuntimeError("Plex nede")))
+    assert r["shelves"][0]["title"] == "Rammer din smag" and "Nyt på Stream365" in [x["title"] for x in r["shelves"]]   # svarer Plex ikke: den fælles hylde bliver
+    assert "nu" in {x["sted"] for x in main.kunder.rows("SELECT sted FROM b_liste WHERE id IN (%s)" % ",".join(str(x["liste"]) for x in _h(0)["shelves"] if x.get("buddy")))}
+
+
+def test_de_tre_foerste_forslag_paa_slutskaermen(f):
+    cl, pid = f
+    assert forside.foerste(JESPER, pid) is None and forside.foerste(JESPER, 0) is None                 # ingen svar endnu · "Hele familien" har ingen
+    _svar(pid, m1="elsker", m101="elsker", m201="kan_lide")
+    fs = forside.foerste(JESPER, pid)
+    assert len(fs["items"]) == 3 and fs["liste"] > 0 and all(set(x) == {"type", "id", "title", "year", "poster", "badge", "sub"} for x in fs["items"])
+    assert main.kunder.rows("SELECT sted, pid FROM b_liste WHERE id=?", (fs["liste"],))[0]["sted"] == "start"
+    assert forside.foerste(ANDEN, pid) is None
+    j = cl.post("/api/konto/find/selvset", json={"uid": JESPER, "pid": pid, "hvad": "laert"}, headers=H).json()
+    assert len(j["forslag"]["items"]) == 3 and "laert" in j
+    assert "forslag" not in cl.post("/api/konto/find/selvset", json={"uid": JESPER, "pid": pid}, headers=H).json()
+    main.kunder.run("DELETE FROM b_title WHERE tmdb BETWEEN 2 AND 10 OR tmdb BETWEEN 102 AND 110 OR tmdb BETWEEN 202 AND 210")
+    main.kunder.run("DELETE FROM b_set WHERE tmdb=201")
+    _kat(900, titel="Halv", krimi=1)
+    _svar(pid, m900="kan_lide")
+    motor._C["stempel"] = None
+    forside._C.clear()
+    assert forside.foerste(JESPER, pid) is None                                                          # for få gode forslag: ingen vises
+
+
+def test_fordi_du_saa_sammenlignes_uden_aarstal_og_tegn(f):
+    cl, pid = f
+    assert forside._norm("Smash (2012)") == "smash" and forside._norm("20/20: Britain’s Most…") == "20 20 britain s most"
+    egne = {"krimi 1"}
+    R = lambda t, n="Kan ønskes – fordi du så …": {"title": t, "name": n}  # noqa: E731
+    assert forside._er_profilens(R("Kan ønskes – fordi du så Krimi 1"), egne) and forside._er_profilens(R("Kan ønskes – fordi du så KRIMI 1 (2015)"), egne)
+    assert not forside._er_profilens(R("Kan ønskes – fordi du så Smash (2012)"), egne)
+    assert forside._er_profilens(R("Kan ønskes", "Kan ønskes"), egne) and forside._er_profilens(R("Noget helt andet"), egne)     # uden titel i navnet: beholdes
