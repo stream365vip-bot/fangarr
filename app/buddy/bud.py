@@ -18,15 +18,29 @@ Rollerne (Jesper 6. dec. 2026): Se nu · Kan ønskes · Jokeren. Regler efter Ge
 - Profiler med under tre positive svar (og "Hele familien") får generelle favoritter som Se nu og Jokeren (Jesper 6. dec.). Kan ønskes kræver mindst én positiv titel.
 - Linjen fra Buddy bygges af mærkerne. For Jokeren siger den ærligt, at det er en afstikker – den opfinder ikke en lighed.
 - Kunden ser aldrig tal. Tallene her er til Fangarr.
+
+3.39.0, trin S2 (Jesper 9. dec. efter Gemini og ChatGPT) – buddene står nu på guidens forside:
+- Dagens bud GEMMES pr. profil (b_bud), så de er ens på alle enheder og ligger fast hele dagen.
+- "Har set den" er en synlig knap på hvert bud. Den skriver kun i set-registeret (svaret "set" – aldrig smag); bedømmelsen tilbydes bagefter og kan springes over.
+- Et nyt bud glider ind i samme rolle – højst BUD_SKIFT (8) gange pr. rolle pr. dag. De andre roller røres ikke. Det seneste tryk kan fortrydes.
+- Jokeren: plads 300–1.500 i kendthed (før 100–700: tre af syv var set i forvejen), og film skal have mindst 7,3, serier mindst 7,8
+  (serier ligger systematisk højere hos TMDB). Klassikerrunden er droppet.
+- "Hele familien" ser buddene (generelle favoritter), men har ingen "Har set den" – der er ingen profil at gemme det på.
 """
 import datetime
+import threading
+import time
 
-from . import katalog, mere, motor, profil, selvset, setreg, smag
+from . import forside, guide, katalog, mere, motor, profil, selvset, setreg, smag
 
 D = {}
 SE_MIN, SE_ANTAL = 65, 15                # Se nu: lighed mindst 65, blandt de 15 bedste
-JOKER_MAX, JOKER_BEDOEMT, JOKER_ANTAL = 60, 7.3, 20   # Jokeren: ikke allerede et match · bedømmelse mindst 7,3 · roterer blandt 20
-JOKER_FRA, JOKER_KENDTE = 100, 700       # … og blandt plads 100–700 i kendthed: de 100 mest kendte har de fleste set (Gemini og ChatGPT 6. dec.)
+JOKER_MAX, JOKER_BEDOEMT, JOKER_ANTAL = 60, 7.3, 20   # Jokeren: ikke allerede et match · bedømmelse mindst 7,3 (film) · roterer blandt 20
+JOKER_BEDOEMT_SERIE = 7.8                # serier ligger 0,4–0,7 højere end film hos TMDB – uden egen grænse fylder de Jokeren (Gemini 9. dec.)
+JOKER_FRA, JOKER_KENDTE = 300, 1500      # … og blandt plads 300–1.500 i kendthed (3.39.0; før 100–700, hvor tre af syv jokere var set i forvejen)
+BUD_SKIFT = 8                            # "Har set den": så mange gange pr. rolle pr. dag glider et nyt bud ind
+HUSK_SEK = 900                           # smagen bag dagens bud huskes så længe, så et nyt bud kommer med det samme
+_L, _HUSK, _REGNER = threading.Lock(), {}, {}
 JOKER_GENRE, JOKER_TRAEK, PROFIL_GENRE, PROFIL_TRAEK = 0.6, 0.6, 0.34, 0.4
 OENSK_ANKRE, OENSK_ANTAL = 8, 5          # Kan ønskes: højst 8 af profilens titler spørges · roterer blandt de 5 bedste
 IGEN_DAGE = 14
@@ -86,6 +100,23 @@ def _og(navne):
     return navne[0] if len(navne) == 1 else ", ".join(navne[:-1]) + " og " + navne[-1]
 
 
+def _og_traek(navne):
+    """Som _og, men til træk: begynder to ens ("fokus på dialogen", "fokus på personerne"), siges det fælles kun én gang – "fokus på dialogen og personerne"."""
+    navne = list(navne)
+    if len(navne) == 2:
+        a, b = navne[0].split(" "), navne[1].split(" ")
+        n = 0
+        while n < min(len(a), len(b)) - 1 and a[n] == b[n]:
+            n += 1
+        if n:
+            return navne[0] + " og " + " ".join(b[n:])
+    return _og(navne)
+
+
+def _gulv(t):
+    return JOKER_BEDOEMT_SERIE if t["kind"] == "tv" else JOKER_BEDOEMT
+
+
 def _se_nu(liste, n, nylig, T):
     """Dagens Se nu blandt de bedste match. liste = [(kind, tmdb, via, point)] i "Lidt af det hele"-rækkefølge."""
     kand = [x for x in liste if x[3] >= SE_MIN][:SE_ANTAL]
@@ -110,14 +141,14 @@ def _joker(alle, T, pos, n, nylig, se, fravalgte):
     kand = []
     for k, (point, via, straf) in alle.items():
         t = T[k]
-        if not t["maerket"] or k not in kendte or k in fravalgte or (t.get("bedoemmelse") or 0) < JOKER_BEDOEMT or point >= JOKER_MAX or straf:
+        if not t["maerket"] or k not in kendte or k in fravalgte or (t.get("bedoemmelse") or 0) < _gulv(t) or point >= JOKER_MAX or straf:
             continue
         g = _staerke(t, genrer, ix, JOKER_GENRE)
         bro = _staerke(t, traek, ix, JOKER_TRAEK) & kan_lide
         if not g or g & hoved or not bro or (se_genrer and g <= se_genrer):
             continue
         kand.append({"kind": k[0], "tmdb": k[1], "title": t["title"], "year": t["year"], "point": round(point), "bedoemmelse": t["bedoemmelse"], "stemmer": t["stemmer"],
-                     "genrer": sorted(g), "bro": sorted(bro)})
+                     "genrer": sorted(g, key=lambda x: (-(t["v"][ix[x]] or 0), x)), "bro": sorted(bro)})      # den stærkeste genre først – det er den, linjen nævner
     film_foerst = bool(se and se["kind"] == "tv")
     kand.sort(key=lambda x: (film_foerst and x["kind"] != "movie", -x["bedoemmelse"], -x["stemmer"], x["tmdb"]))
     top = kand[:JOKER_ANTAL]
@@ -125,7 +156,7 @@ def _joker(alle, T, pos, n, nylig, se, fravalgte):
         x = top[(n + i) % len(top)]
         if (x["kind"], x["tmdb"]) not in nylig:
             g = mere.GENRE.get(x["genrer"][0], x["genrer"][0])
-            x = {**x, "linje": "Noget andet, end du plejer (%s) – men med %s, som du godt kan lide." % (g, _og([mere.TRAEK.get(b, b) for b in x["bro"][:2]]))}
+            x = {**x, "linje": "Noget andet, end du plejer (%s) – men med %s, som du godt kan lide." % (g, _og_traek([mere.TRAEK.get(b, b) for b in x["bro"][:2]]))}
             return x, top, {"hovedgenrer": sorted(hoved), "kan_lide": sorted(kan_lide)}
     return None, top, {"hovedgenrer": sorted(hoved), "kan_lide": sorted(kan_lide)}
 
@@ -183,12 +214,12 @@ def _favoritter(T, n, nylig, ude):
     return se, joker
 
 
-def dagens(uid, pid, dag, historik=(), _husk=None):
+def dagens(uid, pid, dag, historik=(), _husk=None, ekstra=()):
     """Dagens bud for en profil. historik = [(dato, (kind, tmdb))] for tidligere dage. Gemmer intet.
     → {"dag", "bud": {"se", "oensk", "joker"}, "kandidater": {...}, "profil": {...}, "tilstand": "personlig" | "favoritter"}"""
     uid, pid = int(uid), int(pid)
     n = dag.toordinal()
-    nylig = {k for d, k in historik if 0 < (dag - d).days <= IGEN_DAGE}
+    nylig = {k for d, k in historik if 0 < (dag - d).days <= IGEN_DAGE} | set(ekstra or ())      # ekstra: det, profilen allerede har fået vist i dag
     T = motor.titler()
     svar = selvset.svar_for(pid) if pid else {}
     q = selvset.spoergsmaal(uid, pid) if pid else {"fravalg": [], "form": "begge"}
@@ -253,6 +284,222 @@ def for_fangarr(pid, dage=7, hent=False):
         sete = setreg.oversigt(konto, pid)
     except Exception as e:
         return {"fejl": e.__class__.__name__}
-    return {"roller": [{"key": k, "navn": n} for k, n in ROLLER], "dage": f, "set": sete,
-            "regler": {"se_min": SE_MIN, "se_antal": SE_ANTAL, "joker_max": JOKER_MAX, "joker_bedoemt": JOKER_BEDOEMT, "joker_fra": JOKER_FRA, "joker_kendte": JOKER_KENDTE,
+    return {"roller": [{"key": k, "navn": n} for k, n in ROLLER], "dage": f, "set": sete, "gemt": gemt_tal(konto, pid),
+            "regler": {"se_min": SE_MIN, "se_antal": SE_ANTAL, "joker_max": JOKER_MAX, "joker_bedoemt": JOKER_BEDOEMT, "joker_bedoemt_serie": JOKER_BEDOEMT_SERIE, "joker_fra": JOKER_FRA, "joker_kendte": JOKER_KENDTE, "skift": BUD_SKIFT,
                        "igen_dage": IGEN_DAGE}}
+
+
+# ---------------------------------------------------------------- 3.39.0, trin S2: dagens bud gemmes og vises i guiden
+
+def _rows(sql, args=()):
+    con = D["db"]()
+    try:
+        return [dict(r) for r in con.execute(sql, args).fetchall()]
+    finally:
+        con.close()
+
+
+def _run(sql, args=()):
+    con = D["db"]()
+    try:
+        with con:
+            return con.execute(sql, args).lastrowid
+    finally:
+        con.close()
+
+
+def _nu():
+    return (D.get("nu") or datetime.datetime.now)()
+
+
+def init():
+    # status: vist (det bud, der står der nu) · set (profilen trykkede "Har set den") · tom (dagen er regnet, men rollen fik intet bud)
+    _run("CREATE TABLE IF NOT EXISTS b_bud (id INTEGER PRIMARY KEY AUTOINCREMENT, uid INTEGER NOT NULL, pid INTEGER NOT NULL, dag TEXT NOT NULL, rolle TEXT NOT NULL,"
+         " nr INTEGER NOT NULL, kind TEXT, tmdb INTEGER, title TEXT, year TEXT, poster TEXT, linje TEXT, pris INTEGER, status TEXT NOT NULL DEFAULT 'vist',"
+         " foer TEXT, liste INTEGER, at TEXT, set_at TEXT)")
+    _run("CREATE INDEX IF NOT EXISTS b_bud_dag ON b_bud (uid, pid, dag)")
+
+
+def _dagens_rk(uid, pid, dag):
+    return _rows("SELECT * FROM b_bud WHERE uid=? AND pid=? AND dag=? ORDER BY rolle, nr", (uid, pid, dag.isoformat()))
+
+
+def _foer(uid, pid, dag):
+    """Det, profilen har fået vist de seneste IGEN_DAGE dage (før i dag): [(dato, (kind, tmdb))]."""
+    fra = (dag - datetime.timedelta(days=IGEN_DAGE)).isoformat()
+    return [(datetime.date.fromisoformat(r["dag"]), (r["kind"], r["tmdb"]))
+            for r in _rows("SELECT dag, kind, tmdb FROM b_bud WHERE uid=? AND pid=? AND dag>=? AND dag<? AND tmdb IS NOT NULL", (uid, pid, fra, dag.isoformat()))]
+
+
+def _husk_for(uid, pid, dag):
+    """Smagen og det sete bag dagens bud, husket i et kvarter – så længe profilens bedømmelser, fravalg og film/serie-valg er de samme."""
+    svar = selvset.svar_for(pid) if pid else {}
+    q = selvset.spoergsmaal(uid, pid) if pid else {"fravalg": [], "form": ""}
+    sig = (dag.isoformat(), tuple(sorted((k, v) for k, v in svar.items() if v in smag.VAEGT or v == "ikke_for_mig")), tuple(sorted(q["fravalg"])), q["form"] or "")
+    with _L:
+        h = _HUSK.get((uid, pid))
+        if not h or h["sig"] != sig or time.time() - h["at"] > HUSK_SEK:
+            h = _HUSK[(uid, pid)] = {"sig": sig, "at": time.time(), "husk": {}}
+        for k in [k for k, v in _HUSK.items() if time.time() - v["at"] > HUSK_SEK * 4]:
+            del _HUSK[k]
+        return h["husk"]
+
+
+def _gem(uid, pid, dag, rolle, nr, b):
+    """Gem ét bud, som det skal stå i guiden: læselig titel og plakat. Titler i Plex slås op i kataloget; ønsker har titel og plakat med fra TMDB."""
+    k = (b["kind"], int(b["tmdb"]))
+    title, year, poster = b.get("title") or "", b.get("year") or "", b.get("poster") or ""
+    if rolle != "oensk":
+        try:
+            L = forside._laeselige([k])
+            if k in L:
+                title, year = L[k]
+            poster = mere._plakater([k]).get(k, "") or poster
+        except Exception:
+            pass
+    try:
+        liste = guide.ny_liste(uid, "bud_" + rolle, [k], motor=motor.MOTOR_VERSION, pid=pid)
+    except Exception:
+        liste = 0
+    _run("INSERT INTO b_bud (uid, pid, dag, rolle, nr, kind, tmdb, title, year, poster, linje, pris, status, liste, at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,'vist',?,?)",
+         (uid, pid, dag.isoformat(), rolle, nr, k[0], k[1], str(title), str(year or ""), poster, b.get("linje") or "", b.get("pris"), liste, _nu().isoformat(timespec="seconds")))
+
+
+def _sikr(uid, pid, dag):
+    """Dagens bud for profilen – regnes og gemmes første gang, de bliver bedt om den dag."""
+    rk = _dagens_rk(uid, pid, dag)
+    if rk:
+        return rk
+    with _L:
+        i_gang = _REGNER.get((uid, pid, dag.isoformat()))
+        if i_gang and time.time() - i_gang < 60:
+            return []                                            # en anden forespørgsel regner allerede – guiden spørger igen om lidt
+        _REGNER[(uid, pid, dag.isoformat())] = time.time()
+    try:
+        try:
+            setreg.frisk(uid)
+        except Exception:
+            pass
+        d = dagens(uid, pid, dag, _foer(uid, pid, dag), _husk_for(uid, pid, dag))
+        if not _dagens_rk(uid, pid, dag):
+            for rolle, _ in ROLLER:
+                b = d["bud"].get(rolle)
+                if b:
+                    _gem(uid, pid, dag, rolle, 1, b)
+                else:
+                    _run("INSERT INTO b_bud (uid, pid, dag, rolle, nr, status, at) VALUES (?,?,?,?,1,'tom',?)", (uid, pid, dag.isoformat(), rolle, _nu().isoformat(timespec="seconds")))
+    finally:
+        with _L:
+            _REGNER.pop((uid, pid, dag.isoformat()), None)
+    return _dagens_rk(uid, pid, dag)
+
+
+def _ud(uid, pid, rk, sidst=None):
+    """Svaret til guiden: ét kort pr. rolle – det bud, der står der nu, eller en tom plads med en forklaring."""
+    T = motor.titler()
+    kort = []
+    for rolle, navn in ROLLER:
+        mine = [r for r in rk if r["rolle"] == rolle]
+        nu = next((r for r in reversed(mine) if r["status"] == "vist"), None)
+        sete = sum(1 for r in mine if r["status"] == "set")
+        if nu:
+            kort.append({"rolle": rolle, "navn": navn, "type": nu["kind"], "id": nu["tmdb"], "title": nu["title"], "year": nu["year"], "poster": nu["poster"], "linje": nu["linje"],
+                         "pris": nu["pris"], "liste": nu["liste"] or 0, "kan_set": bool(pid)})
+        elif sete:
+            kort.append({"rolle": rolle, "navn": navn, "tom": "Jeg har ikke flere bud her i dag. Der kommer et nyt i morgen."})
+    ud = {"on": True, "bud": kort}
+    if sidst:
+        ud["sidst"] = {**sidst, "kan_bedoemmes": sidst["rolle"] != "oensk" and (sidst["type"], sidst["id"]) in T}
+    return ud
+
+
+def _skift(uid, pid, dag, rolle, rk):
+    """Et nyt bud til rollen, efter at profilen har set det, der stod der. Intet nyt, når loftet er nået, eller der ikke er flere gode kandidater."""
+    mine = [r for r in rk if r["rolle"] == rolle]
+    if sum(1 for r in mine if r["status"] == "set") > BUD_SKIFT:
+        return
+    vist = {(r["kind"], r["tmdb"]) for r in rk if r["tmdb"] is not None}
+    try:
+        d = dagens(uid, pid, dag, _foer(uid, pid, dag), _husk_for(uid, pid, dag), ekstra=vist)
+    except Exception as e:
+        if D.get("log"):
+            D["log"].warning("Buddy: et nyt bud kunne ikke findes (%s)", e.__class__.__name__)
+        return
+    b = d["bud"].get(rolle)
+    if b and (b["kind"], int(b["tmdb"])) not in vist:
+        _gem(uid, pid, dag, rolle, max(r["nr"] for r in mine) + 1, b)
+
+
+def for_guiden(uid, pid, hvad="", rolle="", kind=None, tmdb=None, dag=None, foer=""):
+    """Dine tre bud i guiden. hvad: "" (dagens bud) · "set" (Har set den på et bud) · "fortryd" (det seneste Har set den i rollen) ·
+    "titel" / "titel_fortryd" (Har set den på titelkortet). Konti uden Buddy får {"on": False}; en profil, der ikke er kontoens, får ingen bud."""
+    if not guide.er_til(uid):
+        return {"on": False}
+    try:
+        uid, pid = int(uid), int(pid)
+    except (TypeError, ValueError):
+        return {"on": True, "bud": []}
+    if not profil.findes(uid, pid):
+        return {"on": True, "bud": []}
+    dag = dag or _nu().date()
+    if hvad in ("titel", "titel_fortryd"):
+        try:
+            tmdb = int(tmdb)
+        except (TypeError, ValueError):
+            return {"on": True, "ok": False}
+        if not pid or kind not in ("movie", "tv") or not selvset._rate_ok(uid) or not _rows("SELECT 1 x FROM b_title WHERE kind=? AND tmdb=? AND i_plex=1", (kind, tmdb)):
+            return {"on": True, "ok": False}                     # kun titler, der ligger i Plex – det er dem, titelkortet viser knappen på
+        if hvad == "titel":
+            foer = setreg.marker(uid, pid, kind, tmdb)
+            return {"on": True, "ok": foer is not None, "set": setreg.tilstand(uid, pid, kind, tmdb), "foer": foer or ""}
+        ok = setreg.svar(pid, kind, tmdb) == "set" and setreg.fortryd(uid, pid, kind, tmdb, foer if foer in ("ikke_set", "ved_ikke", "ikke") else "")
+        return {"on": True, "ok": bool(ok), "set": setreg.tilstand(uid, pid, kind, tmdb)}
+    rk = _sikr(uid, pid, dag)
+    if not rk:
+        return {"on": True, "bud": [], "venter": True}
+    if hvad not in ("set", "fortryd") or not pid or rolle not in dict(ROLLER) or not selvset._rate_ok(uid):
+        return _ud(uid, pid, rk)
+    try:
+        tmdb = int(tmdb)
+    except (TypeError, ValueError):
+        return _ud(uid, pid, rk)
+    mine = [r for r in rk if r["rolle"] == rolle]
+    if hvad == "set":
+        nu = next((r for r in reversed(mine) if r["status"] == "vist"), None)
+        if not nu or (nu["kind"], nu["tmdb"]) != (kind, tmdb):
+            return _ud(uid, pid, rk)                             # buddet står der ikke længere (fx trykket på en anden enhed)
+        foer = setreg.marker(uid, pid, kind, tmdb)
+        if foer is None:
+            return _ud(uid, pid, rk)
+        _run("UPDATE b_bud SET status='set', foer=?, set_at=? WHERE id=?", (foer, _nu().isoformat(timespec="seconds"), nu["id"]))
+        _skift(uid, pid, dag, rolle, _dagens_rk(uid, pid, dag))
+        return _ud(uid, pid, _dagens_rk(uid, pid, dag), sidst={"rolle": rolle, "type": kind, "id": tmdb, "title": nu["title"]})
+    # fortryd: kun det seneste "Har set den" i rollen – buddet, der gled ind bagefter, tages væk igen
+    sete = [r for r in mine if r["status"] == "set"]
+    if not sete or (sete[-1]["kind"], sete[-1]["tmdb"]) != (kind, tmdb):
+        return _ud(uid, pid, rk)
+    sidste = sete[-1]
+    setreg.fortryd(uid, pid, kind, tmdb, sidste["foer"] or "")
+    _run("DELETE FROM b_bud WHERE uid=? AND pid=? AND dag=? AND rolle=? AND nr>?", (uid, pid, dag.isoformat(), rolle, sidste["nr"]))
+    _run("UPDATE b_bud SET status='vist', foer=NULL, set_at=NULL WHERE id=?", (sidste["id"],))
+    return _ud(uid, pid, _dagens_rk(uid, pid, dag))
+
+
+def gemt_tal(uid, pid, dage=30):
+    """Til Fangarr: hvor ofte profilen har trykket "Har set den" pr. rolle de seneste dage – viser, om en rolle (fx Jokeren) rammer det sete oftere end de andre."""
+    fra = (_nu().date() - datetime.timedelta(days=dage)).isoformat()
+    tal = {r: {"vist": 0, "set": 0} for r, _ in ROLLER}
+    for r in _rows("SELECT rolle, status, COUNT(*) n FROM b_bud WHERE uid=? AND pid=? AND dag>=? AND tmdb IS NOT NULL GROUP BY rolle, status", (int(uid), int(pid), fra)):
+        if r["rolle"] in tal:
+            tal[r["rolle"]]["vist"] += r["n"]
+            if r["status"] == "set":
+                tal[r["rolle"]]["set"] += r["n"]
+    return {"dage": dage, "roller": tal}
+
+
+def ryd_profil(pid):
+    _run("DELETE FROM b_bud WHERE pid=?", (int(pid),))
+
+
+def ryd_konto(uid):
+    _run("DELETE FROM b_bud WHERE uid=?", (int(uid),))

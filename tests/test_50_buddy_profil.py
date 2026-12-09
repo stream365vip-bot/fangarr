@@ -141,7 +141,7 @@ def test_guiden_har_hvem_ser(tmp_path):
         assert x in s, x
     assert "konto-deling" not in s.lower() and "Seerr" not in s and "helt i orden" not in s          # Jesper 5. dec.: vi giver ikke lov – kunden ved det godt
     app = (p / "app.py").read_text(encoding="utf-8")
-    assert "from buddy_js import BUDDY_JS" in app and '"profil": 200' in app and '/api/buddy.js" defer' in app and '"pid", "navn", "svar", "fravalg", "form")' in app
+    assert "from buddy_js import BUDDY_JS" in app and '"profil": 200' in app and '/api/buddy.js" defer' in app and '"pid", "navn", "svar", "fravalg", "form", "rolle")' in app
     assert "buddy_js.py" in (p / "Dockerfile").read_text(encoding="utf-8")                               # ellers mangler filen i guidens container
     assert "pid:bPid()" in find_js.FIND_JS
     for x in ("data-s365-konto", "Du ser som", "Skift profil", "window.S365Profil.widget=widget"):          # 3.25.1: profilen og Min konto er én knap

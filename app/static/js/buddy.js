@@ -546,9 +546,12 @@ async function buBud(pid, hent) {
   const setHtml = !st ? "" : `<div class="small" style="margin-top:8px"><b>Set-registeret:</b> Set af mig <b>${st.tal.mig}</b> · Ikke set <b>${st.tal.ikke}</b> · Set på kontoen <b>${st.tal.konto}</b>
     <span style="opacity:.75">(${Object.entries(st.kilder).map(([k, n]) => `${esc(k)} ${n}`).join(" · ") || "ingen"})</span><br>
     Kontoens historik: ${sk.at ? `${sk.afspilninger} afspilninger · ${sk.titler} titler · tilbage til ${esc((sk.fra || "").slice(0, 10))} · hentet ${esc(sk.at.replace("T", " "))}` : "ikke hentet endnu"}${sk.fejl ? ` <span style="color:var(--warn)">· Tautulli svarede ikke sidst (${esc(sk.fejl)})</span>` : ""}
-    · ${st.profiler} profil${st.profiler === 1 ? "" : "er"} på kontoen · tæller ved film ${st.regler.film_pct} %, serie ${st.regler.serie_afsnit} afsnit eller ${st.regler.serie_min} min.
+    · ${st.profiler} profil${st.profiler === 1 ? "" : "er"} på kontoen · tæller ved film ${st.regler.film_pct} % eller ${st.regler.film_min} min., serie ${st.regler.serie_afsnit} afsnit.
     <button class="btn sm ghost" style="margin-left:6px" onclick="buBud(${pid}, 1)">Hent historikken igen</button></div>`;
-  el.innerHTML = setHtml + `<div class="small" style="margin-top:8px">${d0.tilstand === "favoritter" ? "Profilen har for få svar – Se nu og Jokeren er generelle favoritter." : `Profilens hovedgenrer: ${esc((d0.profil.hovedgenrer || []).join(", ") || "–")} · træk, profilen kan lide: ${esc((d0.profil.kan_lide || []).join(", ") || "–")}`}</div>
+  // 3.39.0: buddene står nu i guiden – her ses, hvor ofte profilen har trykket "Har set den" pr. rolle
+  const gm = j.gemt, gemtHtml = !gm ? "" : `<div class="small" style="margin-top:8px"><b>"Har set den" de seneste ${gm.dage} dage:</b> ${j.roller.map(r => `${esc(r.navn)} ${gm.roller[r.key].set} af ${gm.roller[r.key].vist} viste`).join(" · ")}
+    <span style="opacity:.75">· et nyt bud glider ind højst ${j.regler.skift} gange pr. rolle pr. dag · Jokeren: plads ${j.regler.joker_fra}–${j.regler.joker_kendte}, film mindst ★${j.regler.joker_bedoemt}, serier mindst ★${j.regler.joker_bedoemt_serie}</span></div>`;
+  el.innerHTML = setHtml + gemtHtml + `<div class="small" style="margin-top:8px">${d0.tilstand === "favoritter" ? "Profilen har for få svar – Se nu og Jokeren er generelle favoritter." : `Profilens hovedgenrer: ${esc((d0.profil.hovedgenrer || []).join(", ") || "–")} · træk, profilen kan lide: ${esc((d0.profil.kan_lide || []).join(", ") || "–")}`}</div>
     <div style="overflow-x:auto"><table style="margin-top:6px"><thead><tr><th>Dag</th>${j.roller.map(r => `<th>${esc(r.navn)}</th>`).join("")}</tr></thead><tbody>
     ${j.dage.map(d => `<tr><td style="white-space:nowrap">${esc(d.dag)}</td>${j.roller.map(r => `<td>${kort(d.bud[r.key])}</td>`).join("")}</tr>`).join("")}</tbody></table></div>
     <div class="small" style="margin-top:8px"><b>Valgt blandt (i dag):</b><br>
@@ -559,8 +562,9 @@ async function buBud(pid, hent) {
 }
 function buBudKopi() {
   const j = BU_BUD; if (!j || j.fejl) return;
-  const L = ["Buddy – dine tre bud (trin 1, uden AI)"], d0 = j.dage[0] || {kandidater: {}, profil: {}}, K = d0.kandidater || {};
+  const L = ["Buddy – dine tre bud (uden AI) – buddene her er regnet forfra og kan afvige fra dem, guiden har gemt for i dag"], d0 = j.dage[0] || {kandidater: {}, profil: {}}, K = d0.kandidater || {};
   if (j.set) L.push(`Set-registeret: Set af mig ${j.set.tal.mig} · Ikke set ${j.set.tal.ikke} · Set på kontoen ${j.set.tal.konto} (${Object.entries(j.set.kilder).map(([k, n]) => `${k} ${n}`).join(" · ")}) · historik: ${j.set.konto.afspilninger} afspilninger, ${j.set.konto.titler} titler, tilbage til ${(j.set.konto.fra || "").slice(0, 10)}, ${j.set.profiler} profiler${j.set.konto.fejl ? " · FEJL " + j.set.konto.fejl : ""}`);
+  if (j.gemt) L.push(`"Har set den" de seneste ${j.gemt.dage} dage: ${j.roller.map(r => `${r.navn} ${j.gemt.roller[r.key].set} af ${j.gemt.roller[r.key].vist}`).join(" · ")} · Jokeren plads ${j.regler.joker_fra}–${j.regler.joker_kendte}, film ★${j.regler.joker_bedoemt}+, serier ★${j.regler.joker_bedoemt_serie}+`);
   L.push(`Tilstand: ${d0.tilstand} · hovedgenrer: ${(d0.profil.hovedgenrer || []).join(", ")} · kan lide: ${(d0.profil.kan_lide || []).join(", ")}`);
   for (const d of j.dage) {
     L.push("", "== " + d.dag + " ==");

@@ -29,6 +29,7 @@ def p(c, monkeypatch):  # noqa: F811
     for t, s in ((301, 8.1), (302, 6.0), (303, 8.5), (304, 8.4), (305, 7.6)):
         _bedoem(t, s)
     motor._C["stempel"] = None
+    bud._HUSK.clear()
     from app.buddy import profil
     profil._rate.clear()
     pid = c.post("/api/konto/find/profil", json={"uid": JESPER, "hvad": "opret", "navn": "Jesper"}, headers=H).json()["id"]
@@ -117,7 +118,7 @@ def test_fanen_i_fangarr(p):
     j = cl.get(f"/api/buddy/bud?pid={pid}").json()
     assert [r["navn"] for r in j["roller"]] == ["Se nu", "Kan ønskes", "Jokeren"] and len(j["dage"]) == 7 and j["regler"]["igen_dage"] == 14
     assert cl.get("/api/buddy/bud?pid=99999").json() == {"fejl": "Profilen findes ikke."} and cl.get("/api/buddy/bud").json() == {"fejl": "Vælg en profil."}
-    assert main.kunder.rows("SELECT name FROM sqlite_master WHERE name='b_bud'") == []                                              # trin 1 gemmer intet
+    assert main.kunder.rows("SELECT * FROM b_bud") == []                                              # Fangarrs visning gemmer intet – kun guiden gør (3.39.0)
     js = open("app/static/js/buddy.js", encoding="utf-8").read()
     for x in ("async function buBud(pid, hent)", "function buBudKopi()", "Dine tre bud", "vises ikke i guiden endnu", "/api/buddy/bud?pid="):
         assert x in js, x

@@ -343,7 +343,7 @@ def test_guiden_har_hvad_har_du_selv_set(tmp_path):
               "Kan ikke huske det", "Ret det, du aldrig vil se", 'hvad:"ret"', "Du kan altid rette det under Min konto"):
         assert x in s, x
     app = (p / "app.py").read_text(encoding="utf-8")
-    assert '"selvset": 300' in app and '"navn", "svar", "fravalg", "form")' in app
+    assert '"selvset": 300' in app and '"navn", "svar", "fravalg", "form", "rolle")' in app
     js = open("app/static/js/buddy.js", encoding="utf-8").read()
     assert "bekræftet set" in js and "p.smag.elsker" in js
     assert "data-v='mig'" not in s and "Jeg så den" not in s                                     # ét tryk: ingen grøn "Jeg så den"-knap længere

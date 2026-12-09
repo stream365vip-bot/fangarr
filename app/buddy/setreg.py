@@ -12,7 +12,9 @@ Fire tilstande pr. titel pr. profil:
 Regler:
 - Kilde og tidspunkt følger med hver tilstand, så fejl kan findes og rettes.
 - Profilens eget svar går forud for det automatiske – men efter tid: et "Ikke set" gælder kun, til kontoen afspiller titlen igen.
-- En afspilning tæller først, når en film er afspillet mindst 50 %, eller en serie har 2 afsnit på mindst 50 % – eller 45 minutter i alt.
+- En afspilning tæller først, når en film er afspillet mindst 50 % eller i 45 minutter, eller en serie har 2 afsnit på mindst 50 %.
+  (3.39.0, Jesper 9. dec. efter Gemini og ChatGPT: 45 minutter gælder nu film – en lang film skal ikke kræve halvanden time – og ikke længere serier,
+  hvor ét langt afsnit ellers spærrede hele serien for husstanden.)
 - Konti med én profil: kontoens historik er profilens. Med flere profiler er den "Set på kontoen".
 - I trin S1 bruges registeret kun af de tre bud (bud.py). Hylderne er uændrede, og intet vises for kunderne.
 - Der er konti med historik fra kontodeling (Jesper 6. dec.): derfor bruges kontoens historik kun til at springe over – aldrig til at foreslå noget.
@@ -23,7 +25,7 @@ import threading
 from . import guide, profil
 
 D = {}
-FILM_PCT, AFSNIT_PCT, SERIE_AFSNIT, SERIE_MIN = 50, 50, 2, 45
+FILM_PCT, FILM_MIN, AFSNIT_PCT, SERIE_AFSNIT = 50, 45, 50, 2
 SIDE, SIDER_MAX = 1000, 25               # Tautulli spørges 1.000 afspilninger ad gangen, højst 25.000 pr. konto
 GAMMEL_TIMER = 20                        # kontoens historik hentes igen, når den er ældre end det
 SET_SVAR = {"elsker": "bedømt", "kan_lide": "bedømt", "ikke_for_mig": "bedømt", "mig": "bekræftet", "sammen": "bekræftet", "set": "har set den"}
@@ -127,10 +129,10 @@ def frisk(uid):
 
 
 def taeller(r):
-    """Tæller afspilningen som set? Film: mindst 50 %. Serie: 2 afsnit på mindst 50 % – eller 45 minutter i alt."""
+    """Tæller afspilningen som set? Film: mindst 50 % eller 45 minutter. Serie: 2 afsnit på mindst 50 %."""
     if r["kind"] == "movie":
-        return (r["pct"] or 0) >= FILM_PCT
-    return (r["afsnit"] or 0) >= SERIE_AFSNIT or (r["minutter"] or 0) >= SERIE_MIN
+        return (r["pct"] or 0) >= FILM_PCT or (r["minutter"] or 0) >= FILM_MIN
+    return (r["afsnit"] or 0) >= SERIE_AFSNIT
 
 
 def tilstande(uid, pid):
@@ -155,6 +157,52 @@ def tilstande(uid, pid):
     return ud
 
 
+def svar(pid, kind, tmdb):
+    r = _rows("SELECT svar FROM b_set WHERE pid=? AND kind=? AND tmdb=?", (int(pid), kind, int(tmdb)))
+    return r[0]["svar"] if r else ""
+
+
+def marker(uid, pid, kind, tmdb):
+    """3.39.0, "Har set den": profilen siger selv, at den har set titlen. Giver ALDRIG smagspoint – svaret "set" tæller kun i set-registeret.
+    Returnerer det svar, der stod før ("" = intet), så trykket kan fortrydes – eller None, hvis det ikke kunne gemmes.
+    Den, der kalder, har ansvaret for, at titlen er en, profilen faktisk har fået vist (et bud eller et titelkort i Plex)."""
+    try:
+        uid, pid, tmdb = int(uid), int(pid), int(tmdb)
+    except (TypeError, ValueError):
+        return None
+    if kind not in ("movie", "tv") or pid == 0 or not profil.findes(uid, pid):
+        return None
+    foer = svar(pid, kind, tmdb)
+    if foer in SET_SVAR and foer != "set":
+        return foer                                              # allerede bedømt eller bekræftet: der er intet at ændre
+    _run("INSERT INTO b_set (pid, uid, kind, tmdb, svar, set_dato, at) VALUES (?,?,?,?,'set',NULL,?) "
+         "ON CONFLICT(pid, kind, tmdb) DO UPDATE SET svar='set', at=excluded.at", (pid, uid, kind, tmdb, _nu().isoformat(timespec="seconds")))
+    return foer
+
+
+def fortryd(uid, pid, kind, tmdb, foer):
+    """Læg profilens svar tilbage, som det var før "Har set den" (foer = "" sletter svaret). Også en bedømmelse, der er givet lige efter, forsvinder."""
+    try:
+        uid, pid, tmdb = int(uid), int(pid), int(tmdb)
+    except (TypeError, ValueError):
+        return False
+    if pid == 0 or not profil.findes(uid, pid) or foer == "set":
+        return False
+    if foer:
+        _run("UPDATE b_set SET svar=?, at=? WHERE pid=? AND uid=? AND kind=? AND tmdb=?", (foer, _nu().isoformat(timespec="seconds"), pid, uid, kind, tmdb))
+    else:
+        _run("DELETE FROM b_set WHERE pid=? AND uid=? AND kind=? AND tmdb=?", (pid, uid, kind, tmdb))
+    return True
+
+
+def tilstand(uid, pid, kind, tmdb):
+    """Én titels tilstand for profilen: "mig" | "ikke" | "konto" | "" – til titelkortet."""
+    try:
+        return (tilstande(uid, pid).get((kind, int(tmdb))) or {}).get("t", "")
+    except Exception:
+        return ""
+
+
 def spring_over(uid, pid):
     """De titler, de tre bud ikke må foreslå profilen: Set af mig og Set på kontoen."""
     return {k for k, v in tilstande(uid, pid).items() if v["t"] in ("mig", "konto")}
@@ -168,7 +216,7 @@ def oversigt(uid, pid):
         tal[v["t"]] += 1
         kilder[v["kilde"]] = kilder.get(v["kilde"], 0) + 1
     return {"tal": tal, "navne": NAVN, "kilder": kilder, "konto": status(uid), "profiler": len(profil.liste(int(uid))),
-            "regler": {"film_pct": FILM_PCT, "serie_afsnit": SERIE_AFSNIT, "serie_min": SERIE_MIN}}
+            "regler": {"film_pct": FILM_PCT, "film_min": FILM_MIN, "serie_afsnit": SERIE_AFSNIT}}
 
 
 def nat():

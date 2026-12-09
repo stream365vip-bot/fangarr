@@ -73,7 +73,7 @@ def regn(svar, fravalg=(), form="begge", top=TOP, med_alle=False, spring=()):
         return {"ankre": ankre, "metoder": {}, "grund": "Profilen har under %d titler, den elsker eller kan lide (og som motoren kender)." % MIN_POSITIVE}
     S = motor._ren(None, None, None)
     w = motor._vaegt_pr_punkt(S["vaegte"])
-    ude = {k for k, v in svar.items() if v in VAEGT or v == "ikke_for_mig"}          # set eller sagt nej til: foreslås ikke
+    ude = {k for k, v in svar.items() if v in VAEGT or v in ("ikke_for_mig", "set")}  # set (også "Har set den", 3.39.0) eller sagt nej til: foreslås ikke
     ude |= set(spring or ())                                                         # 3.38.0: set-registeret (de tre bud) – det, profilen eller kontoen har set
     FK = selvset.fravalg_kort()
     fravalg = set(fravalg or ())
