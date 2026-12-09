@@ -5,7 +5,6 @@ import sys
 
 from app import find, forslag, hylder, kunder
 from app.buddy import forside, selvset, smag
-from test_28 import PID, post, setup  # noqa: F401
 from test_53_buddy_smag import H, JESPER, c  # noqa: F401
 from test_56_buddy_bud import _svar, p  # noqa: F401
 

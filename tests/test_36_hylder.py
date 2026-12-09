@@ -206,3 +206,29 @@ def test_nyeste_foerst_efter_udgivelsesdato(client, monkeypatch):
     sh = next(x for x in post(client, "hylder", {}).json()["shelves"] if x["shelf"] == sid)
     # nyeste dato først; titlen uden dato (kun år) sidst blandt årets titler
     assert [(x["type"], x["id"]) for x in sh["items"]] == [("tv", 11), ("movie", 2), ("tv", 12), ("movie", 1), ("movie", 3), ("tv", 13)]
+
+
+def test_plex_hylder_hentes_ofte_og_venter_ikke_paa_seerr(client, monkeypatch):
+    """3.40.2: "Nyt på Stream365" hentes hvert 10. minut, og en titel fra Plex vises, selv om Seerr ikke har opdaget den endnu."""
+    kald = []
+    monkeypatch.setattr(hylder, "_status", lambda kind, tmdb, s, today: kald.append(int(tmdb)) or _fake_status(kind, tmdb, s, today))
+    nye = [("movie", 1, "Titel 1", "2020")]
+    monkeypatch.setattr(hylder, "plex_new", lambda dage, libs=None, size=80: list(nye))
+    monkeypatch.setattr(hylder.time, "sleep", lambda s: None)
+    a = client.post("/api/hylder", json={"name": "Nyt", "source": "plex_nyt", "param": "7", "show": "plex"}).json()["id"]
+    m = client.post("/api/hylder", json={"name": "Håndplukket", "source": "manuel", "param": "film:1"}).json()["id"]
+    assert hylder.refresh_plex() == 1 and (hylder.PLEX_MINUTTER, hylder.PLEX_KILDER) == (10, ("plex_nyt", "plex_samling"))      # kun hylderne fra Plex
+    kald.clear()
+    nye.insert(0, ("movie", 2, "Titel 2", "2021"))                      # Seerr siger "kan ønskes" om nr. 2 – men den ligger i Plex
+    nye.append(("tv", 6, "Titel 6", "2022"))                            # … og "på vej" om nr. 6
+    hylder.refresh_plex()
+    assert sorted(kald) == [2, 6]                                       # kun de nye slås op – de gamle beholder deres status
+    st = {r["tmdb"]: r["st"] for r in kunder.rows("SELECT tmdb, st FROM g_shelf_item WHERE shelf_id=?", (a,))}
+    assert st == {1: "plex", 2: "plex", 6: "plex"}
+    sh = next(x for x in post(client, "hylder", {"hide": False}).json()["shelves"] if x["shelf"] == a)
+    assert sorted(x["id"] for x in sh["items"]) == [1, 2, 6] and all(x["badge"] == "SE NU" for x in sh["items"])
+    assert not kunder.rows("SELECT 1 FROM f_sugg WHERE seed=?", (f"hylde:{a}",))      # intet sendes til Prowlarr-køen
+    nye.pop(0)
+    hylder.refresh_plex()
+    assert sorted(r["tmdb"] for r in kunder.rows("SELECT tmdb FROM g_shelf_item WHERE shelf_id=?", (a,))) == [1, 6]      # det, der er faldet ud af Plex' liste, forsvinder
+    assert kunder.rows("SELECT 1 FROM g_shelf_item WHERE shelf_id=?", (m,))
