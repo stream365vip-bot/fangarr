@@ -169,5 +169,5 @@ def test_guiden_viser_buddene():
     for x in ("Dine tre bud i dag", "Har set den", "Markeret som set", "Hvad syntes du?", "Fortryd", 'api("bud"', "data-a='bs'", "data-a='ts'", "budLoad()"):
         assert x in s, x
     app = (nyt / "app.py").read_text(encoding="utf-8")
-    assert '"bud": 300' in app and '"form", "rolle")' in app
+    assert '"bud": 300' in app and '"form", "rolle", "sete", "ikke", "spring", "at")' in app
     assert forside is not None

@@ -703,9 +703,9 @@ function hyLi(x){var b=hyBadge(x);return "<li><button type='button' class='hl' d
 "<span class='lt'><b>"+esc(x.title)+"</b><span class='mu'>"+esc(x.sub||x.year||"")+"</span></span>"+(b.t?"<i class='"+b.k+"'>"+esc(b.t)+"</i>":"")+"</button></li>";}
 var HY=null,HYR=null,HYD=null,HYFOLD={},HYALL={},HYTP=false;
 // 3.39.0, Buddy trin S2: Dine tre bud øverst på forsiden. Buddene ligger gemt på serveren pr. profil og dag; "Har set den" lader et nyt glide ind.
-var BUD=null,BUDS=null,BUDB=false,BUDN=0,BUDF=0;
+var BUD=null,BUDS=null,BUDB=false,BUDN=0,BUDF=0,BUDG=0;
 function budLoad(n){var pid=bPid();if(pid===undefined){if(BUD){BUD=null;BUDS=null;hyPaint();}return;}var nr=++BUDN;
-api("bud",{pid:pid}).then(function(j){if(nr!==BUDN||bPid()!==pid)return;if(j&&j.venter&&(n||0)<8){setTimeout(function(){if(nr===BUDN){BUDN--;budLoad((n||0)+1);}},2500);return;}BUD=j&&j.on&&j.bud&&j.bud.length?j.bud:null;hyPaint();}).catch(function(){});}
+api("bud",{pid:pid}).then(function(j){if(nr!==BUDN||bPid()!==pid)return;if(j&&j.venter&&(n||0)<8){setTimeout(function(){if(nr===BUDN){BUDN--;budLoad((n||0)+1);}},2500);return;}BUD=j&&j.on&&j.bud&&j.bud.length?j.bud:null;BUDG=j&&j.on&&+j.gen||0;hyPaint();}).catch(function(){});}
 function budKort(x){var rl="<span class='bdr'>"+esc(x.navn).toUpperCase()+"</span>";
 if(x.tom)return "<div class='bdc tm'>"+rl+"<p class='mu'>"+esc(x.tom)+"</p></div>";
 var meta=[x.year,x.type==="tv"?"Serie":"Film",x.rolle==="oensk"&&x.pris?x.pris+" point":""].filter(Boolean).join(" · ");
@@ -717,12 +717,14 @@ return "<div class='bdo' role='status'><span class='bdq'>Markeret som set: <b>"+
 (s.kan_bedoemmes&&!s.tak?"<span class='bdv'><button type='button' data-a='bv' data-v='elsker'>Elsker den</button><button type='button' data-a='bv' data-v='kan_lide'>Kan lide den</button><button type='button' data-a='bv' data-v='ikke_for_mig'>Ikke for mig</button></span>":"")+
 "<span class='bdv'><button type='button' class='lk' data-a='bf'>Fortryd</button><button type='button' class='lk' data-a='bx'>Luk</button></span></div>";}
 function budHtml(){if(!BUD||!BUD.length)return "";
-return "<section class='bd' aria-labelledby='bdh'><div class='bdt'><span class='e bde'>BUDDY</span><h3 id='bdh'>Dine tre bud i dag</h3></div>"+budSidst()+"<div class='bdg'>"+BUD.map(budKort).join("")+"</div></section>";}
+return "<section class='bd' aria-labelledby='bdh'><div class='bdt'><span class='e bde'>BUDDY</span><h3 id='bdh'>Dine tre bud i dag</h3></div>"+budSidst()+"<div class='bdg'>"+BUD.map(budKort).join("")+"</div>"+
+// 3.41.0, trin S3: indgangen til gennemgangen "Hvad har du selv set?"
+(BUDG>0&&window.S365Profil&&window.S365Profil.gennemgang?"<div class='bdn'><span>"+(BUDG===1?"1 titel er":BUDG+" titler er")+" set på kontoen, uden at jeg ved, om det var dig. Fortæl mig det, så rammer jeg bedre.</span><button type='button' data-a='gen'>Gå dem igennem</button></div>":"")+"</section>";}
 function budTryk(b,a){var pid=bPid();if(pid===undefined||BUDB)return;
 if(a==="bx"){BUDS=null;hyPaint();return;}
 if(a==="bv"){var s=BUDS;if(!s)return;BUDB=true;api("selvset",{pid:pid,hvad:"svar",type:s.type,id:s.id,svar:b.getAttribute("data-v")}).then(function(j){BUDB=false;if(BUDS===s&&j&&j.ok)s.tak=true;hyPaint();budFokus();}).catch(function(){BUDB=false;hyPaint();});hyPaint();return;}
 var q=a==="bf"?(BUDS?{hvad:"fortryd",rolle:BUDS.rolle,type:BUDS.type,id:BUDS.id}:null):{hvad:"set",rolle:b.getAttribute("data-r"),type:b.getAttribute("data-k"),id:+b.getAttribute("data-id")};if(!q)return;q.pid=pid;
-BUDB=true;hyPaint();api("bud",q).then(function(j){BUDB=false;if(bPid()!==pid)return;if(j&&j.on){BUD=j.bud&&j.bud.length?j.bud:null;BUDS=a==="bf"?null:(j.sidst||null);if(a==="bs")hyFjern(q.type,q.id);}hyPaint();budFokus();if(a==="bf")hyIgen();}).catch(function(){BUDB=false;hyPaint();});}
+BUDB=true;hyPaint();api("bud",q).then(function(j){BUDB=false;if(bPid()!==pid)return;if(j&&j.on){BUD=j.bud&&j.bud.length?j.bud:null;BUDG=+j.gen||0;BUDS=a==="bf"?null:(j.sidst||null);if(a==="bs")hyFjern(q.type,q.id);}hyPaint();budFokus();if(a==="bf")hyIgen();}).catch(function(){BUDB=false;hyPaint();});}
 // 3.40.0: en titel, profilen har set, tages ud af de rækker, der allerede er hentet – i stedet for at hente alle hylderne igen efter hvert tryk
 function hyFjern(k,id){function f(rk){return (rk||[]).map(function(r){var it=(r.items||[]).filter(function(x){return !(x.type===k&&+x.id===+id);});if(it.length===(r.items||[]).length)return r;var n={};for(var q in r)n[q]=r[q];n.items=it;return n;}).filter(function(r){return (r.items||[]).length;});}
 if(HY)HY=f(HY);if(HYN&&HYN.shelves)HYN.shelves=f(HYN.shelves);}
@@ -781,6 +783,7 @@ function hyLoad(){budLoad();return api("hylder",{hide:hyHide(),pid:bPid()}).then
 function hyClick(e){var b=e.target.closest&&e.target.closest("[data-a]");if(!b)return;var a=b.getAttribute("data-a"),r=b.getAttribute("data-r");
 if(a==="t"){if(b.getAttribute("data-bl"))buddyTryk(b);else BFRA=null;open();title(b.getAttribute("data-k"),+b.getAttribute("data-id"));}
 else if(a==="bs"||a==="bf"||a==="bv"||a==="bx")budTryk(b,a);
+else if(a==="gen"){if(window.S365Profil&&window.S365Profil.gennemgang)window.S365Profil.gennemgang();}
 else if(a==="fold"){HYFOLD[r]=!HYFOLD[r];hyPaint();var nb=HYR.querySelector("[data-a=fold][data-r='"+r.replace(/'/g,"")+"']");if(nb)nb.focus();}
 else if(a==="all"){HYALL[r]=!HYALL[r];hyPaint();}
 else if(a==="fa"){var rows=hyRows(),allIn=rows.every(function(x){return HYFOLD[x.id];});rows.forEach(function(x){HYFOLD[x.id]=!allIn;});hyPaint();var nb=HYR.querySelector("[data-a=fa]");if(nb)nb.focus();}
@@ -820,6 +823,8 @@ var HY_CSS=":host{all:initial;display:block;margin:6px 0 24px;min-width:0;max-wi
 ".bdp{flex:none;width:72px;aspect-ratio:2/3;border-radius:9px;background:var(--surface-2,#1C1F24) center/cover no-repeat}"+
 ".bdx{display:flex;flex-direction:column;gap:3px;min-width:0}.bdr{font:800 11px/1.2 "+FB+";letter-spacing:.14em}.bdx b{font:800 16.5px/1.25 "+FT+";overflow-wrap:anywhere}.bdx .mu{font-size:13px}.bdl{font-size:13.5px;line-height:1.4;margin-top:2px}"+
 ".bds{all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;justify-content:center;min-height:44px;margin-top:auto;border-radius:999px;border:1px solid var(--line,#262A30);font:700 14px/1 "+FB+";color:var(--fg,#F4F5F6)}.bds:hover{border-color:#58D9AE}.bds[disabled]{opacity:.5;cursor:default}"+
+".bdn{display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px;margin:12px 2px 0;font-size:14.5px;color:var(--muted,#A3ABA8)}.bdn span{flex:1;min-width:220px}"+
+".bdn button{all:unset;box-sizing:border-box;cursor:pointer;display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:999px;border:1px solid var(--line,#262A30);font:700 14.5px/1 "+FB+";color:var(--fg,#F4F5F6)}.bdn button:hover{border-color:#58D9AE}"+
 ".bdo{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;margin:0 0 10px;padding:10px 12px;border-radius:14px;background:var(--surface,#15171B);border:1px solid var(--line,#262A30);font-size:14.5px}.bdq{flex:1;min-width:200px}"+
 ".bdv{display:flex;flex-wrap:wrap;gap:6px}.bdv button{all:unset;box-sizing:border-box;cursor:pointer;display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border-radius:999px;border:1px solid var(--line,#262A30);font:700 14px/1 "+FB+";color:var(--fg,#F4F5F6)}.bdv button:hover{border-color:#58D9AE}"+
 ".bdv button.lk{border:0;padding:0 8px;color:#58D9AE;text-decoration:underline;text-underline-offset:3px}"+

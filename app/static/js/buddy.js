@@ -550,6 +550,7 @@ async function buBud(pid, hent) {
     <button class="btn sm ghost" style="margin-left:6px" onclick="buBud(${pid}, 1)">Hent historikken igen</button></div>`;
   // 3.39.0: buddene står nu i guiden – her ses, hvor ofte profilen har trykket "Har set den" pr. rolle
   const gm = j.gemt, gemtHtml = !gm ? "" : `<div class="small" style="margin-top:8px"><b>"Har set den" de seneste ${gm.dage} dage:</b> ${j.roller.map(r => `${esc(r.navn)} ${gm.roller[r.key].set} af ${gm.roller[r.key].vist} viste`).join(" · ")}
+    ${j.gennemgang ? `· <b>Gennemgangen:</b> ${j.gennemgang.sete} set · ${j.gennemgang.ikke} ikke set · ${j.gennemgang.tilbage} tilbage` : ""}
     <span style="opacity:.75">· et nyt bud glider ind højst ${j.regler.skift} gange pr. rolle pr. dag · Jokeren: plads ${j.regler.joker_fra}–${j.regler.joker_kendte}, film mindst ★${j.regler.joker_bedoemt}, serier mindst ★${j.regler.joker_bedoemt_serie}</span></div>`;
   el.innerHTML = setHtml + gemtHtml + `<div class="small" style="margin-top:8px">${d0.tilstand === "favoritter" ? "Profilen har for få svar – Se nu og Jokeren er generelle favoritter." : `Profilens hovedgenrer: ${esc((d0.profil.hovedgenrer || []).join(", ") || "–")} · træk, profilen kan lide: ${esc((d0.profil.kan_lide || []).join(", ") || "–")}`}</div>
     <div style="overflow-x:auto"><table style="margin-top:6px"><thead><tr><th>Dag</th>${j.roller.map(r => `<th>${esc(r.navn)}</th>`).join("")}</tr></thead><tbody>
