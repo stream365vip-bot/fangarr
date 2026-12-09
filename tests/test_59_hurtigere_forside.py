@@ -26,7 +26,7 @@ def test_tiden_til_plex_huskes(client, monkeypatch):  # noqa: F811
     find._LP.clear()
     kald = []
     rigtig = kunder.rows
-    monkeypatch.setattr(kunder, "rows", lambda sql, args=(): kald.append(sql) or rigtig(sql, args))
+    monkeypatch.setattr(kunder, "rows", lambda sql, args=(): (kald.append(sql) if "f_wish" in sql else None) or rigtig(sql, args))      # kun opslagene efter tiden – andre job kører i baggrunden
     a = find.learned_post(True)
     n = len(kald)
     assert find.learned_post(True) == a and len(kald) == n            # andet opslag rører ikke databasen
@@ -68,3 +68,45 @@ def test_guiden_henter_ikoner_for_sig_og_ikke_hylderne_igen():
     finally:
         sys.path.remove(str(nyt))
     assert "function hyFjern(" in s and 'if(a==="bs")hyFjern(q.type,q.id)' in s and 'if(a==="bf")hyIgen()' in s
+
+
+def test_smagen_regnes_ud_paa_forhaand(p, monkeypatch):  # noqa: F811
+    """3.40.1: efter en genstart regnes smagen ud i baggrunden for de profiler, der har brugt guiden for nylig."""
+    cl, pid = p
+    _svar(pid, m1="elsker", m2="elsker", m3="kan_lide")
+    monkeypatch.setattr(smag, "indst", lambda: {"metode": "blandet"})
+    kald = []
+    rigtig = smag.regn
+    monkeypatch.setattr(smag, "regn", lambda *a, **k: kald.append(1) or rigtig(*a, **k))
+    forside._C.clear()
+    kunder.run("DELETE FROM b_liste")
+    assert forside.varm_op(pause=0) == 0 and not kald                                  # ingen har brugt guiden: intet at regne
+    from app.buddy import guide
+    assert guide.ny_liste(JESPER, "smag", [("movie", 1)], pid=pid)                     # profilen har åbnet forsiden – det giver en målelinje
+    assert kunder.rows("SELECT 1 FROM b_liste WHERE pid=?", (pid,))
+    forside._C.clear()
+    kald.clear()
+    lister = kunder.one("SELECT COUNT(*) n FROM b_liste")["n"]
+    assert forside.varm_op(pause=0) == 1 and len(kald) == 1                            # "genstart": smagen regnes ud én gang på forhånd
+    assert kunder.one("SELECT COUNT(*) n FROM b_liste")["n"] == lister                 # … uden at gemme eller måle noget
+    q = selvset.spoergsmaal(JESPER, pid)
+    forside._smag(pid, selvset.svar_for(pid), set(q["fravalg"]), q["form"] or "begge")
+    assert len(kald) == 1                                                              # forsiden bruger det, der er regnet
+    kunder.run("UPDATE b_liste SET at='2026-01-01T00:00:00'")
+    forside._C.clear()
+    assert forside.varm_op(pause=0) == 0                                               # profiler, der ikke har været der i 14 dage, regnes ikke
+    from app import main
+    assert main.buddy.VARM_VENT is None
+
+
+def test_kan_oenskes_skifter_mellem_profilens_titler(p):  # noqa: F811
+    """3.40.1: flere kandidater (20 i stedet for 5), og dag for dag skiftes der mellem de titler, ønskerne bygger på."""
+    import datetime
+
+    from app.buddy import bud
+    cl, pid = p
+    _svar(pid, m1="elsker", m2="elsker", m3="kan_lide")
+    assert (bud.OENSK_ANKRE, bud.OENSK_ANTAL) == (12, 20)
+    dag = datetime.date(2026, 12, 6)
+    foerste = [bud.dagens(JESPER, pid, dag + datetime.timedelta(days=i))["bud"]["oensk"]["ankre"][0] for i in range(4)]
+    assert len(set(foerste)) >= 2                                                      # ikke samme titel bag ønsket fire dage i træk

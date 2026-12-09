@@ -124,6 +124,33 @@ def _smag(pid, svar, fravalg, form):
     return ud
 
 
+def varm_op(dage=14, pause=1.0, stop=None):
+    """3.40.1: regn smagen ud i baggrunden for de profiler, der har brugt guiden de seneste dage – lige efter en genstart og efter natjobbet.
+    Ellers ventede den første, der åbnede forsiden, 4–5 sekunder (målt 9. dec.). Én profil ad gangen med en pause imellem, så siderne ikke bliver langsomme imens.
+    Der gemmes intet og måles intet – kun hukommelsen fyldes. Returnerer antallet af profiler."""
+    fra = (datetime.datetime.now() - datetime.timedelta(days=dage)).isoformat(timespec="seconds")
+    con = D["db"]()
+    try:
+        par = [(r[0], r[1]) for r in con.execute("SELECT DISTINCT uid, pid FROM b_liste WHERE pid IS NOT NULL AND pid>0 AND at>=?", (fra,)).fetchall()]
+    finally:
+        con.close()
+    n = 0
+    for uid, pid in par:
+        if stop and stop():
+            break
+        try:
+            if not guide.er_til(uid) or not profil.findes(uid, pid):
+                continue
+            q = selvset.spoergsmaal(uid, pid)
+            _smag(pid, selvset.svar_for(pid), set(q["fravalg"]), q["form"] or "begge")
+            n += 1
+        except Exception as e:
+            if D.get("log"):
+                D["log"].warning("Buddy: smagen kunne ikke regnes ud på forhånd (%s)", e.__class__.__name__)
+        time.sleep(pause)
+    return n
+
+
 def _paa_skift(par):
     """3.35.1: [(titel, den af profilens titler den ligner mest)] i bedste-match-rækkefølge → titlerne på skift mellem profilens titler, så én smag
     ikke fylder hele rækken (på Jespers profil byggede 8 af de 10 bedste nye på samme dokumentarserie). Intet falder fra – kun rækkefølgen ændres."""
