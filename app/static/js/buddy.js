@@ -4,7 +4,7 @@ const BU_TABS = [["status", "Status"], ["titler", "Titler"], ["ai", "AI"], ["ord
 const BU_KILDE = {tmdb: "TMDB", ai: "AI", "tmdb+ai": "TMDB + AI"};
 const BU_ROLLE = {S: "Smag", F: "Format", O: "Opdagelse", G: "Grænse"};
 const BU_STATUS = {ok: "I orden", fejl: "Fejlet", "kører": "Kører …", afbrudt: "Afbrudt"};
-const BU_JOB = {titler: "Titelkatalog", ai: "AI-mærkning", test: "Modeltest"};
+const BU_JOB = {titler: "Titelkatalog", ai: "AI-mærkning", test: "Modeltest", begrund: "Blindtest af begrundelser"};
 const BU_TILSTAND = {ai: "afventer AI", ved_ikke: "ved ikke", ai_ved_ikke: "ved ikke", mangler: "mangler fakta"};
 
 async function buLoad() {
@@ -561,6 +561,61 @@ async function buBud(pid, hent) {
       Jokeren: ${(K.joker || []).map(x => `${esc(x.title)} ★${x.bedoemmelse} · lighed ${x.point} · ${esc(x.genrer.join("/"))} · bro: ${esc(x.bro.join(", "))}`).join(" · ") || "–"}</div>`;
   const k = document.getElementById("bubudk"); if (k) k.style.display = "";
 }
+// 3.42.0: blindtesten af AI-begrundelser – A og B er de to modeller i tilfældig rækkefølge; modellerne afsløres først med knappen
+let BU_BEG = null, BU_BEG_VIS = false;
+async function buBegrundStart() {
+  try { await api("/api/buddy/begrund/test", {method: "POST"}); } catch (e) { toast(e.message || "Kunne ikke startes", true); return; }
+  BU_BEG_VIS = false; toast("Blindtesten er startet – det tager et par minutter"); buBegrund();
+}
+async function buBegrund(vis) {
+  const el = document.getElementById("bubeg"); if (!el) return;
+  if (vis !== undefined) BU_BEG_VIS = !!vis;
+  let j; try { j = await api("/api/buddy/begrund/test?vis=" + (BU_BEG_VIS ? 1 : 0)); } catch (e) { el.innerHTML = '<div class="warn" style="margin-top:6px">Kunne ikke hentes</div>'; return; }
+  BU_BEG = j; buBegrundTegn();
+  if (j.koerer) setTimeout(() => { if (document.getElementById("bubeg")) buBegrund(); }, 5000);
+}
+function buBegrundTegn() {
+  const el = document.getElementById("bubeg"), j = BU_BEG; if (!el || !j) return;
+  if (!j.par.length) { el.innerHTML = `<div class="small" style="margin-top:8px">${j.koerer ? "Testen kører … siden opdaterer sig selv." : "Der er ingen test endnu."}</div>`; return; }
+  const V = [["a", "A er bedst"], ["b", "B er bedst"], ["lige", "Lige gode"], ["ingen", "Ingen af dem dur"]];
+  const tekst = (x, bog) => `<div style="flex:1;min-width:240px;padding:10px;border:1px solid var(--line);border-radius:10px${j.par && x.dom === bog ? ";border-color:var(--ok)" : ""}">
+      <b>${bog.toUpperCase()}</b>${x[bog].model ? ` <span class="small">· ${esc(x[bog].model)}</span>` : ""}
+      <div style="margin-top:4px"><span class="small">Kort:</span> ${esc(x[bog].kort)}</div><div style="margin-top:4px"><span class="small">Lang:</span> ${esc(x[bog].lang)}</div>
+      ${(x[bog].brud || []).length ? `<div class="small" style="margin-top:4px;color:var(--warn)">Kontrollen: ${x[bog].brud.map(esc).join(" · ")}</div>` : ""}</div>`;
+  let ud = `<div class="small" style="margin-top:8px">${j.koerer ? "Testen kører stadig … " : ""}Bedømt ${j.bedoemt} af ${j.kan_bedoemmes}.
+      <button class="btn sm ghost" onclick="buBegrund(${BU_BEG_VIS ? 0 : 1})">${BU_BEG_VIS ? "Skjul modellerne" : "Afslør modellerne og resultatet"}</button>
+      <button class="btn sm ghost" onclick="buBegrundKopi()">Kopiér til Claude</button></div>`;
+  if (j.tal) ud += `<div class="card" style="margin-top:8px;padding:10px"><b>Resultat</b><div class="small" style="margin-top:4px">${j.modeller.map(m => `${esc(m)}: <b>${j.tal[m]}</b> bedst · kontrollen fandt noget i ${j.brud[m]} tekster`).join("<br>")}
+      <br>Lige gode: ${j.tal.lige} · Ingen af dem dur: ${j.tal.ingen}</div></div>`;
+  ud += j.par.map((x, i) => `<div style="margin-top:10px;padding-top:10px;border-top:1px solid var(--line)">
+      <div><span class="small">${esc(x.profil)} · ${esc(x.dag)} · ${esc(x.rolle_navn)}</span><br><b>${esc(x.title)}</b> <span class="small">${esc(x.year || "")} · ${x.type === "tv" ? "serie" : "film"}</span></div>
+      <div class="small" style="margin-top:2px">I dag: ${esc(x.fast || "–")}</div>
+      <details class="small" style="margin-top:2px"><summary>Grundene, modellerne fik</summary>${x.grunde.map(esc).join("<br>")}</details>
+      ${x.a ? `<div class="row" style="gap:8px;flex-wrap:wrap;align-items:stretch;margin-top:6px">${tekst(x, "a")}${tekst(x, "b")}</div>
+        <div class="row" style="gap:6px;flex-wrap:wrap;margin-top:6px">${V.map(([k, n]) => `<button class="b ${x.dom === k ? "pri" : ""}" onclick="buBegrundDom(${i}, '${k}')">${n}</button>`).join("")}</div>`
+        : `<div class="warn" style="margin-top:6px">Kan ikke bedømmes: ${esc(x.mangler || "")}</div>`}</div>`).join("");
+  el.innerHTML = ud;
+}
+async function buBegrundDom(i, valg) {
+  const x = BU_BEG && BU_BEG.par[i]; if (!x) return;
+  try { await api("/api/buddy/begrund/dom", {method: "POST", body: JSON.stringify({pid: x.pid, dag: x.dag, rolle: x.rolle, valg})}); } catch (e) { toast("Kunne ikke gemmes", true); return; }
+  if (!x.dom) BU_BEG.bedoemt++;
+  x.dom = valg;
+  if (BU_BEG_VIS) buBegrund(); else buBegrundTegn();
+}
+async function buBegrundKopi() {
+  let j; try { j = await api("/api/buddy/begrund/test?vis=1"); } catch (e) { toast("Kunne ikke hentes", true); return; }
+  const DN = {a: "A", b: "B", lige: "lige gode", ingen: "ingen dur", "": "ikke bedømt"};
+  const L = ["Buddy – blindtest af AI-begrundelser (kørt " + j.koersel + ") – bedømt " + j.bedoemt + " af " + j.kan_bedoemmes];
+  if (j.tal) L.push(j.modeller.map(m => `${m}: ${j.tal[m]} bedst, kontrollen fandt noget i ${j.brud[m]}`).join(" · ") + ` · lige gode ${j.tal.lige} · ingen dur ${j.tal.ingen}`);
+  j.par.forEach(x => {
+    L.push("", `${x.profil} · ${x.dag} · ${x.rolle_navn}: ${x.title} (${x.year || "?"}) – i dag: ${x.fast || "–"}`, "  grunde: " + x.grunde.join(" | "));
+    if (!x.a) { L.push("  mangler: " + (x.mangler || "")); return; }
+    ["a", "b"].forEach(b => L.push(`  ${b.toUpperCase()} (${x[b].model}): KORT: ${x[b].kort} · LANG: ${x[b].lang}${(x[b].brud || []).length ? " · KONTROL: " + x[b].brud.join("; ") : ""}`));
+    L.push("  Jespers valg: " + DN[x.dom || ""]);
+  });
+  try { await navigator.clipboard.writeText(L.join("\n")); toast("Kopieret"); } catch (e) { toast("Kunne ikke kopiere", true); }
+}
 function buBudKopi() {
   const j = BU_BUD; if (!j || j.fejl) return;
   const L = ["Buddy – dine tre bud (uden AI) – buddene her er regnet forfra og kan afvige fra dem, guiden har gemt for i dag"], d0 = j.dage[0] || {kandidater: {}, profil: {}}, K = d0.kandidater || {};
@@ -618,6 +673,11 @@ function buSmag() {
     <div class="small" style="margin-top:4px">Se nu, Kan ønskes og Jokeren for i dag og de næste seks dage, som Buddy ville vælge dem. Første gang kan det tage lidt, fordi lignende titler slås op.</div>
     <div class="row" style="margin-top:6px;gap:6px"><button class="btn sm" onclick="buBud(${s.hvem.pid})">Vis buddene</button><button class="btn sm ghost" id="bubudk" style="display:none" onclick="buBudKopi()">Kopiér til Claude</button></div>
     <div id="bubud"></div></div>`;
+  ud += `<div class="card" style="margin-top:8px"><b>Blindtest: begrundelser skrevet af AI</b> <span class="small">· de tre bud, trin 2 – vises ikke i guiden</span>
+    <div class="small" style="margin-top:4px">Fem dages bud i træk for kontoens profiler skrives af hver model ud fra en lukket liste af grunde. Du ser to tekster, A og B, og vælger den bedste uden at vide, hvem der skrev den.
+      Der sendes titler, mærker og de bedømte titler, buddet bygger på – ingen navne og ingen konto. Koster nogle få kroner; lofterne under AI gælder.</div>
+    <div class="row" style="margin-top:6px;gap:6px;flex-wrap:wrap"><button class="btn sm" onclick="buBegrundStart()">Start en ny blindtest</button><button class="btn sm ghost" onclick="buBegrund()">Vis testen</button></div>
+    <div id="bubeg"></div></div>`;
   ud += `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:8px;margin-top:8px">${s.metoder_liste.map(m => `<div class="card" style="padding:12px">
       <b>${esc(m.navn)}</b> <span class="small">(${(s.metoder[m.key] || []).length})</span>${s.valgt_metode === m.key ? ' <span class="small" style="color:var(--ok)">· valgt</span>' : ""}<div class="small" style="margin:2px 0 8px">${esc(m.tekst)}</div>
       ${(s.metoder[m.key] || []).map((x, i) => `<div style="padding:5px 0;border-top:1px solid var(--line)"><b>${i + 1}. ${esc(x.title)}</b> <span class="small">${x.year || ""}${x.kind === "tv" ? " · serie" : ""} · ${x.score}${x.kun_her ? ' · <span style="color:var(--warn)">kun her</span>' : ""}</span>

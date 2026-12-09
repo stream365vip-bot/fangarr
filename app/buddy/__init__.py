@@ -23,7 +23,7 @@ import time
 
 from fastapi import APIRouter, Body, HTTPException, Request
 
-from . import ai, bud, forside, gennemgang, guide, katalog, mere, motor, nylig, ordsort, profil, reality, selvset, setreg, smag, titler
+from . import ai, begrund, bud, forside, gennemgang, guide, katalog, mere, motor, nylig, ordsort, profil, reality, selvset, setreg, smag, titler
 
 admin = APIRouter(prefix="/api/buddy")      # Fangarr (bag Authelia)
 find_router = APIRouter(prefix="/api/konto/find")     # samme vej som Find og ønsk i guiden: /api/find/buddy og /api/find/buddyh (3.24.0)
@@ -48,6 +48,7 @@ def setup(**deps):
     nylig.D.update(deps)
     bud.D.update(deps)
     gennemgang.D.update(deps)
+    begrund.D.update(deps)
     setreg.D.update(deps)
     guide.D.update(deps)
     mere.D.update(deps)
@@ -105,6 +106,7 @@ def init():
     setreg.init()
     bud.init()
     gennemgang.init()
+    begrund.init()
     profil.D.update(ryd_profil=(selvset.ryd_profil, bud.ryd_profil), ryd_konto=(selvset.ryd_konto, bud.ryd_konto), set_tal=selvset.tal)
     sync_katalog()
     if str(D["kv_get"]("buddy_katalog") or "") != str(katalog.KATALOG_VERSION):     # nyt katalog: regn TMDB-punkterne om med det samme
@@ -1196,6 +1198,71 @@ def a_ai_test():
     if grund:
         raise HTTPException(400, grund)
     threading.Thread(target=koer_test, daemon=True, name="buddy-test").start()
+    return {"ok": True}
+
+
+def koer_begrund_test():
+    """3.42.0: blindtest af AI-begrundelser til de tre bud – fem dages bud for kontoens profiler gennem alle modellerne. Intet vises i guiden."""
+    with _lock:
+        rid = _job_start("begrund")
+    if not rid:
+        return None
+    _stop.clear()
+    S, n = indst(), 0
+    try:
+        plan = begrund.test_plan()
+        if not plan:
+            raise RuntimeError("Ingen profil har personlige bud at teste på")
+        koersel = begrund.ny_koersel()
+        start = _log_id()
+        for model in ai.MODELLER:
+            for p in plan:
+                if _stop.is_set():
+                    raise _Stoppet()
+                grund = ai_klar(S)
+                if grund:
+                    raise RuntimeError(grund)
+                svar, fejl = {}, ""
+                try:
+                    svar, _ = ai.spoerg(begrund.SYSTEM, begrund.bruger_tekst(p["grundlag"]), model, "begrund_test", len(p["grundlag"]),
+                                        lambda t, G=p["grundlag"]: begrund.parse(t, G), kurs=S["kurs"])
+                except ai.AIFejl as e:
+                    if e.kode in (0, 400, 401, 403, 404):
+                        raise RuntimeError(f"AI'en svarer ikke – {e}")
+                    fejl = str(e)
+                begrund.gem(koersel, p, model, svar, fejl)
+                n += len(svar)
+                _job_puls(rid)
+        _job_slut(rid, "ok", f"Blindtest af begrundelser: {len(plan)} dage gennem {len(ai.MODELLER)} modeller ({_kr_siden(start, 'begrund_test'):.2f} kr.)", titler=n)
+    except _Stoppet:
+        _job_slut(rid, "afbrudt", "Blindtesten blev stoppet med knappen.")
+    except Exception as e:
+        _job_slut(rid, "fejl", str(e) or e.__class__.__name__)
+    return n
+
+
+@admin.post("/begrund/test")
+def a_begrund_test():
+    if koerer():
+        raise HTTPException(409, "En kørsel er allerede i gang")
+    grund = ai_klar()
+    if grund:
+        raise HTTPException(400, grund)
+    threading.Thread(target=koer_begrund_test, daemon=True, name="buddy-begrund").start()
+    return {"ok": True}
+
+
+@admin.get("/begrund/test")
+def a_begrund_vis(vis: int = 0):
+    return {**begrund.resultat(bool(vis)), "koerer": bool(koerer())}
+
+
+@admin.post("/begrund/dom")
+def a_begrund_dom(body: dict = Body(default={})):
+    try:
+        begrund.doem(body.get("pid"), body.get("dag"), body.get("rolle"), str(body.get("valg") or ""))
+    except (TypeError, ValueError):
+        raise HTTPException(400, "Ukendt valg")
     return {"ok": True}
 
 
