@@ -506,7 +506,7 @@ function bRow(x,l,i,sub,test){return "<div class='bur'><button type='button' cla
 function setHtml(d){if(!d.kset)return "";if(d.bset==="mig")return "<div class='bsr' role='status'><span>"+ic("ok",16)+" "+(d.bnu?"Markeret som set – jeg foreslår dig den ikke igen":"Du har set den")+"</span>"+(d.bnu?"<button type='button' class='bsf' data-a='tsf'>Fortryd</button>":"")+"</div>";
 return "<button type='button' class='bt wlb bsb' style='margin-top:8px;width:100%' data-a='ts'>"+ic("ok",16)+" Har set den</button>";}
 function setTryk(fortryd){var d=T;if(!d||d.bvent)return;d.bvent=true;api("bud",{pid:bPid(),hvad:fortryd?"titel_fortryd":"titel",type:d.type,id:d.id,svar:fortryd?(d.bfoer||""):undefined}).then(function(j){d.bvent=false;if(T!==d||!j||!j.ok)return;
-d.bset=j.set||"";d.bnu=!fortryd;if(!fortryd)d.bfoer=j.foer||"";renderTitle();var f=root.querySelector(fortryd?"[data-a=ts]":"[data-a=tsf]");if(f)f.focus();try{document.dispatchEvent(new CustomEvent("s365buddy"));}catch(e){}}).catch(function(){d.bvent=false;});}
+d.bset=j.set||"";d.bnu=!fortryd;if(!fortryd)d.bfoer=j.foer||"";renderTitle();var f=root.querySelector(fortryd?"[data-a=ts]":"[data-a=tsf]");if(f)f.focus();if(fortryd){try{document.dispatchEvent(new CustomEvent("s365buddy"));}catch(e){}}else if(HYR){hyFjern(d.type,d.id);hyPaint();}}).catch(function(){d.bvent=false;});}
 function buddyHtml(d){var b=d.buddy,h="";if(!b)return h;
 if(b.serie)h+="<h2>Fortsæt filmserien</h2><div class='bul' data-bs='"+(b.serie.liste||0)+"'>"+bRow(b.serie,b.serie.liste,-1,b.serie.navn?"Næste film i "+b.serie.navn:"Næste film i rækken",false)+"</div>";
 if(b.mere&&b.mere.items&&b.mere.items.length)h+="<h2>Mere som denne</h2>"+(b.mere.faelles?"<p class='buf'>Det har de til fælles: "+esc(b.mere.faelles)+"</p>":"")+"<div class='bul' data-bs='"+(b.mere.liste||0)+"'>"+b.mere.items.map(function(x,i){return bRow(x,b.mere.liste,i,x.grund,b.test);}).join("")+"</div>";
@@ -720,9 +720,12 @@ function budHtml(){if(!BUD||!BUD.length)return "";
 return "<section class='bd' aria-labelledby='bdh'><div class='bdt'><span class='e bde'>BUDDY</span><h3 id='bdh'>Dine tre bud i dag</h3></div>"+budSidst()+"<div class='bdg'>"+BUD.map(budKort).join("")+"</div></section>";}
 function budTryk(b,a){var pid=bPid();if(pid===undefined||BUDB)return;
 if(a==="bx"){BUDS=null;hyPaint();return;}
-if(a==="bv"){var s=BUDS;if(!s)return;BUDB=true;api("selvset",{pid:pid,hvad:"svar",type:s.type,id:s.id,svar:b.getAttribute("data-v")}).then(function(j){BUDB=false;if(BUDS===s&&j&&j.ok)s.tak=true;hyPaint();budFokus();hyIgen();}).catch(function(){BUDB=false;hyPaint();});hyPaint();return;}
+if(a==="bv"){var s=BUDS;if(!s)return;BUDB=true;api("selvset",{pid:pid,hvad:"svar",type:s.type,id:s.id,svar:b.getAttribute("data-v")}).then(function(j){BUDB=false;if(BUDS===s&&j&&j.ok)s.tak=true;hyPaint();budFokus();}).catch(function(){BUDB=false;hyPaint();});hyPaint();return;}
 var q=a==="bf"?(BUDS?{hvad:"fortryd",rolle:BUDS.rolle,type:BUDS.type,id:BUDS.id}:null):{hvad:"set",rolle:b.getAttribute("data-r"),type:b.getAttribute("data-k"),id:+b.getAttribute("data-id")};if(!q)return;q.pid=pid;
-BUDB=true;hyPaint();api("bud",q).then(function(j){BUDB=false;if(bPid()!==pid)return;if(j&&j.on){BUD=j.bud&&j.bud.length?j.bud:null;BUDS=a==="bf"?null:(j.sidst||null);}hyPaint();budFokus();hyIgen();}).catch(function(){BUDB=false;hyPaint();});}
+BUDB=true;hyPaint();api("bud",q).then(function(j){BUDB=false;if(bPid()!==pid)return;if(j&&j.on){BUD=j.bud&&j.bud.length?j.bud:null;BUDS=a==="bf"?null:(j.sidst||null);if(a==="bs")hyFjern(q.type,q.id);}hyPaint();budFokus();if(a==="bf")hyIgen();}).catch(function(){BUDB=false;hyPaint();});}
+// 3.40.0: en titel, profilen har set, tages ud af de rækker, der allerede er hentet – i stedet for at hente alle hylderne igen efter hvert tryk
+function hyFjern(k,id){function f(rk){return (rk||[]).map(function(r){var it=(r.items||[]).filter(function(x){return !(x.type===k&&+x.id===+id);});if(it.length===(r.items||[]).length)return r;var n={};for(var q in r)n[q]=r[q];n.items=it;return n;}).filter(function(r){return (r.items||[]).length;});}
+if(HY)HY=f(HY);if(HYN&&HYN.shelves)HYN.shelves=f(HYN.shelves);}
 function budFokus(){BUDF=Date.now();var f=HYR&&(HYR.querySelector(".bdo button")||HYR.querySelector(".bds"));if(f)try{f.focus();}catch(e){}}
 var HYN=null,HYNYT=false;function hyNytSide(){var v=location.hash==="#nyt"&&!!HYN;if(v!==HYNYT){HYNYT=v;hyPaint();}var m=document.querySelector("a[data-nav='nyt']");if(m){m.style.display=HYN&&HYN.shelves.length?"":"none";}try{window.dispatchEvent(new Event("scroll"));}catch(e){}}
 window.addEventListener("hashchange",function(){setTimeout(hyNytSide,0);});

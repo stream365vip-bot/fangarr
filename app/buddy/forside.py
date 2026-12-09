@@ -40,7 +40,8 @@ FOERSTE_ANTAL, FOERSTE_MIN = 3, 70      # slutskærmen: tre forslag, og kun når
 FORDI_RAEKKER, FORDI_MIN = 3, 4          # højst tre rækker pr. titel – og mindst fire forslag, ellers ingen række
 SMAG_MIN = 4                             # "Rammer din smag" vises først ved så mange forslag
 NEUTRAL_FELT, NEUTRAL_ANTAL, NEUTRAL_GRAENSE = 200, 20, 0.6     # de 200 mest kendte, 20 tilfældige pr. dag, uden vold/uhygge/sex på mindst 0,6
-HUSK = 900                               # sekunder, en profils "Rammer din smag" huskes (uændrede svar)
+HUSK = 6 * 3600                          # sekunder, en profils smag huskes, så længe bedømmelserne er de samme (3.40.0: 6 timer – før et kvarter, og
+                                         # første visning efter en pause tog 5 sekunder, målt 9. dec.). Ændres kataloget eller svarene, regnes der om med det samme
 STANDARD = "blandet"
 _C, _L = {}, threading.Lock()
 _NYT = {"at": 0.0, "par": []}
@@ -106,7 +107,9 @@ def _smag(pid, svar, fravalg, form):
     if not metode:
         return [], {}
     motor.titler()
-    noegle = (metode, motor._C.get("stempel"), frozenset(svar.items()), tuple(sorted(fravalg)), form)
+    # 3.40.0: kun de svar, der tæller i smagen, er med i nøglen. "Har set den" (og Ikke set) ændrer ikke smagen – før regnede hvert tryk det hele om.
+    # Det, profilen har set siden, sorteres fra i _personlige.
+    noegle = (metode, motor._C.get("stempel"), frozenset((k, v) for k, v in svar.items() if v in smag.VAEGT or v == "ikke_for_mig"), tuple(sorted(fravalg)), form)
     with _L:
         hit = _C.get(pid)
         if hit and hit[1] == noegle and time.time() - hit[0] < HUSK:
@@ -148,14 +151,14 @@ def _personlige(uid, pid, dag, nyt=None):
     if liste:
         L = _laeselige([(k, m) for k, m, _, _ in liste])
         P = mere._plakater([p for p in L])
-        items = [_kort(k, m, L[(k, m)][0], L[(k, m)][1], P.get((k, m), ""), ("Minder om " + via) if via else "") for k, m, via, _ in liste if (k, m) in L]
+        items = [_kort(k, m, L[(k, m)][0], L[(k, m)][1], P.get((k, m), ""), ("Minder om " + via) if via else "") for k, m, via, _ in liste if (k, m) in L and (k, m) not in ude]
         if len(items) >= SMAG_MIN:
             ud.append(_hylde("smag", "smag", "Rammer din smag", "Rammer din smag", items, maal=(uid, pid, "smag", None)))
             brugt |= {(x["type"], x["id"]) for x in items}
     har_smag = bool(ud)
     har_nyt = False
     if har_smag:      # det nye i Plex, der passer til profilen – bedste match først
-        kand = sorted(((alle[k][0], n, k) for n, k in enumerate(dict.fromkeys(_nyt_i_plex(nyt))) if k in alle and k not in brugt and alle[k][0] >= NYT_MIN), key=lambda x: (-round(x[0]), x[1]))
+        kand = sorted(((alle[k][0], n, k) for n, k in enumerate(dict.fromkeys(_nyt_i_plex(nyt))) if k in alle and k not in brugt and k not in ude and alle[k][0] >= NYT_MIN), key=lambda x: (-round(x[0]), x[1]))
         par = _paa_skift([(k, alle[k][1]) for _, _, k in kand])[:NYT_ANTAL * 2]
         L = _laeselige(par)
         par = [k for k in par if k in L][:NYT_ANTAL]
