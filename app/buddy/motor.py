@@ -46,13 +46,22 @@ _IKKE = ("film", "serie")                    # krav, ikke lighedspunkter
 _FLYT = {"familievenlig": "stemning"}        # ligger under Grænser i kataloget, men er smag
 
 
+_PK = {}     # 3.40.3: punkterne og gruppernes pladser huskes – de blev bygget forfra for hvert par af titler (69.000 gange pr. smag, målt 9. dec.)
+
+
 def _punkter():
-    """[(key, navn, gruppe)] for de punkter, der tæller i ligheden."""
+    """[(key, navn, gruppe)] for de punkter, der tæller i ligheden. Listen huskes, så længe kataloget er det samme – den må ikke ændres af den, der får den."""
+    noegle = (id(katalog.PUNKTER), len(katalog.PUNKTER))
+    hit = _PK.get("p")
+    if hit and hit[0] == noegle:
+        return hit[1]
     ud = []
     for p in katalog.PUNKTER:
         g = _FLYT.get(p["key"], p["gruppe"])
         if p["key"] not in _IKKE and g in dict(GRUPPER):
             ud.append((p["key"], p["navn"], g))
+    _PK["p"] = (noegle, ud)
+    _PK.pop("g", None)
     return ud
 
 
@@ -338,7 +347,12 @@ def lighed(a, b, w, metode):
 
 def _gruppe_idx():
     P = _punkter()
-    return [(g, [i for i, (_, _, pg) in enumerate(P) if pg == g]) for g, _ in GRUPPER]
+    hit = _PK.get("g")
+    if hit and hit[0] is P:
+        return hit[1]
+    ud = [(g, [i for i, (_, _, pg) in enumerate(P) if pg == g]) for g, _ in GRUPPER]
+    _PK["g"] = (P, ud)
+    return ud
 
 
 def lighed_grupper(a, b, vaegte, sj=None):

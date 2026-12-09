@@ -723,9 +723,11 @@ def koer(manuel=False):
 def _varm():
     """3.40.1: smagen regnes ud på forhånd for de profiler, der bruger guiden – så ingen venter på den ved første visning."""
     try:
+        from .. import hylder
+        forside.D["plex_nyt"] = lambda: hylder.plex_new(forside.NYT_DAGE, size=forside.NYT_HENT)
         n = forside.varm_op(stop=_stop.is_set)
         if n and D.get("log"):
-            D["log"].info("Buddy: smagen er regnet ud på forhånd for %d profil%s", n, "" if n == 1 else "er")
+            D["log"].info("Buddy: smagen er regnet ud på forhånd for %d profil%s (%s)", n, "" if n == 1 else "er", forside.varm_tal())
     except Exception as e:
         if D.get("log"):
             D["log"].warning("Buddy: smagen kunne ikke regnes ud på forhånd (%s)", e.__class__.__name__)

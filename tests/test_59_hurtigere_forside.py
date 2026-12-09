@@ -87,6 +87,8 @@ def test_smagen_regnes_ud_paa_forhaand(p, monkeypatch):  # noqa: F811
     kald.clear()
     lister = kunder.one("SELECT COUNT(*) n FROM b_liste")["n"]
     assert forside.varm_op(pause=0) == 1 and len(kald) == 1                            # "genstart": smagen regnes ud én gang på forhånd
+    assert forside.VARM["forslag"] and forside.VARM["forslag"][0] > 0 and forside.VARM["metode"] == "blandet" and forside.VARM["titler"] > 0
+    assert " forslag · måden blandet · " in forside.varm_tal()                         # 3.40.3: loggen viser, hvad der blev regnet
     assert kunder.one("SELECT COUNT(*) n FROM b_liste")["n"] == lister                 # … uden at gemme eller måle noget
     q = selvset.spoergsmaal(JESPER, pid)
     forside._smag(pid, selvset.svar_for(pid), set(q["fravalg"]), q["form"] or "begge")
@@ -109,3 +111,15 @@ def test_kan_oenskes_skifter_mellem_profilens_titler(p):  # noqa: F811
     dag = datetime.date(2026, 12, 6)
     foerste = [bud.dagens(JESPER, pid, dag + datetime.timedelta(days=i))["bud"]["oensk"]["ankre"][0] for i in range(4)]
     assert len(set(foerste)) >= 2                                                      # ikke samme titel bag ønsket fire dage i træk
+
+
+def test_punkterne_huskes_og_giver_det_samme():
+    """3.40.3: punkterne bygges ikke forfra for hvert par af titler – og resultatet er det samme som før."""
+    from app.buddy import katalog, motor
+    motor._PK.clear()
+    a = motor._punkter()
+    assert motor._punkter() is a and motor._gruppe_idx() is motor._gruppe_idx()
+    frisk = [(p["key"], p["navn"], motor._FLYT.get(p["key"], p["gruppe"])) for p in katalog.PUNKTER
+             if p["key"] not in motor._IKKE and motor._FLYT.get(p["key"], p["gruppe"]) in dict(motor.GRUPPER)]
+    assert a == frisk
+    assert motor._gruppe_idx() == [(g, [i for i, (_, _, pg) in enumerate(a) if pg == g]) for g, _ in motor.GRUPPER]
