@@ -124,10 +124,24 @@ def _smag(pid, svar, fravalg, form):
     return ud
 
 
+VARM = {}
+
+
+def varm_tal():
+    """Til loggen: "9,4 s · 28 + 30 forslag · måden blandet · 7621 titler · 616 nye i Plex"."""
+    if not VARM:
+        return ""
+    return "%s s · %s forslag · måden %s · %d titler%s" % (("%.1f" % VARM.get("sek", 0)).replace(".", ","), " + ".join(str(x) for x in VARM.get("forslag") or []) or "0",
+                                                         VARM.get("metode") or "ikke valgt", VARM.get("titler") or 0,
+                                                         "" if VARM.get("nyt") is None else (" · %d nye i Plex" % VARM["nyt"] if VARM["nyt"] >= 0 else " · Plex svarede ikke"))
+
+
 def varm_op(dage=14, pause=1.0, stop=None):
     """3.40.1: regn smagen ud i baggrunden for de profiler, der har brugt guiden de seneste dage – lige efter en genstart og efter natjobbet.
     Ellers ventede den første, der åbnede forsiden, 4–5 sekunder (målt 9. dec.). Én profil ad gangen med en pause imellem, så siderne ikke bliver langsomme imens.
-    Der gemmes intet og måles intet – kun hukommelsen fyldes. Returnerer antallet af profiler."""
+    Der gemmes intet og måles intet – kun hukommelsen fyldes. Returnerer antallet af profiler.
+    3.40.3: varm_tal() fortæller bagefter, hvor lang tid det tog, og hvor mange forslag hver profil fik – første udgave meldte "2 profiler" på
+    0,03 sekunder på feeder, og forsiden var lige langsom bagefter, uden at loggen kunne vise hvorfor. Listen over nyt i Plex hentes også."""
     fra = (datetime.datetime.now() - datetime.timedelta(days=dage)).isoformat(timespec="seconds")
     con = D["db"]()
     try:
@@ -135,6 +149,13 @@ def varm_op(dage=14, pause=1.0, stop=None):
     finally:
         con.close()
     n = 0
+    VARM.update(sek=0.0, forslag=[], nyt=None, metode=smag.indst()["metode"] or "", titler=len(motor.titler()))
+    t0 = time.time()
+    if D.get("plex_nyt"):
+        try:
+            VARM["nyt"] = len(_nyt_i_plex(D["plex_nyt"]))
+        except Exception:
+            VARM["nyt"] = -1
     for uid, pid in par:
         if stop and stop():
             break
@@ -142,7 +163,9 @@ def varm_op(dage=14, pause=1.0, stop=None):
             if not guide.er_til(uid) or not profil.findes(uid, pid):
                 continue
             q = selvset.spoergsmaal(uid, pid)
-            _smag(pid, selvset.svar_for(pid), set(q["fravalg"]), q["form"] or "begge")
+            liste, _ = _smag(pid, selvset.svar_for(pid), set(q["fravalg"]), q["form"] or "begge")
+            VARM["forslag"].append(len(liste))
+            VARM["sek"] = time.time() - t0
             n += 1
         except Exception as e:
             if D.get("log"):
