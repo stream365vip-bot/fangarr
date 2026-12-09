@@ -31,7 +31,7 @@ import datetime
 import threading
 import time
 
-from . import forside, guide, katalog, mere, motor, profil, selvset, setreg, smag
+from . import forside, gennemgang, guide, katalog, mere, motor, profil, selvset, setreg, smag
 
 D = {}
 SE_MIN, SE_ANTAL = 65, 15                # Se nu: lighed mindst 65, blandt de 15 bedste
@@ -288,7 +288,7 @@ def for_fangarr(pid, dage=7, hent=False):
         sete = setreg.oversigt(konto, pid)
     except Exception as e:
         return {"fejl": e.__class__.__name__}
-    return {"roller": [{"key": k, "navn": n} for k, n in ROLLER], "dage": f, "set": sete, "gemt": gemt_tal(konto, pid),
+    return {"roller": [{"key": k, "navn": n} for k, n in ROLLER], "dage": f, "set": sete, "gemt": gemt_tal(konto, pid), "gennemgang": gennemgang.tal(konto, pid) if pid else None,
             "regler": {"se_min": SE_MIN, "se_antal": SE_ANTAL, "joker_max": JOKER_MAX, "joker_bedoemt": JOKER_BEDOEMT, "joker_bedoemt_serie": JOKER_BEDOEMT_SERIE, "joker_fra": JOKER_FRA, "joker_kendte": JOKER_KENDTE, "skift": BUD_SKIFT,
                        "igen_dage": IGEN_DAGE}}
 
@@ -411,7 +411,7 @@ def _ud(uid, pid, rk, sidst=None):
                          "pris": nu["pris"], "liste": nu["liste"] or 0, "kan_set": bool(pid)})
         elif sete:
             kort.append({"rolle": rolle, "navn": navn, "tom": "Jeg har ikke flere bud her i dag. Der kommer et nyt i morgen."})
-    ud = {"on": True, "bud": kort}
+    ud = {"on": True, "bud": kort, "gen": gennemgang.antal(uid, pid) if pid else 0}      # 3.41.0: så mange titler kan profilen gå igennem
     if sidst:
         ud["sidst"] = {**sidst, "kan_bedoemmes": sidst["rolle"] != "oensk" and (sidst["type"], sidst["id"]) in T}
     return ud

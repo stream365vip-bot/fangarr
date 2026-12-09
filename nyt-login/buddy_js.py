@@ -31,6 +31,16 @@ var CSS=":host{all:initial}*{box-sizing:border-box}"+
 ".bx{width:100%;max-width:460px;padding:max(28px,env(safe-area-inset-top)) 18px 32px;display:flex;flex-direction:column;gap:14px;margin:auto}"+
 ".ey{font-size:12px;letter-spacing:.14em;font-weight:700;color:var(--mint,#58D9AE)}h1{margin:0;font:700 30px/1.15 "+FT+"}p{margin:0;color:var(--muted,#A3ABA8);font-size:15px;line-height:1.5}"+
 ".li{display:flex;flex-direction:column;gap:10px;margin-top:6px}"+
+".bx.bred{max-width:860px}.gtl{font-size:13px;margin:0}.gg{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:12px 10px}"+
+".gp{all:unset;box-sizing:border-box;cursor:pointer;display:flex;flex-direction:column;gap:3px;min-width:0;border-radius:12px}.gp[disabled]{opacity:.5;cursor:default}"+
+".gpp{position:relative;display:block;width:100%;aspect-ratio:2/3;border-radius:10px;background:var(--surface-2,#1C1F24) center/cover no-repeat;border:2px solid transparent}"+
+".gp.on .gpp{border-color:var(--mint,#58D9AE)}.gp.on .gpp:after{content:'';position:absolute;inset:0;border-radius:8px;background:rgba(11,12,14,.55)}"+
+".gpc{position:absolute;z-index:1;right:6px;top:6px;display:none;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--mint,#58D9AE);color:var(--mint-ink,#062219);font:800 18px/1 "+FB+"}.gp.on .gpc{display:grid}"+
+".gp b{font:700 13.5px/1.25 "+FB+";color:var(--fg,#F4F5F6);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}.gpm{font-size:12.5px;color:var(--muted,#A3ABA8)}"+
+".gp:focus-visible .gpp{outline:2px solid var(--mint,#58D9AE);outline-offset:2px}"+
+".gft{position:sticky;bottom:0;display:flex;flex-direction:column;gap:8px;margin:6px -18px -32px;padding:12px 18px max(16px,env(safe-area-inset-bottom));background:var(--bg,#0B0C0E);border-top:1px solid var(--line,#262A30)}.gfn{font-size:13px;text-align:center}"+
+".gto{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px 12px;padding:10px 14px;border-radius:14px;background:var(--surface,#15171B);border:1px solid var(--line,#262A30);font-size:15px}"+
+".gtm{padding:18px 16px;border-radius:16px;background:var(--surface,#15171B);border:1px solid var(--line,#262A30)}.gtm b{font:700 18px/1.3 "+FT+"}.gtm p{margin-top:4px}"+
 ".pr{all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;gap:14px;width:100%;min-height:68px;padding:10px 14px;border-radius:16px;background:var(--surface,#15171B);border:1px solid var(--line,#262A30)}"+
 ".pr:hover{border-color:var(--mint,#58D9AE)}.pr:focus-visible,.bt:focus-visible,.lk:focus-visible,input:focus-visible,.x:focus-visible{outline:2px solid var(--mint,#58D9AE);outline-offset:2px}"+
 ".pr.on{border-color:var(--mint,#58D9AE)}.av{flex:none;display:grid;place-items:center;width:46px;height:46px;border-radius:50%;font:700 20px/1 "+FT+";color:#0B0C0E}"+
@@ -123,12 +133,35 @@ var n=S.t.length,h=document.createElement("div");h.setAttribute("data-s365-set-k
 r.innerHTML="<style>"+KORT_CSS+"</style><div class='k'><span class='t'><b>"+(n&&S.faerdig?(n===1?"1 ny titel er set på kontoen":n+" nye titler er set på kontoen"):"Hvad syntes du?")+"</b><span>"+(!n?"Jeg har to hurtige spørgsmål, så jeg kan ramme din smag.":S.faerdig?"Var det dig – og hvad syntes du?":"Jeg mangler dit svar på "+n+(n===1?" titel":" titler")+", så jeg kan ramme din smag.")+"</span></span><button type='button' data-a='ja'>Svar nu</button><button type='button' class='s' data-a='nej'>Ikke nu</button></div>";
 r.addEventListener("click",function(e){var t=e.target;while(t&&t!==r&&t.tagName!=="BUTTON")t=t.parentNode;if(!t||t.tagName!=="BUTTON")return;if(t.getAttribute("data-a")==="ja"){fjernKort();setAaben();}else fjernKort();});
 anker.parentNode.insertBefore(h,anker.nextSibling);KORT=h;}
-function tegn(){if(!root)return;root.querySelector(".bx").innerHTML=MODE==="set"?setHtml():MODE==="ny"?nyHtml():MODE==="ret"?retHtml():valgHtml();
+// 3.41.0, Buddy trin S3: gennemgangen "Hvad har du selv set?" – 20 plakater ad gangen af det, kontoen har set. Et tryk vælger en plakat;
+// "Resten har jeg ikke set" gemmer holdet (valgte = set af mig, resten = ikke set), "Spring over" ændrer intet. Intet gemmes, hvis skærmen bare lukkes.
+var G=null;
+function apiG(b){return fetch("/api/find/gennemgang",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify(b)}).then(function(r){return r.json().catch(function(){return {};});});}
+function genTag(j){if(!G)return;G.venter=false;if(j&&j.on){G.t=j.titler||[];G.rest=j.rest||0;G.ialt=j.i_alt||0;G.valgt={};if(j.gemt)G.sidst=j.gemt;if(j.fortrudt!==undefined)G.sidst=null;}else G.fejl="Det kan ikke lade sig gøre lige nu. Prøv igen om lidt.";tegn();
+var f=root&&(root.querySelector(".gto button")||root.querySelector(".gp")||root.querySelector("[data-a=gl]"));if(f)try{f.focus({preventScroll:true});}catch(e){}try{root.querySelector(".ov").scrollTop=0;}catch(e){}}
+function genHent(b){if(!G||G.venter)return;G.venter=true;G.fejl="";tegn();b.pid=G.pid;b.spring=G.spring;apiG(b).then(genTag).catch(function(){if(G){G.venter=false;G.fejl="Det kan ikke lade sig gøre lige nu. Prøv igen om lidt.";tegn();}});}
+function genAaben(){if(!CUR||!CUR.pid||!P||!find(CUR.pid))return;G={pid:CUR.pid,t:[],valgt:{},rest:0,ialt:0,spring:[],sidst:null,venter:false,fejl:"",ny:true};aaben("gen");genHent({});}
+function genNoegle(x){return x.type+":"+x.id;}
+function genHtml(){var n=G.t.length,v=G.t.filter(function(x){return G.valgt[genNoegle(x)];}).length;
+var h="<div class='tp'><div><div class='ey'>BUDDY</div><h1>Hvad har du selv set?</h1></div><button type='button' class='x' data-a='gl' aria-label='Luk'>×</button></div>"+
+"<p>De her titler er set på kontoen. Tryk på dem, <b>du selv</b> har set – så foreslår jeg dig dem ikke. Resten kan jeg stadig foreslå dig.</p>";
+if(G.sidst)h+="<div class='gto' role='status'><span>Gemt: "+G.sidst.sete+" set · "+G.sidst.ikke+" ikke set.</span><button type='button' class='lk' data-a='gf'>Fortryd</button></div>";
+if(G.fejl)h+="<div class='fj' role='alert'>"+esc(G.fejl)+"</div>";
+if(!n)return h+(G.venter?"<p role='status'>Henter titlerne …</p>":"<div class='gtm'><b>"+(G.spring.length||G.sidst?"Det var dem for nu.":"Jeg har ikke noget at spørge om lige nu.")+"</b><p>"+(G.spring.length?"Dem, du sprang over, spørger jeg om igen en anden gang.":G.sidst?"Tak – nu ved jeg bedre, hvad jeg kan foreslå dig.":"Der er ikke set noget på kontoen, som jeg er i tvivl om.")+"</p></div>")+"<div class='gft'><button type='button' class='bt' data-a='gl'>Til forsiden</button></div>";
+h+="<p class='gtl'>"+n+" af "+G.ialt+(G.ialt===1?" titel":" titler")+"</p><div class='gg' role='group' aria-label='Titler, der er set på kontoen'>"+G.t.map(function(x){var on=!!G.valgt[genNoegle(x)];
+return "<button type='button' class='gp"+(on?" on":"")+"' data-a='gp' data-v='"+esc(genNoegle(x))+"' aria-pressed='"+(on?"true":"false")+"'"+(G.venter?" disabled":"")+"><span class='gpp' style=\"background-image:url('"+esc(x.poster)+"')\"><span class='gpc' aria-hidden='true'>✓</span></span>"+
+"<b>"+esc(x.title)+"</b><span class='gpm'>"+esc([x.year,x.type==="tv"?"Serie":"Film"].filter(Boolean).join(" · "))+"</span></button>";}).join("")+"</div>";
+return h+"<div class='gft'><button type='button' class='bt' data-a='gg'"+(G.venter?" disabled":"")+">"+(v?"Gem "+v+" som set – resten har jeg ikke set":"Jeg har ikke set nogen af dem")+"</button>"+
+"<button type='button' class='bt sek' data-a='gs'"+(G.venter?" disabled":"")+">Spring over</button><p class='gfn'>"+(v?v+" valgt. ":"")+"Spring over ændrer ingenting. Du kan fortryde lige efter, du har gemt.</p></div>";}
+function genLuk(){G=null;luk();MODE="valg";}
+function tegn(){if(!root)return;var bx=root.querySelector(".bx");bx.className=MODE==="gen"?"bx bred":"bx";try{root.querySelector(".ov").setAttribute("aria-label",MODE==="gen"?"Hvad har du selv set?":"Hvem ser?");}catch(e){}if(MODE==="gen"&&G){bx.innerHTML=genHtml();return;}
+bx.innerHTML=MODE==="set"?setHtml():MODE==="ny"?nyHtml():MODE==="ret"?retHtml():valgHtml();
 var i=root.getElementById("pn");if(i){try{i.focus();}catch(e){}}}
 function aaben(mode){MODE=mode||"valg";FEJL="";SLET=0;
 if(!host){host=document.createElement("div");host.setAttribute("data-s365-profil","");root=host.attachShadow?host.attachShadow({mode:"open"}):host;
 root.innerHTML="<style>"+CSS+"</style><div class='ov' role='dialog' aria-modal='true' aria-label='Hvem ser?'><div class='bx'></div></div>";
 root.addEventListener("click",klik);root.addEventListener("keydown",function(e){if(e.key==="Enter"&&e.target&&e.target.id==="pn"){e.preventDefault();handl("opret");}
+if(e.key==="Escape"&&MODE==="gen"){genLuk();return;}
 if(e.key==="Escape"&&MODE==="set"){if(S&&S.ret){S=null;luk();MODE="valg";return;}setLuk(S&&S.i>=S.t.length&&!S.spm);return;}if(e.key==="Escape"&&gyldig(CUR))luk();});document.body.appendChild(host);}
 host.style.display="";try{document.documentElement.style.overflow="hidden";}catch(e){}tegn();}
 function luk(){if(host)host.style.display="none";try{document.documentElement.style.overflow="";}catch(e){}
@@ -137,6 +170,12 @@ function tag(j){if(j&&j.on){P=j;FEJL=j.fejl||"";}return j;}
 function kald(b){return api(b).then(tag).catch(function(e){FEJL=e.message;return null;});}
 function klik(e){var t=e.target;while(t&&t!==root&&!(t.getAttribute&&t.getAttribute("data-a")))t=t.parentNode;if(!t||t===root)return;handl(t.getAttribute("data-a"),+t.getAttribute("data-id"),t.getAttribute("data-v"));}
 function handl(a,id,v){
+if(MODE==="gen"&&G){if(a==="gl"){genLuk();return;}if(G.venter)return;
+if(a==="gp"){G.valgt[v]=!G.valgt[v];var b=root.querySelector(".gp[data-v='"+v+"']");tegn();b=root.querySelector(".gp[data-v='"+v+"']");if(b)try{b.focus({preventScroll:true});}catch(e){}return;}
+if(a==="gg"){var se=[],ik=[];G.t.forEach(function(x){(G.valgt[genNoegle(x)]?se:ik).push(genNoegle(x));});genHent({hvad:"svar",sete:se,ikke:ik});return;}
+if(a==="gs"){G.t.forEach(function(x){G.spring.push(genNoegle(x));});G.sidst=null;genHent({});return;}
+if(a==="gf"&&G.sidst){genHent({hvad:"fortryd",at:G.sidst.at});return;}
+return;}
 if(a==="sv"&&S&&S.i<S.t.length){var x=S.t[S.i];if(v!=="ved_ikke")S.ja++;apiS({pid:S.pid,hvad:"svar",type:x.type,id:x.id,svar:v});S.i++;if(S.i>=S.t.length)setEnde();else tegn();return;}
 if(a==="fv"&&S){S.fv[v]=!S.fv[v];tegn();return;}
 if(a==="q2"&&S){S.q=2;tegn();return;}
@@ -188,7 +227,7 @@ widgets.push(r);setTimeout(tegnWidgets,0);return h;}
 function start(){api({}).then(function(j){if(!j||!j.on)return;P=j;CUR=laes();monter();
 if(gyldig(CUR)){var p=find(CUR.pid);CUR.navn=p.navn;CUR.at=Date.now();skriv(CUR);meld();tjekSet();}
 else{CUR=null;meld();aaben("valg");}
-window.S365Profil.skift=function(){aaben("valg");};window.S365Profil.widget=widget;}).catch(function(){});}
+window.S365Profil.skift=function(){aaben("valg");};window.S365Profil.gennemgang=genAaben;window.S365Profil.widget=widget;}).catch(function(){});}
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",start);else start();
 })();
 """

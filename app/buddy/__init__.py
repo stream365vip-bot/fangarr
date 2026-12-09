@@ -23,7 +23,7 @@ import time
 
 from fastapi import APIRouter, Body, HTTPException, Request
 
-from . import ai, bud, forside, guide, katalog, mere, motor, nylig, ordsort, profil, reality, selvset, setreg, smag, titler
+from . import ai, bud, forside, gennemgang, guide, katalog, mere, motor, nylig, ordsort, profil, reality, selvset, setreg, smag, titler
 
 admin = APIRouter(prefix="/api/buddy")      # Fangarr (bag Authelia)
 find_router = APIRouter(prefix="/api/konto/find")     # samme vej som Find og ønsk i guiden: /api/find/buddy og /api/find/buddyh (3.24.0)
@@ -47,6 +47,7 @@ def setup(**deps):
     forside.D.update(deps)
     nylig.D.update(deps)
     bud.D.update(deps)
+    gennemgang.D.update(deps)
     setreg.D.update(deps)
     guide.D.update(deps)
     mere.D.update(deps)
@@ -103,6 +104,7 @@ def init():
     selvset.init()
     setreg.init()
     bud.init()
+    gennemgang.init()
     profil.D.update(ryd_profil=(selvset.ryd_profil, bud.ryd_profil), ryd_konto=(selvset.ryd_konto, bud.ryd_konto), set_tal=selvset.tal)
     sync_katalog()
     if str(D["kv_get"]("buddy_katalog") or "") != str(katalog.KATALOG_VERSION):     # nyt katalog: regn TMDB-punkterne om med det samme
@@ -1060,6 +1062,18 @@ def f_bud(req: Request, body: dict = Body(default={})):
     except Exception as e:                                       # buddene må aldrig vælte forsiden
         D["log"].warning("Buddy: dine tre bud fejlede (%s)", e.__class__.__name__)
         return {"on": True, "bud": []}
+
+
+@find_router.post("/gennemgang")
+def f_gennemgang(req: Request, body: dict = Body(default={})):
+    """3.41.0, trin S3: gennemgangen "Hvad har du selv set?" – næste hold, gem et hold, fortryd et hold. Profilen kontrolleres mod kontoen."""
+    _nyt(req)
+    try:
+        return gennemgang.for_guiden(body.get("uid"), body.get("pid"), str(body.get("hvad") or ""), body.get("sete"), body.get("ikke"), body.get("spring"),
+                                     str(body.get("at") or ""))
+    except Exception as e:
+        D["log"].warning("Buddy: gennemgangen fejlede (%s)", e.__class__.__name__)
+        return {"on": True, "titler": [], "i_alt": 0, "rest": 0}
 
 
 @find_router.post("/nylig")
