@@ -532,16 +532,23 @@ function buSmagTekst() {
 }
 // 3.37.0: dine tre bud, trin 1 – valgene for syv dage, så de kan dømmes, før de kommer i guiden
 let BU_BUD = null;
-async function buBud(pid) {
+async function buBud(pid, hent) {
   const el = document.getElementById("bubud"); if (!el) return;
   el.innerHTML = `<div class="small" style="margin-top:6px">Finder buddene …</div>`;
-  let j; try { j = await api("/api/buddy/bud?pid=" + pid); } catch (e) { j = {fejl: "Kunne ikke hentes"}; }
+  let j; try { j = await api("/api/buddy/bud?pid=" + pid + (hent ? "&hent=1" : "")); } catch (e) { j = {fejl: "Kunne ikke hentes"}; }
   BU_BUD = j;
   if (j.fejl) { el.innerHTML = `<div class="warn" style="margin-top:6px">${esc(j.fejl)}</div>`; return; }
   const kort = b => b ? `<b>${esc(b.title)}</b> <span style="opacity:.7">${esc(String(b.year || ""))} · ${b.kind === "tv" ? "serie" : "film"}${b.point != null ? " · " + b.point : ""}${b.bedoemmelse ? " · ★ " + b.bedoemmelse : ""}${b.dansk ? " · danske tekster" : ""}${b.pris ? " · " + b.pris + " point" : ""}</span><br><span class="small">${esc(b.linje || "")}</span>` : `<span style="opacity:.6">intet bud</span>`;
   const d0 = j.dage[0] || {kandidater: {}, profil: {}};
   const K = d0.kandidater || {};
-  el.innerHTML = `<div class="small" style="margin-top:8px">${d0.tilstand === "favoritter" ? "Profilen har for få svar – Se nu og Jokeren er generelle favoritter." : `Profilens hovedgenrer: ${esc((d0.profil.hovedgenrer || []).join(", ") || "–")} · træk, profilen kan lide: ${esc((d0.profil.kan_lide || []).join(", ") || "–")}`}</div>
+  // 3.38.0: set-registeret – hvad profilen og kontoen har set. Bruges kun til at springe over, aldrig i smagen
+  const st = j.set, sk = st ? st.konto : null;
+  const setHtml = !st ? "" : `<div class="small" style="margin-top:8px"><b>Set-registeret:</b> Set af mig <b>${st.tal.mig}</b> · Ikke set <b>${st.tal.ikke}</b> · Set på kontoen <b>${st.tal.konto}</b>
+    <span style="opacity:.75">(${Object.entries(st.kilder).map(([k, n]) => `${esc(k)} ${n}`).join(" · ") || "ingen"})</span><br>
+    Kontoens historik: ${sk.at ? `${sk.afspilninger} afspilninger · ${sk.titler} titler · tilbage til ${esc((sk.fra || "").slice(0, 10))} · hentet ${esc(sk.at.replace("T", " "))}` : "ikke hentet endnu"}${sk.fejl ? ` <span style="color:var(--warn)">· Tautulli svarede ikke sidst (${esc(sk.fejl)})</span>` : ""}
+    · ${st.profiler} profil${st.profiler === 1 ? "" : "er"} på kontoen · tæller ved film ${st.regler.film_pct} %, serie ${st.regler.serie_afsnit} afsnit eller ${st.regler.serie_min} min.
+    <button class="btn sm ghost" style="margin-left:6px" onclick="buBud(${pid}, 1)">Hent historikken igen</button></div>`;
+  el.innerHTML = setHtml + `<div class="small" style="margin-top:8px">${d0.tilstand === "favoritter" ? "Profilen har for få svar – Se nu og Jokeren er generelle favoritter." : `Profilens hovedgenrer: ${esc((d0.profil.hovedgenrer || []).join(", ") || "–")} · træk, profilen kan lide: ${esc((d0.profil.kan_lide || []).join(", ") || "–")}`}</div>
     <div style="overflow-x:auto"><table style="margin-top:6px"><thead><tr><th>Dag</th>${j.roller.map(r => `<th>${esc(r.navn)}</th>`).join("")}</tr></thead><tbody>
     ${j.dage.map(d => `<tr><td style="white-space:nowrap">${esc(d.dag)}</td>${j.roller.map(r => `<td>${kort(d.bud[r.key])}</td>`).join("")}</tr>`).join("")}</tbody></table></div>
     <div class="small" style="margin-top:8px"><b>Valgt blandt (i dag):</b><br>
@@ -553,6 +560,7 @@ async function buBud(pid) {
 function buBudKopi() {
   const j = BU_BUD; if (!j || j.fejl) return;
   const L = ["Buddy – dine tre bud (trin 1, uden AI)"], d0 = j.dage[0] || {kandidater: {}, profil: {}}, K = d0.kandidater || {};
+  if (j.set) L.push(`Set-registeret: Set af mig ${j.set.tal.mig} · Ikke set ${j.set.tal.ikke} · Set på kontoen ${j.set.tal.konto} (${Object.entries(j.set.kilder).map(([k, n]) => `${k} ${n}`).join(" · ")}) · historik: ${j.set.konto.afspilninger} afspilninger, ${j.set.konto.titler} titler, tilbage til ${(j.set.konto.fra || "").slice(0, 10)}, ${j.set.profiler} profiler${j.set.konto.fejl ? " · FEJL " + j.set.konto.fejl : ""}`);
   L.push(`Tilstand: ${d0.tilstand} · hovedgenrer: ${(d0.profil.hovedgenrer || []).join(", ")} · kan lide: ${(d0.profil.kan_lide || []).join(", ")}`);
   for (const d of j.dage) {
     L.push("", "== " + d.dag + " ==");
