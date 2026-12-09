@@ -114,7 +114,18 @@ def test_raekkefoelge_ikon_og_slet(client, monkeypatch):
     assert client.post(f"/api/hylder/{a}/icon", json={"data": "data:image/png;base64,QUJD"}).status_code == 400
     client.post("/api/hylder", json={"id": a, "name": "A", "source": "manuel", "param": "film:1", "head": "icon", "icon": "upload"})
     sh = next(x for x in post(client, "hylder", {"hide": False}).json()["shelves"] if x["shelf"] == a)
-    assert sh["head"] == "icon" and sh["icon_img"].startswith("data:image/png")
+    # 3.40.0: ikonet er en adresse, guiden henter for sig – ikke selve billedet i svaret
+    import re
+    from test_28 import H as HEAD
+    assert sh["head"] == "icon" and re.fullmatch(r"/api/ikon/%d\?v=[0-9a-f]{10}" % a, sh["icon_img"])
+    assert len(json.dumps(sh)) < 3000
+    r = client.get(f"/api/konto/find/ikon/{a}", headers=HEAD)
+    assert r.status_code == 200 and r.headers["content-type"] == "image/png" and r.content.startswith(b"\x89PNG")
+    assert client.get(f"/api/konto/find/ikon/{a}").status_code == 404 and client.get(f"/api/konto/find/ikon/{b}", headers=HEAD).status_code == 404      # uden nøgle · uden ikon
+    v1 = sh["icon_img"]
+    png2 = "data:image/png;base64," + __import__("base64").b64encode(b"\x89PNG\r\n" + b"1" * 60).decode()
+    assert client.post(f"/api/hylder/{a}/icon", json={"data": png2}).json()["ok"]
+    assert next(x for x in post(client, "hylder", {"hide": False}).json()["shelves"] if x["shelf"] == a)["icon_img"] != v1        # nyt billede: ny adresse
     client.delete(f"/api/hylder/{b}")
     assert [x["name"] for x in client.get("/api/hylder").json()["shelves"]] == ["A"]
 

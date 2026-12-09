@@ -1763,6 +1763,37 @@ async def api_find(what: str, req: Request):
     return JSONResponse(data, headers={"Cache-Control": "no-store"})
 
 
+_IKON, _IKON_MAX = {}, 60
+
+
+@app.get("/api/ikon/{sid}")
+async def api_ikon(sid: int, req: Request, v: str = ""):
+    """3.40.0: hyldernes ikoner som almindelige billeder (før lå de inde i svaret med hylderne – ca. 1 MB ved hver visning af forsiden).
+    Hentes hos Fangarr første gang og huskes her; adressen har billedets fingeraftryk (v), så kundens browser kan gemme det længe."""
+    if not konto_allowed(req) or not FIND_ON:
+        return JSONResponse({"detail": "Log ind først."}, status_code=401)
+    t = kob_token()
+    if not t or not re.fullmatch(r"[0-9a-f]{0,16}", v or ""):
+        return JSONResponse({"detail": "Siden findes ikke."}, status_code=404)
+    hit = _IKON.get((sid, v))
+    if not hit:
+        try:
+            async with httpx.AsyncClient(timeout=15) as cl:
+                r = await cl.get(KONTO_URL + "/find/ikon/%d" % sid, headers={"X-Nyt-Token": t})
+        except Exception as e:
+            log.warning("Ikon: Fangarr svarer ikke (%s)", e.__class__.__name__)
+            return JSONResponse({"detail": "Prøv igen om lidt."}, status_code=503)
+        typ = (r.headers.get("content-type") or "").split(";")[0]
+        if r.status_code != 200 or typ not in ("image/png", "image/jpeg", "image/webp") or len(r.content) > 2_000_000:
+            return JSONResponse({"detail": "Siden findes ikke."}, status_code=404)
+        if len(_IKON) >= _IKON_MAX:
+            _IKON.clear()
+        hit = _IKON[(sid, v)] = (typ, r.content)
+    from fastapi.responses import Response
+    return Response(content=hit[1], media_type=hit[0], headers={"Cache-Control": "private, max-age=31536000, immutable" if v else "private, max-age=300",
+                                                                "X-Content-Type-Options": "nosniff"})
+
+
 @app.get("/api/find.js")
 def api_find_js(req: Request):
     if not konto_allowed(req) or not kob_token() or not FIND_ON:

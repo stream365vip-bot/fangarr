@@ -15,6 +15,7 @@ Regler (Jesper):
 - MDBList-nøglen ligger i fangarr.env (MDBLIST_APIKEY) – aldrig i chatten, loggen eller databasen.
 """
 import base64
+import hashlib
 import io
 import datetime
 import json
@@ -672,8 +673,43 @@ def _who_ok(sh, c):
 def _head(sh):
     h = {"head": sh["head"], "icon": sh["icon"] or "film"}
     if sh["head"] != "text" and sh["icon"] == "upload" and sh["icon_img"]:
-        h["icon_img"] = sh["icon_img"]
+        # 3.40.0: ikonet sendes ikke længere med som selve billedet (ni ikoner fyldte 915 kB af et svar på 1 MB ved hver visning af forsiden,
+        # målt 9. dec.) – guiden henter det for sig på en adresse, browseren kan gemme. v skifter, når billedet skiftes.
+        h["icon_img"] = "/api/ikon/%d?v=%s" % (int(sh["id"]), hashlib.sha1(str(sh["icon_img"]).encode()).hexdigest()[:10])
     return h
+
+
+def icon_bytes(sid):
+    """Hyldens uploadede ikon som (medietype, bytes) – eller (None, None). Til guidens adresse /api/ikon/<nr>."""
+    try:
+        sh = kunder.one("SELECT icon_img FROM g_shelf WHERE id=?", (int(sid),))
+    except (TypeError, ValueError):
+        return None, None
+    m = re.match(r"^data:image/(png|jpeg|webp);base64,([A-Za-z0-9+/=]+)$", str((sh or {}).get("icon_img") or ""))
+    if not m:
+        return None, None
+    try:
+        return "image/" + m.group(1), base64.b64decode(m.group(2))
+    except ValueError:
+        return None, None
+
+
+def _avail_alle():
+    """3.40.0: alle Prowlarr-svar i ét opslag. Forsiden slog før hver "kan ønskes"-titel op for sig (764 opslag pr. visning, målt 9. dec.)."""
+    return {r["key"]: r for r in kunder.rows("SELECT key, found, data FROM f_avail")}
+
+
+def _avail_fra(alle, kind, tmdb):
+    """Som forslag._avail, men fra _avail_alle(). Serier, hvis svar er fra før 2.22.7 (uden "complete"), sendes til forslag._avail, som beder køen tjekke dem igen."""
+    row = alle.get(f"{kind}:{int(tmdb)}")
+    if not row:
+        return None
+    av = {"found": bool(row["found"]), **json.loads(row["data"] or "{}")}
+    if kind == "tv" and av["found"] and "complete" not in av:
+        return forslag._avail(kind, tmdb)
+    if kind == "tv" and not av.get("complete"):
+        av["found"] = False
+    return av
 
 
 def _auto_rows(sh, uid, hide, s):
@@ -731,6 +767,7 @@ def for_guide(uid, c, hide=True):
     today = datetime.date.today()
     seen = _seen_set(uid) if hide else set()
     out = []
+    AV = None
     for sh in shelves():
         try:
             if not _active(sh, today) or not _who_ok(sh, c):
@@ -747,7 +784,11 @@ def for_guide(uid, c, hide=True):
                 plex = _in_plex(x["st"])
                 if sh["show"] == "plex" and not plex or sh["show"] == "wish" and plex:
                     continue
-                av = forslag._avail(x["kind"], x["tmdb"]) if x["st"] == "kan" else None
+                av = None
+                if x["st"] == "kan":
+                    if AV is None:
+                        AV = _avail_alle()
+                    av = _avail_fra(AV, x["kind"], x["tmdb"])
                 badge, eta = _badge(x["st"], x["start"], av, s)
                 cd = _card(x["kind"], x["tmdb"], x["title"], x["year"], x["poster"], badge, eta)
                 # 3.11.2: "Nyeste først" går efter hele udgivelsesdatoen (film: premiere, serie: første afsnit) – ikke kun året,

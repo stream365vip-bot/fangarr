@@ -761,13 +761,21 @@ def _sub_dansk(f):
     return "danish" in txt or "dan" in txt.replace("/", " ").split() or "dansk" in txt or "danish" in langs
 
 
+_LP = {}
+
+
 def learned_post(dansk, s=None):
     """Tid fra hentet til klar i Plex: midterværdien af de seneste 20 ønsker med samme slags tekster (mindst 3),
     ellers indstillingerne."""
+    # 3.40.0: midterværdien huskes i et minut – forsiden spurgte om den for hvert "KLAR"-kort (366 opslag pr. visning, målt 9. dec.)
+    hit = _LP.get(bool(dansk))
+    if hit and time.time() - hit[0] < 60:
+        return hit[1] if hit[1] is not None else _post_secs(dansk, s or settings())
     rows = kunder.rows("SELECT dl_done_at, ready_at FROM f_wish WHERE dl_done_at IS NOT NULL AND ready_at IS NOT NULL AND dansk=?"
                        " ORDER BY ready_at DESC LIMIT 20", (1 if dansk else 0,))
     vals = sorted(int((_parse(r["ready_at"]) - _parse(r["dl_done_at"])).total_seconds()) for r in rows
                   if _parse(r["ready_at"]) and _parse(r["dl_done_at"]) and _parse(r["ready_at"]) >= _parse(r["dl_done_at"]))
+    _LP[bool(dansk)] = (time.time(), max(60, vals[len(vals) // 2]) if len(vals) >= 3 else None)
     if len(vals) >= 3:
         return max(60, vals[len(vals) // 2])
     return _post_secs(dansk, s or settings())
@@ -1515,6 +1523,18 @@ async def r_forslag(req: Request):
         return forslag.rows_for(int(b.get("uid")), b.get("genre"))
     except Exception:
         return {"rows": [], "genres": [], "ready": False}
+
+
+@router.get("/ikon/{sid}")
+def r_ikon(sid: int, req: Request):
+    """3.40.0: en hyldes uploadede ikon som billede. Guiden henter det her og giver det videre til kundens browser, som gemmer det."""
+    kob._check(req)
+    from fastapi.responses import Response
+    from . import hylder
+    typ, data = hylder.icon_bytes(sid)
+    if not data:
+        raise HTTPException(404, "Not Found")
+    return Response(content=data, media_type=typ, headers={"Cache-Control": "no-store"})
 
 
 @router.post("/hylder")
