@@ -89,8 +89,8 @@ var CSS=":host{all:initial}*{box-sizing:border-box}"+
 ".buc{all:unset;cursor:pointer;display:flex;gap:12px;align-items:center;padding:8px;border-radius:14px;background:var(--surface-2,#1C1F24);min-height:44px}.buc:focus-visible{outline:2px solid #58D9AE;outline-offset:2px}"+
 ".bup{flex:none;width:54px;aspect-ratio:2/3;border-radius:8px;background:#0E1013 center/cover no-repeat}.but{display:flex;flex-direction:column;gap:2px;min-width:0}"+
 ".but b{font:700 15px/1.25 "+FT+"}.but .mu{font-size:13px}.bug{font-size:14px;line-height:1.35;color:var(--text,#E8ECEA)}"+
-".bsb{all:unset;box-sizing:border-box;cursor:pointer;display:inline-flex;align-items:center;gap:7px;min-height:44px;margin:12px 0 0;padding:0 16px;border-radius:999px;border:1px solid var(--line,#262A30);font:700 14.5px/1 "+FB+";color:var(--fg,#F4F5F6)}.bsb:hover{border-color:#58D9AE}"+
-".bsr{display:flex;align-items:center;flex-wrap:wrap;gap:7px;margin:12px 0 0;font-size:14.5px;color:var(--muted,#A3ABA8)}.bsf{all:unset;cursor:pointer;min-height:44px;padding:0 6px;font-weight:700;color:#58D9AE;text-decoration:underline;text-underline-offset:3px}"+
+".bsr{box-sizing:border-box;display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:4px 12px;width:100%;min-height:48px;margin-top:8px;padding:6px 14px;border-radius:14px;border:1px solid var(--line,#262A30);font:700 14.5px/1.3 "+FB+";color:var(--muted,#A3ABA8)}.bsr span{display:inline-flex;align-items:center;gap:7px}"+
+".bsf{all:unset;cursor:pointer;display:inline-flex;align-items:center;min-height:44px;padding:0 6px;font-weight:700;color:#58D9AE;text-decoration:underline;text-underline-offset:3px}"+
 ".buh{all:unset;cursor:pointer;font-size:12.5px;color:var(--muted,#A3ABA8);text-decoration:underline;padding:4px 8px;align-self:flex-start}"+
 ".bux{margin:0 8px;padding:10px;border-radius:10px;background:#0E1013;font:12px/1.45 ui-monospace,Menlo,monospace;white-space:pre-wrap;overflow-wrap:anywhere}"+
 ".hero{position:relative;margin:0 -16px;min-height:200px;background:var(--surface,#15171B) center/cover;display:flex;align-items:flex-end}"+
@@ -370,7 +370,7 @@ else if(!dd.digital&&dd.theatrical&&dd.theatrical>old){h3="Venter på digital ud
 else{h3="På vej til Stream365";p=base+"så snart der er en udgave i god kvalitet – du skal ikke gøre noget.";if(dd.digital)dl="💻 Udkom digitalt <b>"+dk(dd.digital)+"</b>";}
 return "<div class='bx'><h3>"+h3+"</h3><p class='mu'>"+p+(dl?"<br>"+dl:"")+"</p>"+flwHint(d,"plex")+followBtn(d)+"</div>";}
 function stateBox(d){var w=d.wish||{},L=w.left||{};
-if(d.state==="plex")return "<div class='bx'><h3>"+ic("ok")+" Ligger på Stream365</h3><p class='mu'>"+(d.plex&&d.plex.url?"Tryk på knappen, så åbner "+esc(d.title)+" direkte i Plex. God fornøjelse!":"Åbn Plex og søg efter "+esc(d.title)+". God fornøjelse!")+"</p>"+plexBtn(d)+wlBtn(d.type,d.id,d.title,d.year)+seasonsRO(d)+fejlBtn()+"</div>";
+if(d.state==="plex")return "<div class='bx'><h3>"+ic("ok")+" Ligger på Stream365</h3><p class='mu'>"+(d.plex&&d.plex.url?"Tryk på knappen, så åbner "+esc(d.title)+" direkte i Plex. God fornøjelse!":"Åbn Plex og søg efter "+esc(d.title)+". God fornøjelse!")+"</p>"+plexBtn(d)+wlBtn(d.type,d.id,d.title,d.year)+setHtml(d)+seasonsRO(d)+fejlBtn()+"</div>";
 if(d.state==="mine")return "<div class='bx k'><h3>Du har ønsket den</h3><p class='mu'>Den er på vej. Se nedtællingen under Dine ønsker.</p><div class='bts'><button type='button' class='bt' data-a='home'>Se dine ønsker</button></div></div>";
 if(d.state==="paavej")return paavejBox(d);
 if(d.state==="auto")return "<div class='bx'><h3>Kommer automatisk</h3><p class='mu'>Nye film og serier som denne henter vi selv"+(d.dates&&d.dates.digital?", når den udkommer digitalt "+dk(d.dates.digital):"")+". Du skal ikke bruge et ønske på den.</p>"+flwHint(d,"plex")+followBtn(d)+"</div>";
@@ -503,8 +503,8 @@ function bRow(x,l,i,sub,test){return "<div class='bur'><button type='button' cla
 "<span class='but'><b>"+esc(x.title)+"</b><span class='mu'>"+esc([x.year,x.type==="tv"?"Serie":"",x.set?"Set":""].filter(Boolean).join(" · "))+"</span>"+(sub?"<span class='bug'>"+esc(sub)+"</span>":"")+"</span></button>"+
 (test&&x.hvorfor?"<button type='button' class='buh' data-a='bhv' data-i='"+i+"'>Hvorfor fik jeg den?</button>"+(BHV[x.type+":"+x.id]?"<pre class='bux'>"+esc(x.hvorfor)+"</pre><button type='button' class='buh' data-a='bkop' data-i='"+i+"'>Kopiér til Claude</button>":""):"")+"</div>";}
 // 3.39.0: "Har set den" på titelkortet – skriver kun i set-registeret (aldrig smag). Det seneste tryk kan fortrydes, så længe kortet er åbent
-function setHtml(d){if(!d.kset)return "";if(d.bset==="mig")return "<p class='bsr' role='status'>"+ic("ok",14)+" "+(d.bnu?"Markeret som set – jeg foreslår dig den ikke igen. <button type='button' class='bsf' data-a='tsf'>Fortryd</button>":"Du har set den.")+"</p>";
-return "<button type='button' class='bsb' data-a='ts'>"+ic("ok",14)+" Har set den</button>";}
+function setHtml(d){if(!d.kset)return "";if(d.bset==="mig")return "<div class='bsr' role='status'><span>"+ic("ok",16)+" "+(d.bnu?"Markeret som set – jeg foreslår dig den ikke igen":"Du har set den")+"</span>"+(d.bnu?"<button type='button' class='bsf' data-a='tsf'>Fortryd</button>":"")+"</div>";
+return "<button type='button' class='bt wlb bsb' style='margin-top:8px;width:100%' data-a='ts'>"+ic("ok",16)+" Har set den</button>";}
 function setTryk(fortryd){var d=T;if(!d||d.bvent)return;d.bvent=true;api("bud",{pid:bPid(),hvad:fortryd?"titel_fortryd":"titel",type:d.type,id:d.id,svar:fortryd?(d.bfoer||""):undefined}).then(function(j){d.bvent=false;if(T!==d||!j||!j.ok)return;
 d.bset=j.set||"";d.bnu=!fortryd;if(!fortryd)d.bfoer=j.foer||"";renderTitle();var f=root.querySelector(fortryd?"[data-a=ts]":"[data-a=tsf]");if(f)f.focus();try{document.dispatchEvent(new CustomEvent("s365buddy"));}catch(e){}}).catch(function(){d.bvent=false;});}
 function buddyHtml(d){var b=d.buddy,h="";if(!b)return h;
@@ -524,7 +524,7 @@ var key=x.type+":"+x.id;BHV[key]=!BHV[key];renderTitle();}
 function renderTitle(){var d=T;if(!d)return;var meta=[d.year,d.runtime?Math.floor(d.runtime/60)+" t "+(d.runtime%60)+" min":"",d.type==="tv"?"Serie":"",(d.genres||[]).join(", ")].filter(Boolean).join(" · ");
 var tp=!d.trailer?"":d.trailer_embed?"<button type='button' class='tp' data-a='tr' aria-label='Se trailer'>"+ic("play",16)+"</button>":"<a class='tp' href='"+esc(d.trailer)+"' target='_blank' rel='noopener' aria-label='Se trailer på YouTube'>"+ic("play",16)+"</a>";
 var h="<div class='hero' style=\"background-image:url('"+esc(d.backdrop)+"')\">"+tp+"<div class='hi'><span class='po' style=\"background-image:url('"+esc(d.poster)+"')\"></span><div><h1>"+esc(d.title)+"</h1><div class='meta'>"+esc(meta)+
-(d.rating?" · <span class='rt'>★ "+String(d.rating).replace(".",",")+"</span>":"")+"</div>"+sprogLine(d)+"</div></div></div>"+stateBox(d)+setHtml(d);
+(d.rating?" · <span class='rt'>★ "+String(d.rating).replace(".",",")+"</span>":"")+"</div>"+sprogLine(d)+"</div></div></div>"+stateBox(d);
 if(d.overview)h+="<h2>Handling</h2><p class='mu' style='font-size:14.5px'>"+esc(d.overview)+"</p>";
 if(d.collection)h+="<p class='mu'>Del af <b>"+esc(d.collection)+"</b></p>";
 if(d.cast&&d.cast.length){h+="<h2>Medvirkende</h2><div class='cast'>";d.cast.forEach(function(c){var inner="<div style=\"background-image:url('"+esc(c.photo)+"')\"></div><b>"+esc(c.name)+"</b><br><span class='mu'>"+esc(c.role)+"</span>";h+=c.id?"<button type='button' class='ca cab' data-a='person' data-id='"+c.id+"' aria-label='Se alt med "+esc(c.name)+"'>"+inner+"</button>":"<div class='ca'>"+inner+"</div>";});h+="</div>";}
