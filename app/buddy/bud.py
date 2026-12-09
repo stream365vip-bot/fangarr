@@ -42,7 +42,8 @@ BUD_SKIFT = 8                            # "Har set den": så mange gange pr. ro
 HUSK_SEK = 900                           # smagen bag dagens bud huskes så længe, så et nyt bud kommer med det samme
 _L, _HUSK, _REGNER = threading.Lock(), {}, {}
 JOKER_GENRE, JOKER_TRAEK, PROFIL_GENRE, PROFIL_TRAEK = 0.6, 0.6, 0.34, 0.4
-OENSK_ANKRE, OENSK_ANTAL = 8, 5          # Kan ønskes: højst 8 af profilens titler spørges · roterer blandt de 5 bedste
+OENSK_ANKRE, OENSK_ANTAL = 12, 20        # Kan ønskes: højst 12 af profilens titler spørges · roterer blandt de 20 bedste (3.40.1; før 8 og 5 –
+                                         # på Jespers profil kom 4 af de 5 fra samme titel, og rollen løb tør efter få dage)
 IGEN_DAGE = 14
 FAVORIT_ANTAL = 40                       # generelle favoritter: roterer blandt de 40 mest kendte, der klarer gulvet
 # profilens fravalg → TMDB's genrer (film og serier). Groft: "anime" spærrer al animation, "musical" al musik – rollen skal være forsigtig
@@ -181,10 +182,13 @@ def _oensk(pos, T, svar, fravalg, n, nylig, sete=()):
             c["vaegt"] += smag.SNIT_VAEGT[v]          # Elsker 2, Kan lide 1 – danske tekster tæller som en halv Elsker
             c["pos"] = min(c["pos"], it["pos"])
     top = sorted(kand.values(), key=lambda c: (-(c["vaegt"] + (1 if c["dansk"] else 0)), c["pos"], c["tmdb"]))[:OENSK_ANTAL]
-    for i in range(len(top)):
-        x = top[(n + i) % len(top)]
-        if (x["kind"], x["tmdb"]) not in nylig:
-            return {**x, "pris": _pris(x["kind"], x["tmdb"]), "linje": "Fordi du kunne lide %s" % _og(x["ankre"][:2])}, top
+    # 3.40.1: dag for dag skiftes der mellem de af profilens titler, ønskerne bygger på (som Se nu) – så én titel ikke driver alle ugens ønsker
+    vias = list(dict.fromkeys(x["ankre"][0] for x in top))
+    for i in range(len(vias)):
+        via = vias[(n + i) % len(vias)]
+        for x in top:
+            if x["ankre"][0] == via and (x["kind"], x["tmdb"]) not in nylig:
+                return {**x, "pris": _pris(x["kind"], x["tmdb"]), "linje": "Fordi du kunne lide %s" % _og(x["ankre"][:2])}, top
     return None, top
 
 

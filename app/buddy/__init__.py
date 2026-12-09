@@ -720,8 +720,25 @@ def koer(manuel=False):
     return res
 
 
+def _varm():
+    """3.40.1: smagen regnes ud på forhånd for de profiler, der bruger guiden – så ingen venter på den ved første visning."""
+    try:
+        n = forside.varm_op(stop=_stop.is_set)
+        if n and D.get("log"):
+            D["log"].info("Buddy: smagen er regnet ud på forhånd for %d profil%s", n, "" if n == 1 else "er")
+    except Exception as e:
+        if D.get("log"):
+            D["log"].warning("Buddy: smagen kunne ikke regnes ud på forhånd (%s)", e.__class__.__name__)
+
+
+VARM_VENT = 45                                                   # sekunder efter start, før smagen regnes ud på forhånd (None = aldrig – testene)
+
+
 def loop():
     sidst = None
+    if VARM_VENT is not None:
+        time.sleep(VARM_VENT)                                    # lad Fangarr komme i gang først
+        _varm()
     while True:
         try:
             nu = datetime.datetime.now()
@@ -729,6 +746,8 @@ def loop():
                 sidst = nu.date()
                 if indst()["job"]:
                     koer()
+                if VARM_VENT is not None:
+                    _varm()                                      # kataloget kan være ændret: regn om nu, ikke når den første kunde kommer
         except Exception:
             pass
         time.sleep(120)
