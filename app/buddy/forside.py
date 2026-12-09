@@ -142,7 +142,7 @@ def _personlige(uid, pid, dag, nyt=None):
     fravalg = set(q["fravalg"])
     T = motor.titler()
     FK = selvset.fravalg_kort() if fravalg else {}
-    ude = {k for k, v in svar.items() if v in smag.VAEGT or v == "ikke_for_mig"}
+    ude = {k for k, v in svar.items() if v in smag.VAEGT or v in ("ikke_for_mig", "set")}
     ud, brugt = [], set()
     liste, alle = _smag(pid, svar, fravalg, q["form"] or "begge")
     if liste:
@@ -297,7 +297,7 @@ def for_guiden(uid, pid, svar, kilder, sete=None, dag=None, nyt=None, nye=None):
             behold = [r for r in behold if kilder.get(r.get("shelf")) != "forslag" or _er_profilens(r, egne)]
         if not har_smag:
             # "Hele familien": det, kontoen har set, kommer ikke med. En personlig profil: kun det, profilen selv har svaret på
-            ude = {k for k, v in selvset.svar_for(pid).items() if v in smag.VAEGT or v == "ikke_for_mig"} if pid else set(sete(uid) or ()) if sete else set()
+            ude = {k for k, v in selvset.svar_for(pid).items() if v in smag.VAEGT or v in ("ikke_for_mig", "set")} if pid else set(sete(uid) or ()) if sete else set()
             nye_hylder += _neutrale(uid, pid, dag, ude, brugt)
         ud = {**svar, "shelves": nye_hylder + behold, "buddy": True}
         if side:

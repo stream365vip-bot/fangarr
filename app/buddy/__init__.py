@@ -102,7 +102,8 @@ def init():
     profil.init()
     selvset.init()
     setreg.init()
-    profil.D.update(ryd_profil=(selvset.ryd_profil,), ryd_konto=(selvset.ryd_konto,), set_tal=selvset.tal)
+    bud.init()
+    profil.D.update(ryd_profil=(selvset.ryd_profil, bud.ryd_profil), ryd_konto=(selvset.ryd_konto, bud.ryd_konto), set_tal=selvset.tal)
     sync_katalog()
     if str(D["kv_get"]("buddy_katalog") or "") != str(katalog.KATALOG_VERSION):     # nyt katalog: regn TMDB-punkterne om med det samme
         n = regn_om()
@@ -996,7 +997,12 @@ def f_buddy(req: Request, body: dict = Body(default={})):
     """Titelkortet i guiden: Fortsæt filmserien og Mere som denne. En konto uden Buddy får {"on": false} og ser kortet som før."""
     _nyt(req)
     try:
-        return mere.for_guiden(body.get("uid"), body.get("type"), body.get("id"), pid=profil.gyldig_pid(body.get("uid"), body.get("pid")))
+        pid = profil.gyldig_pid(body.get("uid"), body.get("pid"))
+        ud = mere.for_guiden(body.get("uid"), body.get("type"), body.get("id"), pid=pid)
+        if ud.get("on") and pid:                                 # 3.39.0: titelkortet har "Har set den" – her er profilens tilstand for titlen
+            ud["set"] = setreg.tilstand(body.get("uid"), pid, body.get("type"), body.get("id"))
+            ud["kan_set"] = True
+        return ud
     except Exception as e:                                       # Buddy må aldrig vælte titelkortet
         D["log"].warning("Buddy: Mere som denne fejlede (%s)", e.__class__.__name__)
         return {"on": False}
@@ -1021,6 +1027,18 @@ def f_selvset(req: Request, body: dict = Body(default={})):
         return {"on": True, "forslag": forside.foerste(body.get("uid"), body.get("pid"))}
     return selvset.for_guiden(body.get("uid"), body.get("pid"), str(body.get("hvad") or ""), body.get("type"), body.get("id"), str(body.get("svar") or ""), body.get("on") is True,
                               fravalg=body.get("fravalg"), form=str(body.get("form") or ""))
+
+
+@find_router.post("/bud")
+def f_bud(req: Request, body: dict = Body(default={})):
+    """3.39.0: Dine tre bud på guidens forside – dagens bud, "Har set den" og fortryd. Profilen kontrolleres mod kontoen."""
+    _nyt(req)
+    try:
+        return bud.for_guiden(body.get("uid"), body.get("pid"), str(body.get("hvad") or ""), str(body.get("rolle") or ""), body.get("type"), body.get("id"),
+                              foer=str(body.get("svar") or ""))
+    except Exception as e:                                       # buddene må aldrig vælte forsiden
+        D["log"].warning("Buddy: dine tre bud fejlede (%s)", e.__class__.__name__)
+        return {"on": True, "bud": []}
 
 
 @find_router.post("/nylig")

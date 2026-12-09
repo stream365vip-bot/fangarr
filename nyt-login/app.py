@@ -1712,6 +1712,7 @@ FIND_SIZE = {"search": 300, "title": 200, "check": 200, "wish": 400, "mine": 50,
              "buddy": 200, "buddyh": 300,      # 3.24.0: Buddy på titelkortet (Mere som denne) og målingen af tryk
              "profil": 200,                    # 3.25.0: Buddy – profiler ("Hvem ser?")
              "selvset": 300,
+             "bud": 300,                       # 3.39.0: Buddy – dine tre bud på forsiden og "Har set den"
              "nylig": 50}                      # 3.35.0: linjen under søgefeltet – det nyeste på Stream365                   # 3.26.0: Buddy – "Hvad syntes du?" (3.28.0: også de to spørgsmål)
 
 
@@ -1737,7 +1738,7 @@ async def api_find(what: str, req: Request):
         b = None
     if not isinstance(b, dict):
         return JSONResponse({"detail": "Ugyldig forespørgsel."}, status_code=400)
-    body = {k: b[k] for k in ("q", "page", "type", "id", "seasons", "buy", "n", "genre", "on", "title", "pay", "pk", "hide", "liste", "hvad", "pid", "navn", "svar", "fravalg", "form") if k in b}
+    body = {k: b[k] for k in ("q", "page", "type", "id", "seasons", "buy", "n", "genre", "on", "title", "pay", "pk", "hide", "liste", "hvad", "pid", "navn", "svar", "fravalg", "form", "rolle") if k in b}
     body.update(uid=s[0], name=s[1])
     try:
         async with httpx.AsyncClient(timeout=60 if what == "check" else 25) as cl:

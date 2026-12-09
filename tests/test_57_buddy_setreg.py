@@ -37,20 +37,21 @@ def t(p, monkeypatch):  # noqa: F811
 
 def test_hvornaar_en_afspilning_taeller(t):
     cl, pid, hist = t
-    hist["rows"] = [_film(4, 92), _film(5, 49), _film(5, 30, 1), _film(6, 50), _film(99999, 100),
+    hist["rows"] = [_film(4, 92), _film(5, 49, 0, 600), _film(5, 30, 1, 600), _film(6, 50), _film(99999, 100),
                     _afsnit(700, 1, 95), _afsnit(700, 2, 60, 1),          # to afsnit: tæller
                     _afsnit(701, 3, 95),                                   # ét afsnit på 25 min.: tæller ikke
-                    _afsnit(702, 4, 40, 0, 1500), _afsnit(702, 5, 45, 1, 1500),   # ingen afsnit på 50 %, men 50 min. i alt: tæller
+                    _afsnit(702, 4, 40, 0, 1500), _afsnit(702, 5, 45, 1, 1500),   # ingen afsnit på 50 %, 50 min. i alt: tæller IKKE længere (3.39.0)
+                    _film(8, 30, 0, 3000),                                 # lang film: 30 %, men 50 min.: tæller (3.39.0)
                     {"media_type": "track", "rating_key": 1, "date": T0, "percent_complete": 100}]
     s = setreg.hent(JESPER)
-    assert (s["afspilninger"], s["titler"], s["fejl"], s["fra"][:10]) == (10, 6, "", "2026-11-01")
+    assert (s["afspilninger"], s["titler"], s["fejl"], s["fra"][:10]) == (11, 7, "", "2026-11-01")
     main.kunder.run("DELETE FROM b_profile WHERE plex_user_id=? AND id<>?", (JESPER, pid))
     c.post if False else None
     cl.post("/api/konto/find/profil", json={"uid": JESPER, "hvad": "opret", "navn": "Anden"}, headers=H)      # to profiler: kontoens historik er "Set på kontoen"
     T = setreg.tilstande(JESPER, pid)
-    assert {k for k, v in T.items() if v["t"] == "konto"} == {("movie", 4), ("movie", 6), ("tv", 700), ("tv", 702)}
+    assert {k for k, v in T.items() if v["t"] == "konto"} == {("movie", 4), ("movie", 6), ("movie", 8), ("tv", 700)}
     assert all(v["kilde"] == "kontoens historik" and v["at"] for v in T.values())
-    assert setreg.spring_over(JESPER, 0) == {("movie", 4), ("movie", 6), ("tv", 700), ("tv", 702)}            # "Hele familien"
+    assert setreg.spring_over(JESPER, 0) == {("movie", 4), ("movie", 6), ("movie", 8), ("tv", 700)}            # "Hele familien"
 
 
 def test_profilens_svar_gaar_forud_men_efter_tid(t):
@@ -114,7 +115,7 @@ def test_de_tre_bud_springer_det_sete_over_og_smagen_er_uroert(t):
     main.kunder.run("INSERT INTO b_set (pid, uid, kind, tmdb, svar, at) VALUES (?,?,?,?,?,?)", (pid, JESPER, "movie", 301, "ikke_set", "2026-12-05T10:00:00"))
     assert "Den gode western" in {x["title"] for x in bud.dagens(JESPER, pid, DAG)["kandidater"]["joker"]}
     j = cl.get(f"/api/buddy/bud?pid={pid}").json()
-    assert j["set"]["tal"]["konto"] == 2 and j["set"]["tal"]["ikke"] == 1 and j["set"]["konto"]["afspilninger"] == 3 and j["regler"]["joker_kendte"] == 700
+    assert j["set"]["tal"]["konto"] == 2 and j["set"]["tal"]["ikke"] == 1 and j["set"]["konto"]["afspilninger"] == 3 and j["regler"]["joker_kendte"] == 1500
 
 
 def test_jokeren_undgaar_de_mest_kendte(t, monkeypatch):

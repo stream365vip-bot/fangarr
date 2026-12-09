@@ -89,6 +89,8 @@ var CSS=":host{all:initial}*{box-sizing:border-box}"+
 ".buc{all:unset;cursor:pointer;display:flex;gap:12px;align-items:center;padding:8px;border-radius:14px;background:var(--surface-2,#1C1F24);min-height:44px}.buc:focus-visible{outline:2px solid #58D9AE;outline-offset:2px}"+
 ".bup{flex:none;width:54px;aspect-ratio:2/3;border-radius:8px;background:#0E1013 center/cover no-repeat}.but{display:flex;flex-direction:column;gap:2px;min-width:0}"+
 ".but b{font:700 15px/1.25 "+FT+"}.but .mu{font-size:13px}.bug{font-size:14px;line-height:1.35;color:var(--text,#E8ECEA)}"+
+".bsb{all:unset;box-sizing:border-box;cursor:pointer;display:inline-flex;align-items:center;gap:7px;min-height:44px;margin:12px 0 0;padding:0 16px;border-radius:999px;border:1px solid var(--line,#262A30);font:700 14.5px/1 "+FB+";color:var(--fg,#F4F5F6)}.bsb:hover{border-color:#58D9AE}"+
+".bsr{display:flex;align-items:center;flex-wrap:wrap;gap:7px;margin:12px 0 0;font-size:14.5px;color:var(--muted,#A3ABA8)}.bsf{all:unset;cursor:pointer;min-height:44px;padding:0 6px;font-weight:700;color:#58D9AE;text-decoration:underline;text-underline-offset:3px}"+
 ".buh{all:unset;cursor:pointer;font-size:12.5px;color:var(--muted,#A3ABA8);text-decoration:underline;padding:4px 8px;align-self:flex-start}"+
 ".bux{margin:0 8px;padding:10px;border-radius:10px;background:#0E1013;font:12px/1.45 ui-monospace,Menlo,monospace;white-space:pre-wrap;overflow-wrap:anywhere}"+
 ".hero{position:relative;margin:0 -16px;min-height:200px;background:var(--surface,#15171B) center/cover;display:flex;align-items:flex-end}"+
@@ -330,7 +332,7 @@ var T=null;
 function title(k,id){show("t","<div class='ld'>Henter …</div>",true);
 api("title",{type:k,id:id}).then(function(d){if(!ov)return;T=d;WCF=false;PCF=null;
 api("ligner",{type:k,id:id}).then(function(j){if(T===d&&j.items&&j.items.length){d.ligner=j.items;if(VIEW==="t")renderTitle();}}).catch(function(){});
-if(d.state==="plex")api("buddy",{type:k,id:id,pid:bPid()}).then(function(j){if(T===d&&j&&j.on&&(j.serie||j.mere)){d.buddy=j;if(VIEW==="t")renderTitle();}}).catch(function(){});if(d.wish&&d.wish.left)updateLeft(d.wish.left);renderTitle();
+if(d.state==="plex")api("buddy",{type:k,id:id,pid:bPid()}).then(function(j){if(T===d&&j&&j.on){if(j.serie||j.mere)d.buddy=j;if(j.kan_set){d.kset=true;d.bset=j.set||"";}if((d.buddy||d.kset)&&VIEW==="t")renderTitle();}}).catch(function(){});if(d.wish&&d.wish.left)updateLeft(d.wish.left);renderTitle();
 if(d.state==="kan"&&(!d.avail||d.avail.found==null||(d.avail.found&&!d.wish.eta&&d.type==="movie")))check();}).catch(function(e){show("t","<div class='ld'>"+esc(e.message)+"</div>");});}
 function check(){T.checking=true;renderTitle();api("check",{type:T.type,id:T.id}).then(function(j){if(!ov||!T)return;T.checking=false;T.avail={found:j.found,busy:j.busy};
 if(j.wish)T.wish=j.wish;if(j.seasons)T.seasons=j.seasons;if(j.sprog)T.sprog=j.sprog;renderTitle();}).catch(function(){T.checking=false;T.avail={found:null,busy:true};renderTitle();});}
@@ -500,6 +502,11 @@ function bEv(l,hvad,k,id){if(!l)return;try{api("buddyh",{liste:l,hvad:hvad,type:
 function bRow(x,l,i,sub,test){return "<div class='bur'><button type='button' class='buc' data-a='t' data-k='"+x.type+"' data-id='"+x.id+"' data-bl='"+(l||0)+"'><span class='bup' style=\"background-image:url('"+esc(x.poster)+"')\"></span>"+
 "<span class='but'><b>"+esc(x.title)+"</b><span class='mu'>"+esc([x.year,x.type==="tv"?"Serie":"",x.set?"Set":""].filter(Boolean).join(" · "))+"</span>"+(sub?"<span class='bug'>"+esc(sub)+"</span>":"")+"</span></button>"+
 (test&&x.hvorfor?"<button type='button' class='buh' data-a='bhv' data-i='"+i+"'>Hvorfor fik jeg den?</button>"+(BHV[x.type+":"+x.id]?"<pre class='bux'>"+esc(x.hvorfor)+"</pre><button type='button' class='buh' data-a='bkop' data-i='"+i+"'>Kopiér til Claude</button>":""):"")+"</div>";}
+// 3.39.0: "Har set den" på titelkortet – skriver kun i set-registeret (aldrig smag). Det seneste tryk kan fortrydes, så længe kortet er åbent
+function setHtml(d){if(!d.kset)return "";if(d.bset==="mig")return "<p class='bsr' role='status'>"+ic("ok",14)+" "+(d.bnu?"Markeret som set – jeg foreslår dig den ikke igen. <button type='button' class='bsf' data-a='tsf'>Fortryd</button>":"Du har set den.")+"</p>";
+return "<button type='button' class='bsb' data-a='ts'>"+ic("ok",14)+" Har set den</button>";}
+function setTryk(fortryd){var d=T;if(!d||d.bvent)return;d.bvent=true;api("bud",{pid:bPid(),hvad:fortryd?"titel_fortryd":"titel",type:d.type,id:d.id,svar:fortryd?(d.bfoer||""):undefined}).then(function(j){d.bvent=false;if(T!==d||!j||!j.ok)return;
+d.bset=j.set||"";d.bnu=!fortryd;if(!fortryd)d.bfoer=j.foer||"";renderTitle();var f=root.querySelector(fortryd?"[data-a=ts]":"[data-a=tsf]");if(f)f.focus();try{document.dispatchEvent(new CustomEvent("s365buddy"));}catch(e){}}).catch(function(){d.bvent=false;});}
 function buddyHtml(d){var b=d.buddy,h="";if(!b)return h;
 if(b.serie)h+="<h2>Fortsæt filmserien</h2><div class='bul' data-bs='"+(b.serie.liste||0)+"'>"+bRow(b.serie,b.serie.liste,-1,b.serie.navn?"Næste film i "+b.serie.navn:"Næste film i rækken",false)+"</div>";
 if(b.mere&&b.mere.items&&b.mere.items.length)h+="<h2>Mere som denne</h2>"+(b.mere.faelles?"<p class='buf'>Det har de til fælles: "+esc(b.mere.faelles)+"</p>":"")+"<div class='bul' data-bs='"+(b.mere.liste||0)+"'>"+b.mere.items.map(function(x,i){return bRow(x,b.mere.liste,i,x.grund,b.test);}).join("")+"</div>";
@@ -517,7 +524,7 @@ var key=x.type+":"+x.id;BHV[key]=!BHV[key];renderTitle();}
 function renderTitle(){var d=T;if(!d)return;var meta=[d.year,d.runtime?Math.floor(d.runtime/60)+" t "+(d.runtime%60)+" min":"",d.type==="tv"?"Serie":"",(d.genres||[]).join(", ")].filter(Boolean).join(" · ");
 var tp=!d.trailer?"":d.trailer_embed?"<button type='button' class='tp' data-a='tr' aria-label='Se trailer'>"+ic("play",16)+"</button>":"<a class='tp' href='"+esc(d.trailer)+"' target='_blank' rel='noopener' aria-label='Se trailer på YouTube'>"+ic("play",16)+"</a>";
 var h="<div class='hero' style=\"background-image:url('"+esc(d.backdrop)+"')\">"+tp+"<div class='hi'><span class='po' style=\"background-image:url('"+esc(d.poster)+"')\"></span><div><h1>"+esc(d.title)+"</h1><div class='meta'>"+esc(meta)+
-(d.rating?" · <span class='rt'>★ "+String(d.rating).replace(".",",")+"</span>":"")+"</div>"+sprogLine(d)+"</div></div></div>"+stateBox(d);
+(d.rating?" · <span class='rt'>★ "+String(d.rating).replace(".",",")+"</span>":"")+"</div>"+sprogLine(d)+"</div></div></div>"+stateBox(d)+setHtml(d);
 if(d.overview)h+="<h2>Handling</h2><p class='mu' style='font-size:14.5px'>"+esc(d.overview)+"</p>";
 if(d.collection)h+="<p class='mu'>Del af <b>"+esc(d.collection)+"</b></p>";
 if(d.cast&&d.cast.length){h+="<h2>Medvirkende</h2><div class='cast'>";d.cast.forEach(function(c){var inner="<div style=\"background-image:url('"+esc(c.photo)+"')\"></div><b>"+esc(c.name)+"</b><br><span class='mu'>"+esc(c.role)+"</span>";h+=c.id?"<button type='button' class='ca cab' data-a='person' data-id='"+c.id+"' aria-label='Se alt med "+esc(c.name)+"'>"+inner+"</button>":"<div class='ca'>"+inner+"</div>";});h+="</div>";}
@@ -583,6 +590,7 @@ else if(a==="bhv")buddyHvorfor(b,false);else if(a==="bkop")buddyHvorfor(b,true);
 else if(a==="wl")addWl(b);
 else if(a==="flw"&&T){var on=!T.following,d0=T;b.disabled=true;api("follow",{type:T.type,id:T.id,title:T.title,on:on}).then(function(j){d0.following=j.following;KAL=null;loadKal();if(T===d0)renderTitle();}).catch(function(e){b.disabled=false;b.textContent=e.message;});}
 else if(a==="person")personView(+b.getAttribute("data-id"));
+else if(a==="ts")setTryk(false);else if(a==="tsf")setTryk(true);
 else if(a==="fejl"){var tt=T?T.title+(T.year?" ("+T.year+")":""):"";close();if(window.S365Konto)window.S365Konto.open(null,{form:"fejl",title:tt});}
 else if(a==="fg"){FS_G=b.getAttribute("data-g")||null;loadFs();}
 else if(a==="eps"){e.preventDefault();toggleEps(+b.getAttribute("data-sn"));}
@@ -694,6 +702,28 @@ function hyCard(x,l){var b=hyBadge(x);return "<button type='button' class='sgc' 
 function hyLi(x){var b=hyBadge(x);return "<li><button type='button' class='hl' data-a='t' data-k='"+x.type+"' data-id='"+x.id+"'><span class='lp' style=\"background-image:url('"+esc(x.poster)+"')\"></span>"+
 "<span class='lt'><b>"+esc(x.title)+"</b><span class='mu'>"+esc(x.sub||x.year||"")+"</span></span>"+(b.t?"<i class='"+b.k+"'>"+esc(b.t)+"</i>":"")+"</button></li>";}
 var HY=null,HYR=null,HYD=null,HYFOLD={},HYALL={},HYTP=false;
+// 3.39.0, Buddy trin S2: Dine tre bud øverst på forsiden. Buddene ligger gemt på serveren pr. profil og dag; "Har set den" lader et nyt glide ind.
+var BUD=null,BUDS=null,BUDB=false,BUDN=0,BUDF=0;
+function budLoad(n){var pid=bPid();if(pid===undefined){if(BUD){BUD=null;BUDS=null;hyPaint();}return;}var nr=++BUDN;
+api("bud",{pid:pid}).then(function(j){if(nr!==BUDN||bPid()!==pid)return;if(j&&j.venter&&(n||0)<8){setTimeout(function(){if(nr===BUDN){BUDN--;budLoad((n||0)+1);}},2500);return;}BUD=j&&j.on&&j.bud&&j.bud.length?j.bud:null;hyPaint();}).catch(function(){});}
+function budKort(x){var rl="<span class='bdr'>"+esc(x.navn).toUpperCase()+"</span>";
+if(x.tom)return "<div class='bdc tm'>"+rl+"<p class='mu'>"+esc(x.tom)+"</p></div>";
+var meta=[x.year,x.type==="tv"?"Serie":"Film",x.rolle==="oensk"&&x.pris?x.pris+" point":""].filter(Boolean).join(" · ");
+return "<div class='bdc'"+(x.liste?" data-bs='"+(+x.liste)+"'":"")+"><button type='button' class='bdm' data-a='t' data-k='"+x.type+"' data-id='"+(+x.id)+"'"+(x.liste?" data-bl='"+(+x.liste)+"'":"")+"><span class='bdp' style=\"background-image:url('"+esc(x.poster)+"')\"></span>"+
+"<span class='bdx'>"+rl+"<b>"+esc(x.title)+"</b><span class='mu'>"+esc(meta)+"</span><span class='bdl'>"+esc(x.linje||"")+"</span></span></button>"+
+(x.kan_set?"<button type='button' class='bds' data-a='bs' data-r='"+esc(x.rolle)+"' data-k='"+x.type+"' data-id='"+(+x.id)+"'"+(BUDB?" disabled":"")+" aria-label='Har set "+esc(x.title)+"'>Har set den</button>":"")+"</div>";}
+function budSidst(){var s=BUDS;if(!s)return "";
+return "<div class='bdo' role='status'><span class='bdq'>Markeret som set: <b>"+esc(s.title)+"</b>."+(s.tak?" Tak – det har jeg noteret.":s.kan_bedoemmes?" Hvad syntes du?":"")+"</span>"+
+(s.kan_bedoemmes&&!s.tak?"<span class='bdv'><button type='button' data-a='bv' data-v='elsker'>Elsker den</button><button type='button' data-a='bv' data-v='kan_lide'>Kan lide den</button><button type='button' data-a='bv' data-v='ikke_for_mig'>Ikke for mig</button></span>":"")+
+"<span class='bdv'><button type='button' class='lk' data-a='bf'>Fortryd</button><button type='button' class='lk' data-a='bx'>Luk</button></span></div>";}
+function budHtml(){if(!BUD||!BUD.length)return "";
+return "<section class='bd' aria-labelledby='bdh'><div class='bdt'><span class='e bde'>BUDDY</span><h3 id='bdh'>Dine tre bud i dag</h3></div>"+budSidst()+"<div class='bdg'>"+BUD.map(budKort).join("")+"</div></section>";}
+function budTryk(b,a){var pid=bPid();if(pid===undefined||BUDB)return;
+if(a==="bx"){BUDS=null;hyPaint();return;}
+if(a==="bv"){var s=BUDS;if(!s)return;BUDB=true;api("selvset",{pid:pid,hvad:"svar",type:s.type,id:s.id,svar:b.getAttribute("data-v")}).then(function(j){BUDB=false;if(BUDS===s&&j&&j.ok)s.tak=true;hyPaint();budFokus();hyIgen();}).catch(function(){BUDB=false;hyPaint();});hyPaint();return;}
+var q=a==="bf"?(BUDS?{hvad:"fortryd",rolle:BUDS.rolle,type:BUDS.type,id:BUDS.id}:null):{hvad:"set",rolle:b.getAttribute("data-r"),type:b.getAttribute("data-k"),id:+b.getAttribute("data-id")};if(!q)return;q.pid=pid;
+BUDB=true;hyPaint();api("bud",q).then(function(j){BUDB=false;if(bPid()!==pid)return;if(j&&j.on){BUD=j.bud&&j.bud.length?j.bud:null;BUDS=a==="bf"?null:(j.sidst||null);}hyPaint();budFokus();hyIgen();}).catch(function(){BUDB=false;hyPaint();});}
+function budFokus(){BUDF=Date.now();var f=HYR&&(HYR.querySelector(".bdo button")||HYR.querySelector(".bds"));if(f)try{f.focus();}catch(e){}}
 var HYN=null,HYNYT=false;function hyNytSide(){var v=location.hash==="#nyt"&&!!HYN;if(v!==HYNYT){HYNYT=v;hyPaint();}var m=document.querySelector("a[data-nav='nyt']");if(m){m.style.display=HYN&&HYN.shelves.length?"":"none";}try{window.dispatchEvent(new Event("scroll"));}catch(e){}}
 window.addEventListener("hashchange",function(){setTimeout(hyNytSide,0);});
 function hyP(){return window.S365P||(window.S365P={});}
@@ -706,7 +736,7 @@ function hyRows(){var off=hyP().hy_off||[],out=[];hyGroups().forEach(function(g)
 function hyHead(r,n){var t=esc(r.title);if(r.head==="icon")return hyIc(r,true)+"<span class='vh'>"+t+"</span>";return (r.head==="both"?hyIc(r):"")+"<span class='ht"+(r.head==="both"?" il":"")+"'>"+t+(n!=null?"<small>"+n+(n===1?" titel":" titler")+"</small>":"")+"</span>";}
 var CHV="<svg class='cv' width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M6 9l6 6 6-6'/></svg>";
 function hyPaint(){if(!HYR)return;var c=HYR.querySelector(".c"),rows=hyRows();
-if(!HY||!HY.length){c.innerHTML="";HYR.host.hidden=true;return;}HYR.host.hidden=false;
+if((!HY||!HY.length)&&!(BUD&&BUD.length)){c.innerHTML="";HYR.host.hidden=true;return;}HY=HY||[];HYR.host.hidden=false;
 var allIn=rows.length&&rows.every(function(r){return HYFOLD[r.id];});
 var h="<div class='td'><span class='e'>TIL DIG</span><span class='tb'><button type='button' class='tl' data-a='tp'><svg width='15' height='15' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2.2' stroke-linecap='round' aria-hidden='true'><path d='M4 7h10M18 7h2M4 17h4M12 17h8'/><circle cx='16' cy='7' r='2'/><circle cx='10' cy='17' r='2'/></svg>Tilpas</button>"+
 (rows.length?"<button type='button' class='tl' data-a='fa' aria-pressed='"+allIn+"'>"+(allIn?"Fold alle ud":"Fold alle ind")+"</button>":"")+"</span></div>";
@@ -723,10 +753,10 @@ if(HYNYT&&HYN){var off=hyP().hy_off||[],nr=HYN.shelves.filter(function(r){return
 h="<div class='td'><button type='button' class='tl' data-a='nyx'>← Forsiden</button></div><h3 class='nyh'>Nyt</h3><p class='mu nyp'>Det nyeste på Stream365 og nye premierer fra tjenesterne."+(HYN.uge?" "+HYN.uge+(HYN.uge===1?" ny":" nye")+" i denne uge.":"")+"</p>";
 nr.forEach(rk);}
 else{if(HYN&&HYN.shelves.length)h+="<button type='button' class='nyk' data-a='ny'><span class='hi' style='background:#17352A;color:#8CE3B8'><svg width='17' height='17' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'>"+HYI.lyn+"</svg></span><span class='nyt'><b>Nyt</b><span class='mu'>"+(HYN.uge?HYN.uge+(HYN.uge===1?" ny":" nye")+" i denne uge":"Se det seneste på Stream365 og fra tjenesterne")+"</span></span><span class='nya' aria-hidden='true'>›</span></button>";
-rows.forEach(rk);}
+rows.forEach(rk);h=budHtml()+h;}
 h+="<p class='hp'><b>Brug for hjælp?</b> <a href='#oensk-trin'>Sådan ønsker du</a> · <a href='#app'>Plex-appen</a> · <a href='#vejledninger'>Alle vejledninger</a></p>";
 var sl=[].map.call(c.querySelectorAll(".prow"),function(x){return x.scrollLeft;});c.innerHTML=h;[].forEach.call(c.querySelectorAll(".hi.im img"),function(im){function w(){if(im.naturalHeight&&im.naturalWidth/im.naturalHeight>1.2)im.parentNode.classList.add("wd");}if(im.complete)w();else im.addEventListener("load",w);});[].forEach.call(c.querySelectorAll(".prow"),function(x,i){if(sl[i])x.scrollLeft=sl[i];});
-hySynlig();if(HYTP)hyTilpas();}
+hySynlig();if(HYTP)hyTilpas();if(BUDF&&Date.now()-BUDF<1500){var bf=HYR.querySelector(".bdo button")||HYR.querySelector(".bds");if(bf)try{bf.focus({preventScroll:true});}catch(e){}}}
 // 3.34.0: Buddys hylder måles som "Mere som denne" – rækken meldes, når den har været på skærmen, og tryk på et kort huskes
 var HYIO=null;function hySynlig(){var els=HYR.querySelectorAll("[data-bs]");if(HYIO){HYIO.disconnect();HYIO=null;}if(!els.length)return;
 function meld(el){var l=+el.getAttribute("data-bs");if(l&&!BSET[l]){BSET[l]=1;bEv(l,"synlig");}}
@@ -744,9 +774,10 @@ var f=d.contains(d.getRootNode().activeElement)&&d.getRootNode().activeElement,f
 d.innerHTML=h;d.hidden=false;var nf=fa&&d.querySelector("[data-a='"+fa+"']"+(fs!=null?"[data-"+(f.getAttribute("data-s")!=null?"s":"i")+"='"+fs+"']":""));
 if(nf&&!nf.disabled)nf.focus();else if(!fa)d.querySelector("[data-a=tpx]").focus();else d.querySelector("[data-a=tpx]").focus();}
 function hyTpClose(){HYTP=false;var d=HYD.querySelector(".tp");d.hidden=true;d.innerHTML="";var b=HYR.querySelector("[data-a=tp]");if(b)b.focus();}
-function hyLoad(){return api("hylder",{hide:hyHide(),pid:bPid()}).then(function(j){HY=j.shelves||[];HYN=j.nyt&&j.nyt.shelves&&j.nyt.shelves.length?j.nyt:null;HYNYT=location.hash==="#nyt"&&!!HYN;if(j.buddy_konto&&!window.S365BuddyKonto){window.S365BuddyKonto=true;TKI=0;paintTicker();tkHent();setInterval(function(){if(document.visibilityState==="visible")tkHent();},600000);}hyPaint();hyNytSide();paintFront();}).catch(function(){HY=null;hyPaint();});}
+function hyLoad(){budLoad();return api("hylder",{hide:hyHide(),pid:bPid()}).then(function(j){HY=j.shelves||[];HYN=j.nyt&&j.nyt.shelves&&j.nyt.shelves.length?j.nyt:null;HYNYT=location.hash==="#nyt"&&!!HYN;if(j.buddy_konto&&!window.S365BuddyKonto){window.S365BuddyKonto=true;TKI=0;paintTicker();tkHent();setInterval(function(){if(document.visibilityState==="visible")tkHent();},600000);}hyPaint();hyNytSide();paintFront();}).catch(function(){HY=null;hyPaint();});}
 function hyClick(e){var b=e.target.closest&&e.target.closest("[data-a]");if(!b)return;var a=b.getAttribute("data-a"),r=b.getAttribute("data-r");
 if(a==="t"){if(b.getAttribute("data-bl"))buddyTryk(b);else BFRA=null;open();title(b.getAttribute("data-k"),+b.getAttribute("data-id"));}
+else if(a==="bs"||a==="bf"||a==="bv"||a==="bx")budTryk(b,a);
 else if(a==="fold"){HYFOLD[r]=!HYFOLD[r];hyPaint();var nb=HYR.querySelector("[data-a=fold][data-r='"+r.replace(/'/g,"")+"']");if(nb)nb.focus();}
 else if(a==="all"){HYALL[r]=!HYALL[r];hyPaint();}
 else if(a==="fa"){var rows=hyRows(),allIn=rows.every(function(x){return HYFOLD[x.id];});rows.forEach(function(x){HYFOLD[x.id]=!allIn;});hyPaint();var nb=HYR.querySelector("[data-a=fa]");if(nb)nb.focus();}
@@ -778,6 +809,17 @@ var HY_CSS=":host{all:initial;display:block;margin:6px 0 24px;min-width:0;max-wi
 ".lp{flex:none;width:40px;height:60px;border-radius:7px;background:var(--surface-2,#1C1F24) center/cover no-repeat}.lt{flex:1;min-width:0}.lt b{display:block;font:700 14px/1.3 "+FB+";white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.lt .mu{display:block;font-size:12.5px}"+
 ".nyk{all:unset;cursor:pointer;box-sizing:border-box;display:flex;align-items:center;gap:12px;width:100%;margin:6px 0 2px;padding:10px 14px;border-radius:14px;background:var(--surface,#15171B);border:1px solid var(--line,#262A30)}.nyk:hover{border-color:#58D9AE}"+
 ".nyt{flex:1;min-width:0}.nyt b{display:block;font:800 15px/1.3 "+FT+"}.nyt .mu{display:block;font-size:13px}.nya{font:700 20px/1 "+FB+";color:#58D9AE}.nyh{margin:10px 0 2px;font:800 24px/1.2 "+FT+"}.nyp{margin:0 0 4px;font-size:14px}"+
+".bd{margin:0 0 22px;padding:14px;border-radius:18px;border:1px solid rgba(226,194,117,.5);background:linear-gradient(180deg,rgba(226,194,117,.09),rgba(226,194,117,0) 70%)}"+
+".bdt{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin:0 0 10px}.bdt h3{margin:0;font:800 19px/1.2 "+FT+"}.e.bde,.bdr{color:#E2C275}"+
+".bdg{display:grid;gap:10px;grid-template-columns:minmax(0,1fr)}@media(min-width:820px){.bdg{grid-template-columns:repeat(3,minmax(0,1fr))}}"+
+".bdc{display:flex;flex-direction:column;gap:8px;min-width:0;padding:10px;border-radius:14px;background:var(--surface,#15171B);border:1px solid var(--line,#262A30)}.bdc.tm{justify-content:center;min-height:96px}.bdc.tm p{margin:4px 0 0;font-size:14px}"+
+".bdm{all:unset;box-sizing:border-box;cursor:pointer;display:flex;gap:12px;align-items:flex-start;min-width:0;border-radius:10px}.bdm:hover b{text-decoration:underline}"+
+".bdp{flex:none;width:72px;aspect-ratio:2/3;border-radius:9px;background:var(--surface-2,#1C1F24) center/cover no-repeat}"+
+".bdx{display:flex;flex-direction:column;gap:3px;min-width:0}.bdr{font:800 11px/1.2 "+FB+";letter-spacing:.14em}.bdx b{font:800 16.5px/1.25 "+FT+";overflow-wrap:anywhere}.bdx .mu{font-size:13px}.bdl{font-size:13.5px;line-height:1.4;margin-top:2px}"+
+".bds{all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;justify-content:center;min-height:44px;margin-top:auto;border-radius:999px;border:1px solid var(--line,#262A30);font:700 14px/1 "+FB+";color:var(--fg,#F4F5F6)}.bds:hover{border-color:#58D9AE}.bds[disabled]{opacity:.5;cursor:default}"+
+".bdo{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;margin:0 0 10px;padding:10px 12px;border-radius:14px;background:var(--surface,#15171B);border:1px solid var(--line,#262A30);font-size:14.5px}.bdq{flex:1;min-width:200px}"+
+".bdv{display:flex;flex-wrap:wrap;gap:6px}.bdv button{all:unset;box-sizing:border-box;cursor:pointer;display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border-radius:999px;border:1px solid var(--line,#262A30);font:700 14px/1 "+FB+";color:var(--fg,#F4F5F6)}.bdv button:hover{border-color:#58D9AE}"+
+".bdv button.lk{border:0;padding:0 8px;color:#58D9AE;text-decoration:underline;text-underline-offset:3px}"+
 ".hp{margin:26px 0 0;font-size:14px;color:var(--muted,#A3ABA8)}.hp b{color:var(--fg,#F4F5F6);margin-right:4px}.hp a{color:#58D9AE;font-weight:700;text-decoration:none}.hp a:hover{text-decoration:underline}"+
 ".tp{position:fixed;inset:0;z-index:2147483500;display:flex;align-items:flex-end;justify-content:center;background:rgba(4,5,6,.7)}.tp[hidden]{display:none}@media(min-width:700px){.tp{align-items:center}}"+
 ".tpw{width:min(480px,100%);max-height:88vh;overflow:auto;background:var(--bg,#0B0C0E);color:var(--fg,#F4F5F6);font:15px/1.5 "+FB+";border:1px solid var(--line,#262A30);border-radius:22px 22px 0 0;padding:18px 18px 22px}@media(min-width:700px){.tpw{border-radius:22px}}"+
