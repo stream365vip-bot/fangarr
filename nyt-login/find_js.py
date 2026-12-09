@@ -719,7 +719,7 @@ return "<div class='bdo' role='status'><span class='bdq'>Markeret som set: <b>"+
 function budHtml(){if(!BUD||!BUD.length)return "";
 return "<section class='bd' aria-labelledby='bdh'><div class='bdt'><span class='e bde'>BUDDY</span><h3 id='bdh'>Dine tre bud i dag</h3></div>"+budSidst()+"<div class='bdg'>"+BUD.map(budKort).join("")+"</div>"+
 // 3.41.0, trin S3: indgangen til gennemgangen "Hvad har du selv set?"
-(BUDG>0&&window.S365Profil&&window.S365Profil.gennemgang?"<div class='bdn'><span>"+(BUDG===1?"1 titel er":BUDG+" titler er")+" set på kontoen, uden at jeg ved, om det var dig. Fortæl mig det, så rammer jeg bedre.</span><button type='button' data-a='gen'>Gå dem igennem</button></div>":"")+"</section>";}
+(BUDG>0&&window.S365Profil&&window.S365Profil.gennemgang?"<div class='bdn'><span class='bdni' aria-hidden='true'>"+BUDG+"</span><span class='bdnt'><b>Hvad har du selv set?</b><span>"+(BUDG===1?"1 titel er":BUDG+" titler er")+" set på kontoen, uden at jeg ved, om det var dig. Fortæl mig det, så rammer jeg bedre.</span></span><button type='button' data-a='gen'>Gå dem igennem</button></div>":"")+"</section>";}
 function budTryk(b,a){var pid=bPid();if(pid===undefined||BUDB)return;
 if(a==="bx"){BUDS=null;hyPaint();return;}
 if(a==="bv"){var s=BUDS;if(!s)return;BUDB=true;api("selvset",{pid:pid,hvad:"svar",type:s.type,id:s.id,svar:b.getAttribute("data-v")}).then(function(j){BUDB=false;if(BUDS===s&&j&&j.ok)s.tak=true;hyPaint();budFokus();}).catch(function(){BUDB=false;hyPaint();});hyPaint();return;}
@@ -823,8 +823,11 @@ var HY_CSS=":host{all:initial;display:block;margin:6px 0 24px;min-width:0;max-wi
 ".bdp{flex:none;width:72px;aspect-ratio:2/3;border-radius:9px;background:var(--surface-2,#1C1F24) center/cover no-repeat}"+
 ".bdx{display:flex;flex-direction:column;gap:3px;min-width:0}.bdr{font:800 11px/1.2 "+FB+";letter-spacing:.14em}.bdx b{font:800 16.5px/1.25 "+FT+";overflow-wrap:anywhere}.bdx .mu{font-size:13px}.bdl{font-size:13.5px;line-height:1.4;margin-top:2px}"+
 ".bds{all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;justify-content:center;min-height:44px;margin-top:auto;border-radius:999px;border:1px solid var(--line,#262A30);font:700 14px/1 "+FB+";color:var(--fg,#F4F5F6)}.bds:hover{border-color:#58D9AE}.bds[disabled]{opacity:.5;cursor:default}"+
-".bdn{display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px;margin:12px 2px 0;font-size:14.5px;color:var(--muted,#A3ABA8)}.bdn span{flex:1;min-width:220px}"+
-".bdn button{all:unset;box-sizing:border-box;cursor:pointer;display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:999px;border:1px solid var(--line,#262A30);font:700 14.5px/1 "+FB+";color:var(--fg,#F4F5F6)}.bdn button:hover{border-color:#58D9AE}"+
+".bdn{display:flex;align-items:center;flex-wrap:wrap;gap:12px 16px;margin:14px 0 0;padding:14px 16px;border-radius:16px;background:rgba(88,217,174,.10);border:1px solid rgba(88,217,174,.45)}"+
+".bdni{flex:none;display:grid;place-items:center;min-width:48px;height:48px;padding:0 10px;box-sizing:border-box;border-radius:999px;background:#58D9AE;color:#062219;font:800 19px/1 "+FB+"}"+
+".bdnt{flex:1;min-width:200px;display:flex;flex-direction:column;gap:3px}.bdnt b{font:700 17px/1.25 "+FB+";color:var(--fg,#F4F5F6)}.bdnt span{font-size:14.5px;line-height:1.4;color:var(--muted,#A3ABA8)}"+
+".bdn button{all:unset;box-sizing:border-box;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:0 22px;border-radius:999px;background:#58D9AE;color:#062219;font:700 16px/1 "+FB+"}.bdn button:hover{filter:brightness(1.08)}.bdn button:focus-visible{outline:2px solid #F4F5F6;outline-offset:2px}"+
+"@media(max-width:560px){.bdn button{width:100%}}"+
 ".bdo{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;margin:0 0 10px;padding:10px 12px;border-radius:14px;background:var(--surface,#15171B);border:1px solid var(--line,#262A30);font-size:14.5px}.bdq{flex:1;min-width:200px}"+
 ".bdv{display:flex;flex-wrap:wrap;gap:6px}.bdv button{all:unset;box-sizing:border-box;cursor:pointer;display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border-radius:999px;border:1px solid var(--line,#262A30);font:700 14px/1 "+FB+";color:var(--fg,#F4F5F6)}.bdv button:hover{border-color:#58D9AE}"+
 ".bdv button.lk{border:0;padding:0 8px;color:#58D9AE;text-decoration:underline;text-underline-offset:3px}"+
