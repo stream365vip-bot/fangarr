@@ -525,6 +525,8 @@ def refresh(sid, statuses=True):
                 title, year = t2 or title, y2 or year
             except Exception:
                 pass
+        if sh["source"] == "plex_nyt" and st not in ("plex", "delvist"):
+            st = "plex"     # 3.40.2: titlen kommer fra Plex selv – den skal ikke vente på, at Seerr har opdaget den (ellers blev den skjult på hylden så længe)
         kunder.run("INSERT OR REPLACE INTO g_shelf_item (shelf_id, pos, kind, tmdb, title, year, poster, added, st, start)"
                    " VALUES (?,?,?,?,?,?,?,?,?,?)", (sid, pos, kind, int(tmdb), title, year, poster,
                                                        o["added"] if o else _iso(), st, start))
@@ -563,11 +565,34 @@ def refresh_all(statuses=True):
     _state["last_refresh" if not statuses else "last_status"] = _iso()
 
 
+PLEX_KILDER, PLEX_MINUTTER = ("plex_nyt", "plex_samling"), 10
+
+
+def refresh_plex():
+    """3.40.2: hylder, der kommer direkte fra Plex ("Nyt på Stream365" og Plex-samlinger), hentes hvert 10. minut – før hver 3. time,
+    så nye premierer manglede i guiden i timevis (Jesper 9. dec.). Kun nye titler slås op hos Seerr; resten beholder deres status. Returnerer antal hylder."""
+    n = 0
+    for sh in shelves():
+        if sh["source"] not in PLEX_KILDER or not sh["enabled"]:
+            continue
+        try:
+            refresh(sh["id"], statuses=False)
+            n += 1
+        except Exception as e:
+            _state["err"] = e.__class__.__name__
+        time.sleep(1)
+    _state["last_plex"] = _iso()
+    return n
+
+
 def loop():
-    last_night, last_status = None, 0.0
+    last_night, last_status, last_plex = None, 0.0, time.time()
     while True:
         try:
             now = _now()
+            if time.time() - last_plex > PLEX_MINUTTER * 60:
+                last_plex = time.time()
+                refresh_plex()
             if now.hour == 2 and last_night != now.date():      # titlerne hentes igen om natten (efter forslagene kl. 01)
                 last_night = now.date()
                 refresh_all(statuses=True)
