@@ -202,3 +202,20 @@ def test_vejledninger_som_soegeresultat_kraever_rigtige_ord():
     import find_js
     js = find_js.FIND_JS
     assert "var BC_FYLD=/^(alle|film|" in js and "ord.length>=2||ord[0].length>=6" in js
+
+
+def test_stresstest_med_egne_spoergsmaal(k, monkeypatch):
+    cl, pid = k
+    from app.buddy import chat_test
+    assert chat_test.egne("1. første\n\n# en kommentar\n- andet >> vis flere\n  3) tredje  ") == ["første", "andet >> vis flere", "tredje"]
+    assert len(chat_test.egne("\n".join("spørgsmål %d" % i for i in range(300)))) == 120
+    kald = []
+    monkeypatch.setitem(ai.D, "ai_post", lambda payload, key: (kald.append(payload["model"]) or (200, {"stop_reason": "end_turn", "usage": {"input_tokens": 1000, "output_tokens": 50},
+                                                                                                      "content": [{"type": "text", "text": "Svar på: " + payload["messages"][-1]["content"]}]})))
+    foer = chat.brugt_i_dag(JESPER)
+    runde = chat_test.start(JESPER, pid, vent=True, model="claude-haiku-5-5", liste=["hej", "en ting >> og en til"])
+    assert chat_test.JOB["i_alt"] == 2 and chat_test.JOB["naaet"] == 2 and set(kald) == {"claude-haiku-5-5"} and len(kald) == 3 and chat.brugt_i_dag(JESPER) == foer
+    j = cl.get("/api/buddy/chat/test").json()
+    assert j["runde"] == runde and j["en_model"] and [p["spoergsmaal"] for p in j["par"]] == ["hej", "en ting >> og en til"]
+    assert j["par"][1]["A"]["tekst"] == "Svar på: og en til" and [t["q"] for t in j["par"][1]["A"]["ture"]] == ["en ting", "og en til"]
+    assert cl.post("/api/buddy/chat/test", json={"pid": pid, "egne": "  \n# kun en kommentar"}).status_code in (400, 409)

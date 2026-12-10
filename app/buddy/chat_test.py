@@ -4,6 +4,7 @@ Testens beskeder tæller ikke i døgnloftet på 40, men koster rigtige AI-penge 
 
 import json
 import random
+import re
 import threading
 
 from . import ai, chat
@@ -50,18 +51,42 @@ def _a_foerst(runde, nr):
     return random.Random("%s:%s" % (runde, nr)).random() < 0.5
 
 
-def _koer(runde, uid, pid, kurs, klar, modeller):
+GEM = ("tekst", "kort", "opslag", "ms", "kr", "tokens", "fejl", "udkast", "links", "handlinger", "pause")
+MAX_EGNE = 120
+
+
+def egne(tekst):
+    """Egne spørgsmål til en stresstest (3.49.3): ét pr. linje, højst 120. En linje med >> er en samtale i flere led ("en krimi >> vis flere >> en serie i stedet").
+    Tomme linjer, linjer der begynder med # og et nummer foran ("12. ") springes over."""
+    ud = []
+    for linje in str(tekst or "").splitlines():
+        linje = re.sub(r"^\s*(\d{1,3}[.)]|[-*•])\s+", "", linje).strip()
+        if linje and not linje.startswith("#") and len(ud) < MAX_EGNE:
+            ud.append(linje[:1600])
+    return ud
+
+
+def _koer(runde, uid, pid, kurs, klar, modeller, liste=None):
     try:
-        for nr, q in enumerate(SPOERGSMAAL, 1):
+        for nr, q in enumerate(liste or SPOERGSMAAL, 1):
+            led = [x.strip()[:chat.MAX_TEGN] for x in q.split(">>") if x.strip()][:6] or [q]
             for m in modeller:
                 grund = klar() if klar else ""
                 if grund:
                     JOB["fejl"] = grund
                     return
-                r = chat.svar(uid, pid, q, None, m, "", kurs, test=True)
+                cid, ture, kr, ms = None, [], 0.0, 0
+                for del_ in led:                      # flere led køres som én samtale
+                    r = chat.svar(uid, pid, del_, cid, m, "", kurs, test=True)
+                    cid = r.get("chat") or cid
+                    kr, ms = kr + (r.get("kr") or 0), ms + (r.get("ms") or 0)
+                    ture.append({"q": del_, **{k: r.get(k) for k in GEM}})
+                gem = dict(ture[-1], kr=round(kr, 4), ms=ms)
+                if len(ture) > 1:
+                    gem["ture"] = ture
+                gem.pop("q", None)
                 chat._run("INSERT INTO b_chat_test (runde, nr, spoergsmaal, model, svar, at) VALUES (?,?,?,?,?,?)",
-                          (runde, nr, q, m, json.dumps({k: r.get(k) for k in ("tekst", "kort", "opslag", "ms", "kr", "tokens", "fejl", "udkast", "links", "handlinger")}, ensure_ascii=False),
-                           chat._nu().isoformat(timespec="seconds")))
+                          (runde, nr, q, m, json.dumps(gem, ensure_ascii=False), chat._nu().isoformat(timespec="seconds")))
                 JOB["naaet"] += 1
     except Exception as e:
         JOB["fejl"] = e.__class__.__name__
@@ -69,17 +94,20 @@ def _koer(runde, uid, pid, kurs, klar, modeller):
         JOB["koerer"] = False
 
 
-def start(uid, pid, kurs=None, klar=None, vent=False, model=None):
+def start(uid, pid, kurs=None, klar=None, vent=False, model=None, liste=None):
     """Sæt en ny runde i gang (i baggrunden). Returnerer rundens navn – eller None, hvis en runde allerede kører.
     model: kør kun den ene model (kontrolrunde, 3.46.0) – ellers de to første i ai.MODELLER som blindtest."""
     if JOB["koerer"]:
         return None
     modeller = [model] if model in ai.MODELLER else list(ai.MODELLER)[:2]
+    liste = [q for q in (liste or []) if isinstance(q, str) and q.strip()][:MAX_EGNE] or None
+    if liste:
+        modeller = modeller[:1]                        # egne spørgsmål køres altid som kontrolrunde med én model
     runde = chat._nu().strftime("%Y-%m-%d %H:%M:%S")
     while _rows("SELECT 1 FROM b_chat_test WHERE runde=? LIMIT 1", (runde,)):        # to runder i samme sekund må ikke blandes sammen
         runde += "+"
-    JOB.update(koerer=True, runde=runde, naaet=0, i_alt=len(SPOERGSMAAL) * len(modeller), fejl="")
-    t = threading.Thread(target=_koer, args=(runde, int(uid), int(pid or 0), kurs, klar, modeller), daemon=True, name="buddy-chattest")
+    JOB.update(koerer=True, runde=runde, naaet=0, i_alt=len(liste or SPOERGSMAAL) * len(modeller), fejl="")
+    t = threading.Thread(target=_koer, args=(runde, int(uid), int(pid or 0), kurs, klar, modeller, liste), daemon=True, name="buddy-chattest")
     t.start()
     if vent:
         t.join()
@@ -116,7 +144,8 @@ def resultat(runde=None, facit=False):
         vis = {"nr": nr, "spoergsmaal": p["spoergsmaal"], "dom": p["dom"]}
         for bogstav, m in zip("AB", orden):
             s = p["svar"][m]
-            vis[bogstav] = {"tekst": s.get("tekst") or "", "kort": s.get("kort") or [], "udkast": s.get("udkast"), "links": s.get("links") or [], "handlinger": s.get("handlinger") or [], "fejl": bool(s.get("fejl"))}
+            vis[bogstav] = {"tekst": s.get("tekst") or "", "kort": s.get("kort") or [], "udkast": s.get("udkast"), "links": s.get("links") or [], "handlinger": s.get("handlinger") or [], "fejl": bool(s.get("fejl")),
+                            "ture": [{"q": t.get("q"), "tekst": t.get("tekst") or "", "kort": t.get("kort") or [], "opslag": t.get("opslag") or []} for t in s.get("ture") or []]}
             t = tal[m]
             t["kr"] += s.get("kr") or 0
             t["ms"] += s.get("ms") or 0
@@ -131,7 +160,7 @@ def resultat(runde=None, facit=False):
         lige += 1 if (p["dom"] or {}).get("bedst") == "lige" else 0
         ud.append(vis)
     doemt = sum(1 for x in ud if (x["dom"] or {}).get("bedst"))
-    res = {"runde": runde, "runder": runder, "par": ud, "doemt": doemt, "job": dict(JOB), "antal": len(SPOERGSMAAL), "en_model": en}
+    res = {"runde": runde, "runder": runder, "par": ud, "doemt": doemt, "job": dict(JOB), "antal": len(par) or len(SPOERGSMAAL), "en_model": en}
     if facit:
         res["facit"] = {"lige": lige, "modeller": [{"model": m, "navn": ai.MODELLER[m]["navn"], **{k: v for k, v in tal[m].items() if k not in ("kr", "ms")},
                                                      "kr_pr_svar": round(tal[m]["kr"] / max(1, tal[m]["svar"]), 4), "sek_pr_svar": round(tal[m]["ms"] / max(1, tal[m]["svar"]) / 1000, 1)}
