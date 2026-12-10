@@ -89,3 +89,48 @@ def test_skaermen_i_guiden():
     assert js.count('api("wish",{type:p[0],id:+p[1]})') == 1 and "Ønsk nu" in js and "Følg ønsket" in js and "Vælg sæsoner og ønsk" in js
     app = (ROD / "nyt-login" / "app.py").read_text(encoding="utf-8")
     assert '"spoerg": 900' in app and '"tekst", "chat", "hele")' in app and "opt.text" in app
+
+
+# ---------------------------------------------------------------- 3.49.1
+
+def test_vis_flere_uden_ai_og_uden_gengangere(k, monkeypatch):
+    cl, pid = k
+    _model(monkeypatch, ("kald", "soeg_bibliotek", {"genrer": ["komedie"], "max_minutter": 200, "antal": 3}), "Her er tre komedier.\nKORT: movie:101, movie:102, movie:103")
+    a = chat.svar(JESPER, pid, "noget sjovt")
+    foerste = [x["id"] for x in a["kort"]]
+    assert foerste
+    sendt = _model(monkeypatch, "Bør ikke ske.")
+    b = chat.svar(JESPER, pid, "Vis flere", a["chat"])
+    naeste = [x["id"] for x in b["kort"]]
+    assert sendt == [] and b["model"] == "" and b["kr"] == 0 and b["tekst"] == "Her er flere."              # ingen AI
+    assert naeste and not set(naeste) & set(foerste) and b["chat"] == a["chat"]
+    c2 = chat.svar(JESPER, pid, "vis flere", a["chat"])
+    assert not set(x["id"] for x in c2["kort"]) & set(foerste + naeste)
+    # til sidst er der ikke flere – og Buddy siger det
+    for _ in range(7):
+        sidste = chat.svar(JESPER, pid, "Vis flere", a["chat"])
+    assert sidste["kort"] == [] and "ikke flere" in sidste["tekst"]
+    # "En serie i stedet" skifter type og slipper filmens længdekrav
+    d = chat.svar(JESPER, pid, "En serie i stedet", a["chat"])
+    assert d["opslag"][0]["krav"]["type"] == "serie" and "max_minutter" not in d["opslag"][0]["krav"] and sendt == []
+    g = chat.til_guiden(b)
+    assert g["forslag"] == ["Vis flere", "En serie i stedet"] and "opfølgning" not in json.dumps(g)
+    # uden en tidligere søgning i samtalen går beskeden til AI'en som normalt
+    sendt = _model(monkeypatch, "Hvad leder du efter?")
+    assert chat.svar(JESPER, pid, "Vis flere")["tekst"] == "Hvad leder du efter?" and len(sendt) == 1
+    # også AI'ens egne søgninger i samme samtale springer det viste over
+    _model(monkeypatch, ("kald", "soeg_bibliotek", {"genrer": ["krimi"], "antal": 3}), "Krimier.\nKORT: movie:1, movie:2, movie:3")
+    e = chat.svar(JESPER, pid, "en krimi")
+    _model(monkeypatch, ("kald", "soeg_bibliotek", {"genrer": ["krimi"], "antal": 3}), "Flere krimier.")
+    f = chat.svar(JESPER, pid, "nogle andre krimier tak", e["chat"])
+    assert f["opslag"][0]["fundet"] == e["opslag"][0]["fundet"] - len(e["kort"])
+
+
+def test_det_ligner_ikke_en_fejl_mens_man_skriver():
+    sys.path.insert(0, str(ROD / "nyt-login"))
+    import find_js
+    js = find_js.FIND_JS
+    assert js.count("BC.skriv=true;doSearch();") == 1 and "Tryk <b>Søg</b> på tastaturet, så svarer Buddy." in js
+    assert 'if(a==="bcq"||a==="bcf"){qi.value="";bcAsk(q,true);}' in js                                       # knapper huskes ikke som seneste søgninger
+    for ord in ("giv forslag med det samme", 'aldrig, at noget er "bekræftet"'):
+        assert ord in chat.SYSTEM
