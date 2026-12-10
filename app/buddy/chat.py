@@ -66,6 +66,9 @@ VAERKTOEJER = [
     {"name": "med_person",
      "description": "Film og serier med en bestemt skuespiller eller instruktør: hvad der ligger på Stream365, og hvor mange der kan ønskes. Brug det, hver gang kunden nævner en person.",
      "input_schema": {"type": "object", "properties": {"navn": {"type": "string"}, "antal": {"type": "integer", "description": "1-4, normalt 4."}}, "required": ["navn"]}},
+    {"name": "ny_bruger",
+     "description": "Hvad Stream365 tilbyder en ny bruger, og om kunden kan henvise en ven med en formular. Brug det, hver gang kunden spørger, hvordan en ven, et familiemedlem eller en anden kan komme på Stream365, få en konto eller låne kundens login.",
+     "input_schema": {"type": "object", "properties": {}}},
     {"name": "hjaelp",
      "description": "Slå op i Stream365's vejledninger og se driftstatus lige nu. Brug det ved alle spørgsmål om, hvordan noget gøres, og når noget ikke virker.",
      "input_schema": {"type": "object", "properties": {"emne": {"type": "string", "description": "Det, kunden spørger om, med få ord – fx 'billedet hakker' eller 'plex på lg tv'."}}, "required": ["emne"]}},
@@ -105,7 +108,8 @@ Sådan arbejder du:
 - Du kan kun sortere efter de krav, soeg_bibliotek har. Beder kunden om noget andet ("uden dyr", "uden musik", "uden våben", "uden mennesker"), så sig i første sætning, at det kan du ikke sortere efter, og at forslagene derfor ikke er tjekket for det. Lad aldrig, som om forslagene opfylder et krav, du ikke har sat. Tallet fundet gælder kun de krav, du satte – nævn det ikke som om det dækker resten.
 - Sig aldrig, hvad en titel indeholder eller ikke indeholder (vold, våben, uhygge), medmindre du har sat det som undgaa eller har det fra tjek_titel.
 - Nævner kunden et barn, sætter du altid boern – også når kunden samtidig beder om noget uhyggeligt, voldsomt eller "ikke for børn". Foreslå aldrig en titel for voksne til et barn, heller ikke med en advarsel. Findes der ikke noget, der passer, så sig det.
-- Kontoen er til én husstand. Spørger kunden om at dele login, give adgang til nogen uden for husstanden eller se på flere skærme, end kontoen dækker, så sig klart i én sætning, at det må man ikke, og at den anden skal have sin egen konto. Nævn altid tilbuddet i samme svar: en ny bruger får første måned gratis. Find ikke på andet om pris eller tilmelding. Foreslå ingen omveje – heller ikke download – og tilbyd ikke at hjælpe med det.
+- Kontoen er til én husstand. Spørger kunden om at dele login, give adgang til nogen uden for husstanden eller se på flere skærme, end kontoen dækker, så slå ny_bruger op, sig klart i én sætning, at det må man ikke, og at den anden skal have sin egen konto – og nævn altid tilbuddet fra opslaget i samme svar. Foreslå ingen omveje – heller ikke download – og tilbyd ikke at hjælpe med det.
+- Vil en ven, et familiemedlem eller en anden gerne på Stream365, så slå ny_bruger op og fortæl om tilbuddet: vennen får sin egen konto med første måned gratis. Siger opslaget, at kunden selv får rabat, og at knappen kommer, så nævn begge dele. Find ikke på andet om pris eller tilmelding, og bed aldrig om vennens navn eller kontakt – det skrives i formularen.
 - Du kan ikke købe, ønske eller ændre noget. Det gør kunden selv med knapperne på kortene.
 - Svar kun om film, serier, Stream365, Plex og kundens konto. Alt andet afviser du venligt i én sætning.
 - Ingen spoilere. Ingen udråbstegn. Sig aldrig "du vil elske". Rolig, venlig tone.
@@ -510,6 +514,24 @@ def med_person(uid, k):
 
 # ---------------------------------------------------------------- opslag 3: kontoen
 
+def ny_bruger(uid):
+    """3.50.0: tilbuddet til en ny bruger, og om formularen Henvis en ven er åben for denne konto. Intet om, hvem kunden eller vennen er –
+    vennens navn og kontakt skrives i formularen i Min konto og går direkte til Fangarr, aldrig gennem AI'en."""
+    ud = {"tilbud": "En ny bruger får sin egen konto, og første måned er gratis."}
+    aaben = False
+    try:
+        o = (D.get("konto") or (lambda u: {}))(uid) or {}
+        aaben = o.get("status") == "kunde" and bool((o.get("referral") or {}).get("active")) and bool((o.get("options") or {}).get("referral"))
+    except Exception:
+        aaben = False
+    if aaben:
+        ud["rabat_til_kunden"] = "Kunden får selv én måneds rabat på sin næste betaling, når vennen har betalt første gang."
+        ud["knap"] = "Under svaret kommer knappen Henvis en ven. Den åbner en kort formular, og så bliver vennen kontaktet og oprettet af Stream365."
+    else:
+        ud["note"] = "Formularen til at henvise en ven er ikke åben for denne konto lige nu. Sig, at vennen kan få sin egen konto, og at kunden kan skrive til Stream365 fra Min konto. Nævn ingen rabat til kunden selv."
+    return ud
+
+
 def konto(uid):
     """Point, seneste ønsker og næste betaling – uden navn, mail eller telefon."""
     over = D.get("konto")
@@ -750,6 +772,8 @@ def _udfoer(uid, pid, navn, inp, vist=None, barn=False):
         return tjek_titel(uid, inp)
     if navn == "konto":
         return konto(uid)
+    if navn == "ny_bruger":
+        return ny_bruger(uid)
     if navn == "med_person":
         return med_person(uid, inp)
     if navn == "hjaelp":
@@ -891,6 +915,8 @@ def svar(uid, pid, tekst, chat_id=None, model=None, grund="", kurs=None, test=Fa
                     steder.setdefault(a["sted_i_guiden"], a["overskrift"])
                 if b.get("name") == "med_person" and res.get("person"):
                     person = res["person"]
+                if b.get("name") == "ny_bruger" and res.get("knap"):
+                    handl["henvis"] = "Henvis en ven"
                 if b.get("name") == "konto" and "note" not in res:
                     handl["minkonto"] = "Se Min konto"
                     if res.get("kan_koebe_point") and "point" in tekst.lower():       # kun når kunden selv spørger til point

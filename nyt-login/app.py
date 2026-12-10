@@ -1695,6 +1695,7 @@ if(a==="copysec")getCode(el).then(function(p){copy(p,b);}).catch(function(){});
 });
 fetch("/api/konto",{credentials:"same-origin"}).then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error(j.detail||"Det kan ikke lade sig gøre lige nu.");return j;});})
 .then(function(d){D=d;if(d.first_name)root.getElementById("kt").textContent="Hej "+d.first_name;bd.innerHTML=render(d);
+if(opt.form==="ven"&&d.options&&d.options.referral&&d.referral&&d.referral.active){openForm("ven");}
 if(opt.form==="fejl"&&d.options){openForm("fejl");var tb=root.querySelector('[data-ch="what"] [data-v="titel"]');if(tb)tb.click();var ti=root.getElementById("ff_title");if(ti&&opt.title)ti.value=String(opt.title).slice(0,100);var tx=root.getElementById("ff_text");if(tx){if(opt.text&&!tx.value)tx.value=String(opt.text).slice(0,300);tx.focus();}}})
 .catch(function(e){bd.innerHTML='<div class="ld">'+esc(e.message)+'</div>';});
 }
