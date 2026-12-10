@@ -950,7 +950,7 @@ function bcFaldHtml(){var t=BC.fald;BC.fald="";return t?"<div class='bcfa'>"+esc
 /* Vejledningerne som søgeresultat (uden AI): afsnit i guiden, hvis overskrift indeholder det, der er skrevet. */
 function bcGuideHtml(q){if(!bcOn())return "";var n=bcNorm(q);if(n.length<3)return "";var h="",ant=0;
 [].forEach.call(document.querySelectorAll("section[id] > h2, section[id] h2"),function(el){if(ant>=2)return;var sec=el.closest("section[id]");if(!sec)return;var t=bcNorm(el.textContent);
-if(n.split(" ").every(function(w){return w.length<3||t.indexOf(w)>=0;})&&n.split(" ").some(function(w){return w.length>=3;})){ant++;h+="<button type='button' class='bcgv' data-a='bcg' data-s='#"+esc(sec.id)+"'><i>?</i><div>"+esc(el.textContent.trim())+"<span>Åbn vejledningen i guiden</span></div></button>";}});
+if(n.split(" ").every(function(w){return w.length<4||t.indexOf(w)>=0;})&&n.split(" ").some(function(w){return w.length>=4;})){ant++;h+="<button type='button' class='bcgv' data-a='bcg' data-s='#"+esc(sec.id)+"'><i>?</i><div>"+esc(el.textContent.trim())+"<span>Åbn vejledningen i guiden</span></div></button>";}});
 return h?"<div class='bcsl' style='margin-top:2px'>I VEJLEDNINGERNE</div>"+h:"";}
 function bcSend(){var q=qi.value.trim();if(q.length<2||!bcOn()){doSearch();return;}var s=bcSpm(q);
 if(s===0){bcHusk(q);doSearch();return;}if(s===2){bcAsk(q);return;}
@@ -990,7 +990,7 @@ if(r.efter&&!fold)h+="<p style='margin-top:9px'>"+esc(r.efter)+"</p>";
 (r.links||[]).slice(0,1).forEach(function(l){h+="<button type='button' class='bclk g' data-a='bcg' data-s='"+esc(l.sted)+"'>Se hele vejledningen i guiden →</button>";});
 if(r.udkast){var u=r.udkast,tt=u.titel+(u.aar?" ("+u.aar+")":"");h+="<div class='bcdr'><b>"+esc(u.titel)+" · "+esc(u.problem_tekst)+"</b>"+esc(u.tekst)+"<div class='bcbt'><button type='button' class='p' data-a='bcm' data-t='"+esc(tt)+"' data-x='"+esc(u.tekst)+"'>Meld fejlen</button></div></div>";}
 else if(tr.length&&window.S365Konto)h+="<div class='bcfl'><span>Virker det stadig ikke?</span><button type='button' data-a='bcm'>Meld en fejl</button></div>";
-if((r.handlinger||[]).length){h+="<div class='bcbt'>";r.handlinger.forEach(function(x,n){h+="<button type='button' class='"+(n?"":"p")+"' data-a='bch' data-v='"+esc(x.type)+"'>"+esc(x.tekst)+"</button>";});h+="</div>";}
+if((r.handlinger||[]).length){h+="<div class='bcbt'>";r.handlinger.forEach(function(x,n){h+="<button type='button' class='"+(n?"":"p")+"' data-a='bch' data-v='"+esc(x.type)+"'"+(x.id?" data-id='"+(+x.id)+"'":"")+">"+esc(x.tekst)+"</button>";});h+="</div>";}
 (r.kort||[]).forEach(function(k){h+=bcKort(k);});
 h+="</div>";
 if(i===BC.ture.length-1&&(r.forslag||[]).length){h+="<div class='bcfq'>";r.forslag.forEach(function(f){h+="<button type='button' data-a='bcf' data-q='"+esc(f)+"'>"+esc(f)+"</button>";});h+="</div>";}
@@ -1012,7 +1012,7 @@ else if(a==="bcw"||a==="bcwn"||a==="bcwj"){var wk=b.getAttribute("data-k")+":"+b
 else if(a==="bcs"){var l=BC.ture[BC.ture.length-1];qi.value=l?l.q:qi.value;hist=[];doSearch();}
 else if(a==="bcn"){BC.nr++;BC.ture=[];BC.chat=null;BC.alle={};BC.gl=false;qi.value="";hist=[];VIEW="start";startView();root.querySelector("[data-a=back]").hidden=true;try{qi.focus();}catch(e){}}
 else if(a==="bcg")bcGaaTil(b.getAttribute("data-s"));
-else if(a==="bch"){var v=b.getAttribute("data-v");if(v==="pointshop"){if(PTon()){buyView();return true;}close();setTimeout(function(){window.S365News&&window.S365News.shop&&window.S365News.shop({});},200);}else{close();setTimeout(function(){window.S365Konto&&window.S365Konto.open(null,{});},200);}}
+else if(a==="bch"){var v=b.getAttribute("data-v");if(v==="person"){personView(+b.getAttribute("data-id"));return true;}if(v==="pointshop"){if(PTon()){buyView();return true;}close();setTimeout(function(){window.S365News&&window.S365News.shop&&window.S365News.shop({});},200);}else{close();setTimeout(function(){window.S365Konto&&window.S365Konto.open(null,{});},200);}}
 else if(a==="bcm"){var tt=b.getAttribute("data-t")||"",tx=b.getAttribute("data-x")||"";close();setTimeout(function(){window.S365Konto&&window.S365Konto.open(null,{form:"fejl",title:tt,text:tx});},200);}
 else return false;return true;}
 function bcNulstil(){BC.nr++;BC.ture=[];BC.chat=null;BC.alle={};BC.gl=false;BC.fald="";BC.w={};}
