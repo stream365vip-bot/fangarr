@@ -57,3 +57,8 @@ def test_skaermen_soegning_og_knap():
     assert "function bcFab(){var on=bcOn()" in js and "z-index:15" in js and 'classList.toggle("s365-buddy",on)' in js and "bcFab();setInterval(bcFab,2000);" in js
     assert 'var skjul=!!ov||document.documentElement.style.overflow==="hidden";' in js and "new MutationObserver(bcFab)" in js      # 3.51.1: væk, mens et vindue er åbent
     assert "buddy_kan.py" in (ROD / "nyt-login" / "Dockerfile").read_text(encoding="utf-8")
+
+
+def test_ny_udgave_af_guidens_script_bruges_med_det_samme():
+    app = (ROD / "nyt-login" / "app.py").read_text(encoding="utf-8")
+    assert 'src="/api/find.js?v=%s" defer' in app and 'JS_V = {"find": hashlib.sha1(FIND_JS.encode("utf-8")).hexdigest()[:10]' in app

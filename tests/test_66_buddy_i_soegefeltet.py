@@ -303,3 +303,22 @@ def test_ligner_en_hel_filmserie(k):
     assert not {x["tmdb"] for x in r["titler"]} & {701, 702, 703}                         # resten af serien "ligner" ikke – den er serien
     assert chat.soeg_bibliotek(JESPER, pid, {"ligner": "Findes slet ikke nogen steder"})["titler"] == []
     assert "også når det er navnet på en hel filmserie" in chat.SYSTEM
+
+
+def test_en_serie_i_stedet_efter_noget_der_ligner_en_film(k, monkeypatch):
+    """3.51.2: film, der ligner en film -> "En serie i stedet" skal give serier, der ligner – ikke "Der er ikke flere, der passer"."""
+    cl, pid = k
+    from test_53_buddy_smag import _kat
+    _kat(801, titel="Kilden til det hele", stemmer=5000, komedie=1)
+    for i in range(3):
+        _kat(810 + i, kind="tv", titel="Serien der ligner %d" % i, stemmer=900, komedie=1)
+    chat.motor._C["stempel"] = None
+    film = chat.soeg_bibliotek(JESPER, pid, {"ligner": "Kilden til det hele", "ogsaa_sete": True})
+    assert film["titler"] and all(x["type"] == "movie" for x in film["titler"])                   # uden ønske om serier: samme slags som udgangspunktet, som før
+    serier = chat.soeg_bibliotek(JESPER, pid, {"ligner": "Kilden til det hele", "type": "serie", "ogsaa_sete": True})
+    assert serier["titler"] and all(x["type"] == "tv" for x in serier["titler"])
+    _model(monkeypatch, ("kald", "soeg_bibliotek", {"ligner": "Kilden til det hele"}), "Her er nogle, der minder om den.\nKORT: " + ", ".join("movie:%d" % x["tmdb"] for x in film["titler"][:3]))
+    a = chat.svar(JESPER, pid, "noget der minder om Kilden til det hele", test=True)
+    sendt = _model(monkeypatch, "Bør ikke ske.")
+    b = chat.svar(JESPER, pid, "En serie i stedet", a["chat"], test=True)
+    assert not sendt and b["kort"] and all(x["type"] == "tv" for x in b["kort"]) and b["tekst"].startswith("Her er serier i stedet")

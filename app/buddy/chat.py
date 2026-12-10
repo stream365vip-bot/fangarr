@@ -348,7 +348,10 @@ def soeg_bibliotek(uid, pid, k, _uden=False, skjul=None):
         if kilde:                                      # ... og vis ikke resten af filmserien som noget, der "ligner"
             sm = T[kilde].get("samling")
             lig_fra = ramt | ({key for key, t in T.items() if t.get("samling") == sm} if sm else set())
-        r = motor.ligner(kilde[0], kilde[1], n=50, loft=50) if kilde else None
+        # 3.51.2: beder kunden om den anden slags ("En serie i stedet" efter film, der ligner en film), sammenlignes der på tværs af film og serier –
+        # ellers fandt opslaget kun samme slags som udgangspunktet, og svaret blev "Der er ikke flere, der passer" (Jesper 10. dec.)
+        kryds = bool(kilde) and typ is not None and (kilde[0] == "movie") != (typ == "film")
+        r = motor.ligner(kilde[0], kilde[1], begge=kryds, n=300 if kryds else 50, loft=300 if kryds else 50) if kilde else None
         if not r:
             return {"titler": [], "fundet": 0, "note": "Titlen '%s' ligger ikke i biblioteket, så der kan ikke søges på det, der ligner den." % str(k["ligner"])[:60]}
         lig = {(x["kind"], x["tmdb"]): x["score"] for x in r["titler"]}

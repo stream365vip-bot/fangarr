@@ -32,6 +32,10 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Redirect
 from find_js import FIND_JS   # 2.8.0: Find og ønsk
 from buddy_js import BUDDY_JS   # 3.25.0: Buddy – profiler og "Hvem ser?"
 
+# 3.51.2: browseren gemmer find.js og buddy.js i fem minutter. Et mærke på adressen, der skifter med indholdet, gør at en ny udgave bruges,
+# så snart siden hentes igen – ellers så en rettelse ud til ikke at virke lige efter en opdatering (Buddy-knappen, 10. dec.)
+JS_V = {"find": hashlib.sha1(FIND_JS.encode("utf-8")).hexdigest()[:10], "buddy": hashlib.sha1(BUDDY_JS.encode("utf-8")).hexdigest()[:10]}
+
 SITE_DIR = os.path.realpath(os.environ.get("SITE_DIR", "/site"))
 # Fra 29. nov. 2026 ligger guidens tekst (index.html) i repoet som nyt-login/guide.html og bygges med ind i appen.
 # Billeder (img/) og _regler.json ligger stadig i SITE_DIR. GUIDE: "site" bruger index.html i SITE_DIR som før.
@@ -2047,8 +2051,8 @@ def site(path: str, req: Request):
            ('<script src="/api/status.js" defer></script>' if UPTIME_URL else "") + \
            ('<script src="/api/nyheder.js" defer></script>' if NEWS_ON else "") + \
            ('<script src="/api/konto.js" defer></script>' if KONTO_ON and has_accepted(s[0]) else "") + \
-           ('<script src="/api/find.js" defer></script>' if KONTO_ON and FIND_ON and has_accepted(s[0]) else "") + \
-           ('<script src="/api/buddy.js" defer></script>' if KONTO_ON and FIND_ON and has_accepted(s[0]) else "") + \
+           ('<script src="/api/find.js?v=%s" defer></script>' % JS_V["find"] if KONTO_ON and FIND_ON and has_accepted(s[0]) else "") + \
+           ('<script src="/api/buddy.js?v=%s" defer></script>' % JS_V["buddy"] if KONTO_ON and FIND_ON and has_accepted(s[0]) else "") + \
            ('<script src="/api/klokke.js" defer></script>' if KONTO_ON and has_accepted(s[0]) else "") + \
            ('<script src="/api/stat.js" defer></script>' if not stat_excluded(s[0], s[1]) else "")
     if is_html and tags:
