@@ -655,7 +655,7 @@ var userToggled=false,lastOpen=null;
 var ST={cls:"na",problem:false,txt:""},PANEL=false;host.style.display="none";
 var dh=document.createElement("span");dh.setAttribute("data-s365-tool","status");var dr=dh.attachShadow?dh.attachShadow({mode:"open"}):dh;
 dr.innerHTML="<style>"+TOOL_BTN+".d{width:11px;height:11px;border-radius:50%;background:#6B7280}.ok .d{background:var(--d-updot,#58D9AE);box-shadow:0 0 0 3px rgba(88,217,174,.2)}"+
-".down .d{background:#F27D77;box-shadow:0 0 0 3px rgba(242,125,119,.3)}.pending .d{background:#F2C14E}.maintenance .d,.info .d{background:#7AA7FF}</style><button type='button' aria-expanded='false'><span class='d' aria-hidden='true'></span></button>";
+".down .d{background:#F27D77;box-shadow:0 0 0 3px rgba(242,125,119,.3)}.pending .d{background:#F2C14E}.maintenance .d,.info .d{background:#7AA7FF}.lb{margin-left:8px;font:700 13.5px/1 inherit;font-family:inherit}@media(max-width:359px){.lb{display:none}}</style><button type='button' aria-expanded='false'><span class='d' aria-hidden='true'></span><span class='lb' aria-hidden='true'>Drift</span></button>";
 var db=dr.querySelector("button");s365tools().appendChild(dh);
 function paintDot(){db.className=ST.cls;db.setAttribute("aria-label","Driftstatus: "+(ST.txt||"henter")+" – tryk for adresser og oppetid");db.title="Driftstatus: "+(ST.txt||"");db.setAttribute("aria-expanded",PANEL?"true":"false");}
 function layout(){var d=box.querySelector("details");
