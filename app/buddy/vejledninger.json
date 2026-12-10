@@ -1,0 +1,140 @@
+[
+ {
+  "id": "start",
+  "sted": "#start",
+  "overskrift": "Klar på fem trin",
+  "tekst": "Kom i gang. Gør de fem ting én gang, så har du den bedste oplevelse. Har vi oprettet din Plex-konto, er dansk tale og tekster og Plex' eget indhold allerede sat op for dig – så mangler du kun at hente appen, fastgøre bibliotekerne og vælge billedkvalitet. Hent Plex-appen, og log ind. Plex findes til stort set alle tv, telefoner og computere. Log ind med den Plex-konto, du har fået adgang med. Se, hvor du finder appen. Fastgør Stream365's biblioteker. Så står Film, Serier, TV og Animation øverst i menuen, og forsiden viser det nyeste. Gør det i hver app – det huskes pr. enhed. Sådan gør du. Slå Plex' eget indhold fra. Plex viser som standard egne gratisfilm, kanaler og reklamer. Slår du dem fra, ser du kun det, der ligger på Stream365. Seks kontakter, så er der ro. Vælg dansk som undertekstsprog. Så tænder teksterne af sig selv, hver gang der ikke tales dansk. Sådan vælger du sprog. Vælg den rigtige billedkvalitet. Plex vælger tit en lav kvalitet, når du ser hjemmefra. Maksimum på et 4K-tv, 1080p på alt andet. Sådan får du det bedste billede"
+ },
+ {
+  "id": "app",
+  "sted": "#app",
+  "overskrift": "Plex på alle dine skærme",
+  "tekst": "Kom i gang. Start filmen på tv'et i stuen, og se den færdig på telefonen i toget. Plex husker, hvor du slap. Appen hedder Plex og er gratis at hente. Du logger ind med samme konto alle steder. Smart-tv. Samsung og LG: åbn tv'ets app-butik, søg efter Plex , og installér. Tv-boks og Chromecast. Apple TV, Android TV og Chromecast med Google TV: hent Plex i boksens app-butik. Telefon og tablet. iPhone og iPad: App Store. Android: Google Play. Søg efter Plex. Computer. Åbn app.plex.tv i din browser. Der skal ikke installeres noget. Første gang. Log ind med det brugernavn og kodeord, du har fået fra os. Du kan altid se dem under Min konto her i guiden. Har du i stedet fået en invitation på mail fra Plex, så acceptér den først. Hold appen opdateret. Nye udgaver retter fejl og giver bedre afspilning. Slå automatisk opdatering til, hvis din enhed kan"
+ },
+ {
+  "id": "roligere",
+  "sted": "#roligere",
+  "overskrift": "Fjern Plex' egne film, kanaler og reklamer",
+  "tekst": "Kom i gang. Plex viser som standard sit eget gratis indhold ved siden af Stream365: film med reklamer, live-kanaler og forslag fra streamingtjenester. Det har intet med os at gøre, og det fylder op på forsiden og i søgningen. Du kan slå det hele fra, så du kun ser indhold fra Stream365. Åbn Plex i en browser. Gå til app.plex.tv på computer eller mobil, og log ind med den konto, du bruger til Stream365. Online mediekilder følger din konto, så de skal kun slås fra ét sted. Fastgørelsen af bibliotekerne skal gøres i hver app. Gå til Online mediekilder. Klik på skruenøglen øverst til højre for at åbne indstillingerne. Vælg derefter Online mediekilder i menuen til venstre under dit kontonavn. Du kan også gå direkte til siden:. app.plex.tv/desktop/#!/settings/online-media-sources. Sæt alle seks punkter til Deaktiveret. Klik på Redigér ud for hvert punkt, vælg Deaktiveret , og gem. Sådan skal siden se ud, når du er færdig:. Fra Live TV. Plex' gratis tv-kanaler med reklamer. Fra Movies & Shows. Plex' gratis film og serier med reklamer, også kaldet On Demand. Fra Opdag-kilde. Plex' Opdag-side med forslag fra Netflix, Disney+ og andre tjenester. Fra Vis \"flere måder at se på\" søgeresultater. Fjerner resultater fra andre tjenester, når du søger. Fra Vis tilgængelighed fra andre streamingtjenester på detaljesider. Fjerner \"Se på Netflix\" og lignende, når du åbner en titel. Fra Vis aktivite"
+ },
+ {
+  "id": "kvalitet",
+  "sted": "#kvalitet",
+  "overskrift": "Få det billede, filmen er lavet til",
+  "tekst": "Kom i gang. Én indstilling er forskellen på et gråt, grynet billede og skarp 1080p eller 4K med fuld lyd. Plex skruer ofte selv ned for kvaliteten, når du ikke er på samme netværk som serveren. Vælger du den rigtige kvalitet til din skærm, sendes filmen, præcis som den ligger. Det giver det bedste billede, og det belaster serveren mindst, så der er mere kraft til alle. Sådan vælger du. Åbn Indstillinger i Plex-appen på den enhed, du ser på. Find punktet om video eller kvalitet. Det hedder typisk Videokvalitet eller Kvalitet. Sæt Fjernkvalitet (kvalitet uden for hjemmet): 4K-tv: Maksimum eller Original. Almindeligt tv, telefon eller computer: 1080p (20 Mbps). Slå Justér automatisk kvalitet fra, hvis punktet findes. Gør det på hver enhed. Indstillingen gemmes på enheden, ikke på kontoen. Navnene varierer lidt fra app til app. Har du en langsom forbindelse, fx på mobildata, kan du vælge en lavere kvalitet for den enkelte film, mens den spiller. Maksimum (Original) 4K-tv. 1080p 20 Mbps · andre skærme. 720p 4 Mbps. 480p 1,5 Mbps. Film i 4K. De nyeste film kommer også i 4K, den skarpeste kvalitet. Du kender dem på den lilla stribe i venstre side af plakaten og den lilla 4K-fane. 4K-udgaven kommer nogle gange lidt senere end den almindelige. Har du et 4K-tv og Fjernkvalitet på Maksimum, vælger Plex selv 4K. Det kræver cirka 25 Mbit/s, så brug helst kabel eller 5 GHz wifi. Har du ikke "
+ },
+ {
+  "id": "forside",
+  "sted": "#forside",
+  "overskrift": "Forsiden viser det nyeste og det mest sete",
+  "tekst": "Find noget at se. Forsiden har kun de rækker, du har brug for: det nyeste og det, flest ser lige nu. Forsiden viser kun nyudgivne film og serier. Lægger vi en ældre titel på serveren, kommer den ikke på forsiden. Den finder du inde i biblioteket, altså Film, Serier, TV eller Animation. Den har mærket \"Ny\" den første uge, og vil du se alt, hvad der er tilføjet for nylig, kan du sortere biblioteket efter Dato tilføjet. Premiere · Film Film. Mest sete · Film Film. Premiere · Serier Serier. Mest sete · Serier Serier. Premiere · TV TV. Premiere · Animation Animation. Premiere. Nyudgivne film og serier, sorteret efter hvornår de kom på Stream365. Det nyeste står først. En serie bliver på sin plads og hopper ikke op igen, hver gang der kommer et nyt afsnit. Mest sete. Det, som flest af Stream365's brugere ser lige nu. Rækken følger med, når noget bliver populært"
+ },
+ {
+  "id": "plakater",
+  "sted": "#plakater",
+  "overskrift": "Se det vigtigste uden at åbne titlen",
+  "tekst": "Find noget at se. Film, tegnefilm og serier har sorte piller med de vigtigste oplysninger øverst og nederst, og en farvet stribe i siden, når der er noget særligt lige nu. Alt sidder samme sted hver gang, så du hurtigt lærer at aflæse det. Plex' eget flueben for sete film er stadig i øverste højre hjørne. Sommerhuset Eksempel. 7.4 1 t 52 m. KOMEDIE. N Y. Ny film med dansk tale. Fjeldet Eksempel. 8.9 2 t 49 m. 3 / 3 FANTASY. 4 K. 12. 4K-film, der snart forsvinder. Skovens Sang Eksempel. 6.9 47 m. 2 / 4 EVENTYR. Tegnefilm i en filmserie. Havnen Eksempel. 8.2 KØRER. S 3 KRIMI. 2. Serie i gang – næste afsnit om 2 dage. Øverst. 7.4 Bedømmelsen på IMDb, fra 1 til 10. 8.9 Kronen betyder, at filmen er på IMDb's liste over de 250 bedste film nogensinde. 1 t 52 m Spilletid: 1 time og 52 minutter. Film under en time viser kun minutter, fx 47 m. Nederst. 2 / 4 Filmen er nummer 2 i en filmserie med 4 film. Praktisk, når du vil se dem i rigtig rækkefølge. Filmen har dansk tale. KOMEDIE Genren på dansk. Har en film flere genrer, vises den, der beskriver den bedst. Farven viser slags:. ACTION GYSER KRIMI SCI-FI DRAMA FAMILIE DOKUMENTAR. Striber og faner i siden. NY Gul stribe og fane i højre side: titlen kom på Stream365 inden for de sidste 7 dage. Det gælder også ældre titler, der lige er tilføjet. 4K Lilla stribe og fane i venstre side: titlen findes i 4K-kvalitet. Sådan ser du 4K. 12 Rød st"
+ },
+ {
+  "id": "soeg",
+  "sted": "#soeg",
+  "overskrift": "Find præcis det, du har lyst til",
+  "tekst": "Find noget at se. En krimi fra 2020'erne med mindst 7 på IMDb, som du ikke har set? Det tager ti sekunder. Hvert bibliotek kan filtreres og sorteres, og søgningen finder både titler, skuespillere og instruktører. Filtrér og sortér i et bibliotek. Åbn Film , Serier , TV eller Animation , og vælg fanen Bibliotek. Brug filtrene øverst: Genre , År , Uset , Skuespiller med flere. Du kan kombinere dem. Skift sorteringen til fx Dato tilføjet for det nyeste eller Bedømmelse for det bedste. Tip: \"Uset\" + \"Dato tilføjet\" viser alt det nye, du ikke har set endnu. Uset Genre: Krimi Årti: 2020'erne Bedømmelse. Søg på tværs. Søgefeltet finder titler i alle fire biblioteker på én gang. Prøv også et navn: du får alt, en skuespiller eller instruktør har lavet. Gå på opdagelse fra en film. Tryk på en skuespiller på filmens side for at se deres andre film på Stream365. Nederst finder du lignende titler. Læs plakaten. Bedømmelse, spilletid, genre og dansk tale står på plakaten, så du kan vælge uden at åbne titlen. Se alle mærkerne"
+ },
+ {
+  "id": "samlinger",
+  "sted": "#samlinger",
+  "overskrift": "Samlinger, filmserier og din huskeliste",
+  "tekst": "Find noget at se. Se alle film i en serie i den rigtige rækkefølge, og glem aldrig den film, nogen anbefalede. Samlinger. Fanen Samlinger i et bibliotek samler film, der hører sammen: filmserier, studier og temaer. Åbn en samling for at se alle film i den. Den rigtige rækkefølge. Tallet 2 / 4 nederst på plakaten viser filmens plads i serien, så du ikke kommer til at starte med toeren. Huskeliste. Tryk på bogmærket på en titel for at gemme den på din huskeliste. Listen følger din konto og findes på alle dine enheder. Huskelisten er kun en liste. En titel, du lægger på huskelisten, bliver ikke automatisk ønsket. Mangler den på Stream365, skal du ønske den her i guiden. Tip: brug den som weekendplan. Læg tre-fire titler på huskelisten i løbet af ugen. Så er valget truffet, når I sætter jer i sofaen"
+ },
+ {
+  "id": "se",
+  "sted": "#se",
+  "overskrift": "Tekster, lyd og genveje i afspilleren",
+  "tekst": "Mens du ser. Dansk tekst med ét tryk, direkte forbi introen, og videre til næste afsnit af sig selv. Undertekster og lydspor. Tryk på skærmen (eller OK på fjernbetjeningen), mens filmen spiller. Vælg ikonet for undertekster , og vælg Dansk. Samme sted skifter du lydspor , fx til dansk tale på en tegnefilm. Gør det én gang for alle: åbn Plex i browseren, og gå til. Indstillinger › Konto › Sprog › Foretrukket undertekstsprog: Dansk. Alt nyt på Stream365 har danske tekster eller dansk tale. Læs hvordan. Undertekster Vi ses i morgen. Samme sted. Spring intro over. Når introen begynder, viser Plex knappen Spring intro over på de fleste serier. Ét tryk, og du er fremme ved handlingen. Ved rulleteksterne tilbyder Plex at gå videre til næste afsnit. Perfekt til en hel aften med samme serie. Intro Spring intro over. Fortsæt, hvor du slap. Rækken Fortsæt med at se på forsiden husker alt, du er i gang med, på tværs af dine enheder. Næste afsnit af sig selv. Plex starter næste afsnit automatisk. Vil du hellere vælge selv, kan du slå Afspil næste automatisk fra i appens indstillinger. Ryd op i Fortsæt med at se. Opgav du en film? Hold fingeren på titlen (eller åbn menuen med de tre prikker), og vælg Markér som set eller Fjern fra Fortsæt med at se"
+ },
+ {
+  "id": "cast",
+  "sted": "#cast",
+  "overskrift": "Find filmen på telefonen, og se den på tv'et",
+  "tekst": "Mens du ser. Det er hurtigere at søge på telefonen end med en fjernbetjening. Send filmen til tv'et, når du har fundet den. Chromecast. Åbn Plex på telefonen, tryk på cast-ikonet øverst, og vælg dit tv. Start derefter filmen. AirPlay. På iPhone og iPad: start filmen, tryk på AirPlay-ikonet i afspilleren, og vælg dit Apple TV eller tv. Telefonen som fjernbetjening. Mens der castes, styrer du pause, tekster og lydstyrke fra telefonen, også fra låseskærmen. Husk: En Chromecast tæller som et tv. Telefon og tv skal være på samme wifi for at finde hinanden"
+ },
+ {
+  "id": "download",
+  "sted": "#download",
+  "overskrift": "Tag film og serier med, når der ikke er net",
+  "tekst": "Mens du ser. Flyet, sommerhuset, bagsædet på vej til Italien: hent det ned hjemmefra, og se det uden forbindelse. Du kan hente film og afsnit ned i Plex-appen på telefon og tablet. Sådan henter du. Åbn filmen, sæsonen eller afsnittet i Plex-appen på din telefon eller tablet. Tryk på download-pilen. Ved serier kan du vælge en hel sæson. Vent, til hentningen er færdig, mens du er på wifi. Find det hentede under Downloads i appen, også i flytilstand. Hent aftenen før, og tjek, at afsnittet kan afspilles i flytilstand, inden du tager afsted. Godt at vide. Hent på wifi, så bruger du ikke din mobildata. En film fylder typisk flere GB. Slet det, du har set, så telefonen ikke løber fuld. Danske tekster følger med, når de ligger som tekstfil til titlen. En hentning tæller som en afspilning, mens den står på"
+ },
+ {
+  "id": "tekster",
+  "sted": "#tekster",
+  "overskrift": "Alt nyt kommer med danske undertekster",
+  "tekst": "Mens du ser. Nye film og afsnit bliver først synlige i Plex, når de har danske undertekster eller dansk tale. Du støder altså ikke længere på et nyt afsnit, hvor teksterne mangler. Findes der ingen danske tekster, oversætter vi dem selv, før titlen kommer op. 1 Et nyt afsnit udkommer. Danske udgivelser hentes med det samme. 2 Vi finder danske tekster. Findes de allerede, bruges de. 3 Ellers oversætter vi. Teksterne oversættes og tilpasses lyden. 4 Klar i Plex. Afsnittet dukker op med danske tekster. Nogle afsnit kommer lidt senere. Udenlandske serier kan dukke op et par timer senere end før, fordi vi venter på den bedste udgave med danske tekster. Danske programmer hentes med det samme, og ønsker du en serie, kommer første afsnit uden ventetid. Tip: vælg dansk som undertekstsprog. Så slår Plex teksterne til af sig selv. Åbn Plex i browseren eller appen og gå til:. Indstillinger › Konto › Sprog › Foretrukket undertekstsprog: Dansk"
+ },
+ {
+  "id": "oensk",
+  "sted": "#oensk",
+  "overskrift": "Mangler du en titel? Ønsk den her i guiden",
+  "tekst": "Ønsk og meld fejl. Du kan søge i alle film og serier direkte her i guiden og ønske dem med ét tryk. Når du har ønsket en titel, sørger serveren selv for resten. Den finder titlen, henter den, giver den danske tekster og lægger den i det rigtige bibliotek i Plex. Du kan følge det hele trin for trin. Automatisk. Nye film og serier kommer af sig selv. Alle nye film og serier med dansk eller engelsk tale kommer automatisk på serveren, når de udkommer. Dem behøver du ikke at ønske. Brug dine ønsker på ældre titler og på film og serier på andre sprog. 1 Tryk på søgefeltet. Øverst på forsiden står Find film eller serie. Tallet til højre i feltet viser, hvor mange Stream-point du har – tryk på det for at købe flere. Har du ønsker på vej, står de lige under feltet med det tidspunkt, de er klar – tryk for at følge dem. 2 Se dine point og ønsker. Når søgevinduet åbner, kan du se, hvor mange Stream-point du har, og købe flere med Køb point. Under står de film og serier, du allerede har ønsket. 3 Søg efter titlen. Skriv navnet på filmen eller serien. Ved hver titel står der, om den allerede ligger i Plex ( PÅ PLEX ), eller om du kan se mere og ønske den ( SE MERE ). 4 Tryk Ønsk filmen. Kortet viser, at vi har fundet en god udgave, at den får danske tekster , hvor hurtigt den er i Plex, og hvad den koster i point. Tryk Ønsk filmen. Har du ikke point nok, kan du købe point eller købe filmen d"
+ },
+ {
+  "id": "fejl",
+  "sted": "#fejl",
+  "overskrift": "Er der noget galt med en titel? Sig det med to tryk",
+  "tekst": "Ønsk og meld fejl. Forkerte tekster, lyd der halter, eller et afsnit der mangler: meld det, så bliver det rettet. Sådan melder du en fejl. Søg efter titlen i feltet Find film eller serie øverst i guiden. Tryk på Meld en fejl ved titlen på kortet. Vælg, hvad du ser på, og skriv kort, hvad der er galt, og hvor i filmen det sker. Ved serier skriver du også sæson og afsnit. Tryk Send. Vi svarer i Min konto og på Messenger eller Telegram, når fejlen er rettet. Er det ikke en bestemt titel, men fx Plex eller IPTV, der driller, så meld det under Min konto › Meld en fejl. Der kan du også se vores svar. Det hjælper os mest. Tidspunktet i filmen, fx \"ca. 34 minutter inde\". Hvilken enhed du ser på. Om det sker hver gang eller kun én gang"
+ },
+ {
+  "id": "konto",
+  "sted": "#konto",
+  "overskrift": "Din konto er til din husstand",
+  "tekst": "Konto og hjælp. Stream365 er en lille server, som alle brugere deler. Derfor hænger din oplevelse sammen med, at alle bruger deres egen konto. Hvorfor må kontoen ikke deles?. Serveren har en fast kapacitet. Hver afspilning bruger af serverens kraft og internetforbindelse. Serveren er bygget til det antal husstande, der betaler. Deles en konto med andre, kommer der flere afspilninger, end den er bygget til. Det rammer alle. Når serveren bliver presset, er det ikke kun den delte konto, der får problemer. Alle kan opleve hak, ventetid og dårligere billede, især om aftenen, hvor flest ser med. Det holder prisen nede. Prisen kan holdes lav, fordi hver husstand betaler for sin egen adgang. Det er kun fair over for dem, der betaler. 2 2 afspilninger samtidig. Du kan se på op til 2 enheder på samme tid. Alle tv i dit hjem. Du kan være logget ind på alle tv på din adresse og bruge dem samtidig. Tv på forskellige adresser kan kun bruges ét ad gangen. Det andet stopper automatisk. Telefon, tablet og computer overalt. Se med i toget, på arbejdet, på ferie eller i sommerhuset. Reglen om adresser gælder kun tv. Tv er: smart-tv, tv-bokse (fx Apple TV og Fire TV), Chromecast og spillekonsoller. Tip: Slå VPN fra for Plex, ellers kan dit tv se ud, som om det står et andet sted. Min konto. Knappen Min konto øverst i guiden viser dit abonnement, din næste betaling, dine betalinger, dine ønsker og "
+ },
+ {
+  "id": "hjaelp-1",
+  "sted": "#hjaelp",
+  "overskrift": "Billedet hakker eller står og tænker",
+  "tekst": "Luk Plex-appen helt, og åbn den igen. Tjek din forbindelse: er tv'et på wifi langt fra routeren, så prøv kabel eller flyt routeren tættere på. Slå VPN fra for Plex. Sæt kvaliteten ned for den ene film, mens den spiller. Hjælper det, er det din forbindelse, der ikke kan følge med. Genstart tv'et eller boksen ved at tage strømmen i 30 sekunder. Er det en film i 4K, så vælg 1080p. Sker det med én bestemt titel på alle enheder, så meld en fejl på titlen"
+ },
+ {
+  "id": "hjaelp-2",
+  "sted": "#hjaelp",
+  "overskrift": "Jeg kan ikke se Film, Serier, TV og Animation",
+  "tekst": "Bibliotekerne er ikke fastgjort. Åbn Mere i menuen, find Stream365, og fastgør de fire biblioteker. Se trinnene. Har du lige fået adgang med en invitation på mail fra Plex, så tjek også, at du har accepteret den"
+ },
+ {
+  "id": "hjaelp-3",
+  "sted": "#hjaelp",
+  "overskrift": "Der er ingen danske tekster",
+  "tekst": "Vælg Dansk under undertekster i afspilleren. Se hvordan. Alt nyt har danske tekster. På ældre titler kan de mangle. Så kan du melde det på titlen"
+ },
+ {
+  "id": "hjaelp-4",
+  "sted": "#hjaelp",
+  "overskrift": "Afspilningen stoppede med en besked om kontodeling",
+  "tekst": "Der blev afspillet på tv på to forskellige adresser samtidig, eller på et tv, der ikke hører til din husstand. Læs, hvad kontoen dækker. Bruger du VPN på dit tv, så slå den fra for Plex"
+ },
+ {
+  "id": "hjaelp-5",
+  "sted": "#hjaelp",
+  "overskrift": "Serveren kan ikke findes, eller alt er væk et øjeblik",
+  "tekst": "Hver nat omkring kl. 4 er serveren væk i et par minutter, mens der tages sikkerhedskopi. Prøv igen lidt efter. Er det på et andet tidspunkt, så luk appen helt, og åbn den igen"
+ },
+ {
+  "id": "hjaelp-6",
+  "sted": "#hjaelp",
+  "overskrift": "Et nyt afsnit er ikke kommet endnu",
+  "tekst": "Udenlandske serier kan komme nogle timer efter premieren, fordi vi venter på en udgave med danske tekster. Afsnittet vises først, når teksterne er klar. Sådan fungerer det"
+ },
+ {
+  "id": "hjaelp-7",
+  "sted": "#hjaelp",
+  "overskrift": "Lyden passer ikke til billedet",
+  "tekst": "Spol ti sekunder tilbage, eller stop og start filmen igen. Fortsætter det, så prøv et andet lydspor i afspilleren, og meld fejlen på titlen"
+ },
+ {
+  "id": "hjaelp-8",
+  "sted": "#hjaelp",
+  "overskrift": "Jeg har glemt min Plex-adgangskode",
+  "tekst": "Gå til app.plex.tv , vælg Log ind og derefter Glemt adgangskode. Plex sender et link til din mail. Det er Plex, der styrer din adgangskode. Har vi oprettet kontoen til dig, kan du se kodeordet under Min konto › Login"
+ }
+]

@@ -1,0 +1,124 @@
+"""3.45.0: Buddy som assistent, etape 1b – vejledninger og drift, fejlmelding, dansk tale, indhold på titelopslaget og blindtesten. Alt er opdigtet."""
+import json
+import pathlib
+import sys
+
+from app import main
+from app.buddy import ai, chat, chat_test, motor
+from test_53_buddy_smag import H, JESPER, _kat, c  # noqa: F401
+from test_63_buddy_chat import _ai, _fakta, _model, k  # noqa: F401
+
+ROD = pathlib.Path(__file__).resolve().parent.parent
+
+
+def test_udtraekket_af_guiden_passer_til_guiden():
+    sys.path.insert(0, str(ROD / "scripts"))
+    import buddy_vejledninger
+    nu = buddy_vejledninger.udtraek((ROD / "nyt-login" / "guide.html").read_text(encoding="utf-8"))
+    assert nu == json.loads((ROD / "app" / "buddy" / "vejledninger.json").read_text(encoding="utf-8")), "kør: python3 scripts/buddy_vejledninger.py"
+    assert len(nu) > 15 and not any("<" in x["tekst"] or "{" in x["tekst"] for x in nu)
+
+
+def test_hjaelp_finder_afsnit_og_drift(k, monkeypatch):
+    monkeypatch.setitem(chat.D, "drift", lambda: [{"name": "Plex", "state": "up"}, {"name": "IPTV", "state": "down"}])
+    r = chat.hjaelp({"emne": "billedet hakker helt vildt på mit samsung tv"})
+    assert r["afsnit"][0]["overskrift"].startswith("Billedet hakker") and r["drift"] == {"alt_ok": False, "nede": ["IPTV"]}
+    assert "Plex på alle dine skærme" in [a["overskrift"] for a in chat.hjaelp({"emne": "plex på mit nye lg tv"})["afsnit"]]
+    monkeypatch.setitem(chat.D, "drift", lambda: {"error": "x"})
+    r = chat.hjaelp({"emne": "qwertyuiop"})
+    assert r["afsnit"] == [] and r["note"] and r["drift"] == {"ukendt": True}
+    assert chat.hjaelp(None)["afsnit"] == []
+
+
+def test_fejl_udkast_kun_paa_titler_i_biblioteket(k):
+    r = chat.fejl_udkast({"titel": "komedie 4", "problem": "tekster", "beskrivelse": "  bagud   på afsnit 4 "})
+    assert r["udkast"] == {"id": "movie:104", "titel": "Komedie 4", "aar": "2015", "problem": "tekster", "problem_tekst": "Undertekster", "tekst": "bagud på afsnit 4"}
+    assert chat.fejl_udkast({"titel": "komedie 4", "problem": "findes ikke"})["udkast"]["problem"] == "andet"
+    assert "udkast" not in chat.fejl_udkast({"titel": "Findes slet ikke", "problem": "lyd"})
+
+
+def test_dansk_tale_og_lydspor_fra_plex(k, monkeypatch):
+    cl, pid = k
+    for t in (104, 105, 106):                        # tre familiefilm; 103 er dansk i forvejen
+        main.kunder.run("UPDATE b_title SET plex_key=?, tmdb_marks=json_set(tmdb_marks,'$.familie',1) WHERE kind='movie' AND tmdb=?", (str(t), t))
+    main.kunder.run("UPDATE b_title SET plex_key='1' WHERE kind='movie' AND tmdb=1")        # en krimi: ikke familie, hentes ikke
+    kald = []
+
+    def plex(sti, **kw):
+        kald.append(sti)
+        if sti.endswith("/105"):
+            raise RuntimeError("Plex svarer ikke")
+        spor = {"104": [("da", ""), ("en", "")], "106": [("", "eng")]}[sti.rsplit("/", 1)[1]]
+        return {"Metadata": [{"Media": [{"Part": [{"Stream": [{"streamType": 2, "languageTag": a, "languageCode": b} for a, b in spor] + [{"streamType": 3, "languageTag": "da"}]}]}]}]}
+    monkeypatch.setitem(chat.D, "plex_get", plex)
+    assert chat.lyd_status()["familietitler"] == 3 and chat.lyd_status()["kendt"] == 0
+    assert chat.lyd_koer() == 2 and sorted(kald) == ["/library/metadata/104", "/library/metadata/105", "/library/metadata/106"]
+    st = chat.lyd_status()
+    assert st["kendt"] == 2 and st["dansk"] == 1 and st["fejl"] == 1 and not st["koerer"]
+    assert chat.lyd_koer() == 0                                                # kun den, der fejlede, prøves igen – og fejler igen
+    motor._C["stempel"] = None
+    r = chat.soeg_bibliotek(JESPER, pid, {"genrer": ["komedie"], "dansk_tale": True, "antal": 6})
+    assert {x["tmdb"] for x in r["titler"]} == {103, 104} and all(x["dansk_tale"] for x in r["titler"]) and r["krav"]["dansk_tale"] is True
+    alle = {x["tmdb"]: x["dansk_tale"] for x in chat.soeg_bibliotek(JESPER, pid, {"genrer": ["komedie"], "boern": False, "antal": 6, "max_minutter": 200})["titler"]}
+    assert alle.get(106, False) is False                                       # kendt lydspor uden dansk: nej – ukendt: None
+    assert cl.get("/api/buddy/chat/lyd").json()["kendt"] == 2
+
+
+def test_familiefilm_holdes_tilbage_og_korte_specials_er_ikke_film(k):
+    cl, pid = k
+    main.kunder.run("UPDATE b_title SET tmdb_marks=json_set(tmdb_marks,'$.familie',1) WHERE kind='movie' AND tmdb IN (101,102,103)")
+    _fakta(105, spilletid=35)
+    motor._C["stempel"] = None
+    r = chat.soeg_bibliotek(JESPER, pid, {"genrer": ["komedie"], "max_minutter": 120, "antal": 2})
+    assert r["titler"][0]["tmdb"] == 104 and len(r["titler"]) == 2 and r["fundet"] == 4            # 105 er en special på 35 min.; familiefilmene ligger sidst
+    r = chat.soeg_bibliotek(JESPER, pid, {"genrer": ["komedie"], "max_minutter": 120, "antal": 1})
+    assert [x["tmdb"] for x in r["titler"]] == [104]
+    assert 105 in {x["tmdb"] for x in chat.soeg_bibliotek(JESPER, pid, {"genrer": ["komedie"], "max_minutter": 45, "antal": 6})["titler"]}
+    # nævner kunden familie, holdes de ikke tilbage
+    r = chat.soeg_bibliotek(JESPER, pid, {"genrer": ["komedie", "familie"], "antal": 6})
+    assert {x["tmdb"] for x in r["titler"]} == {101, 102, 103}
+
+
+def test_indhold_paa_titelopslaget(k):
+    _ai(104, vold=0.7, uhygge=0.4)
+    main.kunder.run("UPDATE b_title SET advarsler=? WHERE kind='movie' AND tmdb=104", (json.dumps({"dyr": 0.8, "had": 0.1}),))
+    motor._C["stempel"] = None
+    x = chat.tjek_titel(JESPER, {"titel": "Komedie 4"})["titler"][0]
+    assert x["indhold"] == {"vold": "tydeligt", "uhygge": "lidt", "tung": "nej", "sex": "nej", "sprog": "nej"} and x["advarsler"] == ["dyr"]
+    assert chat.tjek_titel(JESPER, {"titel": "Komedie 2"})["titler"][0]["indhold"]["vold"] == "ukendt"
+    assert "indhold" not in chat.soeg_bibliotek(JESPER, 0, {"genrer": ["komedie"]})["titler"][0]
+
+
+def test_samtale_med_hjaelp_og_udkast(k, monkeypatch):
+    cl, pid = k
+    monkeypatch.setitem(chat.D, "drift", lambda: [{"name": "Plex", "state": "up"}])
+    sendt = _model(monkeypatch, ("kald", "hjaelp", {"emne": "undertekster bagud"}), ("kald", "fejl_udkast", {"titel": "Komedie 4", "problem": "tekster", "beskrivelse": "afsnit 4"}),
+                   "Jeg har lavet et udkast til en fejlmelding.")
+    r = chat.svar(JESPER, pid, "underteksterne er bagud på komedie 4")
+    assert r["udkast"]["titel"] == "Komedie 4" and [o["navn"] for o in r["opslag"]] == ["hjaelp", "fejl_udkast"] and r["kort"] == []
+    assert '"alt_ok": true' in sendt[1]["messages"][-1]["content"][0]["content"]
+    _model(monkeypatch, ("kald", "konto", {}), "Du har 5 point.")
+    assert chat.svar(JESPER, pid, "point?")["opslag"][0]["fundet"] is None
+
+
+def test_blindtesten(k, monkeypatch):
+    cl, pid = k
+    monkeypatch.setattr(chat_test, "SPOERGSMAAL", ["første spørgsmål", "andet spørgsmål"])
+    monkeypatch.setitem(ai.D, "ai_post", lambda payload, key: (200, {"stop_reason": "end_turn", "usage": {"input_tokens": 1000, "output_tokens": 50},
+                                                                      "content": [{"type": "text", "text": "Svar fra " + payload["model"]}]}))
+    foer = chat.brugt_i_dag(JESPER)
+    runde = chat_test.start(JESPER, pid, vent=True)
+    assert runde and chat_test.JOB["naaet"] == 4 and not chat_test.JOB["koerer"] and chat.brugt_i_dag(JESPER) == foer          # tæller ikke i døgnloftet
+    j = cl.get("/api/buddy/chat/test").json()
+    assert j["runde"] == runde and len(j["par"]) == 2 and "facit" not in j
+    assert not any("model" in p[b] or "kr" in p[b] for p in j["par"] for b in "AB")                    # blindt: intet modelnavn, ingen pris
+    assert all({p["A"]["tekst"], p["B"]["tekst"]} == {"Svar fra claude-haiku-5-5", "Svar fra claude-sonnet-5-5"} for p in j["par"])
+    a1 = j["par"][0]["A"]["tekst"].replace("Svar fra ", "")
+    assert cl.post("/api/buddy/chat/test/dom", json={"runde": runde, "nr": 1, "dom": {"bedst": "A", "B": ["krav", "vrøvl"], "A": []}}).json() == {"ok": True}
+    assert cl.post("/api/buddy/chat/test/dom", json={"runde": runde, "nr": 2, "dom": {"bedst": "lige"}}).status_code == 200
+    assert cl.post("/api/buddy/chat/test/dom", json={"runde": runde, "nr": 9, "dom": {"bedst": "A"}}).status_code == 404
+    f = cl.get("/api/buddy/chat/test?facit=1").json()
+    assert f["doemt"] == 2 and f["facit"]["lige"] == 1 and f["par"][0]["dom"] == {"bedst": "A", "A": [], "B": ["krav"]} and f["par"][0]["A"]["model"] == a1
+    tal = {m["model"]: m for m in f["facit"]["modeller"]}
+    assert tal[a1]["bedst"] == 1 and tal[a1]["krav"] == 0 and sum(m["krav"] for m in tal.values()) == 1 and all(m["svar"] == 2 and m["kr_pr_svar"] > 0 for m in tal.values())
+    assert cl.post("/api/buddy/chat/test", json={"pid": 987654}).status_code == 404

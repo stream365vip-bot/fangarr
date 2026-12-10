@@ -3307,7 +3307,7 @@ forslag.setup(tautulli=tautulli, tautulli_enabled=tautulli_enabled, log=log)
 hylder.setup(kv_get=kv_get, kv_set=kv_set, log=log)
 buddy.setup(db=db, log=log, kv_get=kv_get, kv_set=kv_set, telegram=telegram, version=VERSION, tmdb=find._sx, plex_get=find_spor._plex_get, plex_sections=find_spor._sections,
             tautulli=tautulli, tautulli_enabled=tautulli_enabled, rk_tmdb=forslag._resolve, nyt_check=kob._check, set_af=hylder._seen_set,
-            find={"search": find.search, "status": find.buddy_kort}, konto=konto.overview)
+            find={"search": find.search, "status": find.buddy_kort}, konto=konto.overview, drift=fejlsoeg._status)
 plexvis.setup(data_dir=DATA_DIR, log=log)
 find_spor.setup(telegram=telegram, ov_get=ov_get, ov_post=ov_post, ov_enabled=ov_enabled, plex_url=PLEX_URL, plex_token=PLEX_TOKEN, plex_map=plex_map, plex_refresh=plex_refresh, log=log)
 oensker.D.update(shop_info=kob.info, sections=lambda: [{"id": k, "title": v} for k, v in nyheder._sections().items()])
