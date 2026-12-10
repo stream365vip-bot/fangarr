@@ -181,6 +181,9 @@ def plex_titles(lib, puls=None):
                 uden += 1
                 continue
             out.append({"kind": kind, "tmdb": tmdb, "title": x.get("title") or "", "year": x.get("year"), "plex_key": str(x.get("ratingKey") or "")})
+            if kind == "tv":                           # 3.47.0: hvad der faktisk ligger i Plex – til "en serie, vi kan nå på en weekend"
+                out[-1].update(plex_afsnit=x.get("leafCount"), plex_saesoner=x.get("childCount"),
+                               plex_min=round(int(x["duration"]) / 60000) if str(x.get("duration") or "").isdigit() and int(x["duration"]) >= 60000 else None)
         start += len(rows)
         if puls:
             puls()

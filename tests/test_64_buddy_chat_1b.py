@@ -174,3 +174,55 @@ def test_kontrolrunde_med_en_model(k, monkeypatch):
     cl.post("/api/buddy/chat/test/dom", json={"runde": runde, "nr": 2, "dom": {"bedst": "nej", "A": ["opdigtet"]}})
     f = cl.get("/api/buddy/chat/test").json()
     assert f["doemt"] == 2 and [(m["model"], m["bedst"], m["opdigtet"], m["svar"]) for m in f["facit"]["modeller"]] == [("claude-haiku-5-5", 1, 1, 2)]
+
+
+# ---------------------------------------------------------------- 3.47.0: rettelser efter kontrolrunden
+
+def test_hjaelpesvar_faar_link_til_guiden(k, monkeypatch):
+    cl, pid = k
+    monkeypatch.setitem(chat.D, "drift", lambda: [{"name": "Plex", "state": "up"}])
+    r = chat.hjaelp({"emne": "billedet hakker"})
+    assert r["afsnit"][0]["sted_i_guiden"] == "#hjaelp-1"
+    _model(monkeypatch, ("kald", "hjaelp", {"emne": "plex på lg tv"}), "1. Åbn tv'ets app-butik.\n2. Søg efter Plex.\nGUIDE: #app, #findes-ikke")
+    s = chat.svar(JESPER, pid, "hvordan får jeg plex på mit lg tv")
+    assert s["tekst"] == "1. Åbn tv'ets app-butik.\n2. Søg efter Plex." and s["links"] == [{"overskrift": "Plex på alle dine skærme", "sted": "#app"}]
+    _model(monkeypatch, ("kald", "hjaelp", {"emne": "billedet hakker"}), "Luk appen helt.")          # glemmer linjen: bedste afsnit linkes alligevel
+    assert chat.svar(JESPER, pid, "det hakker")["links"] == [{"overskrift": "Billedet hakker eller står og tænker", "sted": "#hjaelp"}]
+    _model(monkeypatch, "Hej.")
+    assert "links" not in chat.svar(JESPER, pid, "hej")
+    assert "nummereret liste" in chat.SYSTEM and "GUIDE:" in chat.SYSTEM
+
+
+def test_kortet_kommer_med_naar_en_titel_er_slaaet_op(k, monkeypatch):
+    cl, pid = k
+    _model(monkeypatch, ("kald", "tjek_titel", {"titel": "Komedie 4"}), "Ja, den ligger klar.")
+    assert [x["tmdb"] for x in chat.svar(JESPER, pid, "har i komedie 4")["kort"]] == [104]
+    x = chat.tjek_titel(JESPER, {"titel": "Komedie 4"})["titler"][0]
+    assert "blod" in x["indhold_note"]
+
+
+def test_konto_uden_point_og_betaling_siger_det(k, monkeypatch):
+    monkeypatch.setitem(chat.D, "konto", lambda uid: {"status": "kunde", "kind": "egen", "points": None, "payments": {"next": None}, "subscription": {}, "wishes": []})
+    r = chat.konto(JESPER)
+    assert "point" not in r and "bruger ikke point" in r["point_note"] and "uden betaling" in r["betaling_note"]
+    monkeypatch.setitem(chat.D, "konto", lambda uid: {"status": "kunde", "kind": "kunde", "points": {"balance": 0}, "payments": {"next": None}, "subscription": {}, "wishes": []})
+    r = chat.konto(JESPER)
+    assert r["point"] == 0 and "ingen kommende betaling" in r["betaling_note"]
+
+
+def test_dokumentarer_holdes_tilbage_og_laengden_tages_fra_plex(k):
+    cl, pid = k
+    main.kunder.run("UPDATE b_title SET tmdb_marks=json_set(tmdb_marks,'$.dokumentar',1) WHERE kind='movie' AND tmdb IN (1,2,3)")
+    motor._C["stempel"] = None
+    r = chat.soeg_bibliotek(JESPER, pid, {"genrer": ["krimi"], "antal": 3, "ogsaa_sete": True})
+    assert not {1, 2, 3} & {x["tmdb"] for x in r["titler"]} and r["fundet"] >= 10
+    assert {1, 2, 3} == {x["tmdb"] for x in chat.soeg_bibliotek(JESPER, pid, {"genrer": ["krimi", "dokumentar"], "antal": 3, "ogsaa_sete": True})["titler"]}
+    # Plex' egne tal vinder over TMDB's
+    _serie(601, "Serie i Plex", 40, None, 4)
+    from app.buddy import titler
+    main.buddy._gem_plex(1, {"title": "Serier"}, [{"kind": "tv", "tmdb": 601, "title": "Serie i Plex", "year": 2020, "plex_key": "9", "plex_afsnit": 6, "plex_saesoner": 1, "plex_min": 45}])
+    motor._C["stempel"] = None
+    chat._SER["at"] = 0
+    x = chat.tjek_titel(JESPER, {"titel": "Serie i Plex"})["titler"][0]
+    assert (x["afsnit"], x["saesoner"], x["timer_i_alt"]) == (6, 1, 4.5)
+    assert titler is not None

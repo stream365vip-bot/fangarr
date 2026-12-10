@@ -244,6 +244,9 @@ def _gem_plex(rid, lib, rows):
                             "ON CONFLICT(kind, tmdb) DO UPDATE SET title=excluded.title, year=excluded.year, plex_key=excluded.plex_key, "
                             "bibliotek=excluded.bibliotek, i_plex=1, set_run=excluded.set_run",
                             (x["kind"], x["tmdb"], x["title"], x["year"], x["plex_key"], lib["title"], rid, _nu()))
+                if x.get("plex_afsnit"):
+                    con.execute("UPDATE b_title SET plex_afsnit=?, plex_saesoner=?, plex_min=? WHERE kind=? AND tmdb=?",
+                                (x.get("plex_afsnit"), x.get("plex_saesoner"), x.get("plex_min"), x["kind"], x["tmdb"]))
     finally:
         con.close()
 
