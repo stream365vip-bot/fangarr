@@ -173,3 +173,32 @@ def test_knapper_uden_ai_rammer_ikke_loftet_og_testkonti_har_hoejere_loft(k, mon
     _model(monkeypatch, "Her er en krimi.")
     assert chat.svar(JESPER, pid, "en krimi tak", a["chat"])["tekst"] == "Her er en krimi."
     guide.gem({"konti": {str(JESPER): {"on": True, "test": False, "navn": "Jesper"}}})
+
+
+# ---------------------------------------------------------------- 3.49.3
+
+def test_alle_film_med_et_bestemt_navn(k, monkeypatch):
+    cl, pid = k
+    from test_53_buddy_smag import _kat
+    from test_56_buddy_bud import _svar
+    for i, (titel, aar) in enumerate((("Bande-banden på sporet", 1975), ("Bande-banden", 1968), ("Bandebanden går i krig", 1978), ("Den sidste bedrift", 1998)), 1):
+        _kat(600 + i, titel=titel, stemmer=500, komedie=1)
+        main.kunder.run("UPDATE b_title SET year=?, facts=json_set(facts,'$.samling',json(?)) WHERE kind='movie' AND tmdb=?", (aar, json.dumps({"id": 77, "navn": "Bande-banden"}), 600 + i))
+    chat.motor._C["stempel"] = None
+    _svar(pid, m602="set")                                        # set af profilen – skal med alligevel, når kunden beder om alle
+    r = chat.soeg_bibliotek(JESPER, pid, {"titel": "bande banden"})
+    assert [x["tmdb"] for x in r["titler"]] == [602, 601, 603, 604] and r["fundet"] == 4          # efter årstal; den uden navnet i titlen er med via filmserien
+    assert r["krav"]["titel"] == "bande banden"
+    assert chat.soeg_bibliotek(JESPER, pid, {"titel": "Findes slet ikke"})["titler"] == []
+    assert chat.soeg_bibliotek(JESPER, pid, {"titel": "ab", "genrer": ["komedie"]})["fundet"] > 4      # for kort navn: ignoreres
+    _model(monkeypatch, ("kald", "soeg_bibliotek", {"titel": "Bande-banden"}), "Der ligger fire Bande-banden-film.\nKORT: movie:602, movie:601, movie:603, movie:604, movie:999")
+    g = chat.til_guiden(chat.svar(JESPER, pid, "vis alle bande-banden filmene"))
+    assert [x["id"] for x in g["kort"]] == [602, 601, 603, 604]                                    # flere end fire kort er tilladt her
+    assert "bruger du titel i soeg_bibliotek" in chat.SYSTEM
+
+
+def test_vejledninger_som_soegeresultat_kraever_rigtige_ord():
+    sys.path.insert(0, str(ROD / "nyt-login"))
+    import find_js
+    js = find_js.FIND_JS
+    assert "var BC_FYLD=/^(alle|film|" in js and "ord.length>=2||ord[0].length>=6" in js

@@ -948,9 +948,12 @@ return h+"</div>";}
 function bcTip(q){return "<div class='ld'>"+(q?"Ingen titler hedder “"+esc(q)+"”.<br>":"")+"Tryk <b>Søg</b> på tastaturet, så svarer Buddy.</div>";}
 function bcFaldHtml(){var t=BC.fald;BC.fald="";return t?"<div class='bcfa'>"+esc(t)+"</div>":"";}
 /* Vejledningerne som søgeresultat (uden AI): afsnit i guiden, hvis overskrift indeholder det, der er skrevet. */
+/* 3.49.3: almindelige ord ("alle", "film", "serie" …) må ikke alene give en vejledning som søgeresultat. */
+var BC_FYLD=/^(alle|film|filmen|filmene|serie|serien|serier|serierne|noget|gerne|hvor|hvad|hvordan|ikke|mine|flere|plex|stream365|have|kan|skal|med|som|den|det|der|til|fra)$/;
 function bcGuideHtml(q){if(!bcOn())return "";var n=bcNorm(q);if(n.length<3)return "";var h="",ant=0;
 [].forEach.call(document.querySelectorAll("section[id] > h2, section[id] h2"),function(el){if(ant>=2)return;var sec=el.closest("section[id]");if(!sec)return;var t=bcNorm(el.textContent);
-if(n.split(" ").every(function(w){return w.length<4||t.indexOf(w)>=0;})&&n.split(" ").some(function(w){return w.length>=4;})){ant++;h+="<button type='button' class='bcgv' data-a='bcg' data-s='#"+esc(sec.id)+"'><i>?</i><div>"+esc(el.textContent.trim())+"<span>Åbn vejledningen i guiden</span></div></button>";}});
+var ord=n.split(" ").filter(function(w){return w.length>=4&&!BC_FYLD.test(w);});
+if(ord.length&&(ord.length>=2||ord[0].length>=6)&&ord.every(function(w){return t.indexOf(w)>=0;})){ant++;h+="<button type='button' class='bcgv' data-a='bcg' data-s='#"+esc(sec.id)+"'><i>?</i><div>"+esc(el.textContent.trim())+"<span>Åbn vejledningen i guiden</span></div></button>";}});
 return h?"<div class='bcsl' style='margin-top:2px'>I VEJLEDNINGERNE</div>"+h:"";}
 function bcSend(){var q=qi.value.trim();if(q.length<2||!bcOn()){doSearch();return;}var s=bcSpm(q);
 if(s===0){bcHusk(q);doSearch();return;}if(s===2){bcAsk(q);return;}
