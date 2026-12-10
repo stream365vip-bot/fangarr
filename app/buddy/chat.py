@@ -84,7 +84,9 @@ Sådan arbejder du:
 - En titel med tilstanden plex ligger allerede på Stream365. Den kan ses nu og kan IKKE ønskes – sig det, hvis kunden vil ønske den. Kun titler med kan_oenskes = true kan ønskes.
 - Nævn kun en pris, en ventetid, en længde eller et antal afsnit, når tallet står i opslaget. Står det der ikke, ved du det ikke – heller ikke fra din egen viden om filmen eller serien. Sig aldrig, at noget "står på kortet", medmindre det står i opslaget.
 - Skriv til kunden, ikke om systemet: brug aldrig ord som opslag, felt, mærket, data, id eller navnene på dine værktøjer. Sig "filmen har tydelig vold", ikke "feltet siger".
-- Kan du ikke det, kunden beder om (fx noget til to profiler på én gang), så sig det i én sætning og tilbyd det nærmeste, du kan.
+- Du kender kun smagen hos den profil, der skriver. Beder kunden om noget til to profiler eller til "os begge", så sig i én sætning, at du kun kan se denne profils smag, og giv så et bredt bud. Påstå aldrig, at noget passer til den anden profil.
+- Kan du ikke det, kunden beder om, så sig det i én sætning og tilbyd det nærmeste, du kan.
+- Spørger kunden efter én bestemt film, viser du kun den – ikke andre, der ligner.
 - Beder kunden om en serie, der kan nås på en bestemt tid, bruger du max_timer_i_alt. Tallene gælder hele serien, som den er udkommet.
 - Finder opslaget ingenting, så sig det ærligt og foreslå ét krav, der kan løsnes. Find ikke på titler.
 - Du kan ikke købe, ønske eller ændre noget. Det gør kunden selv med knapperne på kortene.
@@ -265,7 +267,7 @@ def soeg_bibliotek(uid, pid, k):
     antal = max(1, min(6, _tal(k.get("antal")) or 3))
     dansk = bool(k.get("dansk_tale"))
     lyd = _lyd() if dansk else {}
-    dok_ok = "dokumentar" in genrer or bool(mt or ma) or bool(k.get("ligner"))
+    dok_ok = "dokumentar" in genrer                 # 3.47.2: gælder også søgning på serielængde – "en kort serie" er ikke en tv-dokumentar
     fam_ok = bool(k.get("boern")) or bool({"familie", "animation", "familievenlig"} & set(genrer + traek))
     sete, set_note = set(), "Titler, husstanden har set, er taget med, fordi kunden bad om det."
     if not k.get("ogsaa_sete"):
@@ -282,6 +284,7 @@ def soeg_bibliotek(uid, pid, k):
         if not r:
             return {"titler": [], "fundet": 0, "note": "Titlen '%s' ligger ikke i biblioteket, så der kan ikke søges på det, der ligner den." % str(k["ligner"])[:60]}
         lig = {(x["kind"], x["tmdb"]): x["score"] for x in r["titler"]}
+        dok_ok = dok_ok or (T[kilde]["v"][ix["dokumentar"]] or 0) >= mere.STAERK       # ligner en dokumentar: så er dokumentarer netop det, kunden vil have
     smag = {}
     if pid:
         try:
@@ -672,7 +675,7 @@ def svar(uid, pid, tekst, chat_id=None, model=None, grund="", kurs=None, test=Fa
                     steder.setdefault(a["sted_i_guiden"], a["overskrift"])
                 if b.get("name") == "konto" and "note" not in res:
                     handl["minkonto"] = "Se Min konto"
-                    if res.get("kan_koebe_point"):
+                    if res.get("kan_koebe_point") and "point" in tekst.lower():       # kun når kunden selv spørger til point
                         handl["pointshop"] = "Køb point"
                 if b.get("name") == "tjek_titel":
                     tjekket += [x["id"] for x in res.get("titler") or []]

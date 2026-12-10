@@ -251,3 +251,21 @@ def test_det_sete_staar_i_opslaget_og_pointshoppen_faar_en_knap(k, monkeypatch):
     assert chat.svar(JESPER, pid, "ude i byen?")["handlinger"] == [{"type": "pointshop", "tekst": "Køb point"}]
     _model(monkeypatch, "Hej.")
     assert "handlinger" not in chat.svar(JESPER, pid, "hej")
+
+
+# ---------------------------------------------------------------- 3.47.2
+
+def test_korte_serier_er_ikke_dokumentarer_og_pointknappen_kun_ved_point(k, monkeypatch):
+    cl, pid = k
+    _serie(701, "Kort dokumentar", 3, 30)
+    _serie(702, "Kort krimiserie", 4, 45)
+    main.kunder.run("UPDATE b_title SET tmdb_marks=json_set(tmdb_marks,'$.dokumentar',1), facts=json_set(facts,'$.bedoemmelse',9.5,'$.stemmer',9000) WHERE kind='tv' AND tmdb=701")
+    motor._C["stempel"] = None
+    chat._SER["at"] = 0
+    r = chat.soeg_bibliotek(JESPER, pid, {"type": "serie", "max_timer_i_alt": 5, "antal": 1, "ogsaa_sete": True})
+    assert [x["tmdb"] for x in r["titler"]] == [702]                               # dokumentaren er bedre bedømt, men holdes tilbage
+    r = chat.soeg_bibliotek(JESPER, pid, {"type": "serie", "max_timer_i_alt": 5, "genrer": ["dokumentar"], "antal": 1, "ogsaa_sete": True})
+    assert [x["tmdb"] for x in r["titler"]] == [701]
+    _model(monkeypatch, ("kald", "konto", {}), "Din film er klar.")
+    assert chat.svar(JESPER, pid, "jeg ønskede en film i går, er den klar?")["handlinger"] == [{"type": "minkonto", "tekst": "Se Min konto"}]
+    assert "kun kan se denne profils smag" in chat.SYSTEM
