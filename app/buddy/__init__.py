@@ -23,7 +23,7 @@ import time
 
 from fastapi import APIRouter, Body, HTTPException, Request
 
-from . import ai, bud, forside, gennemgang, guide, katalog, mere, motor, nylig, ordsort, profil, reality, selvset, setreg, smag, titler
+from . import ai, bud, chat, forside, gennemgang, guide, katalog, mere, motor, nylig, ordsort, profil, reality, selvset, setreg, smag, titler
 
 admin = APIRouter(prefix="/api/buddy")      # Fangarr (bag Authelia)
 find_router = APIRouter(prefix="/api/konto/find")     # samme vej som Find og ønsk i guiden: /api/find/buddy og /api/find/buddyh (3.24.0)
@@ -48,6 +48,7 @@ def setup(**deps):
     nylig.D.update(deps)
     bud.D.update(deps)
     gennemgang.D.update(deps)
+    chat.D.update(deps)
     setreg.D.update(deps)
     guide.D.update(deps)
     mere.D.update(deps)
@@ -105,6 +106,7 @@ def init():
     setreg.init()
     bud.init()
     gennemgang.init()
+    chat.init()
     profil.D.update(ryd_profil=(selvset.ryd_profil, bud.ryd_profil), ryd_konto=(selvset.ryd_konto, bud.ryd_konto), set_tal=selvset.tal)
     sync_katalog()
     if str(D["kv_get"]("buddy_katalog") or "") != str(katalog.KATALOG_VERSION):     # nyt katalog: regn TMDB-punkterne om med det samme
@@ -699,6 +701,10 @@ def koer(manuel=False):
             if reality.typer() and not ai_klar(S):               # 5b) nye reality-serier sorteres – kun når Jesper selv har sat den første sortering i gang
                 o = reality.sorter(S["model"], S["kurs"], reality.NAT, _stop.is_set, lambda n: _job_puls(rid), lambda: ai_klar(S), _nu)
                 tekst += f" · {o['sorteret']} nye reality-serier sorteret" if o["sorteret"] else ""
+        try:                                                     # 5d) Buddy-samtaler ældre end 14 dage slettes (3.44.0)
+            chat.ryd()
+        except Exception as e:
+            D["log"].warning("Buddy: gamle samtaler kunne ikke slettes (%s)", e.__class__.__name__)
         try:                                                     # 5c) set-registeret: kontoens historik hentes igen for konti med Buddy (3.38.0)
             n = setreg.nat()
             tekst += f" · historik hentet for {n} konti" if n else ""
@@ -1133,6 +1139,28 @@ def a_bud(pid: str = "", dage: int = 7, hent: int = 0):
     """3.37.0: dine tre bud, trin 1 – profilens bud for i dag og de næste dage, med kandidaterne bag. Kun til Fangarr; intet gemmes.
     3.38.0: med set-registeret – hent=1 henter kontoens historik hos Tautulli igen først."""
     return bud.for_fangarr(pid, dage, bool(hent))
+
+
+@admin.post("/chat")
+def a_chat(body: dict = Body(default={})):
+    """3.44.0: Prøv Buddy – ét spørgsmål, som en profil ville stille det i guiden. Kun til Fangarr; guiden har ingen skærm endnu.
+    hele=1 spørger som hele husstanden (kontoen bag profilen)."""
+    try:
+        pid = int(body.get("pid"))
+    except (TypeError, ValueError):
+        raise HTTPException(400, "Vælg en profil.") from None
+    konto = next((p["konto"] for p in smag.for_fangarr(pid).get("profiler") or [] if p["pid"] == pid), None)
+    if konto is None:
+        raise HTTPException(404, "Profilen findes ikke.")
+    S = indst()
+    r = chat.svar(konto, 0 if body.get("hele") else pid, body.get("tekst"), body.get("chat"), str(body.get("model") or ""), ai_klar(S), S["kurs"])
+    r["brugt_i_dag"], r["loft"] = chat.brugt_i_dag(konto), chat.MAX_DOEGN
+    return r
+
+
+@admin.get("/chat/log")
+def a_chat_log(n: int = 40):
+    return {"beskeder": chat.log(n), "modeller": list(ai.MODELLER), "slettes_efter_dage": chat.SLET_DAGE}
 
 
 @admin.post("/smag/valg")

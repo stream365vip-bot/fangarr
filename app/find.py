@@ -937,6 +937,17 @@ def _wish_info(c, acc, d, av):
     return info
 
 
+def buddy_kort(uid, kind, tmdb):
+    """3.44.0: en titel uden for biblioteket som kort til Buddy – samme opslag som titelkortet, men uden den lange søgning (kun det, der er husket)."""
+    from .buddy import chat
+    c, acc = kob._who(uid)
+    if not c or not acc:
+        return None
+    d = details(kind, int(tmdb), konto._seerr_id(acc["plex_user_id"]))
+    av = check(d["type"], d["id"], d, live=False, fresh=_fresh()) if d["state"] == "kan" else {}
+    return chat.kort_fra_find(d, av, _wish_info(c, acc, d, av) if d["state"] == "kan" else {})
+
+
 @router.post("/title")
 async def r_title(req: Request):
     kob._check(req)
