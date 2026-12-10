@@ -122,3 +122,55 @@ def test_blindtesten(k, monkeypatch):
     tal = {m["model"]: m for m in f["facit"]["modeller"]}
     assert tal[a1]["bedst"] == 1 and tal[a1]["krav"] == 0 and sum(m["krav"] for m in tal.values()) == 1 and all(m["svar"] == 2 and m["kr_pr_svar"] > 0 for m in tal.values())
     assert cl.post("/api/buddy/chat/test", json={"pid": 987654}).status_code == 404
+
+
+# ---------------------------------------------------------------- 3.46.0: rettelser efter blindtest 1
+
+def _serie(tmdb, titel, afsnit, minutter, saesoner=1):
+    _kat(tmdb, kind="tv", titel=titel, stemmer=2000, krimi=1)
+    r = main.kunder.one("SELECT facts FROM b_title WHERE kind='tv' AND tmdb=?", (tmdb,))
+    f = json.loads(r["facts"])
+    f.update(afsnit=afsnit, saesoner=saesoner, spilletid=minutter)
+    main.kunder.run("UPDATE b_title SET facts=? WHERE kind='tv' AND tmdb=?", (json.dumps(f), tmdb))
+
+
+def test_serie_der_kan_naas_paa_en_weekend(k):
+    cl, pid = k
+    _serie(501, "Kort serie", 5, 50)                 # 4,2 timer
+    _serie(502, "Lang serie", 62, 47, 5)             # 48,6 timer
+    _serie(503, "Ukendt længde", 6, None)            # antal afsnit kendes, længden ikke
+    motor._C["stempel"] = None
+    chat._SER["at"] = 0
+    r = chat.soeg_bibliotek(JESPER, pid, {"max_timer_i_alt": 5, "max_minutter": 30, "antal": 6})
+    assert [x["tmdb"] for x in r["titler"]] == [501] and r["krav"] == {"type": "serie", "max_timer_i_alt": 5.0}
+    assert r["titler"][0]["afsnit"] == 5 and r["titler"][0]["timer_i_alt"] == 4.2 and r["titler"][0]["saesoner"] == 1
+    assert {x["tmdb"] for x in chat.soeg_bibliotek(JESPER, pid, {"max_afsnit": 6, "antal": 6})["titler"]} == {501, 503}
+    x = chat.tjek_titel(JESPER, {"titel": "Ukendt længde"})["titler"][0]
+    assert x["afsnit"] == 6 and "timer_i_alt" not in x
+    st = cl.get("/api/buddy/chat/lyd").json()
+    assert st["serier"] == 3 and st["serier_afsnit"] == 3 and st["serier_timer"] == 2
+    assert chat.soeg_bibliotek(JESPER, pid, {"max_timer_i_alt": "mange"})["titler"]
+
+
+def test_kort_siger_om_titlen_kan_oenskes(k):
+    x = chat.tjek_titel(JESPER, {"titel": "Komedie 4"})["titler"][0]
+    assert x["kan_oenskes"] is False and "Skal ikke ønskes" in x["tilstand_tekst"] and "pris_point" not in x
+    y = chat.tjek_titel(JESPER, {"titel": "Ude i byen"})["titler"][0]
+    assert y["kan_oenskes"] is True and y["pris_point"] == 12
+    for ord in ("kan IKKE ønskes", "Slå op, før du spørger", "opslag, felt", "når tallet står i opslaget"):
+        assert ord in chat.SYSTEM
+
+
+def test_kontrolrunde_med_en_model(k, monkeypatch):
+    cl, pid = k
+    monkeypatch.setattr(chat_test, "SPOERGSMAAL", ["første", "andet"])
+    monkeypatch.setitem(ai.D, "ai_post", lambda payload, key: (200, {"stop_reason": "end_turn", "usage": {"input_tokens": 1000, "output_tokens": 50},
+                                                                      "content": [{"type": "text", "text": "Svar fra " + payload["model"]}]}))
+    runde = chat_test.start(JESPER, pid, vent=True, model="claude-haiku-5-5")
+    assert chat_test.JOB["i_alt"] == 2 and chat_test.JOB["naaet"] == 2
+    j = cl.get("/api/buddy/chat/test").json()
+    assert j["runde"] == runde and j["en_model"] and len(j["par"]) == 2 and all("B" not in p and p["A"]["model"] == "claude-haiku-5-5" for p in j["par"])
+    cl.post("/api/buddy/chat/test/dom", json={"runde": runde, "nr": 1, "dom": {"bedst": "ok"}})
+    cl.post("/api/buddy/chat/test/dom", json={"runde": runde, "nr": 2, "dom": {"bedst": "nej", "A": ["opdigtet"]}})
+    f = cl.get("/api/buddy/chat/test").json()
+    assert f["doemt"] == 2 and [(m["model"], m["bedst"], m["opdigtet"], m["svar"]) for m in f["facit"]["modeller"]] == [("claude-haiku-5-5", 1, 1, 2)]

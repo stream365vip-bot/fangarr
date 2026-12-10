@@ -50,8 +50,7 @@ def _a_foerst(runde, nr):
     return random.Random("%s:%s" % (runde, nr)).random() < 0.5
 
 
-def _koer(runde, uid, pid, kurs, klar):
-    modeller = list(ai.MODELLER)[:2]
+def _koer(runde, uid, pid, kurs, klar, modeller):
     try:
         for nr, q in enumerate(SPOERGSMAAL, 1):
             for m in modeller:
@@ -70,13 +69,15 @@ def _koer(runde, uid, pid, kurs, klar):
         JOB["koerer"] = False
 
 
-def start(uid, pid, kurs=None, klar=None, vent=False):
-    """Sæt en ny runde i gang (i baggrunden). Returnerer rundens navn – eller None, hvis en runde allerede kører."""
+def start(uid, pid, kurs=None, klar=None, vent=False, model=None):
+    """Sæt en ny runde i gang (i baggrunden). Returnerer rundens navn – eller None, hvis en runde allerede kører.
+    model: kør kun den ene model (kontrolrunde, 3.46.0) – ellers de to første i ai.MODELLER som blindtest."""
     if JOB["koerer"]:
         return None
+    modeller = [model] if model in ai.MODELLER else list(ai.MODELLER)[:2]
     runde = chat._nu().strftime("%Y-%m-%d %H:%M:%S")
-    JOB.update(koerer=True, runde=runde, naaet=0, i_alt=len(SPOERGSMAAL) * 2, fejl="")
-    t = threading.Thread(target=_koer, args=(runde, int(uid), int(pid or 0), kurs, klar), daemon=True, name="buddy-chattest")
+    JOB.update(koerer=True, runde=runde, naaet=0, i_alt=len(SPOERGSMAAL) * len(modeller), fejl="")
+    t = threading.Thread(target=_koer, args=(runde, int(uid), int(pid or 0), kurs, klar, modeller), daemon=True, name="buddy-chattest")
     t.start()
     if vent:
         t.join()
@@ -84,9 +85,10 @@ def start(uid, pid, kurs=None, klar=None, vent=False):
 
 
 def doem(runde, nr, dom):
-    """Gem Jespers dom for ét spørgsmål: {"bedst": "A"|"B"|"lige", "A": [fejl], "B": [fejl]} – fejl blandt krav, opdigtet, langt."""
+    """Gem Jespers dom for ét spørgsmål: {"bedst": "A"|"B"|"lige", "A": [fejl], "B": [fejl]} – fejl blandt krav, opdigtet, langt.
+    I en kontrolrunde med én model er bedst "ok" eller "nej"."""
     dom = dom if isinstance(dom, dict) else {}
-    ren = {"bedst": dom.get("bedst") if dom.get("bedst") in ("A", "B", "lige") else "",
+    ren = {"bedst": dom.get("bedst") if dom.get("bedst") in ("A", "B", "lige", "ok", "nej") else "",
            "A": [f for f in FEJL if f in (dom.get("A") or [])], "B": [f for f in FEJL if f in (dom.get("B") or [])]}
     return chat._run("UPDATE b_chat_test SET dom=? WHERE runde=? AND nr=?", (json.dumps(ren), str(runde), int(nr))) > 0
 
@@ -98,14 +100,17 @@ def resultat(runde=None, facit=False):
     par = {}
     for r in _rows("SELECT * FROM b_chat_test WHERE runde=? ORDER BY nr, id", (runde,)):
         par.setdefault(r["nr"], {"nr": r["nr"], "spoergsmaal": r["spoergsmaal"], "svar": {}, "dom": json.loads(r["dom"]) if r["dom"] else None})["svar"][r["model"]] = json.loads(r["svar"])
-    modeller = list(ai.MODELLER)[:2]
+    med = {m for p in par.values() for m in p["svar"]}
+    modeller = [m for m in ai.MODELLER if m in med]
+    en = len(modeller) == 1                      # kontrolrunde: ét svar pr. spørgsmål, vist som A, og modellen er ikke hemmelig
+    facit = facit or en
     ud, tal = [], {m: {"bedst": 0, "krav": 0, "opdigtet": 0, "langt": 0, "kr": 0.0, "ms": 0, "svar": 0, "fejl": 0} for m in modeller}
     lige = 0
     for nr in sorted(par):
         p = par[nr]
-        if len(p["svar"]) < 2:
+        if len(p["svar"]) < len(modeller):
             continue
-        orden = modeller if _a_foerst(runde, nr) else modeller[::-1]
+        orden = modeller if en or _a_foerst(runde, nr) else modeller[::-1]
         vis = {"nr": nr, "spoergsmaal": p["spoergsmaal"], "dom": p["dom"]}
         for bogstav, m in zip("AB", orden):
             s = p["svar"][m]
@@ -116,7 +121,7 @@ def resultat(runde=None, facit=False):
             t["svar"] += 1
             t["fejl"] += 1 if s.get("fejl") else 0
             if p["dom"]:
-                t["bedst"] += 1 if p["dom"].get("bedst") == bogstav else 0
+                t["bedst"] += 1 if p["dom"].get("bedst") == (("ok" if en else bogstav)) else 0
                 for f in FEJL:
                     t[f] += 1 if f in (p["dom"].get(bogstav) or []) else 0
             if facit:
@@ -124,7 +129,7 @@ def resultat(runde=None, facit=False):
         lige += 1 if (p["dom"] or {}).get("bedst") == "lige" else 0
         ud.append(vis)
     doemt = sum(1 for x in ud if (x["dom"] or {}).get("bedst"))
-    res = {"runde": runde, "runder": runder, "par": ud, "doemt": doemt, "job": dict(JOB), "antal": len(SPOERGSMAAL)}
+    res = {"runde": runde, "runder": runder, "par": ud, "doemt": doemt, "job": dict(JOB), "antal": len(SPOERGSMAAL), "en_model": en}
     if facit:
         res["facit"] = {"lige": lige, "modeller": [{"model": m, "navn": ai.MODELLER[m]["navn"], **{k: v for k, v in tal[m].items() if k not in ("kr", "ms")},
                                                      "kr_pr_svar": round(tal[m]["kr"] / max(1, tal[m]["svar"]), 4), "sek_pr_svar": round(tal[m]["ms"] / max(1, tal[m]["svar"]) / 1000, 1)}
