@@ -219,3 +219,11 @@ def test_stresstest_med_egne_spoergsmaal(k, monkeypatch):
     assert j["runde"] == runde and j["en_model"] and [p["spoergsmaal"] for p in j["par"]] == ["hej", "en ting >> og en til"]
     assert j["par"][1]["A"]["tekst"] == "Svar på: og en til" and [t["q"] for t in j["par"][1]["A"]["ture"]] == ["en ting", "og en til"]
     assert cl.post("/api/buddy/chat/test", json={"pid": pid, "egne": "  \n# kun en kommentar"}).status_code in (400, 409)
+
+
+def test_hvem_spoerger_bruger_profilens_id():
+    """10. dec.: profilerne fra /profil hedder id, ikke pid. Knapperne fik data-p='undefined', så kun Hele familien kunne vælges."""
+    import sys
+    sys.path.insert(0, "nyt-login")
+    import find_js
+    assert "data-p='\"+p.id+\"'" in find_js.FIND_JS and "p.pid" not in find_js.FIND_JS.split("function bcStartHtml")[1].split("function bcGuideHtml")[0]

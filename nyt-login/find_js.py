@@ -939,7 +939,7 @@ function bcIc(n,s){return '<svg width="'+(s||18)+'" height="'+(s||18)+'" viewBox
 function bcStartHtml(){if(!bcOn())return "";try{qi.placeholder="Søg en titel – eller spørg Buddy";}catch(e){}
 if(BC.prof===null){BC.prof=[];api("profil",{}).then(function(j){BC.prof=(j&&j.profiler)||[];if(ov&&VIEW==="start"&&BC.prof.length>1)startView();}).catch(function(){});}
 var h="<div class='bc0'>",cur=bcHvem();
-if(BC.prof.length>1){h+="<div class='bcsl'>HVEM SPØRGER?</div><div class='bcpf'>";BC.prof.forEach(function(p){h+="<button type='button' data-a='bcp' data-p='"+p.pid+"' aria-pressed='"+(!cur.hele&&cur.pid===p.pid)+"' class='"+(!cur.hele&&cur.pid===p.pid?"on":"")+"'>"+esc(p.navn)+"</button>";});
+if(BC.prof.length>1){h+="<div class='bcsl'>HVEM SPØRGER?</div><div class='bcpf'>";BC.prof.forEach(function(p){var on=!cur.hele&&cur.pid===p.id;h+="<button type='button' data-a='bcp' data-p='"+p.id+"' aria-pressed='"+on+"' class='"+(on?"on":"")+"'>"+esc(p.navn)+"</button>";});
 h+="<button type='button' data-a='bcp' data-p='h' aria-pressed='"+!!cur.hele+"' class='"+(cur.hele?"on":"")+"'>Hele familien</button></div>";}
 h+="<div class='bcsl'>HURTIGE BUD</div><div class='bcg2'>";BC_Q.forEach(function(x){h+="<button type='button' data-a='bcq' data-q='"+esc(x[2])+"'>"+bcIc(x[0],18)+esc(x[1])+"</button>";});h+="</div>";
 var s=bcSeneste();if(s.length){h+="<div class='bcsl'>SENESTE SØGNINGER</div>";s.forEach(function(q){h+="<button type='button' class='bcrc' data-a='bcr' data-q='"+esc(q)+"'>"+bcIc("ur",17)+"<span>"+esc(q)+"</span></button>";});}
