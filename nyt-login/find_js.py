@@ -537,8 +537,8 @@ function renderTitle(){var d=T;if(!d)return;var meta=[d.year,d.runtime?Math.floo
 var tp=!d.trailer?"":d.trailer_embed?"<button type='button' class='tp' data-a='tr' aria-label='Se trailer'>"+ic("play",16)+"</button>":"<a class='tp' href='"+esc(d.trailer)+"' target='_blank' rel='noopener' aria-label='Se trailer på YouTube'>"+ic("play",16)+"</a>";
 var h="<div class='hero' style=\"background-image:url('"+esc(d.backdrop)+"')\">"+tp+"<div class='hi'><span class='po' style=\"background-image:url('"+esc(d.poster)+"')\"></span><div><h1>"+esc(d.title)+"</h1><div class='meta'>"+esc(meta)+
 (d.rating?" · <span class='rt'>★ "+String(d.rating).replace(".",",")+"</span>":"")+"</div>"+sprogLine(d)+"</div></div></div>";
-// 3.43.0: kan titlen ønskes, står handlingen over købsboksen (tre linjer + Læs mere), så man ser, hvad den handler om, før prisen
-var oen=!d.checking&&["plex","mine","paavej","auto","ikke_udkommet","delvist"].indexOf(d.state)<0&&(d.avail||{}).found===true&&!!d.overview;
+// 3.43.0: handlingen står over boksen (tre linjer + Læs mere), så man ser, hvad titlen handler om, før prisen. 3.43.1: på alle titelkort, også titler i Plex (Jesper 10. dec.)
+var oen=!!d.overview;
 if(oen)h+="<h2>Handling</h2><p class='mu ovc"+(d.ovAlt?" alt":"")+"' style='font-size:14.5px'>"+esc(d.overview)+"</p>"+(!d.ovAlt&&d.overview.length>170?"<button type='button' class='ovm' data-a='ov'>Læs mere</button>":"");
 h+=stateBox(d);
 if(d.overview&&!oen)h+="<h2>Handling</h2><p class='mu' style='font-size:14.5px'>"+esc(d.overview)+"</p>";
