@@ -134,3 +134,42 @@ def test_det_ligner_ikke_en_fejl_mens_man_skriver():
     assert 'if(a==="bcq"||a==="bcf"){qi.value="";bcAsk(q,true);}' in js                                       # knapper huskes ikke som seneste søgninger
     for ord in ("giv forslag med det samme", 'aldrig, at noget er "bekræftet"'):
         assert ord in chat.SYSTEM
+
+
+# ---------------------------------------------------------------- 3.49.2
+
+def test_skuespiller_slaas_op_og_faar_en_knap(k, monkeypatch):
+    cl, pid = k
+    person = {"id": 55, "name": "Opdigtet Skuespiller", "job": "Skuespiller", "rows": [
+        {"title": "På Stream365", "items": [{"type": "movie", "id": 104}, {"type": "movie", "id": 105}, {"type": "movie", "id": 424242}]},
+        {"title": "Ikke på Stream365 endnu – tryk for at se, om den kan ønskes", "items": [{"type": "movie", "id": 9}, {"type": "movie", "id": 8}]}]}
+    monkeypatch.setitem(chat.D, "find", {"search": lambda q: {"results": [], "people": [{"id": 55, "name": "Opdigtet Skuespiller"}] if "opdigtet" in q.lower() else []},
+                                         "person": lambda i: person, "status": lambda *a: None})
+    r = chat.med_person(JESPER, {"navn": "opdigtet skuespiller"})
+    assert r["person"] == {"id": 55, "navn": "Opdigtet Skuespiller", "arbejde": "Skuespiller"} and {x["tmdb"] for x in r["titler"]} == {104, 105}
+    assert r["paa_stream365"] == 3 and r["kan_oenskes"] == 2
+    assert chat.med_person(JESPER, {"navn": "Findes Ikke"})["titler"] == [] and chat.med_person(JESPER, {"navn": "x"})["titler"] == []
+    _model(monkeypatch, ("kald", "med_person", {"navn": "Opdigtet Skuespiller"}), "Der ligger tre film med Opdigtet Skuespiller.\nKORT: movie:104, movie:105")
+    g = chat.til_guiden(chat.svar(JESPER, pid, "vis mig alle film med opdigtet skuespiller"))
+    assert g["handlinger"][0] == {"type": "person", "id": 55, "tekst": "Se alt med Opdigtet Skuespiller"} and len(g["kort"]) == 2
+    assert len(chat.VAERKTOEJER) == 6 and "med_person" in chat.SYSTEM
+
+
+def test_knapper_uden_ai_rammer_ikke_loftet_og_testkonti_har_hoejere_loft(k, monkeypatch):
+    cl, pid = k
+    guide.gem({"konti": {str(JESPER): {"on": True, "test": False, "navn": "Jesper"}}})
+    _model(monkeypatch, ("kald", "soeg_bibliotek", {"genrer": ["komedie"], "max_minutter": 200, "antal": 2}), "Komedier.\nKORT: movie:101")
+    a = chat.svar(JESPER, pid, "noget sjovt")
+    foer = chat.brugt_i_dag(JESPER)
+    assert chat.svar(JESPER, pid, "Vis flere", a["chat"])["kort"] and chat.brugt_i_dag(JESPER) == foer            # tæller ikke
+    nu = chat._nu().isoformat(timespec="seconds")
+    for _ in range(40):
+        main.kunder.run("INSERT INTO b_chat_msg (chat, uid, rolle, tekst, at) VALUES (?,?,?,?,?)", (999999, JESPER, "kunde", "x", nu))
+    sendt = _model(monkeypatch, "Bør ikke ske.")
+    p = chat.svar(JESPER, pid, "en krimi tak", a["chat"])
+    assert p["pause"] and sendt == []                                                                         # loftet på 40 gælder stadig for AI-svar
+    assert chat.svar(JESPER, pid, "Vis flere", a["chat"]).get("pause") is None                                 # … men knapperne virker stadig
+    guide.gem({"konti": {str(JESPER): {"on": True, "test": True, "navn": "Jesper"}}})                         # testkonto: loft 400
+    _model(monkeypatch, "Her er en krimi.")
+    assert chat.svar(JESPER, pid, "en krimi tak", a["chat"])["tekst"] == "Her er en krimi."
+    guide.gem({"konti": {str(JESPER): {"on": True, "test": False, "navn": "Jesper"}}})

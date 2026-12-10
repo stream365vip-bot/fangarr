@@ -18,10 +18,11 @@ import re
 import threading
 import time
 
-from . import ai, forside, katalog, mere, motor, profil, selvset, setreg
+from . import ai, forside, guide, katalog, mere, motor, profil, selvset, setreg
 
 D = {}
 MAX_TEGN, MAX_DOEGN, MAX_SAMTALE, UDLOEB_MIN, SLET_DAGE, RUNDER, MAX_KORT = 500, 40, 20, 45, 14, 5, 4
+MAX_DOEGN_TEST = 400            # 3.49.2: konti, der er mærket som testkonti i Fangarr › Guide › Buddy, kan afprøve uden at ramme loftet på 40
 PAUSE = "Buddy holder lige en pause for i dag. Du kan stadig søge og ønske som normalt – Buddy er klar igen i morgen."
 GENRER = [p["key"] for p in katalog.PUNKTER if p["gruppe"] == "genrer"]
 TRAEK = [p["key"] for p in katalog.PUNKTER if p["gruppe"] in ("stemning", "tempo", "miljo")] + ["animation", "miniserie", "familievenlig"]
@@ -59,6 +60,9 @@ VAERKTOEJER = [
      "description": "Slå en bestemt titel op: ligger den på Stream365, kan den ønskes, hvad koster den i point, og hvornår er den klar. Brug det, hver gang kunden nævner en bestemt titel.",
      "input_schema": {"type": "object", "properties": {"titel": {"type": "string"}, "aar": {"type": "integer"}}, "required": ["titel"]}},
     {"name": "konto", "description": "Kundens egne point, seneste ønsker og næste betaling.", "input_schema": {"type": "object", "properties": {}}},
+    {"name": "med_person",
+     "description": "Film og serier med en bestemt skuespiller eller instruktør: hvad der ligger på Stream365, og hvor mange der kan ønskes. Brug det, hver gang kunden nævner en person.",
+     "input_schema": {"type": "object", "properties": {"navn": {"type": "string"}, "antal": {"type": "integer", "description": "1-4, normalt 4."}}, "required": ["navn"]}},
     {"name": "hjaelp",
      "description": "Slå op i Stream365's vejledninger og se driftstatus lige nu. Brug det ved alle spørgsmål om, hvordan noget gøres, og når noget ikke virker.",
      "input_schema": {"type": "object", "properties": {"emne": {"type": "string", "description": "Det, kunden spørger om, med få ord – fx 'billedet hakker' eller 'plex på lg tv'."}}, "required": ["emne"]}},
@@ -86,7 +90,8 @@ Sådan arbejder du:
 - Skriv aldrig, at noget er "bekræftet" eller "tjekket". Sig bare, hvad filmen hedder, og at den kan ses.
 - En titel med tilstanden plex ligger allerede på Stream365. Den kan ses nu og kan IKKE ønskes – sig det, hvis kunden vil ønske den. Kun titler med kan_oenskes = true kan ønskes.
 - Nævn kun en pris, en ventetid, en længde eller et antal afsnit, når tallet står i opslaget. Står det der ikke, ved du det ikke – heller ikke fra din egen viden om filmen eller serien. Sig aldrig, at noget "står på kortet", medmindre det står i opslaget.
-- Skriv til kunden, ikke om systemet: brug aldrig ord som opslag, felt, mærket, data, id eller navnene på dine værktøjer. Sig "filmen har tydelig vold", ikke "feltet siger".
+- Nævner kunden en skuespiller eller instruktør, bruger du med_person. Sig, hvor mange titler der ligger på Stream365, og at knappen under svaret viser dem alle.
+- Skriv til kunden, ikke om systemet: brug aldrig ord som opslag, felt, mærket, data, id eller navnene på dine værktøjer. Kan du ikke hjælpe med noget, så sig "det kan jeg ikke hjælpe med" – ikke, at du mangler et opslag. Sig "filmen har tydelig vold", ikke "feltet siger".
 - Du kender kun smagen hos den profil, der skriver. Beder kunden om noget til to profiler eller til "os begge", så sig i én sætning, at du kun kan se denne profils smag, og giv så et bredt bud. Påstå aldrig, at noget passer til den anden profil.
 - Kan du ikke det, kunden beder om, så sig det i én sætning og tilbyd det nærmeste, du kan.
 - Spørger kunden efter én bestemt film, viser du kun den – ikke andre, der ligner.
@@ -453,6 +458,30 @@ def kort_fra_find(d, av, info):
     return ud
 
 
+# ---------------------------------------------------------------- opslag: en skuespiller eller instruktør (3.49.2)
+
+def med_person(uid, k):
+    """Titler med en person – samme opslag som personsøgningen i guiden. Kort for det, der ligger på Stream365; resten kan kunden se på personens side."""
+    k = k if isinstance(k, dict) else {}
+    navn = re.sub(r"\s+", " ", str(k.get("navn") or "")).strip()[:60]
+    find = D.get("find") or {}
+    if len(navn) < 3 or not find.get("person"):
+        return {"titler": [], "note": "Personen kan ikke slås op lige nu."}
+    try:
+        folk = find["search"](navn).get("people") or []
+        p = find["person"](folk[0]["id"]) if folk else None
+    except Exception:
+        return {"titler": [], "note": "Personen kan ikke slås op lige nu."}
+    if not p:
+        return {"titler": [], "note": "Ingen skuespiller eller instruktør hedder noget, der ligner '%s'." % navn}
+    rk = {("plex" if "På Stream365" == r["title"] else "kan" if r["title"].startswith("Ikke på") else "auto"): r["items"] for r in p.get("rows") or []}
+    plex = [(x["type"], int(x["id"])) for x in rk.get("plex") or []]
+    kort = _kort_plex(plex)[:max(1, min(MAX_KORT, _tal(k.get("antal")) or MAX_KORT))]
+    return {"person": {"id": p["id"], "navn": p.get("name") or navn, "arbejde": p.get("job") or ""}, "titler": kort, "fundet": len(plex),
+            "paa_stream365": len(plex), "kan_oenskes": len(rk.get("kan") or []),
+            "note": "Kunden får en knap til personens side med alle titlerne. Nævn kun antallet og de bedste – ikke en lang liste."}
+
+
 # ---------------------------------------------------------------- opslag 3: kontoen
 
 def konto(uid):
@@ -651,6 +680,8 @@ def _udfoer(uid, pid, navn, inp, vist=None):
         return tjek_titel(uid, inp)
     if navn == "konto":
         return konto(uid)
+    if navn == "med_person":
+        return med_person(uid, inp)
     if navn == "hjaelp":
         return hjaelp(inp)
     if navn == "fejl_udkast":
@@ -726,8 +757,11 @@ def svar(uid, pid, tekst, chat_id=None, model=None, grund="", kurs=None, test=Fa
         return {"chat": chat_id, "tekst": "Skriv, hvad du leder efter.", "kort": [], "opslag": [], "ms": 0, "kr": 0, "model": ""}
     if pid and not profil.findes(uid, pid):
         pid = 0
-    if not test and brugt_i_dag(uid) >= MAX_DOEGN:
-        return {"chat": chat_id, "tekst": PAUSE, "kort": [], "opslag": [], "ms": 0, "kr": 0, "model": "", "pause": True}
+    try:
+        loft = MAX_DOEGN_TEST if (guide.indst()["konti"].get(str(uid)) or {}).get("test") else MAX_DOEGN
+    except Exception:
+        loft = MAX_DOEGN
+    over = not test and brugt_i_dag(uid) >= loft
     if grund:
         return {"chat": chat_id, "tekst": "Buddy er ikke til rådighed lige nu. Du kan stadig søge og ønske som normalt.", "kort": [], "opslag": [], "ms": 0, "kr": 0, "model": "", "slukket": grund}
     model = model if model in ai.MODELLER else next(iter(ai.MODELLER))
@@ -735,7 +769,7 @@ def svar(uid, pid, tekst, chat_id=None, model=None, grund="", kurs=None, test=Fa
     nu = _nu().isoformat(timespec="seconds")
     historik = [{"role": "user" if r["rolle"] == "kunde" else "assistant", "content": r["tekst"]}
                 for r in _rows("SELECT rolle, tekst FROM b_chat_msg WHERE chat=? ORDER BY id", (chat,)) if r["tekst"]]
-    _run("INSERT INTO b_chat_msg (chat, uid, rolle, tekst, at) VALUES (?,?,?,?,?)", (chat, 0 if test else uid, "kunde", tekst, nu))   # blindtesten tæller ikke i døgnloftet
+    mid = _run("INSERT INTO b_chat_msg (chat, uid, rolle, tekst, at) VALUES (?,?,?,?,?)", (chat, 0 if test else uid, "kunde", tekst, nu))   # blindtesten tæller ikke i døgnloftet
     _run("UPDATE b_chat SET sidst=? WHERE id=?", (nu, chat))
     vist = set()
     for r in _rows("SELECT kort FROM b_chat_msg WHERE chat=? AND rolle='buddy' AND kort IS NOT NULL", (chat,)):
@@ -746,6 +780,7 @@ def svar(uid, pid, tekst, chat_id=None, model=None, grund="", kurs=None, test=Fa
     hurtig = _opfoelgning(uid, pid, chat, tekst, vist)
     if hurtig:                                         # "Vis flere", "En serie i stedet" m.fl.: samme søgning igen, uden AI – hurtigt, gratis og uden gengangere
         slut, kort, opslag, naer = hurtig
+        _run("UPDATE b_chat_msg SET uid=0 WHERE id=?", (mid,))        # 3.49.2: knapper, der klares uden AI, tæller ikke i døgnloftet og stoppes ikke af det
         ms = int((time.time() - t0) * 1000)
         _run("INSERT INTO b_chat_msg (chat, uid, rolle, tekst, kort, opslag, model, tokens_ind, tokens_ud, kr, ms, at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
              (chat, uid, "buddy", slut, json.dumps([x["id"] for x in kort]), json.dumps(opslag, ensure_ascii=False), "", 0, 0, 0, ms, _nu().isoformat(timespec="seconds")))
@@ -753,10 +788,13 @@ def svar(uid, pid, tekst, chat_id=None, model=None, grund="", kurs=None, test=Fa
         if naer:
             ud["naermeste"] = naer
         return ud
+    if over:
+        _run("DELETE FROM b_chat_msg WHERE id=?", (mid,))
+        return {"chat": chat, "tekst": PAUSE, "kort": [], "opslag": [], "ms": 0, "kr": 0, "model": "", "pause": True}
     system = SYSTEM + "\n\nI dag er det %s. Kunden skriver som %s." % (_nu().date().isoformat(), "en profil i husstanden" if pid else "hele husstanden")
     beskeder = historik + [{"role": "user", "content": tekst}]
     post, m = ai.D.get("ai_post") or ai._post, ai.MODELLER[model]
-    sete, opslag, ind, ud_tok, slut, fejl, udkast, steder, tjekket, handl, naer = {}, [], 0, 0, "", "", None, {}, [], {}, None
+    sete, opslag, ind, ud_tok, slut, fejl, udkast, steder, tjekket, handl, naer, person = {}, [], 0, 0, "", "", None, {}, [], {}, None, None
     try:
         for _ in range(RUNDER):
             kode, body = post({"model": model, "max_tokens": 1200, "system": system, "messages": beskeder, "tools": VAERKTOEJER, **m.get("ekstra", {})}, ai.noegle())
@@ -780,6 +818,8 @@ def svar(uid, pid, tekst, chat_id=None, model=None, grund="", kurs=None, test=Fa
                 naer = res.get("naermeste") or (None if res.get("titler") else naer)
                 for a in res.get("afsnit") or []:
                     steder.setdefault(a["sted_i_guiden"], a["overskrift"])
+                if b.get("name") == "med_person" and res.get("person"):
+                    person = res["person"]
                 if b.get("name") == "konto" and "note" not in res:
                     handl["minkonto"] = "Se Min konto"
                     if res.get("kan_koebe_point") and "point" in tekst.lower():       # kun når kunden selv spørger til point
@@ -836,6 +876,8 @@ def svar(uid, pid, tekst, chat_id=None, model=None, grund="", kurs=None, test=Fa
         handl["pointshop"] = "Køb point"                  # kunden mangler point til det, Buddy lige har vist
     if handl and not fejl:
         ud["handlinger"] = [{"type": t, "tekst": n} for t, n in sorted(handl.items(), reverse=True)]
+    if person and not fejl:
+        ud["handlinger"] = [{"type": "person", "id": person["id"], "tekst": "Se alt med %s" % person["navn"]}] + (ud.get("handlinger") or [])
     return ud
 
 
