@@ -1227,7 +1227,10 @@ def a_chat_test_start(body: dict = Body(default={})):
     grund = ai_klar(S)
     if grund:
         raise HTTPException(409, grund)
-    runde = chat_test.start(konto, pid, S["kurs"], lambda: ai_klar(indst()), model=str(body.get("model") or "") or None)
+    liste = chat_test.egne(body.get("egne")) if body.get("egne") else None           # 3.49.3: stresstest med egne spørgsmål (ét pr. linje, >> mellem led i en samtale)
+    if body.get("egne") and not liste:
+        raise HTTPException(400, "Indsæt mindst ét spørgsmål.")
+    runde = chat_test.start(konto, pid, S["kurs"], lambda: ai_klar(indst()), model=str(body.get("model") or "") or (next(iter(ai.MODELLER)) if liste else None), liste=liste)
     if not runde:
         raise HTTPException(409, "En test kører allerede.")
     return {"runde": runde}

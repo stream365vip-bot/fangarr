@@ -173,3 +173,57 @@ def test_knapper_uden_ai_rammer_ikke_loftet_og_testkonti_har_hoejere_loft(k, mon
     _model(monkeypatch, "Her er en krimi.")
     assert chat.svar(JESPER, pid, "en krimi tak", a["chat"])["tekst"] == "Her er en krimi."
     guide.gem({"konti": {str(JESPER): {"on": True, "test": False, "navn": "Jesper"}}})
+
+
+# ---------------------------------------------------------------- 3.49.3
+
+def test_alle_film_med_et_bestemt_navn(k, monkeypatch):
+    cl, pid = k
+    from test_53_buddy_smag import _kat
+    from test_56_buddy_bud import _svar
+    for i, (titel, aar) in enumerate((("Bande-banden på sporet", 1975), ("Bande-banden", 1968), ("Bandebanden går i krig", 1978), ("Den sidste bedrift", 1998)), 1):
+        _kat(600 + i, titel=titel, stemmer=500, komedie=1)
+        main.kunder.run("UPDATE b_title SET year=?, facts=json_set(facts,'$.samling',json(?)) WHERE kind='movie' AND tmdb=?", (aar, json.dumps({"id": 77, "navn": "Bande-banden"}), 600 + i))
+    chat.motor._C["stempel"] = None
+    _svar(pid, m602="set")                                        # set af profilen – skal med alligevel, når kunden beder om alle
+    r = chat.soeg_bibliotek(JESPER, pid, {"titel": "bande banden"})
+    assert [x["tmdb"] for x in r["titler"]] == [602, 601, 603, 604] and r["fundet"] == 4          # efter årstal; den uden navnet i titlen er med via filmserien
+    assert r["krav"]["titel"] == "bande banden"
+    assert chat.soeg_bibliotek(JESPER, pid, {"titel": "Findes slet ikke"})["titler"] == []
+    assert chat.soeg_bibliotek(JESPER, pid, {"titel": "ab", "genrer": ["komedie"]})["fundet"] > 4      # for kort navn: ignoreres
+    _model(monkeypatch, ("kald", "soeg_bibliotek", {"titel": "Bande-banden"}), "Der ligger fire Bande-banden-film.\nKORT: movie:602, movie:601, movie:603, movie:604, movie:999")
+    g = chat.til_guiden(chat.svar(JESPER, pid, "vis alle bande-banden filmene"))
+    assert [x["id"] for x in g["kort"]] == [602, 601, 603, 604]                                    # flere end fire kort er tilladt her
+    assert "bruger du titel i soeg_bibliotek" in chat.SYSTEM
+
+
+def test_vejledninger_som_soegeresultat_kraever_rigtige_ord():
+    sys.path.insert(0, str(ROD / "nyt-login"))
+    import find_js
+    js = find_js.FIND_JS
+    assert "var BC_FYLD=/^(alle|film|" in js and "ord.length>=2||ord[0].length>=6" in js
+
+
+def test_stresstest_med_egne_spoergsmaal(k, monkeypatch):
+    cl, pid = k
+    from app.buddy import chat_test
+    assert chat_test.egne("1. første\n\n# en kommentar\n- andet >> vis flere\n  3) tredje  ") == ["første", "andet >> vis flere", "tredje"]
+    assert len(chat_test.egne("\n".join("spørgsmål %d" % i for i in range(300)))) == 120
+    kald = []
+    monkeypatch.setitem(ai.D, "ai_post", lambda payload, key: (kald.append(payload["model"]) or (200, {"stop_reason": "end_turn", "usage": {"input_tokens": 1000, "output_tokens": 50},
+                                                                                                      "content": [{"type": "text", "text": "Svar på: " + payload["messages"][-1]["content"]}]})))
+    foer = chat.brugt_i_dag(JESPER)
+    runde = chat_test.start(JESPER, pid, vent=True, model="claude-haiku-5-5", liste=["hej", "en ting >> og en til"])
+    assert chat_test.JOB["i_alt"] == 2 and chat_test.JOB["naaet"] == 2 and set(kald) == {"claude-haiku-5-5"} and len(kald) == 3 and chat.brugt_i_dag(JESPER) == foer
+    j = cl.get("/api/buddy/chat/test").json()
+    assert j["runde"] == runde and j["en_model"] and [p["spoergsmaal"] for p in j["par"]] == ["hej", "en ting >> og en til"]
+    assert j["par"][1]["A"]["tekst"] == "Svar på: og en til" and [t["q"] for t in j["par"][1]["A"]["ture"]] == ["en ting", "og en til"]
+    assert cl.post("/api/buddy/chat/test", json={"pid": pid, "egne": "  \n# kun en kommentar"}).status_code in (400, 409)
+
+
+def test_hvem_spoerger_bruger_profilens_id():
+    """10. dec.: profilerne fra /profil hedder id, ikke pid. Knapperne fik data-p='undefined', så kun Hele familien kunne vælges."""
+    import sys
+    sys.path.insert(0, "nyt-login")
+    import find_js
+    assert "data-p='\"+p.id+\"'" in find_js.FIND_JS and "p.pid" not in find_js.FIND_JS.split("function bcStartHtml")[1].split("function bcGuideHtml")[0]

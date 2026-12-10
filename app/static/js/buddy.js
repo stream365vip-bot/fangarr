@@ -551,7 +551,11 @@ async function buLyd(start) {
 let BU_CT = null;
 async function buBlind(pid, start, facit) {
   const el = document.getElementById("butest"); if (!el) return;
-  if (start) { const kun = typeof start === "string" ? start : "";
+  if (start === "egne") { const t = (document.getElementById("buegne").value || "").trim(), n = t.split("\n").filter(x => x.trim() && !x.trim().startsWith("#")).length;
+    if (!n) { toast("Indsæt mindst ét spørgsmål", true); return; }
+    if (!confirm("Kør " + Math.min(n, 120) + " egne spørgsmål mod Haiku? Det tager ca. " + Math.ceil(Math.min(n, 120) * 3 / 60) + " min. og koster rigtige AI-penge.")) return;
+    try { await api("/api/buddy/chat/test", {method: "POST", body: JSON.stringify({pid: pid, egne: t})}); } catch (e) { toast(e.message, true); return; } }
+  else if (start) { const kun = typeof start === "string" ? start : "";
     if (!confirm(kun ? "Kontrolrunden stiller de 20 spørgsmål til Haiku alene. Det tager et par minutter og koster ca. 10 øre. Start?" : "Blindtesten stiller 20 spørgsmål til begge modeller (40 svar). Det tager nogle minutter og koster rigtige AI-penge – ca. 2-3 kr. Start?")) return;
     try { await api("/api/buddy/chat/test", {method: "POST", body: JSON.stringify({pid: pid, model: kun})}); } catch (e) { toast(e.message, true); return; } }
   let j; try { j = await api("/api/buddy/chat/test" + (facit ? "?facit=1" : "")); } catch (e) { toast(e.message, true); return; }
@@ -559,6 +563,7 @@ async function buBlind(pid, start, facit) {
   const F = [["krav", "brød et krav"], ["opdigtet", "opdigtede noget"], ["langt", "for langt"]];
   const side = (p, b) => { const s = p[b], d = p.dom || {};
     return `<div style="flex:1;min-width:260px;padding:8px 10px;border:1px solid var(--line);border-radius:8px"><b>${b}</b>${s.model ? ` <span class="small">· ${esc(s.model)} · ${((s.ms || 0) / 1000).toFixed(1)} sek. · ${(s.kr || 0).toFixed(3)} kr.</span>` : ""}${s.fejl ? ' <span class="small" style="color:var(--bad)">· teknisk fejl</span>' : ""}
+      ${(s.ture || []).length > 1 ? s.ture.slice(0, -1).map(t => `<div class="small" style="opacity:.8;margin-top:4px">↳ <b>${esc(t.q)}</b><br>${esc(t.tekst)}${(t.kort || []).length ? " · kort: " + t.kort.map(k => esc(k.titel)).join(", ") : ""}</div>`).join("") + `<div class="small" style="margin-top:4px">↳ <b>${esc(s.ture[s.ture.length - 1].q)}</b></div>` : ""}
       <div style="margin-top:4px;white-space:pre-line">${esc(s.tekst) || "<i>(intet svar)</i>"}</div>${buLinks(s.links)}${buHandl(s.handlinger)}${(s.kort || []).map(buChatKort).join("")}${s.udkast ? buChatUdkast(s.udkast) : ""}
       ${s.opslag ? `<div class="small" style="opacity:.75;margin-top:4px">${s.opslag.map(o => esc(o.navn) + " " + esc(JSON.stringify(o.krav))).join("<br>")}</div>` : ""}
       <div class="small" style="margin-top:6px">${F.map(([k, n]) => `<label style="margin-right:8px"><input type="checkbox" ${(d[b] || []).includes(k) ? "checked" : ""} onchange="buBlindDom(${p.nr})" id="bt${p.nr}${b}${k}"> ${n}</label>`).join("")}</div></div>`; };
@@ -583,7 +588,10 @@ async function buBlindKopi() {
   for (const m of j.facit.modeller) L.push(`${m.navn}: bedst ${m.bedst} · krav ${m.krav} · opdigtet ${m.opdigtet} · langt ${m.langt} · tekniske fejl ${m.fejl} · ${m.sek_pr_svar} sek. · ${m.kr_pr_svar} kr. pr. svar`);
   L.push("Lige gode: " + j.facit.lige);
   for (const p of j.par) { L.push("", p.nr + ". " + p.spoergsmaal + (p.dom ? `  [bedst: ${p.dom.bedst || "-"} · A: ${(p.dom.A || []).join(",") || "-"} · B: ${(p.dom.B || []).join(",") || "-"}]` : "  [ikke bedømt]"));
-    for (const b of j.en_model ? ["A"] : ["A", "B"]) { const s = p[b]; L.push(`  ${b} (${s.model}, ${((s.ms || 0) / 1000).toFixed(1)} sek., ${(s.kr || 0).toFixed(3)} kr.)${s.teknisk_fejl ? " FEJL " + s.teknisk_fejl : ""}: ${s.tekst}`);
+    for (const b of j.en_model ? ["A"] : ["A", "B"]) { const s = p[b];
+      for (const t of (s.ture || []).slice(0, -1)) { L.push(`  led: ${t.q}`, `    svar: ${t.tekst}`); for (const k of t.kort || []) L.push(`    kort: ${k.titel} (${k.aar || "?"})`); for (const o of t.opslag || []) L.push(`    opslag: ${o.navn} ${JSON.stringify(o.krav)}${o.fundet == null ? "" : " → " + o.fundet}`); }
+      if ((s.ture || []).length > 1) L.push(`  sidste led: ${s.ture[s.ture.length - 1].q}`);
+      L.push(`  ${b} (${s.model}, ${((s.ms || 0) / 1000).toFixed(1)} sek., ${(s.kr || 0).toFixed(3)} kr.)${s.teknisk_fejl ? " FEJL " + s.teknisk_fejl : ""}: ${s.tekst}`);
       for (const k of s.kort || []) L.push(`    kort: ${k.titel} (${k.aar || "?"}, ${k.type === "tv" ? "serie" : "film"}${k.minutter ? ", " + k.minutter + " min." : ""}${buSerie(k)}) ${k.tilstand}${k.pris_point != null ? " " + k.pris_point + " point" : ""}${k.dansk_tale ? " dansk tale" : ""}`);
       if (s.udkast) L.push(`    udkast: ${s.udkast.titel} · ${s.udkast.problem_tekst} · ${s.udkast.tekst}`);
       for (const x of s.links || []) L.push(`    link: ${x.overskrift} (${x.sted})`);
@@ -723,6 +731,10 @@ function buSmag() {
     <div style="margin-top:10px;padding-top:8px;border-top:1px solid var(--line)"><b>Blindtest: Haiku mod Sonnet</b>
       <div class="small" style="margin-top:4px">De 20 spørgsmål stilles til begge modeller som den valgte profil. Svarene vises som A og B uden modelnavn. Sæt flueben ved fejl, vælg det bedste, og tryk Vis facit til sidst.</div>
       <div class="row" style="margin-top:6px;gap:6px"><button class="btn sm" onclick="buBlind(${s.hvem.pid},1)">Start ny runde</button><button class="btn sm" onclick="buBlind(${s.hvem.pid},'claude-haiku-5-5')">Kontrolrunde – kun Haiku</button><button class="btn sm ghost" onclick="buBlind(${s.hvem.pid})">Vis seneste runde</button></div>
+      <details style="margin-top:8px"><summary class="small" style="cursor:pointer"><b>Stresstest med egne spørgsmål</b> · kun Haiku</summary>
+        <div class="small" style="margin-top:4px">Ét spørgsmål pr. linje, højst 120. Skriv <b>&gt;&gt;</b> mellem led, der skal køres som én samtale (fx <i>en krimi &gt;&gt; vis flere</i>). Tæller ikke i døgnloftet, men koster rigtige AI-penge (ca. ½–1 øre pr. spørgsmål).</div>
+        <textarea id="buegne" rows="7" style="width:100%;margin-top:6px" placeholder="Indsæt spørgsmålene her"></textarea>
+        <button class="btn sm" style="margin-top:6px" onclick="buBlind(${s.hvem.pid},'egne')">Kør egne spørgsmål</button></details>
       <div id="butest"></div></div></div>`;
   ud += `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:8px;margin-top:8px">${s.metoder_liste.map(m => `<div class="card" style="padding:12px">
       <b>${esc(m.navn)}</b> <span class="small">(${(s.metoder[m.key] || []).length})</span>${s.valgt_metode === m.key ? ' <span class="small" style="color:var(--ok)">· valgt</span>' : ""}<div class="small" style="margin:2px 0 8px">${esc(m.tekst)}</div>

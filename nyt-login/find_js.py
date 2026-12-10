@@ -939,7 +939,7 @@ function bcIc(n,s){return '<svg width="'+(s||18)+'" height="'+(s||18)+'" viewBox
 function bcStartHtml(){if(!bcOn())return "";try{qi.placeholder="Søg en titel – eller spørg Buddy";}catch(e){}
 if(BC.prof===null){BC.prof=[];api("profil",{}).then(function(j){BC.prof=(j&&j.profiler)||[];if(ov&&VIEW==="start"&&BC.prof.length>1)startView();}).catch(function(){});}
 var h="<div class='bc0'>",cur=bcHvem();
-if(BC.prof.length>1){h+="<div class='bcsl'>HVEM SPØRGER?</div><div class='bcpf'>";BC.prof.forEach(function(p){h+="<button type='button' data-a='bcp' data-p='"+p.pid+"' aria-pressed='"+(!cur.hele&&cur.pid===p.pid)+"' class='"+(!cur.hele&&cur.pid===p.pid?"on":"")+"'>"+esc(p.navn)+"</button>";});
+if(BC.prof.length>1){h+="<div class='bcsl'>HVEM SPØRGER?</div><div class='bcpf'>";BC.prof.forEach(function(p){var on=!cur.hele&&cur.pid===p.id;h+="<button type='button' data-a='bcp' data-p='"+p.id+"' aria-pressed='"+on+"' class='"+(on?"on":"")+"'>"+esc(p.navn)+"</button>";});
 h+="<button type='button' data-a='bcp' data-p='h' aria-pressed='"+!!cur.hele+"' class='"+(cur.hele?"on":"")+"'>Hele familien</button></div>";}
 h+="<div class='bcsl'>HURTIGE BUD</div><div class='bcg2'>";BC_Q.forEach(function(x){h+="<button type='button' data-a='bcq' data-q='"+esc(x[2])+"'>"+bcIc(x[0],18)+esc(x[1])+"</button>";});h+="</div>";
 var s=bcSeneste();if(s.length){h+="<div class='bcsl'>SENESTE SØGNINGER</div>";s.forEach(function(q){h+="<button type='button' class='bcrc' data-a='bcr' data-q='"+esc(q)+"'>"+bcIc("ur",17)+"<span>"+esc(q)+"</span></button>";});}
@@ -948,9 +948,12 @@ return h+"</div>";}
 function bcTip(q){return "<div class='ld'>"+(q?"Ingen titler hedder “"+esc(q)+"”.<br>":"")+"Tryk <b>Søg</b> på tastaturet, så svarer Buddy.</div>";}
 function bcFaldHtml(){var t=BC.fald;BC.fald="";return t?"<div class='bcfa'>"+esc(t)+"</div>":"";}
 /* Vejledningerne som søgeresultat (uden AI): afsnit i guiden, hvis overskrift indeholder det, der er skrevet. */
+/* 3.49.3: almindelige ord ("alle", "film", "serie" …) må ikke alene give en vejledning som søgeresultat. */
+var BC_FYLD=/^(alle|film|filmen|filmene|serie|serien|serier|serierne|noget|gerne|hvor|hvad|hvordan|ikke|mine|flere|plex|stream365|have|kan|skal|med|som|den|det|der|til|fra)$/;
 function bcGuideHtml(q){if(!bcOn())return "";var n=bcNorm(q);if(n.length<3)return "";var h="",ant=0;
 [].forEach.call(document.querySelectorAll("section[id] > h2, section[id] h2"),function(el){if(ant>=2)return;var sec=el.closest("section[id]");if(!sec)return;var t=bcNorm(el.textContent);
-if(n.split(" ").every(function(w){return w.length<4||t.indexOf(w)>=0;})&&n.split(" ").some(function(w){return w.length>=4;})){ant++;h+="<button type='button' class='bcgv' data-a='bcg' data-s='#"+esc(sec.id)+"'><i>?</i><div>"+esc(el.textContent.trim())+"<span>Åbn vejledningen i guiden</span></div></button>";}});
+var ord=n.split(" ").filter(function(w){return w.length>=4&&!BC_FYLD.test(w);});
+if(ord.length&&(ord.length>=2||ord[0].length>=6)&&ord.every(function(w){return t.indexOf(w)>=0;})){ant++;h+="<button type='button' class='bcgv' data-a='bcg' data-s='#"+esc(sec.id)+"'><i>?</i><div>"+esc(el.textContent.trim())+"<span>Åbn vejledningen i guiden</span></div></button>";}});
 return h?"<div class='bcsl' style='margin-top:2px'>I VEJLEDNINGERNE</div>"+h:"";}
 function bcSend(){var q=qi.value.trim();if(q.length<2||!bcOn()){doSearch();return;}var s=bcSpm(q);
 if(s===0){bcHusk(q);doSearch();return;}if(s===2){bcAsk(q);return;}
