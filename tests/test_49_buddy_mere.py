@@ -262,7 +262,7 @@ def test_guiden_har_buddy_paa_titelkortet(tmp_path):
     js = open("app/static/js/buddy.js", encoding="utf-8").read()
     assert 'id="buMereStraf"' in js and "buGuideGem({mere:{straf:this.checked}})" in js
     app = (p / "app.py").read_text(encoding="utf-8")
-    assert '"buddy": 200, "buddyh": 300' in app and '"liste", "hvad", "pid", "navn", "svar", "fravalg", "form", "rolle", "sete", "ikke", "spring", "at")' in app
+    assert '"buddy": 200, "buddyh": 300' in app and '"liste", "hvad", "pid", "navn", "svar", "fravalg", "form", "rolle", "sete", "ikke", "spring", "at", "tekst", "chat", "hele")' in app
     if shutil.which("node"):
         f = tmp_path / "f.js"
         f.write_text(s)

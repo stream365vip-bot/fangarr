@@ -1,0 +1,89 @@
+"""3.49.0: Buddy i søgefeltet, etape 2 – guidens adresse, svaret som kunden ser det, og skærmen i guiden. Alt er opdigtet; AI'en er efterlignet."""
+import json
+import pathlib
+import subprocess
+import sys
+
+from app import main
+from app.buddy import ai, chat, guide
+from test_53_buddy_smag import H, JESPER, c  # noqa: F401
+from test_63_buddy_chat import _model, k  # noqa: F401
+
+ROD = pathlib.Path(__file__).resolve().parent.parent
+NABO = 9002
+
+
+def test_trin_deles_saa_guiden_kan_folde_dem():
+    foer, trin, efter = chat._del_trin("Driften er i orden. Prøv dette:\n\n1. Luk appen.\n2. Tag strømmen.\n3. Sæt kvaliteten ned.\n\nSådan sætter du kvaliteten:\n1. Åbn Indstillinger.")
+    assert foer == "Driften er i orden. Prøv dette:" and trin == ["Luk appen.", "Tag strømmen.", "Sæt kvaliteten ned."]
+    assert efter == "Sådan sætter du kvaliteten:\n1. Åbn Indstillinger."
+    assert chat._del_trin("Du har 4 point.") == ("Du har 4 point.", [], "")
+    assert chat._del_trin("Top 1. Noget\n1. Kun ét trin") == ("Top 1. Noget\n1. Kun ét trin", [], "")
+    assert chat._del_trin("")[1] == []
+
+
+def test_svaret_til_guiden_har_ingen_interne_oplysninger(k, monkeypatch):
+    cl, pid = k
+    monkeypatch.setattr(chat.mere, "_plakater", lambda par: {p: "https://billeder.eksempel/%s-%d.jpg" % p for p in par})
+    _model(monkeypatch, ("kald", "soeg_bibliotek", {"genrer": ["komedie"], "max_minutter": 120, "antal": 6}), "Her er to komedier.\nKORT: movie:104, movie:103")
+    g = chat.til_guiden(chat.svar(JESPER, pid, "noget sjovt"))
+    assert g["on"] and g["tekst"] == "Her er to komedier." and g["trin"] == [] and g["forslag"] == ["Vis flere", "En serie i stedet"]
+    assert [x["id"] for x in g["kort"]] == [104, 103] and g["kort"][0]["plakat"] == "https://billeder.eksempel/movie-104.jpg" and g["kort"][0]["tilstand"] == "plex"
+    alt = json.dumps(g)
+    for hemmeligt in ("opslag", "claude-", "tokens", '"kr"', '"ms"', "soeg_bibliotek", "indhold", "advarsler"):
+        assert hemmeligt not in alt, hemmeligt
+    # en titel, der kan ønskes: pris, saldo og ventetid følger med
+    _model(monkeypatch, ("kald", "tjek_titel", {"titel": "Ude i byen"}), "Den kan ønskes.\nKORT: movie:777")
+    x = chat.til_guiden(chat.svar(JESPER, pid, "ude i byen?"))
+    assert x["kort"][0]["kan_oenskes"] and x["kort"][0]["pris_point"] == 12 and x["kort"][0]["har_point"] == 5 and x["kort"][0]["klar_om_min"] == 4
+    assert x["handlinger"] == [{"type": "pointshop", "tekst": "Køb point"}] and x["forslag"] == []
+    # hjælpesvar: trin som liste, link og udkast
+    monkeypatch.setitem(chat.D, "drift", lambda: [{"name": "Plex", "state": "up"}])
+    _model(monkeypatch, ("kald", "hjaelp", {"emne": "billedet hakker"}), "Prøv dette:\n1. Luk appen.\n2. Tag strømmen.\n3. Sæt kvaliteten ned.\n4. Brug kabel.\n5. Meld en fejl.\nGUIDE: #hjaelp-1")
+    h = chat.til_guiden(chat.svar(JESPER, pid, "billedet hakker"))
+    assert h["tekst"] == "Prøv dette:" and len(h["trin"]) == 5 and h["synlige_trin"] == 3 and h["links"] == [{"overskrift": "Billedet hakker eller står og tænker", "sted": "#hjaelp"}]
+    _model(monkeypatch, ("kald", "fejl_udkast", {"titel": "Komedie 4", "problem": "tekster", "beskrivelse": "bagud"}), "Jeg har lavet et udkast.")
+    u = chat.til_guiden(chat.svar(JESPER, pid, "teksterne er bagud på komedie 4"))
+    assert u["udkast"] == {"titel": "Komedie 4", "aar": "2015", "problem_tekst": "Undertekster", "tekst": "bagud"}
+
+
+def test_ingen_fund_giver_det_naermeste(k, monkeypatch):
+    cl, pid = k
+    r = chat.soeg_bibliotek(JESPER, pid, {"genrer": ["komedie"], "dansk_tale": True, "max_minutter": 30})
+    assert r["fundet"] == 0 and r["naermeste"]["uden_krav"] == "længden" and r["naermeste"]["fundet"] >= 1 and "vis ikke nogen endnu" in r["note"]
+    assert "naermeste" not in chat.soeg_bibliotek(JESPER, pid, {"genrer": ["komedie"]})
+    assert "naermeste" not in chat.soeg_bibliotek(JESPER, pid, {"genrer": ["western"]})            # intet krav kan slippes: ingen forslag
+    _model(monkeypatch, ("kald", "soeg_bibliotek", {"genrer": ["komedie"], "dansk_tale": True, "max_minutter": 30}), "Jeg fandt ingen. Uden kravet om længden er der nogle.")
+    g = chat.til_guiden(chat.svar(JESPER, pid, "en kort dansk komedie"))
+    assert g["kort"] == [] and g["forslag"] == ["Vis dem uden kravet om længden"]
+
+
+def test_guidens_adresse_kun_for_konti_med_buddy(k, monkeypatch):
+    cl, pid = k
+    guide.gem({"konti": {str(JESPER): {"on": True, "test": True, "navn": "Jesper"}}})
+    monkeypatch.setattr(main.buddy, "ai_klar", lambda S: "")
+    assert cl.post("/api/konto/find/spoerg", json={"uid": JESPER, "tekst": "hej"}).status_code in (401, 403, 404)      # uden guidens nøgle findes adressen ikke
+    assert cl.post("/api/konto/find/spoerg", json={"uid": NABO, "pid": pid, "tekst": "hej"}, headers=H).json() == {"on": False}
+    assert cl.post("/api/konto/find/spoerg", json={"uid": "x", "tekst": "hej"}, headers=H).json() == {"on": False}
+    sendt = _model(monkeypatch, "Hej med dig.")
+    j = cl.post("/api/konto/find/spoerg", json={"uid": JESPER, "pid": pid, "tekst": "hej", "name": "Hemmeligt Navn"}, headers=H).json()
+    assert j["on"] and j["tekst"] == "Hej med dig." and j["chat"] and "Hemmeligt" not in json.dumps(sendt)
+    # en anden kontos profil kan ikke bruges: der svares som hele husstanden
+    _model(monkeypatch, "Hej.")
+    assert cl.post("/api/konto/find/spoerg", json={"uid": JESPER, "pid": 987654, "tekst": "hej"}, headers=H).json()["on"]
+    # AI slået fra eller over loftet: guiden får besked om at vise almindelig søgning – uden kald til AI'en
+    monkeypatch.setattr(main.buddy, "ai_klar", lambda S: "AI er slået fra")
+    sendt = _model(monkeypatch, "Bør ikke ske.")
+    assert cl.post("/api/konto/find/spoerg", json={"uid": JESPER, "pid": pid, "tekst": "hej"}, headers=H).json() == {"on": True, "slukket": True} and sendt == []
+
+
+def test_skaermen_i_guiden():
+    sys.path.insert(0, str(ROD / "nyt-login"))
+    import find_js
+    js = find_js.FIND_JS
+    for krog in ("clearTimeout(deb);bcSend();qi.blur();", "var h=bcStartHtml()+quotaHtml()+", 'if(a.slice(0,2)==="bc"&&bcClick(a,b))return;', "bcFaldHtml()+bcGuideHtml(q);",
+                 "BK.off(bkFind);bcNulstil();", '"<style>"+CSS+BC_CSS+"</style>', 'api("spoerg",', "function bcOn(){return bPid()!==undefined;}"):
+        assert js.count(krog) == 1, krog
+    assert "Buddy svarer ikke lige nu – her er de almindelige søgeresultater i stedet." in js and "Søg i kataloget i stedet" in js and "Ny søgning" in js
+    app = (ROD / "nyt-login" / "app.py").read_text(encoding="utf-8")
+    assert '"spoerg": 900' in app and '"tekst", "chat", "hele")' in app and "opt.text" in app

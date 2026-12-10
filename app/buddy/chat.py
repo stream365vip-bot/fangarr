@@ -269,7 +269,11 @@ def _find_i_katalog(tekst, aar=None):
     return hits[0]
 
 
-def soeg_bibliotek(uid, pid, k):
+LOESN = (("dansk_tale", "dansk tale"), ("max_timer_i_alt", "den samlede længde"), ("max_afsnit", "antal afsnit"), ("max_minutter", "længden"), ("min_minutter", "længden"),
+         ("sprog", "sproget"), ("fra_aar", "årstallet"), ("til_aar", "årstallet"))       # aldrig genren, børn eller det, der skal undgås – de krav slipper Buddy ikke af sig selv
+
+
+def soeg_bibliotek(uid, pid, k, _uden=False):
     """Titler i biblioteket, der opfylder kravene. Returnerer {"titler": [kort], "fundet": antal, "krav": det, der blev håndhævet}."""
     k = k if isinstance(k, dict) else {}
     T = motor.titler()
@@ -362,7 +366,16 @@ def soeg_bibliotek(uid, pid, k):
     kort = _kort_plex([x[2] for x in kand[:antal * 3]])[:antal]
     krav = {a: b for a, b in (("type", typ), ("genrer", genrer), ("traek", traek), ("undgaa", undgaa), ("max_minutter", mx), ("min_minutter", mn), ("max_timer_i_alt", mt), ("max_afsnit", ma), ("sprog", sprog),
                               ("boern", bool(k.get("boern")) or None), ("dansk_tale", dansk or None), ("jul", jul or None), ("fra_aar", fra), ("til_aar", til), ("ligner", T[kilde]["title"] if kilde else None)) if b}
-    return {"titler": kort, "fundet": len(kand), "krav": krav, "det_sete": set_note, "sete_sprunget_over": len(sete)}
+    ud = {"titler": kort, "fundet": len(kand), "krav": krav, "det_sete": set_note, "sete_sprunget_over": len(sete)}
+    if not kand and not _uden:                         # 3.49.0: ingen fund – hvad giver det, hvis ét krav slippes? (det mest "bløde" først)
+        for felt, navn in LOESN:
+            if k.get(felt):
+                n = soeg_bibliotek(uid, pid, {a: b for a, b in k.items() if a != felt}, _uden=True)["fundet"]
+                if n:
+                    ud["naermeste"] = {"uden_krav": navn, "fundet": n, "felt": felt}
+                    ud["note"] = "Ingen titler opfylder alle krav. Uden kravet om %s er der %d. Sig det, og spørg, om kunden vil se dem – vis ikke nogen endnu." % (navn, n)
+                    break
+    return ud
 
 
 def _tal(v):
@@ -420,7 +433,7 @@ def kort_fra_find(d, av, info):
     dt = d.get("dates") or {}
     ud = {"id": "%s:%d" % (d["type"], d["id"]), "type": d["type"], "tmdb": d["id"], "titel": d.get("title") or "", "aar": str(d.get("year") or ""),
           "minutter": d.get("runtime") if film else None, "linje": "", "maerker": [], "tilstand": st, "tilstand_tekst": TILSTAND.get(st, ""),
-          "bedoemmelse": d.get("rating"), "kan_oenskes": st == "kan"}
+          "bedoemmelse": d.get("rating"), "kan_oenskes": st == "kan", "plakat": d.get("poster") or ""}
     if st == "kan":
         ud["har_point"] = p.get("balance")
         if film:
@@ -678,7 +691,7 @@ def svar(uid, pid, tekst, chat_id=None, model=None, grund="", kurs=None, test=Fa
     system = SYSTEM + "\n\nI dag er det %s. Kunden skriver som %s." % (_nu().date().isoformat(), "en profil i husstanden" if pid else "hele husstanden")
     beskeder = historik + [{"role": "user", "content": tekst}]
     post, m = ai.D.get("ai_post") or ai._post, ai.MODELLER[model]
-    sete, opslag, ind, ud_tok, slut, fejl, udkast, steder, tjekket, handl = {}, [], 0, 0, "", "", None, {}, [], {}
+    sete, opslag, ind, ud_tok, slut, fejl, udkast, steder, tjekket, handl, naer = {}, [], 0, 0, "", "", None, {}, [], {}, None
     try:
         for _ in range(RUNDER):
             kode, body = post({"model": model, "max_tokens": 1200, "system": system, "messages": beskeder, "tools": VAERKTOEJER, **m.get("ekstra", {})}, ai.noegle())
@@ -699,6 +712,7 @@ def svar(uid, pid, tekst, chat_id=None, model=None, grund="", kurs=None, test=Fa
                     sete[x["id"]] = x
                 if res.get("udkast"):
                     udkast = res["udkast"]
+                naer = res.get("naermeste") or (None if res.get("titler") else naer)
                 for a in res.get("afsnit") or []:
                     steder.setdefault(a["sted_i_guiden"], a["overskrift"])
                 if b.get("name") == "konto" and "note" not in res:
@@ -751,6 +765,8 @@ def svar(uid, pid, tekst, chat_id=None, model=None, grund="", kurs=None, test=Fa
         ud["udkast"] = udkast
     if links:
         ud["links"] = links
+    if naer:
+        ud["naermeste"] = naer
     if any(x.get("tilstand") == "kan" and x.get("pris_point") is not None and x.get("har_point") is not None and x["pris_point"] > x["har_point"] for x in kort):
         handl["pointshop"] = "Køb point"                  # kunden mangler point til det, Buddy lige har vist
     if handl and not fejl:
@@ -772,6 +788,56 @@ def _alarm(fejl):
             D["telegram"]("✅ Buddy – Anthropic-kontoen virker igen")
     except Exception:
         pass
+
+
+TRIN = re.compile(r"^\s*(\d{1,2})[.)]\s+(.+)$")
+SYNLIGE_TRIN = 3
+
+
+def _del_trin(tekst):
+    """Del et hjælpesvar i indledning, trin og resten, så guiden kan vise de første trin og folde resten ind (3.49.0)."""
+    foer, trin, efter, i_liste = [], [], [], False
+    for linje in (tekst or "").split("\n"):
+        m = TRIN.match(linje)
+        if m and not efter and (not trin or int(m.group(1)) == len(trin) + 1):
+            trin.append(m.group(2).strip())
+            i_liste = True
+        elif i_liste or trin:
+            i_liste = False
+            if linje.strip() or efter:
+                efter.append(linje)
+        else:
+            foer.append(linje)
+    if len(trin) < 2:
+        return (tekst or "").strip(), [], ""
+    return "\n".join(foer).strip(), trin, "\n".join(efter).strip()
+
+
+def til_guiden(r, tekst=""):
+    """Det, kunden får at se: tekst, trin, kort med plakat, links, knapper, udkast og forslag til næste spørgsmål.
+    Opslag, model, pris og tid er kun til Fangarr og sendes aldrig til guiden."""
+    foer, trin, efter = _del_trin(r.get("tekst") or "")
+    kort = []
+    plak = mere._plakater([(x["type"], x["tmdb"]) for x in r.get("kort") or [] if x.get("tilstand") == "plex"]) if r.get("kort") else {}
+    for x in r.get("kort") or []:
+        kort.append({"type": x["type"], "id": x["tmdb"], "titel": x["titel"], "aar": x.get("aar") or "", "minutter": x.get("minutter"), "afsnit": x.get("afsnit"),
+                     "timer_i_alt": x.get("timer_i_alt"), "dansk_tale": bool(x.get("dansk_tale")), "linje": x.get("linje") or "", "tilstand": x.get("tilstand") or "",
+                     "kan_oenskes": bool(x.get("kan_oenskes")), "pris_point": x.get("pris_point"), "har_point": x.get("har_point"), "klar_om_min": x.get("klar_om_min"),
+                     "plakat": plak.get((x["type"], x["tmdb"])) or x.get("plakat") or ""})
+    forslag = []
+    soegt = [o for o in r.get("opslag") or [] if o.get("navn") == "soeg_bibliotek"]
+    if soegt and kort:
+        forslag.append("Vis flere")
+        forslag.append("En film i stedet" if all(x["type"] == "tv" for x in kort) else "En serie i stedet")
+    naer = r.get("naermeste")
+    if naer and not kort:
+        forslag.append("Vis dem uden kravet om %s" % naer["uden_krav"])
+    ud = {"on": True, "chat": r.get("chat"), "tekst": foer, "trin": trin, "synlige_trin": SYNLIGE_TRIN, "efter": efter, "kort": kort, "links": r.get("links") or [],
+          "handlinger": r.get("handlinger") or [], "forslag": forslag, "fejl": bool(r.get("fejl")), "pause": bool(r.get("pause"))}
+    if r.get("udkast"):
+        u = r["udkast"]
+        ud["udkast"] = {"titel": u["titel"], "aar": u.get("aar") or "", "problem_tekst": u["problem_tekst"], "tekst": u.get("tekst") or ""}
+    return ud
 
 
 def log(n=40):
