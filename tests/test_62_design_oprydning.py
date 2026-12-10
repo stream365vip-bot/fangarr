@@ -18,7 +18,7 @@ def test_korte_maerker_og_boelgerne():
     js = _js()
     for s in ('b="KOMMER SELV"', 'b="FÅS IKKE"', "b.slice(9)", "function bolge(", "aria-label='Ligger på Stream365'", "i.bw{"):
         assert s in js, s
-    assert "hyMrk(b)" in js and js.count("hyMrk(b)") == 2                      # både plakater og listevisning
+    assert js.count("hyMrk(b)+") == 2                     # både plakater og listevisning
 
 
 def test_titelkortet_naar_titlen_kan_oenskes():
