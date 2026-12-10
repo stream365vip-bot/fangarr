@@ -259,5 +259,5 @@ def test_stresstest_rettelser_3_49_4(k, monkeypatch):
     assert "#roligere" not in [a["sted_i_guiden"] for a in chat.hjaelp({"emne": "hvor står serveren og hvor mange terabyte"})["afsnit"]]
     assert chat.hjaelp({"emne": "plex på lg tv"})["afsnit"][0]["sted_i_guiden"] == "#app"
     # 3) reglerne står i instruksen
-    for stump in ("Svar ALTID på dansk", "Kontoen er til én husstand", "Nævner kunden et barn, sætter du altid boern", "det kan du ikke sortere efter", "Brug kun et afsnit fra hjaelp"):
+    for stump in ("Svar ALTID på dansk", "Kontoen er til én husstand", "en ny bruger får første måned gratis", "Nævner kunden et barn, sætter du altid boern", "det kan du ikke sortere efter", "Brug kun et afsnit fra hjaelp"):
         assert stump in chat.SYSTEM
