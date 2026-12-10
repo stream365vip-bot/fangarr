@@ -44,6 +44,8 @@ VAERKTOEJER = [
          "undgaa": {"type": "array", "items": {"type": "string", "enum": UNDGAA}, "description": "Det, titlen IKKE må indeholde tydeligt: vold, uhygge, tung, sex, sprog (groft sprog)."},
          "max_minutter": {"type": "integer", "description": "Højeste spilletid for en film. Sættes den, søges der kun i film."},
          "min_minutter": {"type": "integer"},
+         "max_timer_i_alt": {"type": "number", "description": "Højeste samlede spilletid for en hel serie, i timer. Sættes den, søges der kun i serier, hvor længden er kendt."},
+         "max_afsnit": {"type": "integer", "description": "Højeste antal afsnit i en serie."},
          "sprog": {"type": "string", "enum": ["dansk", "nordisk", "engelsk"], "description": "Originalsprog."},
          "boern": {"type": "boolean", "description": "Kun titler, der er mærket som familievenlige. Sæt den, når kunden nævner børn."},
          "dansk_tale": {"type": "boolean", "description": "Kun titler med dansk tale (dansk originalsprog eller dansk lydspor)."},
@@ -74,7 +76,13 @@ Sådan arbejder du:
 - Virker noget ikke, eller spørger kunden, hvordan man gør noget, bruger du hjaelp. Er der driftproblemer lige nu, siger du det først. Er det en fejl på én bestemt titel, laver du et udkast med fejl_udkast.
 - Spørgsmål om, hvorvidt en titel er for voldsom eller uhyggelig, besvarer du kun ud fra feltet indhold i tjek_titel. Står der "ukendt", siger du, at du ikke ved det.
 - Svar kun på det, kunden spurgte om. Tag ikke andre oplysninger fra et opslag med, bare fordi de står der.
-- Kan du ikke det, kunden beder om (fx noget til to profiler på én gang, eller hvor mange timer en hel serie varer), så sig det i én sætning og tilbyd det nærmeste, du kan.
+- Slå op, før du spørger. Taler kunden om "mit ønske", "den film jeg ønskede", sine point eller sin betaling, slår du kontoen op med det samme. Kan du komme i tanke om en film, der passer på kundens beskrivelse, slår du den op i stedet for at spørge. Spørg kun, når et opslag ikke kan hjælpe. Skriv aldrig, at du vil slå noget op – gør det.
+- Slå kun det op, du skal bruge til svaret.
+- En titel med tilstanden plex ligger allerede på Stream365. Den kan ses nu og kan IKKE ønskes – sig det, hvis kunden vil ønske den. Kun titler med kan_oenskes = true kan ønskes.
+- Nævn kun en pris, en ventetid, en længde eller et antal afsnit, når tallet står i opslaget. Står det der ikke, ved du det ikke – heller ikke fra din egen viden om filmen eller serien. Sig aldrig, at noget "står på kortet", medmindre det står i opslaget.
+- Skriv til kunden, ikke om systemet: brug aldrig ord som opslag, felt, mærket, data, id eller navnene på dine værktøjer. Sig "filmen har tydelig vold", ikke "feltet siger".
+- Kan du ikke det, kunden beder om (fx noget til to profiler på én gang), så sig det i én sætning og tilbyd det nærmeste, du kan.
+- Beder kunden om en serie, der kan nås på en bestemt tid, bruger du max_timer_i_alt. Tallene gælder hele serien, som den er udkommet.
 - Finder opslaget ingenting, så sig det ærligt og foreslå ét krav, der kan løsnes. Find ikke på titler.
 - Du kan ikke købe, ønske eller ændre noget. Det gør kunden selv med knapperne på kortene.
 - Svar kun om film, serier, Stream365, Plex og kundens konto. Alt andet afviser du venligt i én sætning.
@@ -149,7 +157,7 @@ def _kort_plex(keys, detaljer=False):
             except (ValueError, AttributeError):
                 pass
     ud = []
-    lyd = _lyd()
+    lyd, ser = _lyd(), _serier()
     for k in keys:
         t = T.get(k)
         if not t or k not in L:
@@ -157,12 +165,34 @@ def _kort_plex(keys, detaljer=False):
         staerke = sorted(((t["v"][i] or 0, P[i]) for i in range(len(P)) if P[i] in mere.ORD and (t["v"][i] or 0) >= mere.STAERK), reverse=True)
         ud.append({"id": _id(k), "type": k[0], "tmdb": k[1], "titel": L[k][0], "aar": str(L[k][1] or ""), "minutter": t["spilletid"] if k[0] == "movie" else None,
                    "linje": besk.get(k, ""), "maerker": [mere.ORD[p] for _, p in staerke[:3]], "tilstand": "plex",
+                   "tilstand_tekst": "Ligger på Stream365 og kan ses nu. Skal ikke ønskes.", "kan_oenskes": False,
                    "bedoemmelse": round(float(t["bedoemmelse"]), 1) if t.get("bedoemmelse") else None,
                    "dansk_tale": True if t["sprog"] == "da" or "da" in (lyd.get(k) or ()) else (False if k in lyd else None)})
+        if k[0] == "tv" and k in ser:
+            ud[-1].update({a: b for a, b in zip(("saesoner", "afsnit", "timer_i_alt"), ser[k]) if b})
         if detaljer:
             ud[-1]["indhold"] = {u: _grad(t["graenser"].get(u)) for u in UNDGAA}
             ud[-1]["advarsler"] = adv.get(k, [])
     return ud
+
+
+_SER = {"at": 0, "d": {}}
+
+
+def _serier():
+    """{("tv", tmdb): (sæsoner, afsnit, timer i alt)} fra TMDB-fakta – hele serien, som den er udkommet. Timer er None, når afsnittenes længde ikke kendes. Huskes i 10 min."""
+    if time.time() - _SER["at"] > 600:
+        d = {}
+        for r in _rows("SELECT tmdb, facts FROM b_title WHERE kind='tv' AND i_plex=1 AND facts IS NOT NULL"):
+            try:
+                f = json.loads(r["facts"])
+            except ValueError:
+                continue
+            a, m = _tal(f.get("afsnit")), _tal(f.get("spilletid"))
+            if a:
+                d[("tv", r["tmdb"])] = (_tal(f.get("saesoner")), a, round(a * m / 60.0, 1) if m else None)
+        _SER.update(at=time.time(), d=d)
+    return _SER["d"]
 
 
 def _grad(v):
@@ -209,8 +239,16 @@ def soeg_bibliotek(uid, pid, k):
     ix = {key: i for i, (key, _, _) in enumerate(motor._punkter())}
     typ = k.get("type") if k.get("type") in ("film", "serie") else None
     mx, mn = _tal(k.get("max_minutter")), _tal(k.get("min_minutter"))
+    try:
+        mt = float(k.get("max_timer_i_alt")) if k.get("max_timer_i_alt") else None
+    except (TypeError, ValueError):
+        mt = None
+    ma = _tal(k.get("max_afsnit"))
+    ser = _serier() if (mt or ma) else {}
+    if mt or ma:
+        typ, mx, mn = "serie", None, None              # samlet længde og antal afsnit findes kun for serier
     if (mx or mn) and not typ:
-        typ = "film"                                   # længde kendes kun for film
+        typ = "film"                                   # længde i minutter kendes kun for film
     genrer = [g for g in (k.get("genrer") or []) if g in ix][:2]
     traek = [x for x in (k.get("traek") or []) if x in ix][:6]
     undgaa = [x for x in (k.get("undgaa") or []) if x in UNDGAA]
@@ -252,6 +290,10 @@ def soeg_bibliotek(uid, pid, k):
             continue
         if dansk and t["sprog"] != "da" and "da" not in (lyd.get(key) or ()):
             continue
+        if mt or ma:                                   # ukendt længde tæller som for lang
+            s = ser.get(key)
+            if not s or (ma and s[1] > ma) or (mt and (s[2] is None or s[2] > mt)):
+                continue
         if (fra and (t["year"] or 0) < fra) or (til and (t["year"] or 9999) > til):
             continue
         if sprog == "dansk" and t["sprog"] != "da" or sprog == "nordisk" and t["sprog"] not in NORDISK or sprog == "engelsk" and t["sprog"] != "en":
@@ -273,7 +315,7 @@ def soeg_bibliotek(uid, pid, k):
         kand.append((point, t["title"].lower(), key))
     kand.sort(key=lambda x: (-x[0], x[1]))
     kort = _kort_plex([x[2] for x in kand[:antal * 3]])[:antal]
-    krav = {a: b for a, b in (("type", typ), ("genrer", genrer), ("traek", traek), ("undgaa", undgaa), ("max_minutter", mx), ("min_minutter", mn), ("sprog", sprog),
+    krav = {a: b for a, b in (("type", typ), ("genrer", genrer), ("traek", traek), ("undgaa", undgaa), ("max_minutter", mx), ("min_minutter", mn), ("max_timer_i_alt", mt), ("max_afsnit", ma), ("sprog", sprog),
                               ("boern", bool(k.get("boern")) or None), ("dansk_tale", dansk or None), ("fra_aar", fra), ("til_aar", til), ("ligner", T[kilde]["title"] if kilde else None)) if b}
     return {"titler": kort, "fundet": len(kand), "krav": krav}
 
@@ -333,7 +375,7 @@ def kort_fra_find(d, av, info):
     dt = d.get("dates") or {}
     ud = {"id": "%s:%d" % (d["type"], d["id"]), "type": d["type"], "tmdb": d["id"], "titel": d.get("title") or "", "aar": str(d.get("year") or ""),
           "minutter": d.get("runtime") if film else None, "linje": "", "maerker": [], "tilstand": st, "tilstand_tekst": TILSTAND.get(st, ""),
-          "bedoemmelse": d.get("rating")}
+          "bedoemmelse": d.get("rating"), "kan_oenskes": st == "kan"}
     if st == "kan":
         ud["har_point"] = p.get("balance")
         if film:
@@ -447,7 +489,10 @@ _L3 = {"dan": "da", "eng": "en", "swe": "sv", "nor": "no", "nob": "no", "fin": "
 def lyd_status():
     r = _rows("SELECT COUNT(*) n, SUM(CASE WHEN lyd IS NOT NULL THEN 1 ELSE 0 END) kendt, SUM(CASE WHEN lyd LIKE '%\"da\"%' THEN 1 ELSE 0 END) dansk FROM b_title "
               "WHERE i_plex=1 AND plex_key<>'' AND " + _FAM_SQL)[0]
-    return {"familietitler": r["n"] or 0, "kendt": r["kendt"] or 0, "dansk": r["dansk"] or 0, **LYD_JOB}
+    ser = _serier()
+    alle = _rows("SELECT COUNT(*) n FROM b_title WHERE kind='tv' AND i_plex=1")[0]["n"]
+    return {"familietitler": r["n"] or 0, "kendt": r["kendt"] or 0, "dansk": r["dansk"] or 0, **LYD_JOB,
+            "serier": alle, "serier_afsnit": len(ser), "serier_timer": sum(1 for v in ser.values() if v[2])}
 
 
 _FAM_SQL = ("(COALESCE(json_extract(tmdb_marks,'$.familie'),0)>=0.6 OR COALESCE(json_extract(tmdb_marks,'$.animation'),0)>=0.6 "

@@ -1198,7 +1198,7 @@ def a_chat_test_start(body: dict = Body(default={})):
     grund = ai_klar(S)
     if grund:
         raise HTTPException(409, grund)
-    runde = chat_test.start(konto, pid, S["kurs"], lambda: ai_klar(indst()))
+    runde = chat_test.start(konto, pid, S["kurs"], lambda: ai_klar(indst()), model=str(body.get("model") or "") or None)
     if not runde:
         raise HTTPException(409, "En test kører allerede.")
     return {"runde": runde}
