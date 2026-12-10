@@ -9,6 +9,7 @@ import re
 
 ROD = pathlib.Path(__file__).resolve().parent.parent
 MAX = 1400
+MAX_BUDDY = 2600        # afsnittet om Buddy skal med i sin helhed, også "Det kan Buddy ikke" og "Godt at vide"
 
 
 def _ren(s):
@@ -32,11 +33,16 @@ def udtraek(tekst):
                 ud.append({"id": "hjaelp-%d" % (i + 1), "sted": "#hjaelp", "overskrift": _ren(f.group(1)), "tekst": _ren(f.group(2))[:MAX]})
             continue
         t = _ren(krop.replace(h2.group(0), " "))
-        ud.append({"id": sid, "sted": "#" + sid, "overskrift": _ren(h2.group(1)), "tekst": t[:MAX]})
+        ud.append({"id": sid, "sted": "#" + sid, "overskrift": _ren(h2.group(1)), "tekst": t[:MAX_BUDDY if sid == "buddy" else MAX]})
     return ud
 
 
 if __name__ == "__main__":
-    data = udtraek((ROD / "nyt-login" / "guide.html").read_text(encoding="utf-8"))
+    import sys
+    sys.path.insert(0, str(ROD / "nyt-login"))
+    import buddy_kan                                    # 3.51.0: afsnittet "Spørg Buddy" skrives ud fra listen i nyt-login/buddy_kan.py
+    gf = ROD / "nyt-login" / "guide.html"
+    gf.write_text(buddy_kan.saet_i_guiden(gf.read_text(encoding="utf-8")), encoding="utf-8")
+    data = udtraek(gf.read_text(encoding="utf-8"))
     (ROD / "app" / "buddy" / "vejledninger.json").write_text(json.dumps(data, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     print(len(data), "afsnit ·", sum(len(x["tekst"]) for x in data), "tegn")

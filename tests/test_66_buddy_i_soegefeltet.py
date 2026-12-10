@@ -81,10 +81,10 @@ def test_skaermen_i_guiden():
     sys.path.insert(0, str(ROD / "nyt-login"))
     import find_js
     js = find_js.FIND_JS
-    for krog in ("clearTimeout(deb);bcSend();qi.blur();", "var h=bcStartHtml()+quotaHtml()+", 'if(a.slice(0,2)==="bc"&&bcClick(a,b))return;', "bcFaldHtml()+bcGuideHtml(q);",
-                 "BK.off(bkFind);bcNulstil();", '"<style>"+CSS+BC_CSS+"</style>', 'api("spoerg",', "function bcOn(){return bPid()!==undefined;}"):
+    for krog in ("clearTimeout(deb);bcSend();qi.blur();", "var h=bcSenesteHtml()+quotaHtml()+", 'if(a.slice(0,2)==="bc"&&bcClick(a,b))return;', "var h=bcGuideHtml(q);",
+                 "BK.off(bkFind);bcLuk();", '"<style>"+CSS+BC_CSS+"</style>', 'api("spoerg",', "function bcOn(){return bPid()!==undefined;}"):
         assert js.count(krog) == 1, krog
-    assert "Buddy svarer ikke lige nu – her er de almindelige søgeresultater i stedet." in js and "Søg i kataloget i stedet" in js and "Ny søgning" in js
+    assert "Buddy svarer ikke lige nu. Prøv igen om lidt." in js and "Søg i kataloget i stedet" in js and "Ny samtale" in js          # 3.51.0: Buddy har sin egen skærm
     # ønske direkte i svaret: samme adresse som titelkortet, kun type og id – prisen afgøres i Fangarr
     assert js.count('api("wish",{type:p[0],id:+p[1]})') == 1 and "Ønsk nu" in js and "Følg ønsket" in js and "Vælg sæsoner og ønsk" in js
     app = (ROD / "nyt-login" / "app.py").read_text(encoding="utf-8")
@@ -130,8 +130,9 @@ def test_det_ligner_ikke_en_fejl_mens_man_skriver():
     sys.path.insert(0, str(ROD / "nyt-login"))
     import find_js
     js = find_js.FIND_JS
-    assert js.count("BC.skriv=true;doSearch();") == 1 and "Tryk <b>Søg</b> på tastaturet, så svarer Buddy." in js
-    assert 'if(a==="bcq"||a==="bcf"){qi.value="";bcAsk(q,true);}' in js                                       # knapper huskes ikke som seneste søgninger
+    # 3.51.0: søgefeltet gætter ikke længere på spørgsmål – der søges ved hvert tastetryk, og Buddy har sit eget skrivefelt
+    assert js.count("deb=setTimeout(doSearch,350);") == 1 and "bcSpm" not in js and "svarer Buddy" not in js
+    assert 'if(a==="bcq"||a==="bcf"){bcAsk(q,true);}' in js and "if(!stille)bcHusk(q)" not in js              # det, man skriver til Buddy, huskes ikke som seneste søgninger
     for ord in ("giv forslag med det samme", 'aldrig, at noget er "bekræftet"'):
         assert ord in chat.SYSTEM
 
@@ -226,7 +227,7 @@ def test_hvem_spoerger_bruger_profilens_id():
     import sys
     sys.path.insert(0, "nyt-login")
     import find_js
-    assert "data-p='\"+p.id+\"'" in find_js.FIND_JS and "p.pid" not in find_js.FIND_JS.split("function bcStartHtml")[1].split("function bcGuideHtml")[0]
+    assert "data-p='\"+p.id+\"'" in find_js.FIND_JS and "p.pid" not in find_js.FIND_JS.split("function bcIntroHtml")[1].split("function bcGuideHtml")[0]
 
 
 def test_stresstest_rettelser_3_49_4(k, monkeypatch):
