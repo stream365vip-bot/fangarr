@@ -60,7 +60,7 @@ def _koer(runde, uid, pid, kurs, klar, modeller):
                     return
                 r = chat.svar(uid, pid, q, None, m, "", kurs, test=True)
                 chat._run("INSERT INTO b_chat_test (runde, nr, spoergsmaal, model, svar, at) VALUES (?,?,?,?,?,?)",
-                          (runde, nr, q, m, json.dumps({k: r.get(k) for k in ("tekst", "kort", "opslag", "ms", "kr", "tokens", "fejl", "udkast")}, ensure_ascii=False),
+                          (runde, nr, q, m, json.dumps({k: r.get(k) for k in ("tekst", "kort", "opslag", "ms", "kr", "tokens", "fejl", "udkast", "links")}, ensure_ascii=False),
                            chat._nu().isoformat(timespec="seconds")))
                 JOB["naaet"] += 1
     except Exception as e:
@@ -114,7 +114,7 @@ def resultat(runde=None, facit=False):
         vis = {"nr": nr, "spoergsmaal": p["spoergsmaal"], "dom": p["dom"]}
         for bogstav, m in zip("AB", orden):
             s = p["svar"][m]
-            vis[bogstav] = {"tekst": s.get("tekst") or "", "kort": s.get("kort") or [], "udkast": s.get("udkast"), "fejl": bool(s.get("fejl"))}
+            vis[bogstav] = {"tekst": s.get("tekst") or "", "kort": s.get("kort") or [], "udkast": s.get("udkast"), "links": s.get("links") or [], "fejl": bool(s.get("fejl"))}
             t = tal[m]
             t["kr"] += s.get("kr") or 0
             t["ms"] += s.get("ms") or 0
