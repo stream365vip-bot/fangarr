@@ -1088,6 +1088,32 @@ def f_gennemgang(req: Request, body: dict = Body(default={})):
         return {"on": True, "titler": [], "i_alt": 0, "rest": 0}
 
 
+@find_router.post("/spoerg")
+def f_spoerg(req: Request, body: dict = Body(default={})):
+    """3.49.0, Buddy i søgefeltet (etape 2): ét spørgsmål fra guiden. Kun konti, der har Buddy; kontoen er altid den, guiden er logget ind som.
+    Er AI slået fra eller over loftet, svares {"slukket": true}, og guiden viser almindelig søgning i stedet."""
+    _nyt(req)
+    try:
+        uid = int(body.get("uid"))
+    except (TypeError, ValueError):
+        return {"on": False}
+    if not guide.er_til(uid):
+        return {"on": False}
+    S = indst()
+    if ai_klar(S):
+        return {"on": True, "slukket": True}
+    try:
+        pid = int(body.get("pid") or 0)
+    except (TypeError, ValueError):
+        pid = 0
+    try:
+        r = chat.svar(uid, 0 if body.get("hele") else pid, body.get("tekst"), body.get("chat"), None, "", S["kurs"])
+        return chat.til_guiden(r)
+    except Exception as e:
+        D["log"].warning("Buddy: spørgsmålet fra guiden fejlede (%s)", e.__class__.__name__)
+        return {"on": True, "fejl": True, "tekst": "", "trin": [], "kort": [], "links": [], "handlinger": [], "forslag": []}
+
+
 @find_router.post("/nylig")
 def f_nylig(req: Request, body: dict = Body(default={})):
     """3.35.0: linjen under søgefeltet – hvad der er kommet på Stream365 det seneste døgn."""

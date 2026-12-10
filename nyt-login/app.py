@@ -1695,7 +1695,7 @@ if(a==="copysec")getCode(el).then(function(p){copy(p,b);}).catch(function(){});
 });
 fetch("/api/konto",{credentials:"same-origin"}).then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error(j.detail||"Det kan ikke lade sig gøre lige nu.");return j;});})
 .then(function(d){D=d;if(d.first_name)root.getElementById("kt").textContent="Hej "+d.first_name;bd.innerHTML=render(d);
-if(opt.form==="fejl"&&d.options){openForm("fejl");var tb=root.querySelector('[data-ch="what"] [data-v="titel"]');if(tb)tb.click();var ti=root.getElementById("ff_title");if(ti&&opt.title)ti.value=String(opt.title).slice(0,100);var tx=root.getElementById("ff_text");if(tx)tx.focus();}})
+if(opt.form==="fejl"&&d.options){openForm("fejl");var tb=root.querySelector('[data-ch="what"] [data-v="titel"]');if(tb)tb.click();var ti=root.getElementById("ff_title");if(ti&&opt.title)ti.value=String(opt.title).slice(0,100);var tx=root.getElementById("ff_text");if(tx){if(opt.text&&!tx.value)tx.value=String(opt.text).slice(0,300);tx.focus();}}})
 .catch(function(e){bd.innerHTML='<div class="ld">'+esc(e.message)+'</div>';});
 }
 var bar=document.querySelector(".gbar"),nav=document.querySelector(".gnav .brand");
@@ -1713,6 +1713,7 @@ FIND_SIZE = {"search": 300, "title": 200, "check": 200, "wish": 400, "mine": 50,
              "profil": 200,                    # 3.25.0: Buddy – profiler ("Hvem ser?")
              "selvset": 300,
              "gennemgang": 6000,               # 3.41.0: Buddy – gennemgangen "Hvad har du selv set?" (et hold svar og det, der er sprunget over)
+             "spoerg": 900,                    # 3.49.0: Buddy i søgefeltet – ét spørgsmål (højst 500 tegn) og samtalens nummer
              "bud": 300,                       # 3.39.0: Buddy – dine tre bud på forsiden og "Har set den"
              "nylig": 50}                      # 3.35.0: linjen under søgefeltet – det nyeste på Stream365                   # 3.26.0: Buddy – "Hvad syntes du?" (3.28.0: også de to spørgsmål)
 
@@ -1739,7 +1740,7 @@ async def api_find(what: str, req: Request):
         b = None
     if not isinstance(b, dict):
         return JSONResponse({"detail": "Ugyldig forespørgsel."}, status_code=400)
-    body = {k: b[k] for k in ("q", "page", "type", "id", "seasons", "buy", "n", "genre", "on", "title", "pay", "pk", "hide", "liste", "hvad", "pid", "navn", "svar", "fravalg", "form", "rolle", "sete", "ikke", "spring", "at") if k in b}
+    body = {k: b[k] for k in ("q", "page", "type", "id", "seasons", "buy", "n", "genre", "on", "title", "pay", "pk", "hide", "liste", "hvad", "pid", "navn", "svar", "fravalg", "form", "rolle", "sete", "ikke", "spring", "at", "tekst", "chat", "hele") if k in b}
     body.update(uid=s[0], name=s[1])
     try:
         async with httpx.AsyncClient(timeout=60 if what == "check" else 25) as cl:

@@ -107,4 +107,4 @@ def test_guiden_har_gennemgangen():
         assert x in b, x
     assert "Gå dem igennem" in f and 'a==="gen"' in f
     app = (nyt / "app.py").read_text(encoding="utf-8")
-    assert '"gennemgang": 6000' in app and '"sete", "ikke", "spring", "at")' in app
+    assert '"gennemgang": 6000' in app and '"sete", "ikke", "spring", "at", "tekst", "chat", "hele")' in app
