@@ -85,5 +85,7 @@ def test_skaermen_i_guiden():
                  "BK.off(bkFind);bcNulstil();", '"<style>"+CSS+BC_CSS+"</style>', 'api("spoerg",', "function bcOn(){return bPid()!==undefined;}"):
         assert js.count(krog) == 1, krog
     assert "Buddy svarer ikke lige nu – her er de almindelige søgeresultater i stedet." in js and "Søg i kataloget i stedet" in js and "Ny søgning" in js
+    # ønske direkte i svaret: samme adresse som titelkortet, kun type og id – prisen afgøres i Fangarr
+    assert js.count('api("wish",{type:p[0],id:+p[1]})') == 1 and "Ønsk nu" in js and "Følg ønsket" in js and "Vælg sæsoner og ønsk" in js
     app = (ROD / "nyt-login" / "app.py").read_text(encoding="utf-8")
     assert '"spoerg": 900' in app and '"tekst", "chat", "hele")' in app and "opt.text" in app
