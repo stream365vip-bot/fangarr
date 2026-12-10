@@ -534,6 +534,7 @@ function buSmagTekst() {
 let BU_BUD = null;
 // 3.44.0: Prøv Buddy – samtalen vises her, som guiden senere vil vise den (tekst + kort), plus det, kun Jesper skal se (opslag, tid, pris)
 let BU_CH = {id: null, ture: []};
+function buHandl(h) { return (h || []).length ? `<div class="small" style="margin-top:4px">${h.map(x => `<span style="display:inline-block;padding:3px 9px;border:1px solid var(--line);border-radius:999px;margin-right:6px">${esc(x.tekst)}</span>`).join("")} <span style="opacity:.7">· knapper i guiden (etape 2-3)</span></div>` : ""; }
 function buLinks(l) { return (l || []).map(x => `<div class="small" style="margin-top:4px">→ <a href="https://guide.stream365.vip/${esc(x.sted)}" target="_blank" rel="noopener">Se i guiden: ${esc(x.overskrift)}</a></div>`).join(""); }
 function buSerie(k) { return k.afsnit ? " · " + k.afsnit + " afsnit" + (k.timer_i_alt ? " · ca. " + String(k.timer_i_alt).replace(".", ",") + " t. i alt" : "") : ""; }
 function buChatUdkast(u) { return `<div style="margin-top:6px;padding:8px 10px;border:1px dashed var(--line);border-radius:8px"><b>Udkast til fejlmelding</b> <span class="small">· sendes ikke herfra</span>
@@ -558,7 +559,7 @@ async function buBlind(pid, start, facit) {
   const F = [["krav", "brød et krav"], ["opdigtet", "opdigtede noget"], ["langt", "for langt"]];
   const side = (p, b) => { const s = p[b], d = p.dom || {};
     return `<div style="flex:1;min-width:260px;padding:8px 10px;border:1px solid var(--line);border-radius:8px"><b>${b}</b>${s.model ? ` <span class="small">· ${esc(s.model)} · ${((s.ms || 0) / 1000).toFixed(1)} sek. · ${(s.kr || 0).toFixed(3)} kr.</span>` : ""}${s.fejl ? ' <span class="small" style="color:var(--bad)">· teknisk fejl</span>' : ""}
-      <div style="margin-top:4px;white-space:pre-line">${esc(s.tekst) || "<i>(intet svar)</i>"}</div>${buLinks(s.links)}${(s.kort || []).map(buChatKort).join("")}${s.udkast ? buChatUdkast(s.udkast) : ""}
+      <div style="margin-top:4px;white-space:pre-line">${esc(s.tekst) || "<i>(intet svar)</i>"}</div>${buLinks(s.links)}${buHandl(s.handlinger)}${(s.kort || []).map(buChatKort).join("")}${s.udkast ? buChatUdkast(s.udkast) : ""}
       ${s.opslag ? `<div class="small" style="opacity:.75;margin-top:4px">${s.opslag.map(o => esc(o.navn) + " " + esc(JSON.stringify(o.krav))).join("<br>")}</div>` : ""}
       <div class="small" style="margin-top:6px">${F.map(([k, n]) => `<label style="margin-right:8px"><input type="checkbox" ${(d[b] || []).includes(k) ? "checked" : ""} onchange="buBlindDom(${p.nr})" id="bt${p.nr}${b}${k}"> ${n}</label>`).join("")}</div></div>`; };
   const job = j.job || {};
@@ -586,6 +587,7 @@ async function buBlindKopi() {
       for (const k of s.kort || []) L.push(`    kort: ${k.titel} (${k.aar || "?"}, ${k.type === "tv" ? "serie" : "film"}${k.minutter ? ", " + k.minutter + " min." : ""}${buSerie(k)}) ${k.tilstand}${k.pris_point != null ? " " + k.pris_point + " point" : ""}${k.dansk_tale ? " dansk tale" : ""}`);
       if (s.udkast) L.push(`    udkast: ${s.udkast.titel} · ${s.udkast.problem_tekst} · ${s.udkast.tekst}`);
       for (const x of s.links || []) L.push(`    link: ${x.overskrift} (${x.sted})`);
+      if ((s.handlinger || []).length) L.push("    knapper: " + s.handlinger.map(x => x.tekst).join(" · "));
       for (const o of s.opslag || []) L.push(`    opslag: ${o.navn} ${JSON.stringify(o.krav)}${o.fundet == null ? "" : " → " + o.fundet}${o.note ? " (" + o.note + ")" : ""}`); } }
   navigator.clipboard.writeText(L.join("\n")).then(() => toast("Kopieret"));
 }
@@ -595,7 +597,7 @@ function buChatTegn() {
   const TT = {plex: "Se nu", delvist: "Delvist på Plex", mine: "Allerede ønsket", paavej: "På vej", auto: "Kommer selv", ikke_udkommet: "Ikke udkommet", kan: "Kan ønskes", ikke: "Fås ikke"};
   el.innerHTML = BU_CH.ture.map(t => `<div style="margin-top:10px;padding-top:8px;border-top:1px solid var(--line)">
     <div class="small" style="opacity:.75">Kunden:</div><div>${esc(t.q)}</div>
-    ${t.r ? `<div class="small" style="opacity:.75;margin-top:6px">Buddy:</div><div style="white-space:pre-line">${esc(t.r.tekst) || "<i>(intet svar)</i>"}</div>${buLinks(t.r.links)}
+    ${t.r ? `<div class="small" style="opacity:.75;margin-top:6px">Buddy:</div><div style="white-space:pre-line">${esc(t.r.tekst) || "<i>(intet svar)</i>"}</div>${buLinks(t.r.links)}${buHandl(t.r.handlinger)}
       ${(t.r.kort || []).map(k => `<div style="margin-top:6px;padding:8px 10px;border:1px solid var(--line);border-radius:8px"><b>${esc(k.titel)}</b> <span class="small">${esc(k.aar || "")} · ${k.type === "tv" ? "serie" : "film"}${k.minutter ? " · " + k.minutter + " min." : ""}${buSerie(k)}${k.bedoemmelse ? " · ★ " + k.bedoemmelse : ""} · <b>${esc(TT[k.tilstand] || k.tilstand)}</b>${k.pris_point != null ? " · " + k.pris_point + " point" : ""}${k.klar_om_min ? " · klar om ca. " + k.klar_om_min + " min." : ""}${k.dansk_tale ? " · dansk tale" : ""}</span>
         ${k.linje ? `<div class="small">${esc(k.linje)}</div>` : ""}${(k.maerker || []).length ? `<div class="small" style="opacity:.75">${k.maerker.map(esc).join(" · ")}</div>` : ""}</div>`).join("")}
       ${t.r.udkast ? buChatUdkast(t.r.udkast) : ""}
@@ -616,6 +618,8 @@ function buChatKopi() {
   for (const t of BU_CH.ture) { if (!t.r) continue;
     L.push("", "Kunden: " + t.q, "Buddy: " + t.r.tekst);
     for (const k of t.r.kort || []) L.push(`  kort: ${k.titel} (${k.aar || "?"}, ${k.type === "tv" ? "serie" : "film"}${k.minutter ? ", " + k.minutter + " min." : ""}) ${k.tilstand}${k.pris_point != null ? " " + k.pris_point + " point" : ""}`);
+    for (const x of t.r.links || []) L.push(`  link: ${x.overskrift} (${x.sted})`);
+    if ((t.r.handlinger || []).length) L.push("  knapper: " + t.r.handlinger.map(x => x.tekst).join(" · "));
     for (const o of t.r.opslag || []) L.push(`  opslag: ${o.navn} ${JSON.stringify(o.krav)} ${o.fundet == null ? "" : " → " + o.fundet}${o.note ? " (" + o.note + ")" : ""}`);
     L.push(`  ${t.r.model} · ${((t.r.ms || 0) / 1000).toFixed(1)} sek. · ${(t.r.kr || 0).toFixed(3)} kr.${t.r.fejl ? " · FEJL " + t.r.fejl : ""}`); }
   navigator.clipboard.writeText(L.join("\n")).then(() => toast("Kopieret"));

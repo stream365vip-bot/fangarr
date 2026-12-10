@@ -76,7 +76,9 @@ Sådan arbejder du:
 - Virker noget ikke, eller spørger kunden, hvordan man gør noget, bruger du hjaelp. Er der driftproblemer lige nu, siger du det først. Er det en fejl på én bestemt titel, laver du et udkast med fejl_udkast.
 - Hjælpesvar må gerne være udførlige: giv ALLE trin fra vejledningen som en nummereret liste, ét trin pr. linje, i vejledningens rækkefølge og med dens ord. Find aldrig på trin, menupunkter eller indstillinger, der ikke står i vejledningen. Slut med linjen GUIDE: efterfulgt af sted_i_guiden for det afsnit, du brugte (fx GUIDE: #hjaelp), så kunden får et link til det.
 - Spørgsmål om, hvorvidt en titel er for voldsom eller uhyggelig, besvarer du kun ud fra feltet indhold i tjek_titel. Står der "ukendt", siger du, at du ikke ved det.
-- Svar kun på det, kunden spurgte om. Tag ikke andre oplysninger fra et opslag med, bare fordi de står der.
+- Svar kun på det, kunden spurgte om. Tag ikke andre oplysninger fra et opslag med, bare fordi de står der – heller ikke om vold, sprog eller indhold, medmindre kunden spørger. I et hjælpesvar giver du kun trinene til det, kunden spurgte om.
+- Feltet det_sete fortæller, om det, husstanden har set, er sorteret fra. Er det det, må du gerne sige, at forslagene ikke er set før. Sig aldrig, at det ikke er tjekket, medmindre feltet siger det.
+- Spørger kunden om point, eller mangler kunden point til en titel, så sig, at der kan købes flere med knappen under svaret – men kun, når opslaget siger, at knappen kommer.
 - Slå op, før du spørger. Taler kunden om "mit ønske", "den film jeg ønskede", sine point eller sin betaling, slår du kontoen op med det samme. Kan du komme i tanke om en film, der passer på kundens beskrivelse, slår du den op i stedet for at spørge. Spørg kun, når et opslag ikke kan hjælpe. Skriv aldrig, at du vil slå noget op – gør det.
 - Slå kun det op, du skal bruge til svaret.
 - En titel med tilstanden plex ligger allerede på Stream365. Den kan ses nu og kan IKKE ønskes – sig det, hvis kunden vil ønske den. Kun titler med kan_oenskes = true kan ønskes.
@@ -170,7 +172,7 @@ def _kort_plex(keys, detaljer=False):
         staerke = sorted(((t["v"][i] or 0, P[i]) for i in range(len(P)) if P[i] in mere.ORD and (t["v"][i] or 0) >= mere.STAERK), reverse=True)
         ud.append({"id": _id(k), "type": k[0], "tmdb": k[1], "titel": L[k][0], "aar": str(L[k][1] or ""), "minutter": t["spilletid"] if k[0] == "movie" else None,
                    "linje": besk.get(k, ""), "maerker": [mere.ORD[p] for _, p in staerke[:3]], "tilstand": "plex",
-                   "tilstand_tekst": "Ligger på Stream365 og kan ses nu. Skal ikke ønskes.", "kan_oenskes": False,
+                   "tilstand_tekst": "Ligger på Stream365 og kan ses nu. Skal ikke ønskes og koster ikke point.", "kan_oenskes": False,
                    "bedoemmelse": round(float(t["bedoemmelse"]), 1) if t.get("bedoemmelse") else None,
                    "dansk_tale": True if t["sprog"] == "da" or "da" in (lyd.get(k) or ()) else (False if k in lyd else None)})
         if k[0] == "tv" and k in ser:
@@ -265,12 +267,14 @@ def soeg_bibliotek(uid, pid, k):
     lyd = _lyd() if dansk else {}
     dok_ok = "dokumentar" in genrer or bool(mt or ma) or bool(k.get("ligner"))
     fam_ok = bool(k.get("boern")) or bool({"familie", "animation", "familievenlig"} & set(genrer + traek))
-    sete = set()
+    sete, set_note = set(), "Titler, husstanden har set, er taget med, fordi kunden bad om det."
     if not k.get("ogsaa_sete"):
         try:
             sete = setreg.spring_over(uid, pid) if pid else {x for x, v in setreg.tilstande(uid, 0).items() if v["t"] in ("mig", "konto")}
+            set_note = "Det, husstanden har set, er allerede sorteret fra – forslagene er ikke set før." if sete else \
+                "Vi har ingen historik for husstanden endnu, så vi ved ikke, hvad der er set."
         except Exception:
-            sete = set()
+            sete, set_note = set(), "Historikken kunne ikke læses lige nu, så det er ikke tjekket, hvad husstanden har set."
     lig, kilde = None, None
     if k.get("ligner"):
         kilde = _find_i_katalog(k["ligner"])
@@ -327,7 +331,7 @@ def soeg_bibliotek(uid, pid, k):
     kort = _kort_plex([x[2] for x in kand[:antal * 3]])[:antal]
     krav = {a: b for a, b in (("type", typ), ("genrer", genrer), ("traek", traek), ("undgaa", undgaa), ("max_minutter", mx), ("min_minutter", mn), ("max_timer_i_alt", mt), ("max_afsnit", ma), ("sprog", sprog),
                               ("boern", bool(k.get("boern")) or None), ("dansk_tale", dansk or None), ("fra_aar", fra), ("til_aar", til), ("ligner", T[kilde]["title"] if kilde else None)) if b}
-    return {"titler": kort, "fundet": len(kand), "krav": krav}
+    return {"titler": kort, "fundet": len(kand), "krav": krav, "det_sete": set_note, "sete_sprunget_over": len(sete)}
 
 
 def _tal(v):
@@ -417,6 +421,8 @@ def konto(uid):
     ud = {}
     if o.get("points"):
         ud["point"] = (o["points"] or {}).get("balance")
+        ud["kan_koebe_point"] = True
+        ud["point_note"] = "Under svaret får kunden en knap til pointshoppen, hvor der kan købes flere point."
     else:
         ud["point_note"] = "Denne konto bruger ikke point."
     nx = (o.get("payments") or {}).get("next")
@@ -641,7 +647,7 @@ def svar(uid, pid, tekst, chat_id=None, model=None, grund="", kurs=None, test=Fa
     system = SYSTEM + "\n\nI dag er det %s. Kunden skriver som %s." % (_nu().date().isoformat(), "en profil i husstanden" if pid else "hele husstanden")
     beskeder = historik + [{"role": "user", "content": tekst}]
     post, m = ai.D.get("ai_post") or ai._post, ai.MODELLER[model]
-    sete, opslag, ind, ud_tok, slut, fejl, udkast, steder, tjekket = {}, [], 0, 0, "", "", None, {}, []
+    sete, opslag, ind, ud_tok, slut, fejl, udkast, steder, tjekket, handl = {}, [], 0, 0, "", "", None, {}, [], {}
     try:
         for _ in range(RUNDER):
             kode, body = post({"model": model, "max_tokens": 1200, "system": system, "messages": beskeder, "tools": VAERKTOEJER, **m.get("ekstra", {})}, ai.noegle())
@@ -664,9 +670,13 @@ def svar(uid, pid, tekst, chat_id=None, model=None, grund="", kurs=None, test=Fa
                     udkast = res["udkast"]
                 for a in res.get("afsnit") or []:
                     steder.setdefault(a["sted_i_guiden"], a["overskrift"])
+                if b.get("name") == "konto" and "note" not in res:
+                    handl["minkonto"] = "Se Min konto"
+                    if res.get("kan_koebe_point"):
+                        handl["pointshop"] = "Køb point"
                 if b.get("name") == "tjek_titel":
                     tjekket += [x["id"] for x in res.get("titler") or []]
-                opslag.append({"navn": b.get("name"), "krav": b.get("input") or {}, "note": res.get("note", ""),
+                opslag.append({"navn": b.get("name"), "krav": b.get("input") or {}, "note": res.get("note", "") or ("%d sete sprunget over" % res["sete_sprunget_over"] if "sete_sprunget_over" in res else ""),
                                "fundet": res.get("fundet", len(res["titler"]) if "titler" in res else len(res["afsnit"]) if "afsnit" in res else None)})
                 svarblokke.append({"type": "tool_result", "tool_use_id": b.get("id"), "content": json.dumps(_til_model(res), ensure_ascii=False)})
             beskeder.append({"role": "user", "content": svarblokke})
@@ -709,6 +719,10 @@ def svar(uid, pid, tekst, chat_id=None, model=None, grund="", kurs=None, test=Fa
         ud["udkast"] = udkast
     if links:
         ud["links"] = links
+    if any(x.get("tilstand") == "kan" and x.get("pris_point") is not None and x.get("har_point") is not None and x["pris_point"] > x["har_point"] for x in kort):
+        handl["pointshop"] = "Køb point"                  # kunden mangler point til det, Buddy lige har vist
+    if handl and not fejl:
+        ud["handlinger"] = [{"type": t, "tekst": n} for t, n in sorted(handl.items(), reverse=True)]
     return ud
 
 
