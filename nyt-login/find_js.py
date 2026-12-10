@@ -4,6 +4,13 @@ titelkort, ønske/køb og nedtælling til Plex. Alt kører i shadow DOM, så gui
 
 FIND_JS = r"""(function(){
 if(window.S365Find)return;
+// 3.48.0: telefonens tilbage-gestus (og browserens tilbage-knap) lukker det øverste vindue i guiden i stedet for at forlade siden.
+// Hvert åbent vindue lægger ét trin i browserens historik; fælles for søgevinduet og Buddys vindue, så det øverste lukker først.
+var BK=window.__s365bk||(window.__s365bk=(function(){var st=[],skip=0;
+function trin(){try{history.pushState({s365:1},"");}catch(e){}}
+window.addEventListener("popstate",function(){if(skip>0){skip--;return;}var f=st.pop();if(!f)return;var aaben=false;try{aaben=f();}catch(e){}if(aaben){st.push(f);trin();}});
+return{on:function(f){if(st.indexOf(f)>=0)return;st.push(f);trin();},off:function(f){var i=st.indexOf(f);if(i<0)return;st.splice(i,1);skip++;try{history.back();}catch(e){skip--;}}};})());
+function bkFind(){if(!ov)return false;if(hist.length){back();return true;}close();return false;}
 var FT="Outfit,'DM Sans',system-ui,sans-serif",FB="'DM Sans',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif";
 function esc(v){return String(v==null?"":v).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
 function kr(v){v=Number(v)||0;return(Math.round(v*100)/100).toFixed(v%1?2:0).replace(".",",")+" kr.";}
@@ -204,12 +211,12 @@ var deb=null;qi.addEventListener("input",function(){clearTimeout(deb);deb=setTim
 qi.addEventListener("keydown",function(e){if(e.key==="Enter"){clearTimeout(deb);doSearch();qi.blur();}});
 ov.addEventListener("click",onClick);ov.addEventListener("change",onChange);
 root.addEventListener("keydown",function(e){if(e.key==="Escape"){e.stopPropagation();close();}});
-timer=setInterval(tick,1000);var pollN=0;poll=setInterval(function(){pollN++;var dl=MINE.some(function(x){return x.phase==="hentes";});var soon=MINE.some(function(x){return x.phase!=="klar"&&(x.phase==="plex"||x.phase==="server"||(x.eta!=null&&x.eta<90));});
+BK.on(bkFind);timer=setInterval(tick,1000);var pollN=0;poll=setInterval(function(){pollN++;var dl=MINE.some(function(x){return x.phase==="hentes";});var soon=MINE.some(function(x){return x.phase!=="klar"&&(x.phase==="plex"||x.phase==="server"||(x.eta!=null&&x.eta<90));});
 if(!dl&&!(soon&&pollN%2===0)&&pollN%5)return;refreshMine().then(function(){if(VIEW==="start")startView();else if(VIEW==="done")refreshLive();});},2000);
 FS_G=null;FS=FSF;loadFs();loadKal();
 if(q){qi.value=q;doSearch();}else{startView();refreshMine().then(function(){if(VIEW==="start")startView();}).catch(function(){});}
 setTimeout(function(){if(!TOUCH())qi.focus();},60);}
-function close(){if(!ov)return;clearInterval(timer);clearInterval(poll);var h=ov._host;ov.classList.remove("in");ov=null;hist=[];
+function close(){if(!ov)return;BK.off(bkFind);clearInterval(timer);clearInterval(poll);var h=ov._host;ov.classList.remove("in");ov=null;hist=[];
 document.documentElement.style.overflow="";setTimeout(function(){h.remove();},200);}
 var VIEW="start";
 function show(v,html,push){if(push&&VIEW!==v)hist.push({v:VIEW,h:bd.innerHTML,s:bd.scrollTop});VIEW=v;bd.innerHTML=html;bd.scrollTop=0;
