@@ -49,6 +49,7 @@ VAERKTOEJER = [
          "sprog": {"type": "string", "enum": ["dansk", "nordisk", "engelsk"], "description": "Originalsprog."},
          "boern": {"type": "boolean", "description": "Kun titler, der er mærket som familievenlige. Sæt den, når kunden nævner børn."},
          "dansk_tale": {"type": "boolean", "description": "Kun titler med dansk tale (dansk originalsprog eller dansk lydspor)."},
+         "jul": {"type": "boolean", "description": "Sæt den, når kunden selv nævner jul eller julekalender. Ellers vises julekalendere ikke."},
          "fra_aar": {"type": "integer"}, "til_aar": {"type": "integer"},
          "ligner": {"type": "string", "description": "Titlen på noget, det skal ligne."},
          "overset": {"type": "boolean", "description": "Foretræk mindre kendte titler."},
@@ -187,6 +188,15 @@ def _kort_plex(keys, detaljer=False):
 
 
 _SER = {"at": 0, "d": {}}
+JUL_ORD = {"christmas", "advent calendar", "julekalender", "christmas calendar", "advent"}      # TMDB's nøgleord
+JUL_TITEL = re.compile(r"(?i)(^|[^a-zæøå])(jul|julen|julens|juleønske|julekalender|nissebanden|nisse|nisserne|pyrus|christmas)([^a-zæøå]|$)|^jule|^the julekalender")
+
+
+def _julekalender(key, t):
+    """En serie, der er en julekalender eller handler om jul (3.47.4, Jesper: "ingen julekalendere"). Kun serier – julefilm røres ikke."""
+    return key[0] == "tv" and (bool(t["ord"] & JUL_ORD) or bool(JUL_TITEL.search(t["title"] or "")))
+
+
 IKKE_FIKTION = {99, 10764, 10767, 10763}          # TMDB's genrer Dokumentar, Reality, Talk og News
 _FAK = {"at": 0, "d": set()}
 
@@ -281,7 +291,7 @@ def soeg_bibliotek(uid, pid, k):
     undgaa = [x for x in (k.get("undgaa") or []) if x in UNDGAA]
     sprog, fra, til = k.get("sprog"), _tal(k.get("fra_aar")), _tal(k.get("til_aar"))
     antal = max(1, min(6, _tal(k.get("antal")) or 3))
-    dansk = bool(k.get("dansk_tale"))
+    dansk, jul = bool(k.get("dansk_tale")), bool(k.get("jul"))
     lyd = _lyd() if dansk else {}
     fakta = _ikke_fiktion()
     dok_ok = "dokumentar" in genrer                 # 3.47.2: gælder også søgning på serielængde – "en kort serie" er ikke en tv-dokumentar
@@ -314,6 +324,8 @@ def soeg_bibliotek(uid, pid, k):
         if key in sete or key == kilde or (lig is not None and key not in lig):
             continue
         if typ and (key[0] == "movie") != (typ == "film"):
+            continue
+        if not jul and _julekalender(key, t):
             continue
         if key[0] == "movie" and (mx or mn):
             if not t["spilletid"] or (mx and t["spilletid"] > mx) or (mn and t["spilletid"] < mn):
@@ -349,7 +361,7 @@ def soeg_bibliotek(uid, pid, k):
     kand.sort(key=lambda x: (x[3], -x[0], x[1]))                # dokumentarer og reality kommer altid efter alt andet – uanset profilens smag
     kort = _kort_plex([x[2] for x in kand[:antal * 3]])[:antal]
     krav = {a: b for a, b in (("type", typ), ("genrer", genrer), ("traek", traek), ("undgaa", undgaa), ("max_minutter", mx), ("min_minutter", mn), ("max_timer_i_alt", mt), ("max_afsnit", ma), ("sprog", sprog),
-                              ("boern", bool(k.get("boern")) or None), ("dansk_tale", dansk or None), ("fra_aar", fra), ("til_aar", til), ("ligner", T[kilde]["title"] if kilde else None)) if b}
+                              ("boern", bool(k.get("boern")) or None), ("dansk_tale", dansk or None), ("jul", jul or None), ("fra_aar", fra), ("til_aar", til), ("ligner", T[kilde]["title"] if kilde else None)) if b}
     return {"titler": kort, "fundet": len(kand), "krav": krav, "det_sete": set_note, "sete_sprunget_over": len(sete)}
 
 
