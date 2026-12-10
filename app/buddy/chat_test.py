@@ -76,6 +76,8 @@ def start(uid, pid, kurs=None, klar=None, vent=False, model=None):
         return None
     modeller = [model] if model in ai.MODELLER else list(ai.MODELLER)[:2]
     runde = chat._nu().strftime("%Y-%m-%d %H:%M:%S")
+    while _rows("SELECT 1 FROM b_chat_test WHERE runde=? LIMIT 1", (runde,)):        # to runder i samme sekund må ikke blandes sammen
+        runde += "+"
     JOB.update(koerer=True, runde=runde, naaet=0, i_alt=len(SPOERGSMAAL) * len(modeller), fejl="")
     t = threading.Thread(target=_koer, args=(runde, int(uid), int(pid or 0), kurs, klar, modeller), daemon=True, name="buddy-chattest")
     t.start()
