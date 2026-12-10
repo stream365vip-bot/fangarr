@@ -534,6 +534,56 @@ function buSmagTekst() {
 let BU_BUD = null;
 // 3.44.0: Prøv Buddy – samtalen vises her, som guiden senere vil vise den (tekst + kort), plus det, kun Jesper skal se (opslag, tid, pris)
 let BU_CH = {id: null, ture: []};
+function buChatUdkast(u) { return `<div style="margin-top:6px;padding:8px 10px;border:1px dashed var(--line);border-radius:8px"><b>Udkast til fejlmelding</b> <span class="small">· sendes ikke herfra</span>
+  <div class="small">${esc(u.titel)} ${esc(u.aar || "")} · ${esc(u.problem_tekst)}${u.tekst ? " · " + esc(u.tekst) : ""}</div></div>`; }
+function buChatKort(k) { const TT = {plex: "Se nu", delvist: "Delvist på Plex", mine: "Allerede ønsket", paavej: "På vej", auto: "Kommer selv", ikke_udkommet: "Ikke udkommet", kan: "Kan ønskes", ikke: "Fås ikke"};
+  return `<div class="small" style="margin-top:4px;padding:5px 8px;border:1px solid var(--line);border-radius:8px"><b>${esc(k.titel)}</b> ${esc(k.aar || "")} · ${k.type === "tv" ? "serie" : "film"}${k.minutter ? " · " + k.minutter + " min." : ""} · <b>${esc(TT[k.tilstand] || k.tilstand)}</b>${k.pris_point != null ? " · " + k.pris_point + " point" : ""}${k.dansk_tale ? " · dansk tale" : ""}</div>`; }
+// 3.45.0: lydspor (dansk tale) og blindtesten Haiku mod Sonnet
+async function buLyd(start) {
+  const el = document.getElementById("bulyd"); if (!el) return;
+  let j; try { j = await api("/api/buddy/chat/lyd", start ? {method: "POST"} : undefined); } catch (e) { toast(e.message, true); return; }
+  el.innerHTML = `Dansk tale: lydsporene er hentet for <b>${j.kendt}</b> af ${j.familietitler} familiefilm og animationstitler · ${j.dansk} har dansk lydspor${j.koerer ? ` · <b>henter … ${j.hentet}</b>${j.fejl ? " (" + j.fejl + " fejl)" : ""}` : ` · <a href="#" onclick="buLyd(1);return false">Hent nu</a>`}`;
+  if (j.koerer) setTimeout(() => buLyd(), 4000);
+}
+let BU_CT = null;
+async function buBlind(pid, start, facit) {
+  const el = document.getElementById("butest"); if (!el) return;
+  if (start) { if (!confirm("Blindtesten stiller 20 spørgsmål til begge modeller (40 svar). Det tager nogle minutter og koster rigtige AI-penge – skønnet et par kroner. Start?")) return;
+    try { await api("/api/buddy/chat/test", {method: "POST", body: JSON.stringify({pid: pid})}); } catch (e) { toast(e.message, true); return; } }
+  let j; try { j = await api("/api/buddy/chat/test" + (facit ? "?facit=1" : "")); } catch (e) { toast(e.message, true); return; }
+  BU_CT = j; BU_CT.pid = pid;
+  const F = [["krav", "brød et krav"], ["opdigtet", "opdigtede noget"], ["langt", "for langt"]];
+  const side = (p, b) => { const s = p[b], d = p.dom || {};
+    return `<div style="flex:1;min-width:260px;padding:8px 10px;border:1px solid var(--line);border-radius:8px"><b>${b}</b>${s.model ? ` <span class="small">· ${esc(s.model)} · ${((s.ms || 0) / 1000).toFixed(1)} sek. · ${(s.kr || 0).toFixed(3)} kr.</span>` : ""}${s.fejl ? ' <span class="small" style="color:var(--bad)">· teknisk fejl</span>' : ""}
+      <div style="margin-top:4px">${esc(s.tekst) || "<i>(intet svar)</i>"}</div>${(s.kort || []).map(buChatKort).join("")}${s.udkast ? buChatUdkast(s.udkast) : ""}
+      ${s.opslag ? `<div class="small" style="opacity:.75;margin-top:4px">${s.opslag.map(o => esc(o.navn) + " " + esc(JSON.stringify(o.krav))).join("<br>")}</div>` : ""}
+      <div class="small" style="margin-top:6px">${F.map(([k, n]) => `<label style="margin-right:8px"><input type="checkbox" ${(d[b] || []).includes(k) ? "checked" : ""} onchange="buBlindDom(${p.nr})" id="bt${p.nr}${b}${k}"> ${n}</label>`).join("")}</div></div>`; };
+  const job = j.job || {};
+  el.innerHTML = `<div class="small" style="margin-top:6px">${job.koerer ? `Testen kører: <b>${job.naaet} af ${job.i_alt}</b> svar …` : j.runde ? `Runde ${esc(j.runde)} · bedømt <b>${j.doemt} af ${j.par.length}</b>` : "Ingen runde endnu."}${job.fejl ? ` · <span style="color:var(--bad)">stoppet: ${esc(job.fejl)}</span>` : ""}
+      ${!job.koerer && j.par.length ? ` · <a href="#" onclick="buBlind(${pid},0,1);return false">Vis facit</a> · <a href="#" onclick="buBlindKopi();return false">Kopiér til Claude</a>` : ""}</div>
+    ${j.facit ? `<div class="card" style="margin-top:6px;padding:10px"><b>Facit</b><div class="small">${j.facit.modeller.map(m => `<b>${esc(m.navn)}</b>: bedst i ${m.bedst} · brød krav ${m.krav} · opdigtede ${m.opdigtet} · for langt ${m.langt} · tekniske fejl ${m.fejl} · ${m.sek_pr_svar} sek. og ${m.kr_pr_svar.toFixed(3)} kr. pr. svar`).join("<br>")}<br>Lige gode: ${j.facit.lige}</div></div>` : ""}
+    ${j.par.map(p => `<div style="margin-top:10px;padding-top:8px;border-top:1px solid var(--line)"><b>${p.nr}.</b> ${esc(p.spoergsmaal)}
+      <div class="row" style="gap:8px;flex-wrap:wrap;align-items:stretch;margin-top:6px">${side(p, "A")}${side(p, "B")}</div>
+      <div class="small" style="margin-top:6px">Bedst: ${["A", "B", "lige"].map(v => `<label style="margin-right:10px"><input type="radio" name="btb${p.nr}" value="${v}" ${(p.dom || {}).bedst === v ? "checked" : ""} onchange="buBlindDom(${p.nr})"> ${v === "lige" ? "lige gode" : v}</label>`).join("")}</div></div>`).join("")}`;
+  if (job.koerer) setTimeout(() => buBlind(pid), 5000);
+}
+async function buBlindDom(nr) {
+  const b = document.querySelector(`input[name="btb${nr}"]:checked`), F = ["krav", "opdigtet", "langt"];
+  const dom = {bedst: b ? b.value : "", A: F.filter(k => document.getElementById(`bt${nr}A${k}`).checked), B: F.filter(k => document.getElementById(`bt${nr}B${k}`).checked)};
+  try { await api("/api/buddy/chat/test/dom", {method: "POST", body: JSON.stringify({runde: BU_CT.runde, nr: nr, dom: dom})}); } catch (e) { toast(e.message, true); }
+}
+async function buBlindKopi() {
+  let j; try { j = await api("/api/buddy/chat/test?facit=1&runde=" + encodeURIComponent(BU_CT.runde)); } catch (e) { toast(e.message, true); return; }
+  const L = ["Buddy – blindtest " + j.runde + " (bedømt " + j.doemt + " af " + j.par.length + ")"];
+  for (const m of j.facit.modeller) L.push(`${m.navn}: bedst ${m.bedst} · krav ${m.krav} · opdigtet ${m.opdigtet} · langt ${m.langt} · tekniske fejl ${m.fejl} · ${m.sek_pr_svar} sek. · ${m.kr_pr_svar} kr. pr. svar`);
+  L.push("Lige gode: " + j.facit.lige);
+  for (const p of j.par) { L.push("", p.nr + ". " + p.spoergsmaal + (p.dom ? `  [bedst: ${p.dom.bedst || "-"} · A: ${(p.dom.A || []).join(",") || "-"} · B: ${(p.dom.B || []).join(",") || "-"}]` : "  [ikke bedømt]"));
+    for (const b of ["A", "B"]) { const s = p[b]; L.push(`  ${b} (${s.model}, ${((s.ms || 0) / 1000).toFixed(1)} sek., ${(s.kr || 0).toFixed(3)} kr.)${s.teknisk_fejl ? " FEJL " + s.teknisk_fejl : ""}: ${s.tekst}`);
+      for (const k of s.kort || []) L.push(`    kort: ${k.titel} (${k.aar || "?"}, ${k.type === "tv" ? "serie" : "film"}${k.minutter ? ", " + k.minutter + " min." : ""}) ${k.tilstand}${k.pris_point != null ? " " + k.pris_point + " point" : ""}${k.dansk_tale ? " dansk tale" : ""}`);
+      if (s.udkast) L.push(`    udkast: ${s.udkast.titel} · ${s.udkast.problem_tekst} · ${s.udkast.tekst}`);
+      for (const o of s.opslag || []) L.push(`    opslag: ${o.navn} ${JSON.stringify(o.krav)}${o.fundet == null ? "" : " → " + o.fundet}${o.note ? " (" + o.note + ")" : ""}`); } }
+  navigator.clipboard.writeText(L.join("\n")).then(() => toast("Kopieret"));
+}
 function buChatNy() { BU_CH = {id: null, ture: []}; const el = document.getElementById("buch"); if (el) el.innerHTML = ""; const k = document.getElementById("buchk"); if (k) k.style.display = "none"; }
 function buChatTegn() {
   const el = document.getElementById("buch"); if (!el) return;
@@ -541,9 +591,10 @@ function buChatTegn() {
   el.innerHTML = BU_CH.ture.map(t => `<div style="margin-top:10px;padding-top:8px;border-top:1px solid var(--line)">
     <div class="small" style="opacity:.75">Kunden:</div><div>${esc(t.q)}</div>
     ${t.r ? `<div class="small" style="opacity:.75;margin-top:6px">Buddy:</div><div>${esc(t.r.tekst) || "<i>(intet svar)</i>"}</div>
-      ${(t.r.kort || []).map(k => `<div style="margin-top:6px;padding:8px 10px;border:1px solid var(--line);border-radius:8px"><b>${esc(k.titel)}</b> <span class="small">${esc(k.aar || "")} · ${k.type === "tv" ? "serie" : "film"}${k.minutter ? " · " + k.minutter + " min." : ""}${k.bedoemmelse ? " · ★ " + k.bedoemmelse : ""} · <b>${esc(TT[k.tilstand] || k.tilstand)}</b>${k.pris_point != null ? " · " + k.pris_point + " point" : ""}${k.klar_om_min ? " · klar om ca. " + k.klar_om_min + " min." : ""}</span>
+      ${(t.r.kort || []).map(k => `<div style="margin-top:6px;padding:8px 10px;border:1px solid var(--line);border-radius:8px"><b>${esc(k.titel)}</b> <span class="small">${esc(k.aar || "")} · ${k.type === "tv" ? "serie" : "film"}${k.minutter ? " · " + k.minutter + " min." : ""}${k.bedoemmelse ? " · ★ " + k.bedoemmelse : ""} · <b>${esc(TT[k.tilstand] || k.tilstand)}</b>${k.pris_point != null ? " · " + k.pris_point + " point" : ""}${k.klar_om_min ? " · klar om ca. " + k.klar_om_min + " min." : ""}${k.dansk_tale ? " · dansk tale" : ""}</span>
         ${k.linje ? `<div class="small">${esc(k.linje)}</div>` : ""}${(k.maerker || []).length ? `<div class="small" style="opacity:.75">${k.maerker.map(esc).join(" · ")}</div>` : ""}</div>`).join("")}
-      <div class="small" style="margin-top:6px;opacity:.8">${(t.r.opslag || []).map(o => `<b>${esc(o.navn)}</b> ${esc(JSON.stringify(o.krav))} → ${o.fundet} fundet${o.note ? " (" + esc(o.note) + ")" : ""}`).join("<br>") || "Ingen opslag"}
+      ${t.r.udkast ? buChatUdkast(t.r.udkast) : ""}
+      <div class="small" style="margin-top:6px;opacity:.8">${(t.r.opslag || []).map(o => `<b>${esc(o.navn)}</b> ${esc(JSON.stringify(o.krav))} ${o.fundet == null ? "" : " → " + o.fundet + " fundet"}${o.note ? " (" + esc(o.note) + ")" : ""}`).join("<br>") || "Ingen opslag"}
         <br>${esc(t.r.model || "")} · ${((t.r.ms || 0) / 1000).toFixed(1)} sek. · ${(t.r.kr || 0).toFixed(3)} kr.${t.r.tokens ? " · " + t.r.tokens[0] + " ind / " + t.r.tokens[1] + " ud" : ""} · ${t.r.brugt_i_dag} af ${t.r.loft} beskeder i dag
         ${t.r.fejl ? `<br><span style="color:var(--bad)">${esc(t.r.fejl)}</span>` : ""}${t.r.slukket ? `<br><span style="color:var(--warn)">${esc(t.r.slukket)}</span>` : ""}</div>` : `<div class="small" style="margin-top:6px">Buddy tænker …</div>`}</div>`).join("");
 }
@@ -560,7 +611,7 @@ function buChatKopi() {
   for (const t of BU_CH.ture) { if (!t.r) continue;
     L.push("", "Kunden: " + t.q, "Buddy: " + t.r.tekst);
     for (const k of t.r.kort || []) L.push(`  kort: ${k.titel} (${k.aar || "?"}, ${k.type === "tv" ? "serie" : "film"}${k.minutter ? ", " + k.minutter + " min." : ""}) ${k.tilstand}${k.pris_point != null ? " " + k.pris_point + " point" : ""}`);
-    for (const o of t.r.opslag || []) L.push(`  opslag: ${o.navn} ${JSON.stringify(o.krav)} → ${o.fundet}${o.note ? " (" + o.note + ")" : ""}`);
+    for (const o of t.r.opslag || []) L.push(`  opslag: ${o.navn} ${JSON.stringify(o.krav)} ${o.fundet == null ? "" : " → " + o.fundet}${o.note ? " (" + o.note + ")" : ""}`);
     L.push(`  ${t.r.model} · ${((t.r.ms || 0) / 1000).toFixed(1)} sek. · ${(t.r.kr || 0).toFixed(3)} kr.${t.r.fejl ? " · FEJL " + t.r.fejl : ""}`); }
   navigator.clipboard.writeText(L.join("\n")).then(() => toast("Kopieret"));
 }
@@ -658,7 +709,12 @@ function buSmag() {
       <label class="small"><input type="checkbox" id="buchh"> hele husstanden</label>
       <button class="btn sm" onclick="buChat(${s.hvem.pid})">Spørg</button><button class="btn sm ghost" onclick="buChatNy()">Ny samtale</button>
       <button class="btn sm ghost" id="buchk" style="display:none" onclick="buChatKopi()">Kopiér til Claude</button></div>
-    <div id="buch"></div></div>`;
+    <div id="buch"></div>
+    <div class="small" id="bulyd" style="margin-top:10px;padding-top:8px;border-top:1px solid var(--line)"><a href="#" onclick="buLyd();return false">Vis status for dansk tale</a></div>
+    <div style="margin-top:10px;padding-top:8px;border-top:1px solid var(--line)"><b>Blindtest: Haiku mod Sonnet</b>
+      <div class="small" style="margin-top:4px">De 20 spørgsmål stilles til begge modeller som den valgte profil. Svarene vises som A og B uden modelnavn. Sæt flueben ved fejl, vælg det bedste, og tryk Vis facit til sidst.</div>
+      <div class="row" style="margin-top:6px;gap:6px"><button class="btn sm" onclick="buBlind(${s.hvem.pid},1)">Start ny runde</button><button class="btn sm ghost" onclick="buBlind(${s.hvem.pid})">Vis seneste runde</button></div>
+      <div id="butest"></div></div></div>`;
   ud += `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:8px;margin-top:8px">${s.metoder_liste.map(m => `<div class="card" style="padding:12px">
       <b>${esc(m.navn)}</b> <span class="small">(${(s.metoder[m.key] || []).length})</span>${s.valgt_metode === m.key ? ' <span class="small" style="color:var(--ok)">· valgt</span>' : ""}<div class="small" style="margin:2px 0 8px">${esc(m.tekst)}</div>
       ${(s.metoder[m.key] || []).map((x, i) => `<div style="padding:5px 0;border-top:1px solid var(--line)"><b>${i + 1}. ${esc(x.title)}</b> <span class="small">${x.year || ""}${x.kind === "tv" ? " · serie" : ""} · ${x.score}${x.kun_her ? ' · <span style="color:var(--warn)">kun her</span>' : ""}</span>

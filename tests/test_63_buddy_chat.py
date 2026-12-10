@@ -130,7 +130,7 @@ def test_samtale_med_opslag_og_kort(k, monkeypatch):
     assert r["opslag"][0]["navn"] == "soeg_bibliotek" and r["opslag"][0]["fundet"] == 3 and r["tokens"] == [2100, 100] and r["kr"] > 0
     # til AI'en: kundens tekst, opslagets svar – og intet om, hvem kunden er
     alt = json.dumps(sendt, ensure_ascii=False)
-    assert sendt[0]["messages"] == [{"role": "user", "content": "noget sjovt på under to timer, ikke voldsomt"}] and len(sendt[0]["tools"]) == 3
+    assert sendt[0]["messages"] == [{"role": "user", "content": "noget sjovt på under to timer, ikke voldsomt"}] and len(sendt[0]["tools"]) == 5
     assert str(JESPER) not in alt and "Jesper" not in alt and sendt[1]["messages"][-1]["content"][0]["type"] == "tool_result"
     # næste spørgsmål i samme samtale får historikken med
     _model(monkeypatch, "Komedie 4 ligger klar.")

@@ -23,7 +23,7 @@ import time
 
 from fastapi import APIRouter, Body, HTTPException, Request
 
-from . import ai, bud, chat, forside, gennemgang, guide, katalog, mere, motor, nylig, ordsort, profil, reality, selvset, setreg, smag, titler
+from . import ai, bud, chat, chat_test, forside, gennemgang, guide, katalog, mere, motor, nylig, ordsort, profil, reality, selvset, setreg, smag, titler
 
 admin = APIRouter(prefix="/api/buddy")      # Fangarr (bag Authelia)
 find_router = APIRouter(prefix="/api/konto/find")     # samme vej som Find og ønsk i guiden: /api/find/buddy og /api/find/buddyh (3.24.0)
@@ -107,6 +107,7 @@ def init():
     bud.init()
     gennemgang.init()
     chat.init()
+    chat_test.init()
     profil.D.update(ryd_profil=(selvset.ryd_profil, bud.ryd_profil), ryd_konto=(selvset.ryd_konto, bud.ryd_konto), set_tal=selvset.tal)
     sync_katalog()
     if str(D["kv_get"]("buddy_katalog") or "") != str(katalog.KATALOG_VERSION):     # nyt katalog: regn TMDB-punkterne om med det samme
@@ -703,6 +704,8 @@ def koer(manuel=False):
                 tekst += f" · {o['sorteret']} nye reality-serier sorteret" if o["sorteret"] else ""
         try:                                                     # 5d) Buddy-samtaler ældre end 14 dage slettes (3.44.0)
             chat.ryd()
+            n = chat.lyd_koer(stop=_stop.is_set)                  # 5e) lydsporenes sprog for familiefilm og animation (3.45.0)
+            tekst += f" · lydspor hentet for {n} titler" if n else ""
         except Exception as e:
             D["log"].warning("Buddy: gamle samtaler kunne ikke slettes (%s)", e.__class__.__name__)
         try:                                                     # 5c) set-registeret: kontoens historik hentes igen for konti med Buddy (3.38.0)
@@ -1156,6 +1159,56 @@ def a_chat(body: dict = Body(default={})):
     r = chat.svar(konto, 0 if body.get("hele") else pid, body.get("tekst"), body.get("chat"), str(body.get("model") or ""), ai_klar(S), S["kurs"])
     r["brugt_i_dag"], r["loft"] = chat.brugt_i_dag(konto), chat.MAX_DOEGN
     return r
+
+
+def _chat_konto(pid):
+    try:
+        pid = int(pid)
+    except (TypeError, ValueError):
+        raise HTTPException(400, "Vælg en profil.") from None
+    konto = next((p["konto"] for p in smag.for_fangarr(pid).get("profiler") or [] if p["pid"] == pid), None)
+    if konto is None:
+        raise HTTPException(404, "Profilen findes ikke.")
+    return konto, pid
+
+
+@admin.get("/chat/lyd")
+def a_chat_lyd():
+    """3.45.0: hvor mange familiefilm og animationstitler vi kender lydsporene på (til kravet "dansk tale")."""
+    return chat.lyd_status()
+
+
+@admin.post("/chat/lyd")
+def a_chat_lyd_start():
+    if not chat.lyd_start():
+        raise HTTPException(409, "Hentningen kører allerede.")
+    return chat.lyd_status()
+
+
+@admin.get("/chat/test")
+def a_chat_test(runde: str = "", facit: int = 0):
+    return chat_test.resultat(runde or None, bool(facit))
+
+
+@admin.post("/chat/test")
+def a_chat_test_start(body: dict = Body(default={})):
+    """Blindtesten: 20 spørgsmål til begge modeller som den valgte profil. Kører i baggrunden og koster rigtige AI-penge."""
+    konto, pid = _chat_konto(body.get("pid"))
+    S = indst()
+    grund = ai_klar(S)
+    if grund:
+        raise HTTPException(409, grund)
+    runde = chat_test.start(konto, pid, S["kurs"], lambda: ai_klar(indst()))
+    if not runde:
+        raise HTTPException(409, "En test kører allerede.")
+    return {"runde": runde}
+
+
+@admin.post("/chat/test/dom")
+def a_chat_test_dom(body: dict = Body(default={})):
+    if not chat_test.doem(body.get("runde"), body.get("nr") or 0, body.get("dom")):
+        raise HTTPException(404, "Spørgsmålet findes ikke i runden.")
+    return {"ok": True}
 
 
 @admin.get("/chat/log")
