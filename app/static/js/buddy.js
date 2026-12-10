@@ -532,6 +532,38 @@ function buSmagTekst() {
 }
 // 3.37.0: dine tre bud, trin 1 – valgene for syv dage, så de kan dømmes, før de kommer i guiden
 let BU_BUD = null;
+// 3.44.0: Prøv Buddy – samtalen vises her, som guiden senere vil vise den (tekst + kort), plus det, kun Jesper skal se (opslag, tid, pris)
+let BU_CH = {id: null, ture: []};
+function buChatNy() { BU_CH = {id: null, ture: []}; const el = document.getElementById("buch"); if (el) el.innerHTML = ""; const k = document.getElementById("buchk"); if (k) k.style.display = "none"; }
+function buChatTegn() {
+  const el = document.getElementById("buch"); if (!el) return;
+  const TT = {plex: "Se nu", delvist: "Delvist på Plex", mine: "Allerede ønsket", paavej: "På vej", auto: "Kommer selv", ikke_udkommet: "Ikke udkommet", kan: "Kan ønskes", ikke: "Fås ikke"};
+  el.innerHTML = BU_CH.ture.map(t => `<div style="margin-top:10px;padding-top:8px;border-top:1px solid var(--line)">
+    <div class="small" style="opacity:.75">Kunden:</div><div>${esc(t.q)}</div>
+    ${t.r ? `<div class="small" style="opacity:.75;margin-top:6px">Buddy:</div><div>${esc(t.r.tekst) || "<i>(intet svar)</i>"}</div>
+      ${(t.r.kort || []).map(k => `<div style="margin-top:6px;padding:8px 10px;border:1px solid var(--line);border-radius:8px"><b>${esc(k.titel)}</b> <span class="small">${esc(k.aar || "")} · ${k.type === "tv" ? "serie" : "film"}${k.minutter ? " · " + k.minutter + " min." : ""}${k.bedoemmelse ? " · ★ " + k.bedoemmelse : ""} · <b>${esc(TT[k.tilstand] || k.tilstand)}</b>${k.pris_point != null ? " · " + k.pris_point + " point" : ""}${k.klar_om_min ? " · klar om ca. " + k.klar_om_min + " min." : ""}</span>
+        ${k.linje ? `<div class="small">${esc(k.linje)}</div>` : ""}${(k.maerker || []).length ? `<div class="small" style="opacity:.75">${k.maerker.map(esc).join(" · ")}</div>` : ""}</div>`).join("")}
+      <div class="small" style="margin-top:6px;opacity:.8">${(t.r.opslag || []).map(o => `<b>${esc(o.navn)}</b> ${esc(JSON.stringify(o.krav))} → ${o.fundet} fundet${o.note ? " (" + esc(o.note) + ")" : ""}`).join("<br>") || "Ingen opslag"}
+        <br>${esc(t.r.model || "")} · ${((t.r.ms || 0) / 1000).toFixed(1)} sek. · ${(t.r.kr || 0).toFixed(3)} kr.${t.r.tokens ? " · " + t.r.tokens[0] + " ind / " + t.r.tokens[1] + " ud" : ""} · ${t.r.brugt_i_dag} af ${t.r.loft} beskeder i dag
+        ${t.r.fejl ? `<br><span style="color:var(--bad)">${esc(t.r.fejl)}</span>` : ""}${t.r.slukket ? `<br><span style="color:var(--warn)">${esc(t.r.slukket)}</span>` : ""}</div>` : `<div class="small" style="margin-top:6px">Buddy tænker …</div>`}</div>`).join("");
+}
+async function buChat(pid) {
+  const i = document.getElementById("buchq"), q = (i.value || "").trim(); if (!q) return;
+  const tur = {q: q, r: null}; BU_CH.ture.push(tur); i.value = ""; buChatTegn();
+  try { tur.r = await api("/api/buddy/chat", {method: "POST", body: JSON.stringify({pid: pid, tekst: q, chat: BU_CH.id, model: document.getElementById("buchm").value, hele: document.getElementById("buchh").checked ? 1 : 0})}); }
+  catch (e) { tur.r = {tekst: "", kort: [], opslag: [], fejl: "Kunne ikke hentes"}; }
+  if (tur.r.chat) BU_CH.id = tur.r.chat;
+  document.getElementById("buchk").style.display = ""; buChatTegn();
+}
+function buChatKopi() {
+  const L = ["Prøv Buddy – samtale fra Fangarr"];
+  for (const t of BU_CH.ture) { if (!t.r) continue;
+    L.push("", "Kunden: " + t.q, "Buddy: " + t.r.tekst);
+    for (const k of t.r.kort || []) L.push(`  kort: ${k.titel} (${k.aar || "?"}, ${k.type === "tv" ? "serie" : "film"}${k.minutter ? ", " + k.minutter + " min." : ""}) ${k.tilstand}${k.pris_point != null ? " " + k.pris_point + " point" : ""}`);
+    for (const o of t.r.opslag || []) L.push(`  opslag: ${o.navn} ${JSON.stringify(o.krav)} → ${o.fundet}${o.note ? " (" + o.note + ")" : ""}`);
+    L.push(`  ${t.r.model} · ${((t.r.ms || 0) / 1000).toFixed(1)} sek. · ${(t.r.kr || 0).toFixed(3)} kr.${t.r.fejl ? " · FEJL " + t.r.fejl : ""}`); }
+  navigator.clipboard.writeText(L.join("\n")).then(() => toast("Kopieret"));
+}
 async function buBud(pid, hent) {
   const el = document.getElementById("bubud"); if (!el) return;
   el.innerHTML = `<div class="small" style="margin-top:6px">Finder buddene …</div>`;
@@ -618,6 +650,15 @@ function buSmag() {
     <div class="small" style="margin-top:4px">Se nu, Kan ønskes og Jokeren for i dag og de næste seks dage, som Buddy ville vælge dem. Første gang kan det tage lidt, fordi lignende titler slås op.</div>
     <div class="row" style="margin-top:6px;gap:6px"><button class="btn sm" onclick="buBud(${s.hvem.pid})">Vis buddene</button><button class="btn sm ghost" id="bubudk" style="display:none" onclick="buBudKopi()">Kopiér til Claude</button></div>
     <div id="bubud"></div></div>`;
+  if (s.hvem && s.hvem.pid) ud += `<div class="card" style="margin-top:8px"><b>Prøv Buddy</b> <span class="small">· assistenten i søgefeltet, etape 1 – findes ikke i guiden endnu</span>
+    <div class="small" style="margin-top:4px">Skriv et spørgsmål, som en kunde ville skrive det. Buddy svarer ud fra opslag i Fangarr (biblioteket, en bestemt titel, kontoen). Under svaret står, hvilke opslag der blev brugt, tiden og prisen.</div>
+    <div class="row" style="margin-top:8px;gap:6px;flex-wrap:wrap;align-items:center">
+      <input id="buchq" maxlength="500" placeholder="Fx: noget sjovt på under to timer" style="flex:1;min-width:220px" onkeydown="if(event.key==='Enter')buChat(${s.hvem.pid})">
+      <select id="buchm"><option value="claude-haiku-5-5">Haiku</option><option value="claude-sonnet-5-5">Sonnet</option></select>
+      <label class="small"><input type="checkbox" id="buchh"> hele husstanden</label>
+      <button class="btn sm" onclick="buChat(${s.hvem.pid})">Spørg</button><button class="btn sm ghost" onclick="buChatNy()">Ny samtale</button>
+      <button class="btn sm ghost" id="buchk" style="display:none" onclick="buChatKopi()">Kopiér til Claude</button></div>
+    <div id="buch"></div></div>`;
   ud += `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:8px;margin-top:8px">${s.metoder_liste.map(m => `<div class="card" style="padding:12px">
       <b>${esc(m.navn)}</b> <span class="small">(${(s.metoder[m.key] || []).length})</span>${s.valgt_metode === m.key ? ' <span class="small" style="color:var(--ok)">· valgt</span>' : ""}<div class="small" style="margin:2px 0 8px">${esc(m.tekst)}</div>
       ${(s.metoder[m.key] || []).map((x, i) => `<div style="padding:5px 0;border-top:1px solid var(--line)"><b>${i + 1}. ${esc(x.title)}</b> <span class="small">${x.year || ""}${x.kind === "tv" ? " · serie" : ""} · ${x.score}${x.kun_her ? ' · <span style="color:var(--warn)">kun her</span>' : ""}</span>
