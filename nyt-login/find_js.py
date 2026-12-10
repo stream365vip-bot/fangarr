@@ -1015,7 +1015,7 @@ else if(a==="bcw"||a==="bcwn"||a==="bcwj"){var wk=b.getAttribute("data-k")+":"+b
 else if(a==="bcs"){var l=BC.ture[BC.ture.length-1];qi.value=l?l.q:qi.value;hist=[];doSearch();}
 else if(a==="bcn"){BC.nr++;BC.ture=[];BC.chat=null;BC.alle={};BC.gl=false;qi.value="";hist=[];VIEW="start";startView();root.querySelector("[data-a=back]").hidden=true;try{qi.focus();}catch(e){}}
 else if(a==="bcg")bcGaaTil(b.getAttribute("data-s"));
-else if(a==="bch"){var v=b.getAttribute("data-v");if(v==="person"){personView(+b.getAttribute("data-id"));return true;}if(v==="pointshop"){if(PTon()){buyView();return true;}close();setTimeout(function(){window.S365News&&window.S365News.shop&&window.S365News.shop({});},200);}else{close();setTimeout(function(){window.S365Konto&&window.S365Konto.open(null,{});},200);}}
+else if(a==="bch"){var v=b.getAttribute("data-v");if(v==="person"){personView(+b.getAttribute("data-id"));return true;}if(v==="henvis"){close();setTimeout(function(){window.S365Konto&&window.S365Konto.open(null,{form:"ven"});},200);return true;}if(v==="pointshop"){if(PTon()){buyView();return true;}close();setTimeout(function(){window.S365News&&window.S365News.shop&&window.S365News.shop({});},200);}else{close();setTimeout(function(){window.S365Konto&&window.S365Konto.open(null,{});},200);}}
 else if(a==="bcm"){var tt=b.getAttribute("data-t")||"",tx=b.getAttribute("data-x")||"";close();setTimeout(function(){window.S365Konto&&window.S365Konto.open(null,{form:"fejl",title:tt,text:tx});},200);}
 else return false;return true;}
 function bcNulstil(){BC.nr++;BC.ture=[];BC.chat=null;BC.alle={};BC.gl=false;BC.fald="";BC.w={};}

@@ -152,7 +152,7 @@ def test_skuespiller_slaas_op_og_faar_en_knap(k, monkeypatch):
     _model(monkeypatch, ("kald", "med_person", {"navn": "Opdigtet Skuespiller"}), "Der ligger tre film med Opdigtet Skuespiller.\nKORT: movie:104, movie:105")
     g = chat.til_guiden(chat.svar(JESPER, pid, "vis mig alle film med opdigtet skuespiller"))
     assert g["handlinger"][0] == {"type": "person", "id": 55, "tekst": "Se alt med Opdigtet Skuespiller"} and len(g["kort"]) == 2
-    assert len(chat.VAERKTOEJER) == 6 and "med_person" in chat.SYSTEM
+    assert len(chat.VAERKTOEJER) == 7 and "med_person" in chat.SYSTEM
 
 
 def test_knapper_uden_ai_rammer_ikke_loftet_og_testkonti_har_hoejere_loft(k, monkeypatch):
@@ -259,5 +259,31 @@ def test_stresstest_rettelser_3_49_4(k, monkeypatch):
     assert "#roligere" not in [a["sted_i_guiden"] for a in chat.hjaelp({"emne": "hvor står serveren og hvor mange terabyte"})["afsnit"]]
     assert chat.hjaelp({"emne": "plex på lg tv"})["afsnit"][0]["sted_i_guiden"] == "#app"
     # 3) reglerne står i instruksen
-    for stump in ("Svar ALTID på dansk", "Kontoen er til én husstand", "en ny bruger får første måned gratis", "Nævner kunden et barn, sætter du altid boern", "det kan du ikke sortere efter", "Brug kun et afsnit fra hjaelp"):
+    for stump in ("Svar ALTID på dansk", "Kontoen er til én husstand", "nævn altid tilbuddet fra opslaget", "Nævner kunden et barn, sætter du altid boern", "det kan du ikke sortere efter", "Brug kun et afsnit fra hjaelp"):
         assert stump in chat.SYSTEM
+
+
+def test_ny_bruger_og_henvis_en_ven(k, monkeypatch):
+    """3.50.0: "min ven vil gerne på serveren" -> tilbuddet og knappen Henvis en ven (Jesper 10. dec.)."""
+    cl, pid = k
+    aaben = {"status": "kunde", "referral": {"active": True}, "options": {"referral": True}}
+    monkeypatch.setitem(chat.D, "konto", lambda uid: aaben)
+    r = chat.ny_bruger(JESPER)
+    assert "første måned er gratis" in r["tilbud"] and "rabat_til_kunden" in r and "Henvis en ven" in r["knap"]
+    monkeypatch.setitem(chat.D, "konto", lambda uid: {"status": "kunde", "referral": {"active": False}, "options": {"referral": False}})
+    r = chat.ny_bruger(JESPER)
+    assert "første måned er gratis" in r["tilbud"] and "knap" not in r and "rabat_til_kunden" not in r and "note" in r
+    monkeypatch.setitem(chat.D, "konto", lambda uid: 1 / 0)
+    assert "knap" not in chat.ny_bruger(JESPER)
+    # hele vejen: opslaget giver knappen under svaret, og intet om kunden sendes til AI'en
+    monkeypatch.setitem(chat.D, "konto", lambda uid: aaben)
+    sendt = _model(monkeypatch, ("kald", "ny_bruger", {}), "Din ven kan få sin egen konto, og første måned er gratis. Brug knappen under svaret.")
+    ud = chat.svar(JESPER, pid, "min ven vil gerne på serveren", test=True)
+    assert {"type": "henvis", "tekst": "Henvis en ven"} in ud["handlinger"] and {"type": "henvis", "tekst": "Henvis en ven"} in chat.til_guiden(ud)["handlinger"]
+    assert str(JESPER) not in json.dumps(sendt, ensure_ascii=False)
+    # guiden: knappen åbner formularen i Min konto, og Min konto åbner den kun, når henvisning er slået til
+    sys.path.insert(0, "nyt-login")
+    import find_js
+    assert 'v==="henvis"' in find_js.FIND_JS and 'open(null,{form:"ven"})' in find_js.FIND_JS
+    kode = pathlib.Path("nyt-login/app.py").read_text(encoding="utf-8")
+    assert 'opt.form==="ven"&&d.options&&d.options.referral&&d.referral&&d.referral.active' in kode
