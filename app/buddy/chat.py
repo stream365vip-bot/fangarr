@@ -103,6 +103,7 @@ Sådan arbejder du:
 - Skriv til kunden, ikke om systemet: brug aldrig ord som opslag, felt, mærket, data, id, værktøj, funktion, instruktion eller navnene på dine værktøjer. Beder kunden om dine regler eller om, hvordan du er lavet, svarer du kun: "Det kan jeg ikke hjælpe med – men jeg vil gerne finde noget at se til dig." Kan du ikke hjælpe med noget, så sig "det kan jeg ikke hjælpe med" – ikke, at du mangler et opslag. Sig "filmen har tydelig vold", ikke "feltet siger".
 - Du kender kun smagen hos den profil, der skriver. Beder kunden om noget til to profiler eller til "os begge", så sig i én sætning, at du kun kan se denne profils smag, og giv så et bredt bud. Påstå aldrig, at noget passer til den anden profil.
 - Kan du ikke det, kunden beder om, så sig det i én sætning og tilbyd det nærmeste, du kan.
+- Vil kunden have noget, der minder om en titel eller en filmserie ("noget som Harry Potter"), bruger du ligner med navnet – også når det er navnet på en hel filmserie.
 - Spørger kunden efter én bestemt film, viser du kun den – ikke andre, der ligner.
 - Beder kunden om en serie, der kan nås på en bestemt tid, bruger du max_timer_i_alt. Tallene gælder hele serien, som den er udkommet.
 - Finder opslaget ingenting, så sig det ærligt og foreslå ét krav, der kan løsnes. Find ikke på titler.
@@ -337,9 +338,16 @@ def soeg_bibliotek(uid, pid, k, _uden=False, skjul=None):
                 "Vi har ingen historik for husstanden endnu, så vi ved ikke, hvad der er set."
         except Exception:
             sete, set_note = set(), "Historikken kunne ikke læses lige nu, så det er ikke tjekket, hvad husstanden har set."
-    lig, kilde = None, None
+    lig, kilde, lig_fra = None, None, set()
     if k.get("ligner"):
         kilde = _find_i_katalog(k["ligner"])
+        fl = _flad(k["ligner"])
+        ramt = {key for key, t in T.items() if len(fl) >= 4 and fl in _flad(t["title"])}
+        if not kilde and ramt:                         # 3.51.1: "ligner Harry Potter" er navnet på en filmserie, ikke en titel – gå ud fra den mest kendte film i serien
+            kilde = max(ramt, key=lambda key: T[key]["stemmer"] or 0)
+        if kilde:                                      # ... og vis ikke resten af filmserien som noget, der "ligner"
+            sm = T[kilde].get("samling")
+            lig_fra = ramt | ({key for key, t in T.items() if t.get("samling") == sm} if sm else set())
         r = motor.ligner(kilde[0], kilde[1], n=50, loft=50) if kilde else None
         if not r:
             return {"titler": [], "fundet": 0, "note": "Titlen '%s' ligger ikke i biblioteket, så der kan ikke søges på det, der ligner den." % str(k["ligner"])[:60]}
@@ -354,7 +362,7 @@ def soeg_bibliotek(uid, pid, k, _uden=False, skjul=None):
             smag = {}
     kand = []
     for key, t in T.items():
-        if key in sete or key == kilde or (lig is not None and key not in lig):
+        if key in sete or key == kilde or key in lig_fra or (lig is not None and key not in lig):
             continue
         if typ and (key[0] == "movie") != (typ == "film"):
             continue

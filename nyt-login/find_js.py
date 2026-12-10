@@ -1038,10 +1038,13 @@ function bcNulstil(){BC.nr++;BC.ture=[];BC.chat=null;BC.alle={};BC.gl=false;BC.f
 /* 3.51.0: Buddy er altid fremme – en fast knap nederst til højre på alle sider i guiden, for konti med Buddy. Den ligger under alle vinduer
    (z-index 15), så et åbent titelkort, Min konto eller en formular dækker den af sig selv. */
 function bcFab(){var on=bcOn(),el=document.querySelector("[data-s365-buddyknap]");try{document.documentElement.classList.toggle("s365-buddy",on);}catch(e){}
-if(!on){if(el)el.remove();return;}if(el||!document.body)return;el=document.createElement("div");el.setAttribute("data-s365-buddyknap","");var r=el.attachShadow({mode:"open"});
+if(!on){if(el)el.remove();return;}
+var skjul=!!ov||document.documentElement.style.overflow==="hidden";       /* 3.51.1: et åbent vindue (søgning, Buddy, Min konto, Hvem ser?) låser siden – så er knappen væk, ikke bare dæmpet bag vinduet */
+if(el){el.style.display=skjul?"none":"";return;}if(!document.body)return;el=document.createElement("div");if(skjul)el.style.display="none";el.setAttribute("data-s365-buddyknap","");var r=el.attachShadow({mode:"open"});
 r.innerHTML="<style>button{all:unset;box-sizing:border-box;cursor:pointer;position:fixed;right:16px;bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:15;height:54px;padding:0 18px 0 14px;border-radius:999px;display:flex;align-items:center;gap:8px;background:linear-gradient(135deg,#58D9AE,#8B7CFF);color:#062219;font:800 15px/1 "+FB+";box-shadow:0 8px 24px rgba(0,0,0,.55);-webkit-tap-highlight-color:transparent}button:focus-visible{outline:3px solid #fff;outline-offset:2px}@media print{button{display:none}}</style><button type='button' aria-label='Spørg Buddy'>"+bcIc("gnist",20)+"Buddy</button>";
 r.querySelector("button").addEventListener("click",function(){openBuddy();});document.body.appendChild(el);}
 bcFab();setInterval(bcFab,2000);
+try{new MutationObserver(bcFab).observe(document.documentElement,{attributes:true,attributeFilter:["style"]});}catch(e){}
 window.S365Find={open:open,buddy:openBuddy,title:function(k,id){open();title(k,+id);},buy:function(){open();setTimeout(buyView,60);}};
 })();"""
 
