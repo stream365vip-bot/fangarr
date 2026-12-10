@@ -269,3 +269,32 @@ def test_korte_serier_er_ikke_dokumentarer_og_pointknappen_kun_ved_point(k, monk
     _model(monkeypatch, ("kald", "konto", {}), "Din film er klar.")
     assert chat.svar(JESPER, pid, "jeg ønskede en film i går, er den klar?")["handlinger"] == [{"type": "minkonto", "tekst": "Se Min konto"}]
     assert "kun kan se denne profils smag" in chat.SYSTEM
+
+
+# ---------------------------------------------------------------- 3.47.3
+
+def test_tv_programmer_kommer_sidst_og_tom_ai_konto_giver_besked(k, monkeypatch):
+    cl, pid = k
+    _serie(801, "Byg et sommerhus", 8, 29)           # TMDB kalder den reality; vores dokumentar-mærke rammer den ikke
+    _serie(802, "Kort drama", 5, 55)
+    main.kunder.run("UPDATE b_title SET facts=json_set(facts,'$.genrer',json('[10764]'),'$.bedoemmelse',9.8,'$.stemmer',9000) WHERE kind='tv' AND tmdb=801")
+    motor._C["stempel"] = None
+    chat._SER["at"] = chat._FAK["at"] = 0
+    r = chat.soeg_bibliotek(JESPER, pid, {"type": "serie", "max_timer_i_alt": 5, "antal": 6, "ogsaa_sete": True})
+    ids = [x["tmdb"] for x in r["titler"]]
+    assert ids.index(802) < ids.index(801) and ids[-1] == 801              # med, men sidst
+    r = chat.soeg_bibliotek(JESPER, pid, {"type": "serie", "max_timer_i_alt": 5, "antal": 1, "genrer": ["dokumentar"], "ogsaa_sete": True})
+    assert r["titler"] == [] or r["titler"][0]["tmdb"] != 802              # beder kunden om dokumentar, holdes de ikke tilbage
+    # tom konto hos Anthropic: én besked, og én når det virker igen
+    sendt = []
+    monkeypatch.setitem(chat.D, "telegram", sendt.append)
+    _model(monkeypatch, (400, {"error": {"message": "Your credit balance is too low to access the Anthropic API."}}))
+    assert "kan ikke svare" in chat.svar(JESPER, pid, "hej")["tekst"]
+    _model(monkeypatch, (400, {"error": {"message": "Your credit balance is too low to access the Anthropic API."}}))
+    chat.svar(JESPER, pid, "hej igen")
+    assert len(sendt) == 1 and "løbet tør" in sendt[0]
+    _model(monkeypatch, "Hej.")
+    chat.svar(JESPER, pid, "hej")
+    _model(monkeypatch, "Hej.")
+    chat.svar(JESPER, pid, "hej")
+    assert len(sendt) == 2 and "virker igen" in sendt[1]

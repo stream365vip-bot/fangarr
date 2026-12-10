@@ -187,6 +187,22 @@ def _kort_plex(keys, detaljer=False):
 
 
 _SER = {"at": 0, "d": {}}
+IKKE_FIKTION = {99, 10764, 10767, 10763}          # TMDB's genrer Dokumentar, Reality, Talk og News
+_FAK = {"at": 0, "d": set()}
+
+
+def _ikke_fiktion():
+    """Titler, TMDB selv kalder dokumentar, reality, talkshow eller nyheder (3.47.3). Fanger tv-programmer, som vores eget dokumentar-mærke ikke rammer. Huskes i 10 min."""
+    if time.time() - _FAK["at"] > 600:
+        d = set()
+        for r in _rows("SELECT kind, tmdb, facts FROM b_title WHERE i_plex=1 AND facts IS NOT NULL"):
+            try:
+                if IKKE_FIKTION & set((json.loads(r["facts"]) or {}).get("genrer") or []):
+                    d.add((r["kind"], r["tmdb"]))
+            except (ValueError, TypeError):
+                pass
+        _FAK.update(at=time.time(), d=d)
+    return _FAK["d"]
 
 
 def _serier():
@@ -267,6 +283,7 @@ def soeg_bibliotek(uid, pid, k):
     antal = max(1, min(6, _tal(k.get("antal")) or 3))
     dansk = bool(k.get("dansk_tale"))
     lyd = _lyd() if dansk else {}
+    fakta = _ikke_fiktion()
     dok_ok = "dokumentar" in genrer                 # 3.47.2: gælder også søgning på serielængde – "en kort serie" er ikke en tv-dokumentar
     fam_ok = bool(k.get("boern")) or bool({"familie", "animation", "familievenlig"} & set(genrer + traek))
     sete, set_note = set(), "Titler, husstanden har set, er taget med, fordi kunden bad om det."
@@ -284,7 +301,7 @@ def soeg_bibliotek(uid, pid, k):
         if not r:
             return {"titler": [], "fundet": 0, "note": "Titlen '%s' ligger ikke i biblioteket, så der kan ikke søges på det, der ligner den." % str(k["ligner"])[:60]}
         lig = {(x["kind"], x["tmdb"]): x["score"] for x in r["titler"]}
-        dok_ok = dok_ok or (T[kilde]["v"][ix["dokumentar"]] or 0) >= mere.STAERK       # ligner en dokumentar: så er dokumentarer netop det, kunden vil have
+        dok_ok = dok_ok or (T[kilde]["v"][ix["dokumentar"]] or 0) >= mere.STAERK or kilde in fakta       # ligner en dokumentar: så er dokumentarer netop det, kunden vil have
     smag = {}
     if pid:
         try:
@@ -327,10 +344,9 @@ def soeg_bibliotek(uid, pid, k):
         point += -min(t["stemmer"] or 0, 5000) / 2500.0 if k.get("overset") else min(t["stemmer"] or 0, 3000) / 3000.0
         if not fam_ok and max(v[ix["familie"]] or 0, v[ix["animation"]] or 0) >= mere.STAERK:
             point -= FAMILIE_TRAEK
-        if not dok_ok and (v[ix["dokumentar"]] or 0) >= mere.STAERK:          # "en god krimi" er ikke en dokumentar om en forbrydelse
-            point -= FAMILIE_TRAEK
-        kand.append((point, t["title"].lower(), key))
-    kand.sort(key=lambda x: (-x[0], x[1]))
+        bag = not dok_ok and ((v[ix["dokumentar"]] or 0) >= mere.STAERK or key in fakta)       # "en god krimi" eller "en kort serie" er ikke et tv-program om virkeligheden
+        kand.append((point, t["title"].lower(), key, bag))
+    kand.sort(key=lambda x: (x[3], -x[0], x[1]))                # dokumentarer og reality kommer altid efter alt andet – uanset profilens smag
     kort = _kort_plex([x[2] for x in kand[:antal * 3]])[:antal]
     krav = {a: b for a, b in (("type", typ), ("genrer", genrer), ("traek", traek), ("undgaa", undgaa), ("max_minutter", mx), ("min_minutter", mn), ("max_timer_i_alt", mt), ("max_afsnit", ma), ("sprog", sprog),
                               ("boern", bool(k.get("boern")) or None), ("dansk_tale", dansk or None), ("fra_aar", fra), ("til_aar", til), ("ligner", T[kilde]["title"] if kilde else None)) if b}
@@ -707,6 +723,7 @@ def svar(uid, pid, tekst, chat_id=None, model=None, grund="", kurs=None, test=Fa
     if steder and not links and not fejl:                 # hjælpesvar uden linje: link til det afsnit, der passede bedst
         s = next(iter(steder))
         links.append({"overskrift": steder[s], "sted": _sted(s)})
+    _alarm(fejl)
     kr = ai.pris_kr(model, ind, ud_tok, kurs or ai.KURS)
     ms = int((time.time() - t0) * 1000)
     try:
@@ -727,6 +744,22 @@ def svar(uid, pid, tekst, chat_id=None, model=None, grund="", kurs=None, test=Fa
     if handl and not fejl:
         ud["handlinger"] = [{"type": t, "tekst": n} for t, n in sorted(handl.items(), reverse=True)]
     return ud
+
+
+def _alarm(fejl):
+    """Besked i Stream365 Drift, når Anthropic afviser, fordi kontoen er løbet tør for penge – én gang, og én gang når det virker igen (3.47.3).
+    Det rammer alt, der bruger samme konto, også Oversætteren."""
+    try:
+        tom = "credit balance" in (fejl or "").lower()
+        var = D["kv_get"]("buddy_chat_ai_tom", "") == "1"
+        if tom and not var:
+            D["kv_set"]("buddy_chat_ai_tom", "1")
+            D["telegram"]("🚨 Buddy – Anthropic-kontoen er løbet tør for penge\n\nAI-kald bliver afvist. Det rammer alt, der bruger samme konto. Fyld op hos Anthropic (Plans & Billing).")
+        elif var and not fejl:
+            D["kv_set"]("buddy_chat_ai_tom", "")
+            D["telegram"]("✅ Buddy – Anthropic-kontoen virker igen")
+    except Exception:
+        pass
 
 
 def log(n=40):
