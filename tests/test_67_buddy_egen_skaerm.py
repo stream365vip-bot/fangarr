@@ -55,4 +55,5 @@ def test_skaermen_soegning_og_knap():
     assert "Søg en titel – eller spørg Buddy" not in js and "HURTIGE BUD" not in js
     # den faste knap: kun for konti med Buddy, og under alle vinduer
     assert "function bcFab(){var on=bcOn()" in js and "z-index:15" in js and 'classList.toggle("s365-buddy",on)' in js and "bcFab();setInterval(bcFab,2000);" in js
+    assert 'var skjul=!!ov||document.documentElement.style.overflow==="hidden";' in js and "new MutationObserver(bcFab)" in js      # 3.51.1: væk, mens et vindue er åbent
     assert "buddy_kan.py" in (ROD / "nyt-login" / "Dockerfile").read_text(encoding="utf-8")

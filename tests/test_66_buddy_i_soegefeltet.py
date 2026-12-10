@@ -288,3 +288,18 @@ def test_ny_bruger_og_henvis_en_ven(k, monkeypatch):
     assert 'v==="henvis"' in find_js.FIND_JS and 'open(null,{form:"ven"})' in find_js.FIND_JS
     kode = pathlib.Path("nyt-login/app.py").read_text(encoding="utf-8")
     assert 'opt.form==="ven"&&d.options&&d.options.referral&&d.referral&&d.referral.active' in kode
+
+
+def test_ligner_en_hel_filmserie(k):
+    """3.51.1: "andre film som minder om Harry Potter?" gav "søgningen gav ikke noget at gå ud fra", fordi ingen titel hedder præcis det (Jesper 10. dec.)."""
+    cl, pid = k
+    from test_53_buddy_smag import _kat
+    for i, titel in enumerate(("Troldmandsdrengen og stenen", "Troldmandsdrengen og kammeret", "Troldmandsdrengen og fangen"), 1):
+        _kat(700 + i, titel=titel, stemmer=1000 * i, komedie=1)
+        main.kunder.run("UPDATE b_title SET facts=json_set(facts,'$.samling',json(?)) WHERE kind='movie' AND tmdb=?", (json.dumps({"id": 88, "navn": "Troldmandsdrengen"}), 700 + i))
+    chat.motor._C["stempel"] = None
+    r = chat.soeg_bibliotek(JESPER, pid, {"ligner": "Troldmandsdrengen", "ogsaa_sete": True})
+    assert r["titler"] and r["krav"]["ligner"] == "Troldmandsdrengen og fangen"            # den mest kendte film i serien er udgangspunktet
+    assert not {x["tmdb"] for x in r["titler"]} & {701, 702, 703}                         # resten af serien "ligner" ikke – den er serien
+    assert chat.soeg_bibliotek(JESPER, pid, {"ligner": "Findes slet ikke nogen steder"})["titler"] == []
+    assert "også når det er navnet på en hel filmserie" in chat.SYSTEM
