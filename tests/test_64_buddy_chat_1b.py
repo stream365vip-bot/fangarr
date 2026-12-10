@@ -226,3 +226,28 @@ def test_dokumentarer_holdes_tilbage_og_laengden_tages_fra_plex(k):
     x = chat.tjek_titel(JESPER, {"titel": "Serie i Plex"})["titler"][0]
     assert (x["afsnit"], x["saesoner"], x["timer_i_alt"]) == (6, 1, 4.5)
     assert titler is not None
+
+
+# ---------------------------------------------------------------- 3.47.1
+
+def test_det_sete_staar_i_opslaget_og_pointshoppen_faar_en_knap(k, monkeypatch):
+    cl, pid = k
+    from test_56_buddy_bud import _svar
+    assert chat.soeg_bibliotek(JESPER, pid, {"genrer": ["komedie"]})["det_sete"]      # ordlyden afhænger af, om der er historik
+    _svar(pid, m103="set")
+    r = chat.soeg_bibliotek(JESPER, pid, {"genrer": ["komedie"], "antal": 6})
+    assert "sorteret fra" in r["det_sete"] and r["sete_sprunget_over"] >= 1 and 103 not in {x["tmdb"] for x in r["titler"]}
+    assert "bad om det" in chat.soeg_bibliotek(JESPER, pid, {"genrer": ["komedie"], "ogsaa_sete": True})["det_sete"]
+    _model(monkeypatch, ("kald", "soeg_bibliotek", {"genrer": ["komedie"]}), "Her er noget, I ikke har set.")
+    assert "sete sprunget over" in chat.svar(JESPER, pid, "en komedie")["opslag"][0]["note"]
+    # kontoen: knap til pointshoppen og Min konto – men kun når kontoen bruger point
+    _model(monkeypatch, ("kald", "konto", {}), "Du har 5 point.")
+    assert chat.svar(JESPER, pid, "point?")["handlinger"] == [{"type": "pointshop", "tekst": "Køb point"}, {"type": "minkonto", "tekst": "Se Min konto"}]
+    monkeypatch.setitem(chat.D, "konto", lambda uid: {"status": "kunde", "kind": "egen", "points": None, "payments": {"next": None}, "subscription": {}, "wishes": []})
+    _model(monkeypatch, ("kald", "konto", {}), "Kontoen bruger ikke point.")
+    assert chat.svar(JESPER, pid, "point?")["handlinger"] == [{"type": "minkonto", "tekst": "Se Min konto"}]
+    # mangler kunden point til en titel, kommer knappen også (12 point, har 5)
+    _model(monkeypatch, ("kald", "tjek_titel", {"titel": "Ude i byen"}), "Den kan ønskes for 12 point.\nKORT: movie:777")
+    assert chat.svar(JESPER, pid, "ude i byen?")["handlinger"] == [{"type": "pointshop", "tekst": "Køb point"}]
+    _model(monkeypatch, "Hej.")
+    assert "handlinger" not in chat.svar(JESPER, pid, "hej")
