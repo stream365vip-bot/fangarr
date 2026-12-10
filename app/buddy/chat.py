@@ -82,6 +82,8 @@ Sådan arbejder du:
 - Spørger kunden om point, eller mangler kunden point til en titel, så sig, at der kan købes flere med knappen under svaret – men kun, når opslaget siger, at knappen kommer.
 - Slå op, før du spørger. Taler kunden om "mit ønske", "den film jeg ønskede", sine point eller sin betaling, slår du kontoen op med det samme. Kan du komme i tanke om en film, der passer på kundens beskrivelse, slår du den op i stedet for at spørge. Spørg kun, når et opslag ikke kan hjælpe. Skriv aldrig, at du vil slå noget op – gør det.
 - Slå kun det op, du skal bruge til svaret.
+- Leder kunden efter noget at se, så giv forslag med det samme ud fra det, kunden har sagt – også når det er lidt. Stil ikke et spørgsmål først; kunden kan selv bede om noget andet bagefter.
+- Skriv aldrig, at noget er "bekræftet" eller "tjekket". Sig bare, hvad filmen hedder, og at den kan ses.
 - En titel med tilstanden plex ligger allerede på Stream365. Den kan ses nu og kan IKKE ønskes – sig det, hvis kunden vil ønske den. Kun titler med kan_oenskes = true kan ønskes.
 - Nævn kun en pris, en ventetid, en længde eller et antal afsnit, når tallet står i opslaget. Står det der ikke, ved du det ikke – heller ikke fra din egen viden om filmen eller serien. Sig aldrig, at noget "står på kortet", medmindre det står i opslaget.
 - Skriv til kunden, ikke om systemet: brug aldrig ord som opslag, felt, mærket, data, id eller navnene på dine værktøjer. Sig "filmen har tydelig vold", ikke "feltet siger".
@@ -273,7 +275,7 @@ LOESN = (("dansk_tale", "dansk tale"), ("max_timer_i_alt", "den samlede længde"
          ("sprog", "sproget"), ("fra_aar", "årstallet"), ("til_aar", "årstallet"))       # aldrig genren, børn eller det, der skal undgås – de krav slipper Buddy ikke af sig selv
 
 
-def soeg_bibliotek(uid, pid, k, _uden=False):
+def soeg_bibliotek(uid, pid, k, _uden=False, skjul=None):
     """Titler i biblioteket, der opfylder kravene. Returnerer {"titler": [kort], "fundet": antal, "krav": det, der blev håndhævet}."""
     k = k if isinstance(k, dict) else {}
     T = motor.titler()
@@ -329,6 +331,8 @@ def soeg_bibliotek(uid, pid, k, _uden=False):
             continue
         if typ and (key[0] == "movie") != (typ == "film"):
             continue
+        if skjul and _id(key) in skjul:                # 3.49.1: det, der allerede er vist i denne samtale, vises ikke igen
+            continue
         if not jul and _julekalender(key, t):
             continue
         if key[0] == "movie" and (mx or mn):
@@ -370,7 +374,7 @@ def soeg_bibliotek(uid, pid, k, _uden=False):
     if not kand and not _uden:                         # 3.49.0: ingen fund – hvad giver det, hvis ét krav slippes? (det mest "bløde" først)
         for felt, navn in LOESN:
             if k.get(felt):
-                n = soeg_bibliotek(uid, pid, {a: b for a, b in k.items() if a != felt}, _uden=True)["fundet"]
+                n = soeg_bibliotek(uid, pid, {a: b for a, b in k.items() if a != felt}, _uden=True, skjul=skjul)["fundet"]
                 if n:
                     ud["naermeste"] = {"uden_krav": navn, "fundet": n, "felt": felt}
                     ud["note"] = "Ingen titler opfylder alle krav. Uden kravet om %s er der %d. Sig det, og spørg, om kunden vil se dem – vis ikke nogen endnu." % (navn, n)
@@ -640,9 +644,9 @@ def brugt_i_dag(uid):
     return _rows("SELECT COUNT(*) n FROM b_chat_msg WHERE uid=? AND rolle='kunde' AND at>=?", (int(uid), graense))[0]["n"]
 
 
-def _udfoer(uid, pid, navn, inp):
+def _udfoer(uid, pid, navn, inp, vist=None):
     if navn == "soeg_bibliotek":
-        return soeg_bibliotek(uid, pid, inp)
+        return soeg_bibliotek(uid, pid, inp, skjul=vist)
     if navn == "tjek_titel":
         return tjek_titel(uid, inp)
     if navn == "konto":
@@ -657,6 +661,51 @@ def _udfoer(uid, pid, navn, inp):
 def _sted(s):
     """Stedet i guiden, som kunden kan trykke på. De enkelte spørgsmål under "Når noget driller" har ikke eget anker – de peger på afsnittet."""
     return "#hjaelp" if s.startswith("#hjaelp-") else s
+
+
+OPF = re.compile(r"^\s*(vis flere|flere|en serie i stedet|en film i stedet|vis dem uden kravet om (.+?))\s*[.!]?\s*$", re.I)
+
+
+def _opfoelgning(uid, pid, chat, tekst, vist):
+    """Knapperne under et svar ("Vis flere", "En serie i stedet", "En film i stedet", "Vis dem uden kravet om …") køres som den seneste søgning i samtalen
+    med én ændring – uden AI (3.49.1). Returnerer (tekst, kort, opslag, nærmeste) eller None, hvis beskeden ikke er en opfølgning, eller der ingen søgning er at bygge på."""
+    m = OPF.match(tekst or "")
+    if not m:
+        return None
+    krav = None
+    for r in _rows("SELECT opslag FROM b_chat_msg WHERE chat=? AND rolle='buddy' ORDER BY id DESC LIMIT 12", (chat,)):
+        try:
+            soegt = [o for o in json.loads(r["opslag"] or "[]") if o.get("navn") == "soeg_bibliotek" and isinstance(o.get("krav"), dict)]
+        except ValueError:
+            soegt = []
+        if soegt:
+            krav = dict(soegt[-1]["krav"])
+            break
+    if krav is None:
+        return None
+    hvad = m.group(1).lower()
+    if hvad.startswith("en serie"):
+        krav["type"] = "serie"
+        [krav.pop(a, None) for a in ("max_minutter", "min_minutter")]
+        intro = "Her er serier i stedet."
+    elif hvad.startswith("en film"):
+        krav["type"] = "film"
+        [krav.pop(a, None) for a in ("max_timer_i_alt", "max_afsnit")]
+        intro = "Her er film i stedet."
+    elif hvad.startswith("vis dem uden"):
+        navn = (m.group(2) or "").strip().lower()
+        [krav.pop(felt, None) for felt, n in LOESN if n == navn]
+        intro = "Her er dem uden kravet om %s." % navn
+    else:
+        intro = "Her er flere."
+    krav["antal"] = max(1, min(4, _tal(krav.get("antal")) or 3))
+    res = soeg_bibliotek(uid, pid, krav, skjul=vist)
+    kort = res["titler"][:MAX_KORT]
+    opslag = [{"navn": "soeg_bibliotek", "krav": krav, "note": "opfølgning uden AI · %d vist før" % len(vist), "fundet": res["fundet"]}]
+    if not kort:
+        naer = res.get("naermeste")
+        return ("Der er ikke flere, der passer." + (" Uden kravet om %s er der %d." % (naer["uden_krav"], naer["fundet"]) if naer else " Prøv at spørge på en anden måde."), [], opslag, naer)
+    return intro, kort, opslag, None
 
 
 def _til_model(res):
@@ -688,6 +737,22 @@ def svar(uid, pid, tekst, chat_id=None, model=None, grund="", kurs=None, test=Fa
                 for r in _rows("SELECT rolle, tekst FROM b_chat_msg WHERE chat=? ORDER BY id", (chat,)) if r["tekst"]]
     _run("INSERT INTO b_chat_msg (chat, uid, rolle, tekst, at) VALUES (?,?,?,?,?)", (chat, 0 if test else uid, "kunde", tekst, nu))   # blindtesten tæller ikke i døgnloftet
     _run("UPDATE b_chat SET sidst=? WHERE id=?", (nu, chat))
+    vist = set()
+    for r in _rows("SELECT kort FROM b_chat_msg WHERE chat=? AND rolle='buddy' AND kort IS NOT NULL", (chat,)):
+        try:
+            vist.update(json.loads(r["kort"] or "[]") or [])
+        except ValueError:
+            pass
+    hurtig = _opfoelgning(uid, pid, chat, tekst, vist)
+    if hurtig:                                         # "Vis flere", "En serie i stedet" m.fl.: samme søgning igen, uden AI – hurtigt, gratis og uden gengangere
+        slut, kort, opslag, naer = hurtig
+        ms = int((time.time() - t0) * 1000)
+        _run("INSERT INTO b_chat_msg (chat, uid, rolle, tekst, kort, opslag, model, tokens_ind, tokens_ud, kr, ms, at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+             (chat, uid, "buddy", slut, json.dumps([x["id"] for x in kort]), json.dumps(opslag, ensure_ascii=False), "", 0, 0, 0, ms, _nu().isoformat(timespec="seconds")))
+        ud = {"chat": chat, "tekst": slut, "kort": kort, "opslag": opslag, "ms": ms, "kr": 0, "model": "", "tokens": [0, 0]}
+        if naer:
+            ud["naermeste"] = naer
+        return ud
     system = SYSTEM + "\n\nI dag er det %s. Kunden skriver som %s." % (_nu().date().isoformat(), "en profil i husstanden" if pid else "hele husstanden")
     beskeder = historik + [{"role": "user", "content": tekst}]
     post, m = ai.D.get("ai_post") or ai._post, ai.MODELLER[model]
@@ -707,7 +772,7 @@ def svar(uid, pid, tekst, chat_id=None, model=None, grund="", kurs=None, test=Fa
             beskeder.append({"role": "assistant", "content": indhold})
             svarblokke = []
             for b in kald:
-                res = _udfoer(uid, pid, b.get("name"), b.get("input") or {})
+                res = _udfoer(uid, pid, b.get("name"), b.get("input") or {}, vist)
                 for x in res.get("titler") or []:
                     sete[x["id"]] = x
                 if res.get("udkast"):
