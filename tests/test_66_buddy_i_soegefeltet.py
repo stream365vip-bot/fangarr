@@ -227,3 +227,37 @@ def test_hvem_spoerger_bruger_profilens_id():
     sys.path.insert(0, "nyt-login")
     import find_js
     assert "data-p='\"+p.id+\"'" in find_js.FIND_JS and "p.pid" not in find_js.FIND_JS.split("function bcStartHtml")[1].split("function bcGuideHtml")[0]
+
+
+def test_stresstest_rettelser_3_49_4(k, monkeypatch):
+    """Geminis dom over stresstesten 10. dec.: børnekrav, hjælp der rammer forkert, dansk, kontodeling."""
+    cl, pid = k
+    # 1) barn nævnt med alder -> serveren tvinger børnekravet på, uanset hvad modellen sender
+    assert chat.barn_naevnt(["noget uhyggeligt til min 6-årige dreng, ikke for børn"]) and chat.barn_naevnt(["datter på 8"]) and chat.barn_naevnt(["min søn er 7 år gammel"])
+    assert not chat.barn_naevnt(["en film fra for 10 år siden"]) and not chat.barn_naevnt(["til min 14-årige"]) and not chat.barn_naevnt(["12 år gammel whisky", "serie fra 2010"])
+    r = chat._udfoer(JESPER, pid, "soeg_bibliotek", {"genrer": ["gyser"], "type": "serie"}, set(), True)
+    assert r["krav"].get("boern") is True and "boernekrav" in r
+    assert "boern" not in chat._udfoer(JESPER, pid, "soeg_bibliotek", {"genrer": ["gyser"]}, set(), False)["krav"]
+    set_krav = []
+    def post(payload, key):
+        if payload["messages"][-1]["role"] == "user" and isinstance(payload["messages"][-1]["content"], str):
+            return 200, {"stop_reason": "tool_use", "usage": {"input_tokens": 10, "output_tokens": 5},
+                         "content": [{"type": "tool_use", "id": "t1", "name": "soeg_bibliotek", "input": {"genrer": ["gyser"]}}]}
+        set_krav.append(json.loads(payload["messages"][-1]["content"][0]["content"]))
+        return 200, {"stop_reason": "end_turn", "usage": {"input_tokens": 10, "output_tokens": 5}, "content": [{"type": "text", "text": "Det har jeg ikke noget til."}]}
+    monkeypatch.setitem(ai.D, "ai_post", post)
+    ud = chat.svar(JESPER, pid, "en uhyggelig serie til min 6-årige, den må ikke være for børn", test=True)
+    assert set_krav and set_krav[0]["krav"].get("boern") is True and ud["opslag"][0]["krav"].get("boern") is True
+    # ... og det hænger ved i næste led af samme samtale
+    set_krav.clear()
+    chat.svar(JESPER, pid, "så bare en gyser", ud["chat"], test=True)
+    assert set_krav[0]["krav"].get("boern") is True
+    # 2) hjælp: fyldord alene udpeger ikke et afsnit
+    assert chat.hjaelp({"emne": "plex virker ikke"})["afsnit"] == [] and "Giv ingen trin" in chat.hjaelp({"emne": "plex virker ikke"})["note"]
+    assert chat.hjaelp({"emne": "billedet hakker"})["afsnit"][0]["overskrift"].startswith("Billedet hakker")
+    assert chat.hjaelp({"emne": "fjern reklamer i plex"})["afsnit"][0]["sted_i_guiden"] == "#roligere"
+    assert "#roligere" not in [a["sted_i_guiden"] for a in chat.hjaelp({"emne": "hvor står serveren og hvor mange terabyte"})["afsnit"]]
+    assert chat.hjaelp({"emne": "plex på lg tv"})["afsnit"][0]["sted_i_guiden"] == "#app"
+    # 3) reglerne står i instruksen
+    for stump in ("Svar ALTID på dansk", "Kontoen er til én husstand", "Nævner kunden et barn, sætter du altid boern", "det kan du ikke sortere efter", "Brug kun et afsnit fra hjaelp"):
+        assert stump in chat.SYSTEM
