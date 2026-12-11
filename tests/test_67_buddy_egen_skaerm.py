@@ -36,7 +36,7 @@ def test_afsnittet_i_guiden_er_lavet_af_listen():
     # Buddy kan selv slå op i afsnittet
     fund = chat.hjaelp({"emne": "hvad kan buddy"})["afsnit"]
     assert fund and fund[0]["sted_i_guiden"] == "#buddy"
-    assert "Spørger kunden, hvad du kan" in chat.SYSTEM
+    assert "Spørger kunden, hvad DU kan" in chat.SYSTEM
 
 
 def test_skaermen_soegning_og_knap():

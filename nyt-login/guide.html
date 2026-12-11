@@ -747,7 +747,7 @@ else{if(ren!==L.pathname+q)history.replaceState(null,'',ren+L.hash);
  if(h&&h!=='top'&&nav==='navigate'){var u=L.href;history.replaceState(null,'',ren+'#top');history.pushState(null,'',u);}}})();}catch(e){}
 try{document.documentElement.classList.add(location.hash&&location.hash!=='#top'&&location.hash!=='#'?'s365-pg':'s365-fr');}catch(e){}</script></head>
 <body>
-<div class="gbar"><button type="button" data-menu aria-label="Åbn menuen"><svg class="gi " viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>Menu</button><div class="brand"><img class="lm" src="/logo-boelger.svg?v=3540" alt="" width="30" height="24"><span>Stream<b>365</b></span></div></div>
+<div class="gbar"><button type="button" data-menu aria-label="Åbn menuen"><svg class="gi " viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span class="mt">Menu</span></button><div class="brand"><img class="lm" src="/logo-boelger.svg?v=3540" alt="" width="30" height="24"><span>Stream<b>365</b></span></div></div>
 <div class="shell">
 <nav class="gnav" aria-label="Indhold">
   <a class="brand" href="#top" aria-label="Stream365-guiden – til forsiden"><img class="lm" src="/logo-boelger.svg?v=3540" alt="" width="30" height="24"><span>Stream<b>365</b></span></a>
@@ -1742,7 +1742,8 @@ try{document.documentElement.classList.add(location.hash&&location.hash!=='#top'
   window.S365Go = function (id) { if (location.hash === '#' + id) route(); else location.hash = id; return true; };
 })();
 </script>
-<style>@media (max-width: 600px) { .gbar .brand { display: none; } }</style>
+<style>/* 3.54.2: på smalle telefoner står bølgerne i toppen, og Menu er kun et ikon (der er ikke plads til hele logoet ved siden af Drift, klokken og kontoen) */
+@media (max-width: 600px) { .gbar [data-menu] .mt { display: none; } .gbar [data-menu] { padding: 0 12px; } .gbar .brand > span { display: none; } .gbar .brand .lm { height: 26px; } }</style>
 <script>
 (function () {
   var x = document.querySelector('.entry-x'); if (!x) return;

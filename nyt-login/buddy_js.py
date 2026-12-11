@@ -23,7 +23,7 @@ var MEM=null;
 function laes(){try{var v=JSON.parse(localStorage.getItem(KEY)||"null");return v&&typeof v==="object"?v:MEM;}catch(e){return MEM;}}
 function skriv(v){MEM=v;try{if(v)localStorage.setItem(KEY,JSON.stringify(v));else localStorage.removeItem(KEY);}catch(e){}}
 var P=null,CUR=null,MODE="valg",FEJL="",SLET=0,host=null,root=null,chips=[];
-var COL=["#58D9AE","#8B7CFF","#FF6FB1","#F7C35F","#6FB7FF"];
+var COL=["#58D9AE","#F2B84B","#F7D58A","#F7C35F","#6FB7FF"];
 function farve(p){return p.id?COL[(p.id-1)%COL.length]:"#A3ABA8";}
 function bogstav(n){return esc((String(n||"?").trim().charAt(0)||"?").toUpperCase());}
 function find(pid){if(pid===0)return P.faelles;for(var i=0;i<P.profiler.length;i++)if(P.profiler[i].id===pid)return P.profiler[i];return null;}

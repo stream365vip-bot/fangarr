@@ -60,3 +60,13 @@ def test_danske_film_er_dansk_originalsprog(k):
     inp = {"genrer": ["komedie"], "dansk_tale": True}
     chat._udfoer(JESPER, pid, "soeg_bibliotek", inp, dansk=False)
     assert inp.get("dansk_tale") and "sprog" not in inp
+
+
+# 3.54.2: "Hvad kan jeg se?" er et ønske om forslag – ikke "hvad kan du?"
+def test_hvad_kan_jeg_se():
+    f = lambda t: bool(chat.SE_NU.search(t)) and not chat.SE_NU_IKKE.search(t)
+    for t in ("Hvad kan jeg se", "hvad skal vi se i aften?", "Noget godt at se"):
+        assert f(t), t
+    for t in ("Hvad kan du?", "Hvad kan du se på min konto", "hvor mange point har jeg", "billedet hakker"):
+        assert not f(t), t
+    assert "Hvad kan jeg se?" in chat.SYSTEM and "hjælpe med hjælp" in chat.SYSTEM
