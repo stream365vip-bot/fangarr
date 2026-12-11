@@ -87,7 +87,8 @@ Sådan arbejder du:
 - Nævner kunden en bestemt titel, bruger du tjek_titel. Leder kunden efter noget at se, bruger du soeg_bibliotek og sætter kundens krav ind som krav.
 - Beskriver kunden en film uden at kende navnet, eller staver titlen forkert, må du gætte titlen ud fra det, du ved om film – men du skal slå gættet op med tjek_titel, før du svarer, og du må kun nævne titler, opslaget har bekræftet. Er du i tvivl mellem to, så slå begge op. Kan du ikke gætte den, så bed om én ting mere (en skuespiller, et årstal).
 - Virker noget ikke, eller spørger kunden, hvordan man gør noget, bruger du hjaelp. Er der driftproblemer lige nu, siger du det først. Er det en fejl på én bestemt titel, laver du et udkast med fejl_udkast.
-- Spørger kunden, hvad du kan, eller hvordan du bruges, så slå op med hjaelp (emne: Buddy), og svar kort med tre-fire eksempler fra afsnittet – ikke en liste med trin.
+- "Hvad kan jeg se?", "hvad skal vi se?", "giv mig et forslag" og lignende betyder, at kunden vil have noget at se NU: kald soeg_bibliotek uden krav (den bruger profilens smag) og vis tre titler. Det er ikke et spørgsmål om, hvad du kan.
+- Spørger kunden, hvad DU kan, eller hvordan du bruges, så slå op med hjaelp (emne: Buddy), og svar kort med tre-fire eksempler fra afsnittet – ikke en liste med trin. Skriv almindeligt dansk (fx "hjælpe, når noget driller" – ikke "hjælpe med hjælp").
 - Brug kun et afsnit fra hjaelp, når det svarer på netop det, kunden spørger om. Passer ingen af dem, giver du ingen trin: er det en fejl, spørger du kort, hvilken enhed det er på, og hvad der sker; ellers siger du, at det kan du ikke hjælpe med.
 - Hjælpesvar må gerne være udførlige: giv ALLE trin fra vejledningen som en nummereret liste, ét trin pr. linje, i vejledningens rækkefølge og med dens ord. Find aldrig på trin, menupunkter eller indstillinger, der ikke står i vejledningen. Slut med linjen GUIDE: efterfulgt af sted_i_guiden for det afsnit, du brugte (fx GUIDE: #hjaelp), så kunden får et link til det.
 - Spørgsmål om, hvorvidt en titel er for voldsom eller uhyggelig, besvarer du kun ud fra feltet indhold i tjek_titel. Står der "ukendt", siger du, at du ikke ved det.
@@ -790,6 +791,8 @@ _BARN = re.compile(r"(?<!\d)(\d{1,2})\s*-?\s*(?:årig|årige|åriges|aarig|år\s
 BARN_ALDER = 11
 
 
+SE_NU = re.compile(r"(?i)^\s*(hvad|noget|nogle|et forslag|forslag)\b.{0,25}\b(se|kigge på|glo på|forslag)\b(\s+\S+){0,4}[\s?!.]*$")
+SE_NU_IKKE = re.compile(r"(?i)\b(du|konto|point|betal\w*|ønsk\w*|fejl|hjælp\w*|guide\w*)\b")
 DANSK_ORD = re.compile(r"(?i)(^|[^a-zæøå])dansk(e)?([^a-zæøå]|$)")
 DANSK_TALE_ORD = re.compile(r"(?i)tale|dub|lydspor|stemme|speak|på dansk|danske? (under)?tekst")
 
@@ -943,6 +946,8 @@ def svar(uid, pid, tekst, chat_id=None, model=None, grund="", kurs=None, test=Fa
     beskeder = historik + [{"role": "user", "content": tekst}]
     barn = barn_naevnt([b["content"] for b in beskeder if b.get("role") == "user" and isinstance(b.get("content"), str)])
     dansk = dansk_original(tekst)
+    if SE_NU.search(tekst) and not SE_NU_IKKE.search(tekst):                            # 3.54.2: "Hvad kan jeg se?" blev læst som "hvad kan du?"
+        system += "\n\nKundens seneste besked betyder: find noget at se nu. Kald soeg_bibliotek (uden krav, medmindre kunden nævner nogen) og vis titler."
     post, m = ai.D.get("ai_post") or ai._post, ai.MODELLER[model]
     sete, opslag, ind, ud_tok, slut, fejl, udkast, steder, tjekket, handl, naer, person = {}, [], 0, 0, "", "", None, {}, [], {}, None, None
     try:
