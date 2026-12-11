@@ -1720,6 +1720,7 @@ FIND_SIZE = {"search": 300, "title": 200, "check": 200, "wish": 400, "mine": 50,
              "gennemgang": 6000,               # 3.41.0: Buddy – gennemgangen "Hvad har du selv set?" (et hold svar og det, der er sprunget over)
              "spoerg": 900,                    # 3.49.0: Buddy i søgefeltet – ét spørgsmål (højst 500 tegn) og samtalens nummer
              "bud": 300,                       # 3.39.0: Buddy – dine tre bud på forsiden og "Har set den"
+             "wl": 300,                        # 3.57.0: profilens egen del af Plex watchlist
              "nylig": 50}                      # 3.35.0: linjen under søgefeltet – det nyeste på Stream365                   # 3.26.0: Buddy – "Hvad syntes du?" (3.28.0: også de to spørgsmål)
 
 
@@ -1966,7 +1967,72 @@ async def api_watchlist(req: Request):
     if code != 200:
         return JSONResponse({"detail": "Plex tog ikke imod det lige nu. Prøv igen om lidt."}, status_code=502)
     log.info("Watchlist: Plex-kontoen %s %s en titel", s[1] or s[0], "fjernede" if b.get("fjern") else "tilføjede")
-    return JSONResponse({"ok": True}, headers={"Cache-Control": "no-store"})
+    items = await _wl_fangarr(s, {"hvad": "fjern" if b.get("fjern") else "tilfoej", "pid": b.get("pid"), "type": kind, "id": tmdb, "title": title, "year": year})
+    return JSONResponse({"ok": True, "items": items}, headers={"Cache-Control": "no-store"})
+
+
+async def _wl_fangarr(s, body):
+    """3.57.0: profilens egen del af Plex watchlist ligger i Fangarr. Fejler det, er Plex-delen stadig gjort – listen retter sig næste gang."""
+    t = kob_token()
+    if not t:
+        return None
+    try:
+        async with httpx.AsyncClient(timeout=15) as cl:
+            r = await cl.post(KONTO_URL + "/find/wl", json={**body, "uid": s[0], "name": s[1]}, headers={"X-Nyt-Token": t})
+        return (r.json() or {}).get("items") if r.status_code == 200 else None
+    except Exception:
+        return None
+
+
+def plex_watchlist_alle(token):
+    """Hele Plex-kontoens watchlist med TMDB-id – kun til kontoens admin."""
+    h = plex_headers(token)
+    r = httpx.get("https://discover.provider.plex.tv/library/sections/watchlist/all", headers=h, timeout=20,
+                  params={"includeGuids": 1, "X-Plex-Container-Start": 0, "X-Plex-Container-Size": 300})
+    if r.status_code == 401:
+        return None
+    md = ((r.json() if r.content else {}).get("MediaContainer") or {}).get("Metadata") or []
+    out = []
+    for m in md:
+        tm = next((g.get("id", "")[7:] for g in m.get("Guid") or [] if str(g.get("id", "")).startswith("tmdb://")), "")
+        if not tm.isdigit():
+            continue
+        out.append({"type": "tv" if m.get("type") == "show" else "movie", "id": int(tm), "title": m.get("title") or "", "year": str(m.get("year") or ""),
+                    "poster": m.get("thumb") if str(m.get("thumb") or "").startswith("https://") else ""})
+    return out
+
+
+@app.post("/api/watchlist/alle")
+async def api_watchlist_alle(req: Request):
+    """3.57.0: hele kontoens Plex watchlist – kun for kontoens admin (Fangarr afgør det ud fra profilen)."""
+    s = konto_allowed(req)
+    if not s:
+        return JSONResponse({"detail": "Log ind først."}, status_code=401)
+    try:
+        b = json.loads(await req.body() or b"{}")
+    except Exception:
+        b = {}
+    t = kob_token()
+    try:
+        async with httpx.AsyncClient(timeout=15) as cl:
+            r = await cl.post(KONTO_URL + "/find/wl", json={"hvad": "master", "pid": b.get("pid"), "uid": s[0], "name": s[1]}, headers={"X-Nyt-Token": t or ""})
+        master = r.status_code == 200 and (r.json() or {}).get("master")
+    except Exception:
+        master = False
+    if not master:
+        return JSONResponse({"detail": "Kun kontoens admin kan se hele watchlisten."}, status_code=403)
+    tok = wl_token(req, s[0])
+    if not tok:
+        return JSONResponse({"detail": {"need": "plex"}}, status_code=401)
+    try:
+        items = plex_watchlist_alle(tok)
+    except Exception:
+        return JSONResponse({"detail": "Plex svarer ikke lige nu."}, status_code=503)
+    finally:
+        tok = ""
+    if items is None:
+        return JSONResponse({"detail": {"need": "plex"}}, status_code=401)
+    return JSONResponse({"items": items}, headers={"Cache-Control": "no-store"})
 
 
 @app.get("/wl-login")
