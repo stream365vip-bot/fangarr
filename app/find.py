@@ -291,6 +291,9 @@ def person(pid):
             continue    # talkshows og gæsteoptrædener som sig selv
         if k == "tv" and r.get("episodeCount") is not None and int(r.get("episodeCount") or 0) < 3:
             continue    # 3.55.0: gæsteroller i 1–2 afsnit (Sidse Babett Knudsen i The Simpsons)
+        rolle = (r.get("character") or "").strip().lower()
+        if rolle and (re.search(r"uncredited|ukrediteret|cameo", rolle) or rolle == str((p or {}).get("name") or "").strip().lower()):
+            continue    # 3.55.2: cameo som sig selv eller ukrediteret (Tom Hanks i Borat 2)
         seen.add((k, r["id"]))
         st = (r.get("mediaInfo") or {}).get("status")
         start = _date(r.get("releaseDate") if k == "movie" else r.get("firstAirDate"))

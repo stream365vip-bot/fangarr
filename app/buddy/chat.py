@@ -51,7 +51,7 @@ VAERKTOEJER = [
          "type": {"type": "string", "enum": ["film", "serie", "begge"]},
          "genrer": {"type": "array", "items": {"type": "string", "enum": GENRER}, "description": "Genrer, titlen SKAL have. Højst to."},
          "traek": {"type": "array", "items": {"type": "string", "enum": TRAEK}, "description": "Stemning, tempo og miljø, der trækker en titel op. Ikke et krav."},
-         "undgaa": {"type": "array", "items": {"type": "string", "enum": UNDGAA}, "description": "Det, titlen IKKE må indeholde tydeligt: vold, uhygge, tung, sex, sprog (groft sprog), animation (\"ikke tegnefilm\")."},
+         "undgaa": {"type": "array", "items": {"type": "string", "enum": UNDGAA}, "description": "Det, titlen IKKE må indeholde tydeligt: vold, uhygge, tung, sex, sprog (= GROFT SPROG/bandeord – aldrig originalsprog; \"ikke på engelsk\" sættes med sprog-feltet), animation (\"ikke tegnefilm\")."},
          "max_minutter": {"type": "integer", "description": "Højeste spilletid for en film. Sættes den, søges der kun i film."},
          "min_minutter": {"type": "integer"},
          "max_timer_i_alt": {"type": "number", "description": "Højeste samlede spilletid for en hel serie, i timer. Sættes den, søges der kun i serier, hvor længden er kendt."},
@@ -105,6 +105,7 @@ Sådan arbejder du:
 - "Date night", "en film i aften til os to": type film med traek romantisk eller feelgood (eller genre komedie/romantik) og undgaa tung – aldrig lange, voldsomme film.
 - Beskriver kunden en titel uden at kende navnet ("den danske film med fire lærere der drikker" = Druk), så brug din viden og slå den ORIGINALE titel op med tjek_titel. "Vi elskede Broen" betyder titlen Broen – navnet er kun selve titlen, aldrig hele sætningen.
 - Siger du, at du har søgt, så skal du have kaldt soeg_bibliotek i samme svar.
+- "I stil med X", "noget som X": brug ligner – vis aldrig X selv (eller de titler, kunden selv nævnte) som forslag.
 - "Kortere" om film: max_minutter. max_afsnit_minutter gælder kun serier.
 - "Mange sæsoner", "noget vi kan se længe": type serie og min_afsnit (fx 40).
 - "Korte afsnit", "20 minutter", "til sengetid": max_afsnit_minutter (ikke max_afsnit).
@@ -1064,6 +1065,9 @@ def _opfoelgning(uid, pid, chat, tekst, vist):
         intro = "Her er flere."
     krav["antal"] = max(1, min(MAX_KORT_NAVN if krav.get("titel") else 4, _tal(krav.get("antal")) or 3))
     res = soeg_bibliotek(uid, pid, krav, skjul=vist)
+    if not res["titler"] and krav.get("kendte"):       # 3.55.2: blindgyde – de kendte er vist; prøv også de mindre kendte
+        krav.pop("kendte")
+        res = soeg_bibliotek(uid, pid, krav, skjul=vist)
     kort = res["titler"][:MAX_KORT_NAVN if krav.get("titel") else MAX_KORT]
     opslag = [{"navn": "soeg_bibliotek", "krav": krav, "note": "opfølgning uden AI · %d vist før" % len(vist), "fundet": res["fundet"]}]
     if not kort:
