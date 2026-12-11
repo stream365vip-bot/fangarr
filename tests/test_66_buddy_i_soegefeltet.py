@@ -82,7 +82,7 @@ def test_skaermen_i_guiden():
     import find_js
     js = find_js.FIND_JS
     for krog in ("clearTimeout(deb);bcSend();qi.blur();", "var h=bcSenesteHtml()+quotaHtml()+", 'if(a.slice(0,2)==="bc"&&bcClick(a,b))return;', "var h=bcGuideHtml(q);",
-                 "BK.off(bkFind);bcLuk();", '"<style>"+CSS+BC_CSS+"</style>', 'api("spoerg",', "function bcOn(){return bPid()!==undefined;}"):
+                 "BK.off(bkFind);bcLuk();", '"<style>"+CSS+BC_CSS+BF_CSS+"</style>', 'api("spoerg",', "function bcOn(){return bPid()!==undefined;}"):
         assert js.count(krog) == 1, krog
     assert "Buddy svarer ikke lige nu. Prøv igen om lidt." in js and "Søg i kataloget i stedet" in js and "Ny samtale" in js          # 3.51.0: Buddy har sin egen skærm
     # ønske direkte i svaret: samme adresse som titelkortet, kun type og id – prisen afgøres i Fangarr

@@ -15,9 +15,26 @@ var FT="Outfit,'DM Sans',system-ui,sans-serif",FB="'DM Sans',system-ui,-apple-sy
 // 3.52.0: Buddys figur (popcorn-maskotten). Billeder og tider kommer fra nyt-login/buddy_figur.py – udseendet følger klokken på enheden.
 var BF=__BUDDY_FIG__;
 function bfTid(){var d=new Date(),h=d.getHours(),t=BF.tider,k=t[t.length-1][1];for(var i=0;i<t.length;i++)if(h>=t[i][0])k=t[i][1];if(BF.jul.indexOf(d.getMonth()+1)>=0&&BF.jul_erstatter.indexOf(k)>=0)k="jul";return k;}
-function bfAv(s){return "<img data-bf-av src='"+BF.av[bfTid()]+"' width='"+s+"' height='"+s+"' alt='' style='display:block;flex:none;width:"+s+"px;height:"+s+"px;border-radius:50%'>";}
-function bfFig(src,s,st){return "<img src='"+src+"' width='"+s+"' height='"+s+"' alt='' style='display:block;width:"+s+"px;height:"+s+"px;"+(st||"")+"'>";}
-function bfOpdater(el){if(!el||!el.querySelectorAll)return;var k=bfTid(),a=BF.av[k],b=BF.stor[k];el.querySelectorAll("img[data-bf-av]").forEach(function(i){if(i.getAttribute("src")!==a)i.setAttribute("src",a);});el.querySelectorAll("img[data-bf-stor]").forEach(function(i){if(i.getAttribute("src")!==b)i.setAttribute("src",b);});}
+/* 3.53.0: små bevægelser. Avataren fra 38 px og den store figur er tre billeder oven på hinanden (grund, blink, tale) – kun
+   gennemsigtigheden skiftes, så der aldrig kommer et tomt glimt. Mindre avatarer står stille. Blink hvert 6.–10. sek., pause når
+   siden ikke ses. Vip (leder), hop (jubel) og nik (undskyld) er CSS og slås fra ved "reducér bevægelse". */
+var BF_CSS="@keyframes bfsw{0%,100%{transform:rotate(-7deg)}50%{transform:rotate(7deg)}}.bfsw{animation:bfsw 1.8s ease-in-out infinite;transform-origin:50% 85%}"+
+"@keyframes bfhop{0%,100%{transform:translateY(0)}30%{transform:translateY(-12px) scale(1.04)}55%{transform:translateY(0)}72%{transform:translateY(-4px)}}.bfhop{animation:bfhop .9s ease-out 1}"+
+"@keyframes bfnik{0%,100%{transform:rotate(0)}35%{transform:rotate(-9deg)}65%{transform:rotate(3deg)}}.bfnik{animation:bfnik .8s ease-in-out 1;transform-origin:50% 85%}"+
+"@media(prefers-reduced-motion:reduce){.bfsw,.bfhop,.bfnik{animation:none}}";
+var BF_LAG={av:["av","blink","tal"],stor:["stor","storblink"]};
+function bfLag(art,s,rund){var k=bfTid(),st="position:absolute;inset:0;width:100%;height:100%;"+(rund?"border-radius:50%;":""),h="<span data-bf-anim='"+art+"' style='position:relative;display:block;flex:none;width:"+s+"px;height:"+s+"px'>";
+BF_LAG[art].forEach(function(g,n){h+="<img data-bf-k='"+n+"' src='"+BF[g][k]+"' alt='' style='"+st+(n?"opacity:0":"")+"'>";});return h+"</span>";}
+function bfAv(s){if(s>=38)return bfLag("av",s,true);return "<img data-bf-av src='"+BF.av[bfTid()]+"' width='"+s+"' height='"+s+"' alt='' style='display:block;flex:none;width:"+s+"px;height:"+s+"px;border-radius:50%'>";}
+function bfStor(s){return bfLag("stor",s,false);}
+function bfFig(src,s,st,kl){return "<img"+(kl?" class='"+kl+"'":"")+" src='"+src+"' width='"+s+"' height='"+s+"' alt='' style='display:block;width:"+s+"px;height:"+s+"px;"+(st||"")+"'>";}
+function bfOpdater(el){if(!el||!el.querySelectorAll)return;var k=bfTid(),a=BF.av[k],b=BF.stor[k];el.querySelectorAll("img[data-bf-av]").forEach(function(i){if(i.getAttribute("src")!==a)i.setAttribute("src",a);});el.querySelectorAll("img[data-bf-stor]").forEach(function(i){if(i.getAttribute("src")!==b)i.setAttribute("src",b);});
+el.querySelectorAll("[data-bf-anim]").forEach(function(sp){var g=BF_LAG[sp.getAttribute("data-bf-anim")]||[];sp.querySelectorAll("img[data-bf-k]").forEach(function(i){var u=BF[g[+i.getAttribute("data-bf-k")]];if(u&&i.getAttribute("src")!==u[k])i.setAttribute("src",u[k]);});});}
+function bfRod(){var r=[document],f=document.querySelector("[data-s365-buddyknap]");if(f&&f.shadowRoot)r.push(f.shadowRoot);if(typeof root!=="undefined"&&root)r.push(root);return r;}
+function bfBlink(){setTimeout(bfBlink,6000+Math.random()*4000);if(document.hidden)return;
+bfRod().forEach(function(r){r.querySelectorAll("[data-bf-anim] img[data-bf-k='1']").forEach(function(i){var g=i.parentNode.querySelector("img[data-bf-k='0']");if(!g||g.getAttribute("src")===i.getAttribute("src")||!i.offsetParent)return;i.style.opacity="1";setTimeout(function(){i.style.opacity="0";},160);});});}
+setTimeout(bfBlink,6000);
+function bfTal(){if(typeof root==="undefined"||!root)return;var i=root.querySelector(".bcav img[data-bf-k='2']");if(!i)return;var n=0;(function t(){i.style.opacity=n%2?"0":"1";if(++n<8)setTimeout(t,170);else i.style.opacity="0";})();}
 function esc(v){return String(v==null?"":v).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
 function kr(v){v=Number(v)||0;return(Math.round(v*100)/100).toFixed(v%1?2:0).replace(".",",")+" kr.";}
 // 3.43.0: bølgerne fra Stream365-logoet – mærket på titler, der ligger i Plex (afløser "SE NU" på plakaterne)
@@ -207,7 +224,7 @@ function refreshMine(){return api("mine").then(function(j){setMine(j.wishes);upd
 
 function open(q){if(ov){if(q!=null){qi.value=q;doSearch();}return;}
 var h=document.createElement("div");h.setAttribute("data-s365-find","");document.body.appendChild(h);root=h.attachShadow({mode:"open"});
-root.innerHTML="<style>"+CSS+BC_CSS+"</style><div class='ov' role='dialog' aria-modal='true' aria-label='Find og ønsk'><div class='sh'><div class='hd'>"+
+root.innerHTML="<style>"+CSS+BC_CSS+BF_CSS+"</style><div class='ov' role='dialog' aria-modal='true' aria-label='Find og ønsk'><div class='sh'><div class='hd'>"+
 "<button type='button' class='ib' data-a='back' aria-label='Tilbage' hidden>"+ic("b",20)+"</button>"+
 "<label class='q'>"+ic("s",20)+"<input type='search' placeholder='Søg efter film eller serie …' aria-label='Søg efter film eller serie' autocomplete='off' enterkeyhint='search'></label>"+
 "<div class='bch'><span class='bcav'>"+bfAv(38)+"</span><div><b>Buddy</b><span>Din hjælper på Stream365</span></div><button type='button' class='bcny' data-a='bcn' hidden>Ny samtale</button></div>"+
@@ -753,7 +770,7 @@ return "<div class='bdc'"+(x.liste?" data-bs='"+(+x.liste)+"'":"")+"><button typ
 "<span class='bdx'>"+rl+"<b>"+esc(x.title)+"</b><span class='mu'>"+esc(meta)+"</span><span class='bdl'>"+esc(x.linje||"")+"</span></span></button>"+
 (x.kan_set?"<button type='button' class='bds' data-a='bs' data-r='"+esc(x.rolle)+"' data-k='"+x.type+"' data-id='"+(+x.id)+"'"+(BUDB?" disabled":"")+" aria-label='Har set "+esc(x.title)+"'>Har set den</button>":"")+"</div>";}
 function budSidst(){var s=BUDS;if(!s)return "";
-return "<div class='bdo' role='status'>"+bfFig(BF.udtryk.jubel,56,"flex:none")+"<span class='bdq'>Markeret som set: <b>"+esc(s.title)+"</b>."+(s.tak?" Tak – det har jeg noteret.":s.kan_bedoemmes?" Hvad syntes du?":"")+"</span>"+
+return "<div class='bdo' role='status'>"+bfFig(BF.udtryk.jubel,56,"flex:none",s._hop?"":"bfhop")+(s._hop=1,"")+"<span class='bdq'>Markeret som set: <b>"+esc(s.title)+"</b>."+(s.tak?" Tak – det har jeg noteret.":s.kan_bedoemmes?" Hvad syntes du?":"")+"</span>"+
 (s.kan_bedoemmes&&!s.tak?"<span class='bdv'><button type='button' data-a='bv' data-v='elsker'>Elsker den</button><button type='button' data-a='bv' data-v='kan_lide'>Kan lide den</button><button type='button' data-a='bv' data-v='ikke_for_mig'>Ikke for mig</button></span>":"")+
 "<span class='bdv'><button type='button' class='lk' data-a='bf'>Fortryd</button><button type='button' class='lk' data-a='bx'>Luk</button></span></div>";}
 function budHtml(){if(!BUD||!BUD.length)return "";
@@ -885,7 +902,7 @@ var HY_CSS=":host{all:initial;display:block;margin:6px 0 24px;min-width:0;max-wi
 ".sm{font-size:13px;margin:14px 0 0}.rs{all:unset;cursor:pointer;margin-top:12px;font:700 14px/1 "+FB+";color:var(--coral,#FF8A80);padding:8px 0}"+
 "@media(prefers-reduced-motion:reduce){.cv,.tg,.tg:after{transition:none}}";
 function hyBar(after){var h=document.createElement("div");h.setAttribute("data-s365-hylder","");h.hidden=true;var r=h.attachShadow({mode:"open"});HYR=r;
-r.innerHTML="<style>"+HY_CSS+"</style><div class='c'></div>";r.addEventListener("click",hyClick);
+r.innerHTML="<style>"+HY_CSS+BF_CSS+"</style><div class='c'></div>";r.addEventListener("click",hyClick);
 var dh=document.createElement("div");dh.setAttribute("data-s365-tilpas","");dh.style.margin="0";document.body.appendChild(dh);var dr=dh.attachShadow({mode:"open"});HYD=dr;
 dr.innerHTML="<style>"+HY_CSS+"</style><div class='tp' hidden></div>";
 dr.addEventListener("click",function(e){if(e.target.classList&&e.target.classList.contains("tp")){hyTpClose();return;}hyClick(e);});
@@ -963,7 +980,7 @@ gnist:'<path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9zM19 16l
 function bcIc(n,s){return '<svg width="'+(s||18)+'" height="'+(s||18)+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+BC_I[n]+'</svg>';}
 function bcIntroHtml(){
 if(BC.prof===null){BC.prof=[];api("profil",{}).then(function(j){BC.prof=(j&&j.profiler)||[];if(ov&&VIEW==="bc"&&!BC.ture.length&&BC.prof.length>1)bcVis();}).catch(function(){});}
-var h="<div class='bc0'><div style='display:flex;justify-content:center;margin:2px 0 4px'>"+bfFig(BF.stor[bfTid()],120,"").replace("<img ","<img data-bf-stor ")+"</div>",cur=bcHvem();
+var h="<div class='bc0'><div style='display:flex;justify-content:center;margin:2px 0 4px'>"+bfStor(120)+"</div>",cur=bcHvem();
 if(BC.prof.length>1){h+="<div class='bcsl'>HVEM SPØRGER?</div><div class='bcpf'>";BC.prof.forEach(function(p){var on=!cur.hele&&cur.pid===p.id;h+="<button type='button' data-a='bcp' data-p='"+p.id+"' aria-pressed='"+on+"' class='"+(on?"on":"")+"'>"+esc(p.navn)+"</button>";});
 h+="<button type='button' data-a='bcp' data-p='h' aria-pressed='"+!!cur.hele+"' class='"+(cur.hele?"on":"")+"'>Hele familien</button></div>";}
 h+="<div class='bcsl'>DET KAN BUDDY</div>";BC_KAN.forEach(function(k){h+="<button type='button' class='bckn' data-a='bcq' data-q='"+esc(k.eksempel)+"'><i>"+bcIc(k.ikon,18)+"</i><div><b>"+esc(k.titel)+"</b><span>“"+esc(k.eksempel)+"”</span></div></button>";});
@@ -982,7 +999,7 @@ function bcSend(){var q=qi.value.trim();if(q.length>=2&&bcOn())bcHusk(q);doSearc
 function bcAsk(q,stille){q=String(q||"").trim().slice(0,500);if(!q)return;var tur={q:q,r:null,st:"vent"};BC.ture.push(tur);var my=++BC.nr,done=false,hv=bcHvem();++sid;bcVis();
 var t=setTimeout(function(){if(done||my!==BC.nr)return;done=true;bcFald(tur);},BC_MAX);
 api("spoerg",{tekst:q,chat:BC.chat||undefined,pid:hv.pid,hele:hv.hele}).then(function(j){if(done||my!==BC.nr||!ov)return;done=true;clearTimeout(t);
-if(!j||!j.on||j.slukket||j.fejl){bcFald(tur,!!(j&&(j.slukket||!j.on)));return;}if(j.chat)BC.chat=j.chat;tur.r=j;tur.st="ok";if(VIEW==="bc")bcVis();})
+if(!j||!j.on||j.slukket||j.fejl){bcFald(tur,!!(j&&(j.slukket||!j.on)));return;}if(j.chat)BC.chat=j.chat;tur.r=j;tur.st="ok";if(VIEW==="bc"){bcVis();bfTal();}})
 .catch(function(){if(done||my!==BC.nr)return;done=true;clearTimeout(t);bcFald(tur);});}
 /* Buddy svarer ikke (fejl, slået fra eller for langsom): sig det roligt i samtalen, og tilbyd at prøve igen eller søge i stedet (3.51.0). */
 function bcFald(tur,stille){tur.st=stille?"pause":"fejl";if(ov&&VIEW==="bc")bcVis();}
@@ -1005,8 +1022,8 @@ function bcOenskNu(key){var p=key.split(":");BC.w[key]="send";BC.keep=true;bcVis
 api("wish",{type:p[0],id:+p[1]}).then(function(j){BC.w[key]="ok";try{updateLeft(j.left);if(j.points!=null)loadPT();if(j.request_id&&j.eta!=null)ENDS[j.request_id]=Date.now()+j.eta*1000;refreshMine().then(refreshLive).catch(function(){});}catch(e){}if(ov&&VIEW==="bc"){BC.keep=true;bcVis();}})
 .catch(function(e){var m=e&&e.status===402;BC.w[key]=m?"mangler":"fejl:"+((e&&e.message)||"Det kan ikke lade sig gøre lige nu.");if(m){BC.ture.forEach(function(t){((t.r||{}).kort||[]).forEach(function(k){if(k.type+":"+k.id===key&&e.data&&e.data.points!=null){k.pris_point=e.data.points;if(e.data.balance!=null)k.har_point=e.data.balance;}});});}if(ov&&VIEW==="bc"){BC.keep=true;bcVis();}});}
 function bcTur(t,i){var h="<div class='bcme'>"+esc(t.q)+"</div>";
-if(t.st==="fejl"||t.st==="pause")return h+"<div class='bcbu'><div style='display:flex;align-items:center;gap:12px'>"+bfFig(BF.udtryk.undskyld,64,"flex:none")+"<p>"+(t.st==="pause"?"Buddy holder pause lige nu.":"Buddy svarer ikke lige nu. Prøv igen om lidt.")+"</p></div><div class='bcbt'><button type='button' class='p' data-a='bcig' data-q='"+esc(t.q)+"'>Prøv igen</button><button type='button' data-a='bcs' data-q='"+esc(t.q)+"'>Søg i kataloget i stedet</button></div></div>";
-if(t.st!=="ok")return h+"<div class='bcbu' role='status'><div style='display:flex;align-items:center;gap:12px;margin-bottom:6px'>"+bfFig(BF.udtryk.leder,64,"flex:none")+"<div style='flex:1;min-width:0'><div class='bcsk'></div><div class='bcsk k'></div></div></div><div class='bcvt'><span>Buddy leder i biblioteket …</span><button type='button' data-a='bcx'>Annuller</button></div></div>";
+if(t.st==="fejl"||t.st==="pause")return h+"<div class='bcbu'><div style='display:flex;align-items:center;gap:12px'>"+bfFig(BF.udtryk.undskyld,64,"flex:none",t._nik?"":"bfnik")+(t._nik=1,"")+"<p>"+(t.st==="pause"?"Buddy holder pause lige nu.":"Buddy svarer ikke lige nu. Prøv igen om lidt.")+"</p></div><div class='bcbt'><button type='button' class='p' data-a='bcig' data-q='"+esc(t.q)+"'>Prøv igen</button><button type='button' data-a='bcs' data-q='"+esc(t.q)+"'>Søg i kataloget i stedet</button></div></div>";
+if(t.st!=="ok")return h+"<div class='bcbu' role='status'><div style='display:flex;align-items:center;gap:12px;margin-bottom:6px'>"+bfFig(BF.udtryk.leder,64,"flex:none","bfsw")+"<div style='flex:1;min-width:0'><div class='bcsk'></div><div class='bcsk k'></div></div></div><div class='bcvt'><span>Buddy leder i biblioteket …</span><button type='button' data-a='bcx'>Annuller</button></div></div>";
 var r=t.r,alle=!!BC.alle[i],tr=r.trin||[],syn=r.synlige_trin||3,fold=tr.length>syn+1&&!alle;h+="<div class='bcbu'>";
 if(r.tekst)h+="<p>"+esc(r.tekst)+"</p>";
 if(tr.length){h+="<ol class='bcol'>";(fold?tr.slice(0,syn):tr).forEach(function(x){h+="<li><span>"+esc(x)+"</span></li>";});h+="</ol>";if(fold)h+="<button type='button' class='bclk' data-a='bct' data-i='"+i+"'>Vis alle "+tr.length+" trin</button>";}
