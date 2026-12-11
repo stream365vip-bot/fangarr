@@ -50,9 +50,9 @@ VAERKTOEJER = [
          "min_minutter": {"type": "integer"},
          "max_timer_i_alt": {"type": "number", "description": "Højeste samlede spilletid for en hel serie, i timer. Sættes den, søges der kun i serier, hvor længden er kendt."},
          "max_afsnit": {"type": "integer", "description": "Højeste antal afsnit i en serie."},
-         "sprog": {"type": "string", "enum": ["dansk", "nordisk", "engelsk"], "description": "Originalsprog."},
+         "sprog": {"type": "string", "enum": ["dansk", "nordisk", "engelsk"], "description": "Originalsprog. \"Danske film/serier\" betyder ALTID sprog: dansk – ikke dansk_tale."},
          "boern": {"type": "boolean", "description": "Kun titler, der er mærket som familievenlige. Sæt den, når kunden nævner børn."},
-         "dansk_tale": {"type": "boolean", "description": "Kun titler med dansk tale (dansk originalsprog eller dansk lydspor)."},
+         "dansk_tale": {"type": "boolean", "description": "Kun titler med dansk tale (dansk originalsprog eller dansk lydspor, fx dubbede børnefilm). Brug den KUN, når kunden siger dansk tale, på dansk eller dubbet – aldrig for \"danske film\"."},
          "jul": {"type": "boolean", "description": "Sæt den, når kunden selv nævner jul eller julekalender. Ellers vises julekalendere ikke."},
          "fra_aar": {"type": "integer"}, "til_aar": {"type": "integer"},
          "ligner": {"type": "string", "description": "Titlen på noget, det skal ligne."},
@@ -119,6 +119,7 @@ Sådan arbejder du:
 - Ingen spoilere. Ingen udråbstegn. Sig aldrig "du vil elske". Rolig, venlig tone.
 
 Sådan svarer du:
+- "Danske film" eller "danske serier" betyder dansk originalsprog (sprog: dansk). dansk_tale er kun til, når kunden siger dansk tale, på dansk eller dubbet.
 - Svar ALTID på dansk – også når kunden skriver på engelsk, tysk eller et andet sprog. Skift aldrig sprog, og oversæt ikke kravene: dansk tale er dansk tale.
 - Højst to korte sætninger (hjælpesvar med trin er undtaget). Kortene med plakat, længde og mærker tegner systemet selv, så gentag ikke det, der står på dem.
 - Har du slået en bestemt titel op for kunden, skal dens id med i KORT-linjen.
@@ -789,6 +790,17 @@ _BARN = re.compile(r"(?<!\d)(\d{1,2})\s*-?\s*(?:årig|årige|åriges|aarig|år\s
 BARN_ALDER = 11
 
 
+DANSK_ORD = re.compile(r"(?i)(^|[^a-zæøå])dansk(e)?([^a-zæøå]|$)")
+DANSK_TALE_ORD = re.compile(r"(?i)tale|dub|lydspor|stemme|speak|på dansk|danske? (under)?tekst")
+
+
+def dansk_original(tekst):
+    """3.53.3 (Jesper): "danske film" betyder dansk originalsprog – ikke en udenlandsk film med dansk lydspor.
+    Gælder, når kundens seneste besked siger dansk uden at tale om tale, dubbing eller tekster."""
+    t = str(tekst or "")
+    return bool(DANSK_ORD.search(t)) and not DANSK_TALE_ORD.search(t)
+
+
 def barn_naevnt(tekster):
     """3.49.4: har kunden nævnt et barn på højst 11 år i samtalen ("min 6-årige", "datter på 8")? Så gælder børnekravet i alle søgninger –
     også når beskeden samtidig beder om noget uhyggeligt eller "ikke for børn" (stresstest 10. dec., nr. 32: Hannibal til en 6-årig)."""
@@ -799,10 +811,13 @@ def barn_naevnt(tekster):
     return False
 
 
-def _udfoer(uid, pid, navn, inp, vist=None, barn=False):
+def _udfoer(uid, pid, navn, inp, vist=None, barn=False, dansk=False):
     if navn == "soeg_bibliotek":
         if barn and isinstance(inp, dict):
             inp["boern"] = True                        # modellen kan ikke slå det fra; opslaget i loggen viser kravet
+        if dansk and isinstance(inp, dict) and not inp.get("titel") and inp.get("sprog") not in ("nordisk",):
+            inp["sprog"] = "dansk"                     # 3.53.3: "danske film" = dansk originalsprog, også når modellen valgte dansk tale
+            inp.pop("dansk_tale", None)
         res = soeg_bibliotek(uid, pid, inp, skjul=vist)
         if barn:
             res["boernekrav"] = "Kunden har nævnt et barn. Der er kun søgt i familievenlige titler, og det kan ikke slås fra. Foreslå aldrig andet til barnet."
@@ -927,6 +942,7 @@ def svar(uid, pid, tekst, chat_id=None, model=None, grund="", kurs=None, test=Fa
     system = SYSTEM + "\n\nI dag er det %s. Kunden skriver som %s." % (_nu().date().isoformat(), "en profil i husstanden" if pid else "hele husstanden")
     beskeder = historik + [{"role": "user", "content": tekst}]
     barn = barn_naevnt([b["content"] for b in beskeder if b.get("role") == "user" and isinstance(b.get("content"), str)])
+    dansk = dansk_original(tekst)
     post, m = ai.D.get("ai_post") or ai._post, ai.MODELLER[model]
     sete, opslag, ind, ud_tok, slut, fejl, udkast, steder, tjekket, handl, naer, person = {}, [], 0, 0, "", "", None, {}, [], {}, None, None
     try:
@@ -944,7 +960,7 @@ def svar(uid, pid, tekst, chat_id=None, model=None, grund="", kurs=None, test=Fa
             beskeder.append({"role": "assistant", "content": indhold})
             svarblokke = []
             for b in kald:
-                res = _udfoer(uid, pid, b.get("name"), b.get("input") or {}, vist, barn)
+                res = _udfoer(uid, pid, b.get("name"), b.get("input") or {}, vist, barn, dansk)
                 for x in res.get("titler") or []:
                     sete[x["id"]] = x
                 if res.get("udkast"):
