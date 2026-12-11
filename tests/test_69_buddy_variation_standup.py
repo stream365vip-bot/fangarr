@@ -89,3 +89,16 @@ def test_sjovt_og_kendte_i_instruksen():
     props = next(t for t in chat.VAERKTOEJER if t["name"] == "soeg_bibliotek")["input_schema"]["properties"]
     assert "kendte" in props and "standup_ok" in props
     assert "Noget sjovt" in chat.SYSTEM and "sæt kendte" in chat.SYSTEM and chat.DRAMA_TRAEK > 0
+
+
+# 3.54.5: "gerne stand-up" giver mindst ét show; åbne spørgsmål blander film og serier
+def test_sikr_og_blanding(k):
+    kand = [(9 - i, "t", ("tv", i), False) for i in range(5)] + [(1, "f", ("movie", 99), False)]
+    n = chat._sikr([("tv", 0), ("tv", 1), ("tv", 2), ("tv", 3)], kand, 3, lambda key: key[0] == "movie")
+    assert n[:3] == [("tv", 0), ("tv", 1), ("movie", 99)]
+    assert chat._sikr([("movie", 99), ("tv", 1)], kand, 3, lambda key: key[0] == "movie") == [("movie", 99), ("tv", 1)]
+    cl, pid = k
+    main.kunder.run("UPDATE b_title SET beskrivelse='Et soloshow med stand-up og parodier.' WHERE kind='movie' AND tmdb=110")
+    motor._SU["at"] = 0
+    r = chat.soeg_bibliotek(JESPER, pid, {"genrer": ["komedie"], "standup_ok": True, "antal": 3})
+    assert 110 in [x["tmdb"] for x in r["titler"]]
