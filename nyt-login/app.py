@@ -2033,7 +2033,10 @@ def plex_watchlist_alle(token, uid=0):
     for start in range(0, 500, 50):
         h = {**plex_headers(token), "Accept": "application/json", "X-Plex-Container-Start": str(start), "X-Plex-Container-Size": "50"}
         r = httpx.get("https://discover.provider.plex.tv/library/sections/watchlist/all", headers=h, timeout=20,
-                      params={"includeFields": "title,type", "includeElements": "Guid", "sort": "watchlistedAt:desc"})
+                      params={"includeElements": "Guid", "sort": "watchlistedAt:desc"})          # 3.57.6: alle felter (ratingKey, år, plakat)
+        if r.status_code == 400:
+            r = httpx.get("https://discover.provider.plex.tv/library/sections/watchlist/all", headers=h, timeout=20,
+                          params={"includeFields": "title,type", "includeElements": "Guid", "sort": "watchlistedAt:desc"})
         status = r.status_code
         if r.status_code == 401:
             return None
@@ -2062,8 +2065,9 @@ def plex_watchlist_alle(token, uid=0):
             log.info("Watchlist (hele listen): '%s' (nøgle %s) fandtes ikke hos Plex med TMDB-id – søgning gav %s", (m.get("title") or "")[:60], key or "ingen", tm or "intet")
         if not tm.isdigit():
             continue
+        th = m.get("thumb") if str(m.get("thumb") or "").startswith("https://") else ""
         out.append({"type": "tv" if m.get("type") == "show" else "movie", "id": int(tm), "title": m.get("title") or "",
-                    "year": str(m.get("year") or ex.get("year") or ""), "poster": ex.get("thumb") or ""})
+                    "year": str(m.get("year") or ex.get("year") or ""), "poster": ex.get("thumb") or th})
     log.info("Watchlist (hele listen): %d af %d titler fundet med TMDB-id", len(out), len(md))
     return out
 
