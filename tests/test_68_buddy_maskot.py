@@ -53,3 +53,24 @@ def test_billederne_kan_hentes_uden_login():
     assert r.status_code == 200 and r.headers["content-type"] == "image/webp"
     assert c.get("/buddy/../app.py").status_code in (401, 404)
     assert c.get("/buddy/findes-ikke.webp").status_code == 404
+
+
+# 3.53.0: blink, tale og små bevægelser
+def test_blink_og_tale_findes_og_har_reserve():
+    import buddy_figur
+    d = buddy_figur.til_guiden_js()
+    for n in ("dag", "morgen", "jul"):
+        assert "-blink" in d["blink"][n] and "-tal" in d["tal"][n] and "-blink" in d["storblink"][n]
+    for n in ("aften", "nat"):  # ingen blink: 3D-briller / lukkede øjne → grundbilledet
+        assert d["blink"][n] == d["av"][n] and d["storblink"][n] == d["stor"][n]
+
+
+def test_bevaegelser_i_guiden():
+    from find_js import FIND_JS as js
+    for x in ("@keyframes bfsw", "@keyframes bfhop", "@keyframes bfnik", "prefers-reduced-motion", "document.hidden",
+              "bfTal()", "bfStor(120)", "CSS+BC_CSS+BF_CSS", "HY_CSS+BF_CSS"):
+        assert x in js, x
+    # kun gennemsigtighed og transform animeres
+    i = js.index("var BF_CSS"); css = js[i:js.index(";", js.index("prefers-reduced-motion", i))]
+    for forbudt in ("width:", "height:", "top:", "left:", "margin"):
+        assert forbudt not in css

@@ -1,4 +1,4 @@
-"""Fangarr 3.52.0: laver Buddys figurer (popcorn-maskotten) til guiden ud fra de frie PNG-filer.
+"""Fangarr 3.52.0 (3.53.0: blink og tale): laver Buddys figurer (popcorn-maskotten) til guiden ud fra de frie PNG-filer.
 
 Brug:  python3 scripts/lav_buddy_figurer.py <mappe med de frie PNG-filer>
 Mappen er "Popcorn-maskot frie PNG" (01-master.png … 26-jul.png, 2048×2048 med gennemsigtig baggrund).
@@ -15,8 +15,12 @@ UD = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "nyt-login",
 BAGGRUND = (47, 53, 36)          # #24352F (BGR) – den mørke mint-cirkel bag avataren (udgave B, valgt 11. dec.)
 
 # avatar (runde): tid på dagen -> figur. "dag" er nærbilledet (udgave B); de andre skæres ud af hele figurer.
-AVATAR = {"morgen": "24-morgen", "dag": "15-naerbillede", "aften": "12-3d-briller", "nat": "25-nat", "jul": "26-jul"}
-STOR = {"morgen": "24-morgen", "dag": "04-vinker", "aften": "19-sidder", "nat": "25-nat", "jul": "26-jul"}
+# 3.53.0: "dag" bruger masteren (01), så blink (02) og tale (03) passer præcist oven på – nærbilledet (15) har ingen blink/tale.
+AVATAR = {"morgen": "24-morgen", "dag": "01-master", "aften": "12-3d-briller", "nat": "25-nat", "jul": "26-jul"}
+STOR = {"morgen": "24-morgen", "dag": "01-master", "aften": "19-sidder", "nat": "25-nat", "jul": "26-jul"}
+# blink og tale: lagt oven på grundbilledet og skåret med grundbilledets udsnit (de er tegnet ud fra det og flugter præcist)
+BLINK = {"dag": "02-blink", "morgen": "27-morgen-blink", "jul": "29-jul-blink"}
+TALE = {"dag": "03-taler", "morgen": "28-morgen-taler", "jul": "30-jul-taler"}
 UDTRYK = {"leder": "06-leder", "undskyld": "14-undskyld", "nysgerrig": "05-nysgerrig", "jubel": "07-jubel"}
 HUE = {"25-nat", "26-jul"}       # figurer med hue: bredere udsnit, så huen kommer med
 
@@ -28,11 +32,11 @@ def laes(mappe, navn):
     return im
 
 
-def ansigt(im, navn):
-    """Øverste del af figuren (popcorn og ansigt) som kvadrat."""
+def ansigt(im, navn, kilde=None):
+    """Øverste del af figuren (popcorn og ansigt) som kvadrat. kilde: grundbilledet, hvis udsnit skal flugte med det."""
     if navn == "15-naerbillede":
         return im
-    ys, _ = np.where(im[..., 3] > 30)
+    ys, _ = np.where((kilde if kilde is not None else im)[..., 3] > 30)
     x0, x1 = (430, 1590) if navn in HUE else (540, 1510)
     w, y0 = x1 - x0, max(0, ys.min() - 10)
     ud = np.zeros((w, w, 4), np.uint8)
@@ -56,9 +60,9 @@ def avatar(f, px):
     return mindre(b, px)
 
 
-def tæt(im):
-    """Figuren beskåret tæt (kvadrat med lidt luft)."""
-    ys, xs = np.where(im[..., 3] > 20)
+def tæt(im, kilde=None):
+    """Figuren beskåret tæt (kvadrat med lidt luft). kilde: grundbilledet, hvis udsnit skal flugte med det."""
+    ys, xs = np.where((kilde if kilde is not None else im)[..., 3] > 20)
     x0, x1, y0, y1 = xs.min(), xs.max(), ys.min(), ys.max()
     s = int(max(x1 - x0, y1 - y0) * 1.04)
     cx, cy = (x0 + x1) // 2, (y0 + y1) // 2
@@ -95,6 +99,12 @@ def main():
         gem("av-" + tid, avatar(ansigt(laes(mappe, navn), navn), 128))
     for tid, navn in STOR.items():
         gem("stor-" + tid, mindre(tæt(laes(mappe, navn)), 320))
+    for tid in BLINK:
+        a0, s0 = laes(mappe, AVATAR[tid]), laes(mappe, STOR[tid])
+        b, t = laes(mappe, BLINK[tid]), laes(mappe, TALE[tid])
+        gem("av-%s-blink" % tid, avatar(ansigt(b, AVATAR[tid], a0), 128))
+        gem("av-%s-tal" % tid, avatar(ansigt(t, AVATAR[tid], a0), 128))
+        gem("stor-%s-blink" % tid, mindre(tæt(b, s0), 320))
     for u, navn in UDTRYK.items():
         gem("udtryk-" + u, mindre(tæt(laes(mappe, navn)), 192))
 
