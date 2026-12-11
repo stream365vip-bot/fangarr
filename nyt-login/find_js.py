@@ -22,11 +22,13 @@ var BF_CSS="@keyframes bfsw{0%,100%{transform:rotate(-7deg)}50%{transform:rotate
 "@keyframes bfhop{0%,100%{transform:translateY(0)}30%{transform:translateY(-12px) scale(1.04)}55%{transform:translateY(0)}72%{transform:translateY(-4px)}}.bfhop{animation:bfhop .9s ease-out 1}"+
 "@keyframes bfnik{0%,100%{transform:rotate(0)}35%{transform:rotate(-9deg)}65%{transform:rotate(3deg)}}.bfnik{animation:bfnik .8s ease-in-out 1;transform-origin:50% 85%}"+
 "@media(prefers-reduced-motion:reduce){.bfsw,.bfhop,.bfnik{animation:none}}";
-var BF_LAG={av:["av","blink","tal"],stor:["stor","storblink"]};
-function bfLag(art,s,rund){var k=bfTid(),st="position:absolute;inset:0;width:100%;height:100%;"+(rund?"border-radius:50%;":""),h="<span data-bf-anim='"+art+"' style='position:relative;display:block;flex:none;width:"+s+"px;height:"+s+"px'>";
+var BF_LAG={av:["av","blink","tal"],stor:["stor","storblink"],hoved:["hoved","hovedblink","hovedtal"]};
+function bfLag(art,s,rund,hh){var k=bfTid(),st="position:absolute;inset:0;width:100%;height:100%;"+(rund?"border-radius:50%;":""),h="<span data-bf-anim='"+art+"' style='position:relative;display:block;flex:none;width:"+s+"px;height:"+(hh||s)+"px'>";
 BF_LAG[art].forEach(function(g,n){h+="<img data-bf-k='"+n+"' src='"+BF[g][k]+"' alt='' style='"+st+(n?"opacity:0":"")+"'>";});return h+"</span>";}
 function bfAv(s){if(s>=38)return bfLag("av",s,true);return "<img data-bf-av src='"+BF.av[bfTid()]+"' width='"+s+"' height='"+s+"' alt='' style='display:block;flex:none;width:"+s+"px;height:"+s+"px;border-radius:50%'>";}
 function bfStor(s){return bfLag("stor",s,false);}
+/* 3.53.1: lille ikon i et kort – zoomet ind på ansigtet og med en tynd rav-kant som kortets ramme */
+function bfAvKort(s){return "<span style='display:block;flex:none;width:"+s+"px;height:"+s+"px;border-radius:50%;overflow:hidden;box-shadow:0 0 0 1.5px #8a6d2f'><img data-bf-av src='"+BF.av[bfTid()]+"' alt='' style='display:block;width:100%;height:100%;transform:scale(1.28);transform-origin:50% 66%'></span>";}
 function bfFig(src,s,st,kl){return "<img"+(kl?" class='"+kl+"'":"")+" src='"+src+"' width='"+s+"' height='"+s+"' alt='' style='display:block;width:"+s+"px;height:"+s+"px;"+(st||"")+"'>";}
 function bfOpdater(el){if(!el||!el.querySelectorAll)return;var k=bfTid(),a=BF.av[k],b=BF.stor[k];el.querySelectorAll("img[data-bf-av]").forEach(function(i){if(i.getAttribute("src")!==a)i.setAttribute("src",a);});el.querySelectorAll("img[data-bf-stor]").forEach(function(i){if(i.getAttribute("src")!==b)i.setAttribute("src",b);});
 el.querySelectorAll("[data-bf-anim]").forEach(function(sp){var g=BF_LAG[sp.getAttribute("data-bf-anim")]||[];sp.querySelectorAll("img[data-bf-k]").forEach(function(i){var u=BF[g[+i.getAttribute("data-bf-k")]];if(u&&i.getAttribute("src")!==u[k])i.setAttribute("src",u[k]);});});}
@@ -774,7 +776,7 @@ return "<div class='bdo' role='status'>"+bfFig(BF.udtryk.jubel,56,"flex:none",s.
 (s.kan_bedoemmes&&!s.tak?"<span class='bdv'><button type='button' data-a='bv' data-v='elsker'>Elsker den</button><button type='button' data-a='bv' data-v='kan_lide'>Kan lide den</button><button type='button' data-a='bv' data-v='ikke_for_mig'>Ikke for mig</button></span>":"")+
 "<span class='bdv'><button type='button' class='lk' data-a='bf'>Fortryd</button><button type='button' class='lk' data-a='bx'>Luk</button></span></div>";}
 function budHtml(){if(!BUD||!BUD.length)return "";
-return "<section class='bd' aria-labelledby='bdh'><div class='bdt'><span style='align-self:center'>"+bfAv(28)+"</span><span class='e bde'>BUDDY</span><h3 id='bdh'>Dine tre bud i dag</h3></div>"+budSidst()+"<div class='bdg'>"+BUD.map(budKort).join("")+"</div>"+
+return "<section class='bd' aria-labelledby='bdh'><div class='bdt'><span style='align-self:center'>"+bfAvKort(36)+"</span><span class='e bde'>BUDDY</span><h3 id='bdh'>Dine tre bud i dag</h3></div>"+budSidst()+"<div class='bdg'>"+BUD.map(budKort).join("")+"</div>"+
 // 3.41.0, trin S3: indgangen til gennemgangen "Hvad har du selv set?"
 (BUDG>0&&window.S365Profil&&window.S365Profil.gennemgang?"<div class='bdn'>"+bfFig(BF.udtryk.nysgerrig,56,"flex:none")+"<span class='bdni' aria-hidden='true'>"+BUDG+"</span><span class='bdnt'><b>Hvad har du selv set?</b><span>"+(BUDG===1?"1 titel er":BUDG+" titler er")+" set på kontoen, uden at jeg ved, om det var dig. Fortæl mig det, så rammer jeg bedre.</span></span><button type='button' data-a='gen'>Gå dem igennem</button></div>":"")+"</section>";}
 function budTryk(b,a){var pid=bPid();if(pid===undefined||BUDB)return;
@@ -1065,7 +1067,9 @@ if(!on){if(el)el.remove();return;}
 var skjul=!!ov||document.documentElement.style.overflow==="hidden";       /* 3.51.1: et åbent vindue (søgning, Buddy, Min konto, Hvem ser?) låser siden – så er knappen væk, ikke bare dæmpet bag vinduet */
 try{bfOpdater(el&&el.shadowRoot);bfOpdater(document);if(typeof root!=="undefined"&&root)bfOpdater(root);}catch(e){}
 if(el){el.style.display=skjul?"none":"";return;}if(!document.body)return;el=document.createElement("div");if(skjul)el.style.display="none";el.setAttribute("data-s365-buddyknap","");var r=el.attachShadow({mode:"open"});
-r.innerHTML="<style>button{all:unset;box-sizing:border-box;cursor:pointer;position:fixed;right:16px;bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:15;height:54px;padding:0 18px 0 6px;border-radius:999px;display:flex;align-items:center;gap:9px;background:linear-gradient(135deg,#58D9AE,#F2B84B);color:#062219;font:800 15px/1 "+FB+";box-shadow:0 8px 24px rgba(0,0,0,.55);-webkit-tap-highlight-color:transparent}button:focus-visible{outline:3px solid #fff;outline-offset:2px}@media print{button{display:none}}</style><button type='button' aria-label='Spørg Buddy'>"+bfAv(42)+"Buddy</button>";
+r.innerHTML="<style>button{all:unset;box-sizing:border-box;cursor:pointer;position:fixed;right:16px;bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:15;height:52px;padding:0 18px 0 70px;border-radius:999px;display:flex;align-items:center;border:1.5px solid transparent;background:linear-gradient(#15171B,#15171B) padding-box,linear-gradient(135deg,#58D9AE,#F2B84B) border-box;color:#EAF7F1;font:800 15px/1 "+FB+";box-shadow:0 8px 24px rgba(0,0,0,.55),0 0 18px rgba(88,217,174,.18);-webkit-tap-highlight-color:transparent}"+
+"button .bfk{position:absolute;left:6px;bottom:-1.5px;width:58px;height:67px;overflow:hidden;border-radius:0 0 0 26px;pointer-events:none}button .bfk>span{position:absolute;left:0;top:0}"+
+"button:focus-visible{outline:3px solid #fff;outline-offset:2px}@media print{button{display:none}}</style><button type='button' aria-label='Spørg Buddy'><span class='bfk'>"+bfLag("hoved",58,false,73)+"</span>Spørg Buddy</button>";
 r.querySelector("button").addEventListener("click",function(){openBuddy();});document.body.appendChild(el);}
 bcFab();setInterval(bcFab,2000);
 try{new MutationObserver(bcFab).observe(document.documentElement,{attributes:true,attributeFilter:["style"]});}catch(e){}

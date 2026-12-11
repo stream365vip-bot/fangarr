@@ -45,6 +45,29 @@ def ansigt(im, navn, kilde=None):
     return ud
 
 
+def hoved(im, navn, kilde=None):
+    """3.53.1: hoved og overkrop uden cirkel (4:5) til knappen "Spørg Buddy", hvor popcornene stikker op over kanten.
+    Bredden følger figuren (kaffekop og 3D-briller kommer med), og bunden skæres af knappens kant i guiden."""
+    k = kilde if kilde is not None else im
+    ys, _ = np.where(k[..., 3] > 30)
+    x0, x1 = (430, 1590) if navn in HUE else (540, 1510)
+    y0 = max(0, ys.min() - 10)
+    y1 = min(y0 + int((x1 - x0) * 1.25), im.shape[0])
+    _, xs = np.where(k[y0:y1, :, 3] > 30)
+    x0, x1 = max(0, xs.min() - 10), min(im.shape[1], xs.max() + 11)
+    w = max(x1 - x0, -(-(y1 - y0) * 4 // 5))
+    h = max(w * 5 // 4, y1 - y0)
+    ud = np.zeros((h, w, 4), np.uint8)
+    o = (w - (x1 - x0)) // 2
+    ud[h - (y1 - y0):, o:o + x1 - x0] = im[y0:y1, x0:x1]
+    return ud
+
+
+def lille(im, bredde):
+    h = round(im.shape[0] * bredde / im.shape[1])
+    return cv2.resize(im, (bredde, h), interpolation=cv2.INTER_AREA)
+
+
 def avatar(f, px):
     s = 1024
     b = np.zeros((s, s, 4), np.uint8)
@@ -97,6 +120,7 @@ def main():
             os.remove(os.path.join(UD, f))
     for tid, navn in AVATAR.items():
         gem("av-" + tid, avatar(ansigt(laes(mappe, navn), navn), 128))
+        gem("hoved-" + tid, lille(hoved(laes(mappe, navn), navn), 128))
     for tid, navn in STOR.items():
         gem("stor-" + tid, mindre(tæt(laes(mappe, navn)), 320))
     for tid in BLINK:
@@ -105,6 +129,8 @@ def main():
         gem("av-%s-blink" % tid, avatar(ansigt(b, AVATAR[tid], a0), 128))
         gem("av-%s-tal" % tid, avatar(ansigt(t, AVATAR[tid], a0), 128))
         gem("stor-%s-blink" % tid, mindre(tæt(b, s0), 320))
+        gem("hoved-%s-blink" % tid, lille(hoved(b, AVATAR[tid], a0), 128))
+        gem("hoved-%s-tal" % tid, lille(hoved(t, AVATAR[tid], a0), 128))
     for u, navn in UDTRYK.items():
         gem("udtryk-" + u, mindre(tæt(laes(mappe, navn)), 192))
 
