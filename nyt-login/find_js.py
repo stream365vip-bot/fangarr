@@ -12,6 +12,12 @@ window.addEventListener("popstate",function(){if(skip>0){skip--;return;}var f=st
 return{on:function(f){if(st.indexOf(f)>=0)return;st.push(f);trin();},off:function(f){var i=st.indexOf(f);if(i<0)return;st.splice(i,1);skip++;try{history.back();}catch(e){skip--;}}};})());
 function bkFind(){if(!ov)return false;if(hist.length){back();return true;}close();return false;}
 var FT="Outfit,'DM Sans',system-ui,sans-serif",FB="'DM Sans',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif";
+// 3.52.0: Buddys figur (popcorn-maskotten). Billeder og tider kommer fra nyt-login/buddy_figur.py – udseendet følger klokken på enheden.
+var BF=__BUDDY_FIG__;
+function bfTid(){var d=new Date(),h=d.getHours(),t=BF.tider,k=t[t.length-1][1];for(var i=0;i<t.length;i++)if(h>=t[i][0])k=t[i][1];if(BF.jul.indexOf(d.getMonth()+1)>=0&&BF.jul_erstatter.indexOf(k)>=0)k="jul";return k;}
+function bfAv(s){return "<img data-bf-av src='"+BF.av[bfTid()]+"' width='"+s+"' height='"+s+"' alt='' style='display:block;flex:none;width:"+s+"px;height:"+s+"px;border-radius:50%'>";}
+function bfFig(src,s,st){return "<img src='"+src+"' width='"+s+"' height='"+s+"' alt='' style='display:block;width:"+s+"px;height:"+s+"px;"+(st||"")+"'>";}
+function bfOpdater(el){if(!el||!el.querySelectorAll)return;var k=bfTid(),a=BF.av[k],b=BF.stor[k];el.querySelectorAll("img[data-bf-av]").forEach(function(i){if(i.getAttribute("src")!==a)i.setAttribute("src",a);});el.querySelectorAll("img[data-bf-stor]").forEach(function(i){if(i.getAttribute("src")!==b)i.setAttribute("src",b);});}
 function esc(v){return String(v==null?"":v).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
 function kr(v){v=Number(v)||0;return(Math.round(v*100)/100).toFixed(v%1?2:0).replace(".",",")+" kr.";}
 // 3.43.0: bølgerne fra Stream365-logoet – mærket på titler, der ligger i Plex (afløser "SE NU" på plakaterne)
@@ -204,7 +210,7 @@ var h=document.createElement("div");h.setAttribute("data-s365-find","");document
 root.innerHTML="<style>"+CSS+BC_CSS+"</style><div class='ov' role='dialog' aria-modal='true' aria-label='Find og ønsk'><div class='sh'><div class='hd'>"+
 "<button type='button' class='ib' data-a='back' aria-label='Tilbage' hidden>"+ic("b",20)+"</button>"+
 "<label class='q'>"+ic("s",20)+"<input type='search' placeholder='Søg efter film eller serie …' aria-label='Søg efter film eller serie' autocomplete='off' enterkeyhint='search'></label>"+
-"<div class='bch'><span class='bcav'>"+bcIc("gnist",19)+"</span><div><b>Buddy</b><span>Din hjælper på Stream365</span></div><button type='button' class='bcny' data-a='bcn' hidden>Ny samtale</button></div>"+
+"<div class='bch'><span class='bcav'>"+bfAv(38)+"</span><div><b>Buddy</b><span>Din hjælper på Stream365</span></div><button type='button' class='bcny' data-a='bcn' hidden>Ny samtale</button></div>"+
 "<button type='button' class='ib' data-a='close' aria-label='Luk'>"+ic("x",20)+"</button></div><div class='bd' tabindex='-1'></div>"+
 "<form class='bci' novalidate><input class='bcin' type='text' maxlength='500' placeholder='Skriv til Buddy …' aria-label='Skriv til Buddy' autocomplete='off' enterkeyhint='send'><button type='submit' class='bcgo' aria-label='Send'>"+bcIc("op",20)+"</button></form></div></div>";
 ov=root.querySelector(".ov");bd=root.querySelector(".bd");qi=root.querySelector("input");ov._host=h;bi=root.querySelector(".bcin");
@@ -747,13 +753,13 @@ return "<div class='bdc'"+(x.liste?" data-bs='"+(+x.liste)+"'":"")+"><button typ
 "<span class='bdx'>"+rl+"<b>"+esc(x.title)+"</b><span class='mu'>"+esc(meta)+"</span><span class='bdl'>"+esc(x.linje||"")+"</span></span></button>"+
 (x.kan_set?"<button type='button' class='bds' data-a='bs' data-r='"+esc(x.rolle)+"' data-k='"+x.type+"' data-id='"+(+x.id)+"'"+(BUDB?" disabled":"")+" aria-label='Har set "+esc(x.title)+"'>Har set den</button>":"")+"</div>";}
 function budSidst(){var s=BUDS;if(!s)return "";
-return "<div class='bdo' role='status'><span class='bdq'>Markeret som set: <b>"+esc(s.title)+"</b>."+(s.tak?" Tak – det har jeg noteret.":s.kan_bedoemmes?" Hvad syntes du?":"")+"</span>"+
+return "<div class='bdo' role='status'>"+bfFig(BF.udtryk.jubel,56,"flex:none")+"<span class='bdq'>Markeret som set: <b>"+esc(s.title)+"</b>."+(s.tak?" Tak – det har jeg noteret.":s.kan_bedoemmes?" Hvad syntes du?":"")+"</span>"+
 (s.kan_bedoemmes&&!s.tak?"<span class='bdv'><button type='button' data-a='bv' data-v='elsker'>Elsker den</button><button type='button' data-a='bv' data-v='kan_lide'>Kan lide den</button><button type='button' data-a='bv' data-v='ikke_for_mig'>Ikke for mig</button></span>":"")+
 "<span class='bdv'><button type='button' class='lk' data-a='bf'>Fortryd</button><button type='button' class='lk' data-a='bx'>Luk</button></span></div>";}
 function budHtml(){if(!BUD||!BUD.length)return "";
-return "<section class='bd' aria-labelledby='bdh'><div class='bdt'><span class='e bde'>BUDDY</span><h3 id='bdh'>Dine tre bud i dag</h3></div>"+budSidst()+"<div class='bdg'>"+BUD.map(budKort).join("")+"</div>"+
+return "<section class='bd' aria-labelledby='bdh'><div class='bdt'><span style='align-self:center'>"+bfAv(28)+"</span><span class='e bde'>BUDDY</span><h3 id='bdh'>Dine tre bud i dag</h3></div>"+budSidst()+"<div class='bdg'>"+BUD.map(budKort).join("")+"</div>"+
 // 3.41.0, trin S3: indgangen til gennemgangen "Hvad har du selv set?"
-(BUDG>0&&window.S365Profil&&window.S365Profil.gennemgang?"<div class='bdn'><span class='bdni' aria-hidden='true'>"+BUDG+"</span><span class='bdnt'><b>Hvad har du selv set?</b><span>"+(BUDG===1?"1 titel er":BUDG+" titler er")+" set på kontoen, uden at jeg ved, om det var dig. Fortæl mig det, så rammer jeg bedre.</span></span><button type='button' data-a='gen'>Gå dem igennem</button></div>":"")+"</section>";}
+(BUDG>0&&window.S365Profil&&window.S365Profil.gennemgang?"<div class='bdn'>"+bfFig(BF.udtryk.nysgerrig,56,"flex:none")+"<span class='bdni' aria-hidden='true'>"+BUDG+"</span><span class='bdnt'><b>Hvad har du selv set?</b><span>"+(BUDG===1?"1 titel er":BUDG+" titler er")+" set på kontoen, uden at jeg ved, om det var dig. Fortæl mig det, så rammer jeg bedre.</span></span><button type='button' data-a='gen'>Gå dem igennem</button></div>":"")+"</section>";}
 function budTryk(b,a){var pid=bPid();if(pid===undefined||BUDB)return;
 if(a==="bx"){BUDS=null;hyPaint();return;}
 if(a==="bv"){var s=BUDS;if(!s)return;BUDB=true;api("selvset",{pid:pid,hvad:"svar",type:s.type,id:s.id,svar:b.getAttribute("data-v")}).then(function(j){BUDB=false;if(BUDS===s&&j&&j.ok)s.tak=true;hyPaint();budFokus();}).catch(function(){BUDB=false;hyPaint();});hyPaint();return;}
@@ -929,7 +935,7 @@ var BC_CSS=".bc0{margin:2px 0 14px}.bcsl{margin:12px 0 7px;font:700 11px/1 "+FB+
 ".bcfa{margin:0 0 10px;padding:10px 12px;border:1px dashed var(--line,#3a4048);border-radius:12px;font-size:13.5px;color:var(--muted,#A3ABA8)}"+
 ".bcgv{all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;gap:10px;width:100%;margin:0 0 8px;padding:10px 12px;border:1px solid var(--line,#262A30);border-radius:12px;font:700 14px/1.25 "+FB+";color:var(--fg,#F4F5F6)}.bcgv i{flex:none;width:28px;height:28px;border-radius:8px;background:#1b1e3a;color:#b9b0ff;display:grid;place-items:center;font-style:normal}.bcgv span{display:block;font:500 12.5px/1.3 "+FB+";color:var(--muted,#A3ABA8)}";
 BC_CSS+=".bch,.bci{display:none}.sh.bm .q{display:none}.sh.bm .bch{flex:1;min-width:0;display:flex;align-items:center;gap:10px}.bch>div{flex:1;min-width:0}.bch b{display:block;font:800 17px/1.1 "+FT+"}.bch span{display:block;font:500 12.5px/1.3 "+FB+";color:var(--muted,#A3ABA8);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}"+
-".bcav{flex:none;width:38px;height:38px;border-radius:50%;display:grid!important;place-items:center;background:linear-gradient(135deg,#58D9AE,#8B7CFF);color:#062219!important}"+
+".bcav{flex:none;width:38px;height:38px;border-radius:50%;display:grid!important;place-items:center;background:#24352F;overflow:hidden;color:#062219!important}"+
 ".bcny{all:unset;box-sizing:border-box;cursor:pointer;flex:none;border:1px solid var(--line,#262A30);border-radius:999px;padding:9px 12px;font:700 12.5px/1 "+FB+";color:var(--fg,#F4F5F6);white-space:nowrap}.bcny[hidden]{display:none}"+
 ".sh.bm .bci{flex:none;display:flex;align-items:center;gap:8px;padding:10px 12px calc(12px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--line,#262A30);background:var(--bg,#0B0C0E)}"+
 ".bcin{all:unset;box-sizing:border-box;flex:1;min-width:0;height:48px;border-radius:999px;border:1px solid var(--line,#2f353c);background:var(--surface,#15171B);padding:0 16px;font:500 16px/1.2 "+FB+";color:var(--fg,#F4F5F6)}.bcin::placeholder{color:var(--muted,#A3ABA8)}.bcin:focus{border-color:#58D9AE}"+
@@ -946,7 +952,7 @@ function bcLuk(){BC.nr++;BC.ture=BC.ture.filter(function(t){return t.st==="ok";}
 function openBuddy(q){if(!bcOn()){open(q);return;}var frisk=!ov;if(frisk)open();if(Date.now()-(BC.sidst||0)>BC_GEM)bcNulstil();
 if(frisk){hist=[];VIEW="bc";}bcVis();if(q)bcAsk(String(q));else setTimeout(function(){if(bi&&!TOUCH())bi.focus();},80);}
 function bcBro(q,tom){if(!bcOn())return "";var k=q.length>44?q.slice(0,42)+"…":q;
-return "<div class='bcbr'>"+(tom?"<b>Ingen titler hedder det.</b><span>Buddy kan finde noget ud fra en beskrivelse.</span>":"<span>Var det ikke det, du ledte efter?</span>")+"<button type='button' data-a='bcbro' data-q='"+esc(q)+"'>"+bcIc("gnist",17)+"<span style='color:inherit;font:inherit'>Spørg Buddy om “"+esc(k)+"”</span></button></div>";}
+return "<div class='bcbr'>"+(tom?"<b>Ingen titler hedder det.</b><span>Buddy kan finde noget ud fra en beskrivelse.</span>":"<span>Var det ikke det, du ledte efter?</span>")+"<button type='button' data-a='bcbro' data-q='"+esc(q)+"'>"+bfAv(26)+"<span style='color:inherit;font:inherit'>Spørg Buddy om “"+esc(k)+"”</span></button></div>";}
 function bcSenesteHtml(){if(!bcOn())return "";var s=bcSeneste();if(!s.length)return "";var h="<div class='bc0'><div class='bcsl'>SENESTE SØGNINGER</div>";s.forEach(function(q){h+="<button type='button' class='bcrc' data-a='bcr' data-q='"+esc(q)+"'>"+bcIc("ur",17)+"<span>"+esc(q)+"</span></button>";});return h+"</div>";}
 function bcNorm(s){return String(s||"").toLowerCase().replace(/[^a-z0-9æøåäöéü ]+/g," ").replace(/\s+/g," ").trim();}
 function bcHusk(q){try{var l=JSON.parse(localStorage.getItem("s365soeg")||"[]").filter(function(x){return x!==q;});l.unshift(q);localStorage.setItem("s365soeg",JSON.stringify(l.slice(0,5)));}catch(e){}}
@@ -957,7 +963,7 @@ gnist:'<path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9zM19 16l
 function bcIc(n,s){return '<svg width="'+(s||18)+'" height="'+(s||18)+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+BC_I[n]+'</svg>';}
 function bcIntroHtml(){
 if(BC.prof===null){BC.prof=[];api("profil",{}).then(function(j){BC.prof=(j&&j.profiler)||[];if(ov&&VIEW==="bc"&&!BC.ture.length&&BC.prof.length>1)bcVis();}).catch(function(){});}
-var h="<div class='bc0'>",cur=bcHvem();
+var h="<div class='bc0'><div style='display:flex;justify-content:center;margin:2px 0 4px'>"+bfFig(BF.stor[bfTid()],120,"").replace("<img ","<img data-bf-stor ")+"</div>",cur=bcHvem();
 if(BC.prof.length>1){h+="<div class='bcsl'>HVEM SPØRGER?</div><div class='bcpf'>";BC.prof.forEach(function(p){var on=!cur.hele&&cur.pid===p.id;h+="<button type='button' data-a='bcp' data-p='"+p.id+"' aria-pressed='"+on+"' class='"+(on?"on":"")+"'>"+esc(p.navn)+"</button>";});
 h+="<button type='button' data-a='bcp' data-p='h' aria-pressed='"+!!cur.hele+"' class='"+(cur.hele?"on":"")+"'>Hele familien</button></div>";}
 h+="<div class='bcsl'>DET KAN BUDDY</div>";BC_KAN.forEach(function(k){h+="<button type='button' class='bckn' data-a='bcq' data-q='"+esc(k.eksempel)+"'><i>"+bcIc(k.ikon,18)+"</i><div><b>"+esc(k.titel)+"</b><span>“"+esc(k.eksempel)+"”</span></div></button>";});
@@ -999,8 +1005,8 @@ function bcOenskNu(key){var p=key.split(":");BC.w[key]="send";BC.keep=true;bcVis
 api("wish",{type:p[0],id:+p[1]}).then(function(j){BC.w[key]="ok";try{updateLeft(j.left);if(j.points!=null)loadPT();if(j.request_id&&j.eta!=null)ENDS[j.request_id]=Date.now()+j.eta*1000;refreshMine().then(refreshLive).catch(function(){});}catch(e){}if(ov&&VIEW==="bc"){BC.keep=true;bcVis();}})
 .catch(function(e){var m=e&&e.status===402;BC.w[key]=m?"mangler":"fejl:"+((e&&e.message)||"Det kan ikke lade sig gøre lige nu.");if(m){BC.ture.forEach(function(t){((t.r||{}).kort||[]).forEach(function(k){if(k.type+":"+k.id===key&&e.data&&e.data.points!=null){k.pris_point=e.data.points;if(e.data.balance!=null)k.har_point=e.data.balance;}});});}if(ov&&VIEW==="bc"){BC.keep=true;bcVis();}});}
 function bcTur(t,i){var h="<div class='bcme'>"+esc(t.q)+"</div>";
-if(t.st==="fejl"||t.st==="pause")return h+"<div class='bcbu'><p>"+(t.st==="pause"?"Buddy holder pause lige nu.":"Buddy svarer ikke lige nu. Prøv igen om lidt.")+"</p><div class='bcbt'><button type='button' class='p' data-a='bcig' data-q='"+esc(t.q)+"'>Prøv igen</button><button type='button' data-a='bcs' data-q='"+esc(t.q)+"'>Søg i kataloget i stedet</button></div></div>";
-if(t.st!=="ok")return h+"<div class='bcbu' role='status'><div class='bcsk'></div><div class='bcsk k'></div><div class='bcvt'><span>Buddy leder i biblioteket …</span><button type='button' data-a='bcx'>Annuller</button></div></div>";
+if(t.st==="fejl"||t.st==="pause")return h+"<div class='bcbu'>"+bfFig(BF.udtryk.undskyld,64,"float:left;margin:0 10px 4px 0")+"<p>"+(t.st==="pause"?"Buddy holder pause lige nu.":"Buddy svarer ikke lige nu. Prøv igen om lidt.")+"</p><div class='bcbt' style='clear:both'><button type='button' class='p' data-a='bcig' data-q='"+esc(t.q)+"'>Prøv igen</button><button type='button' data-a='bcs' data-q='"+esc(t.q)+"'>Søg i kataloget i stedet</button></div></div>";
+if(t.st!=="ok")return h+"<div class='bcbu' role='status'>"+bfFig(BF.udtryk.leder,64,"float:left;margin:0 10px 4px 0")+"<div class='bcsk'></div><div class='bcsk k'></div><div class='bcvt'><span>Buddy leder i biblioteket …</span><button type='button' data-a='bcx'>Annuller</button></div></div>";
 var r=t.r,alle=!!BC.alle[i],tr=r.trin||[],syn=r.synlige_trin||3,fold=tr.length>syn+1&&!alle;h+="<div class='bcbu'>";
 if(r.tekst)h+="<p>"+esc(r.tekst)+"</p>";
 if(tr.length){h+="<ol class='bcol'>";(fold?tr.slice(0,syn):tr).forEach(function(x){h+="<li><span>"+esc(x)+"</span></li>";});h+="</ol>";if(fold)h+="<button type='button' class='bclk' data-a='bct' data-i='"+i+"'>Vis alle "+tr.length+" trin</button>";}
@@ -1040,8 +1046,9 @@ function bcNulstil(){BC.nr++;BC.ture=[];BC.chat=null;BC.alle={};BC.gl=false;BC.f
 function bcFab(){var on=bcOn(),el=document.querySelector("[data-s365-buddyknap]");try{document.documentElement.classList.toggle("s365-buddy",on);}catch(e){}
 if(!on){if(el)el.remove();return;}
 var skjul=!!ov||document.documentElement.style.overflow==="hidden";       /* 3.51.1: et åbent vindue (søgning, Buddy, Min konto, Hvem ser?) låser siden – så er knappen væk, ikke bare dæmpet bag vinduet */
+try{bfOpdater(el&&el.shadowRoot);bfOpdater(document);if(typeof root!=="undefined"&&root)bfOpdater(root);}catch(e){}
 if(el){el.style.display=skjul?"none":"";return;}if(!document.body)return;el=document.createElement("div");if(skjul)el.style.display="none";el.setAttribute("data-s365-buddyknap","");var r=el.attachShadow({mode:"open"});
-r.innerHTML="<style>button{all:unset;box-sizing:border-box;cursor:pointer;position:fixed;right:16px;bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:15;height:54px;padding:0 18px 0 14px;border-radius:999px;display:flex;align-items:center;gap:8px;background:linear-gradient(135deg,#58D9AE,#8B7CFF);color:#062219;font:800 15px/1 "+FB+";box-shadow:0 8px 24px rgba(0,0,0,.55);-webkit-tap-highlight-color:transparent}button:focus-visible{outline:3px solid #fff;outline-offset:2px}@media print{button{display:none}}</style><button type='button' aria-label='Spørg Buddy'>"+bcIc("gnist",20)+"Buddy</button>";
+r.innerHTML="<style>button{all:unset;box-sizing:border-box;cursor:pointer;position:fixed;right:16px;bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:15;height:54px;padding:0 18px 0 6px;border-radius:999px;display:flex;align-items:center;gap:9px;background:linear-gradient(135deg,#58D9AE,#F2B84B);color:#062219;font:800 15px/1 "+FB+";box-shadow:0 8px 24px rgba(0,0,0,.55);-webkit-tap-highlight-color:transparent}button:focus-visible{outline:3px solid #fff;outline-offset:2px}@media print{button{display:none}}</style><button type='button' aria-label='Spørg Buddy'>"+bfAv(42)+"Buddy</button>";
 r.querySelector("button").addEventListener("click",function(){openBuddy();});document.body.appendChild(el);}
 bcFab();setInterval(bcFab,2000);
 try{new MutationObserver(bcFab).observe(document.documentElement,{attributes:true,attributeFilter:["style"]});}catch(e){}
@@ -1052,4 +1059,6 @@ import json as _json
 
 from buddy_kan import til_guiden_js as _kan
 
-FIND_JS = FIND_JS.replace("__BUDDY_KAN__", _json.dumps(_kan(), ensure_ascii=False))   # 3.51.0: forslagene på Buddys startskærm kommer fra buddy_kan.py
+FIND_JS = FIND_JS.replace("__BUDDY_KAN__", _json.dumps(_kan(), ensure_ascii=False))
+from buddy_figur import til_guiden_js as _fig   # noqa: E402
+FIND_JS = FIND_JS.replace("__BUDDY_FIG__", _json.dumps(_fig(), ensure_ascii=False))   # 3.52.0: Buddys figur og tider kommer fra buddy_figur.py   # 3.51.0: forslagene på Buddys startskærm kommer fra buddy_kan.py

@@ -2016,6 +2016,17 @@ def _icon(name):
 for _n in ICONS:
     app.add_api_route("/" + _n, (lambda n: (lambda: _icon(n)))(_n), methods=["GET"], include_in_schema=False)
 
+# 3.52.0: Buddys figur (popcorn-maskotten) – billederne hentes uden login som ikonerne; kun filerne i mappen kan hentes
+from buddy_figur import MAPPE as BUDDY_DIR, filer as _buddy_filer   # noqa: E402
+BUDDY_FILER = set(_buddy_filer())
+
+
+@app.get("/buddy/{name}")
+def buddy_figur(name: str):
+    if name not in BUDDY_FILER:
+        return JSONResponse({"detail": "findes ikke"}, status_code=404)
+    return FileResponse(os.path.join(BUDDY_DIR, name), media_type="image/webp", headers={"Cache-Control": "public, max-age=604800"})
+
 
 @app.get("/robots.txt")
 def robots():

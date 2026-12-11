@@ -1,0 +1,103 @@
+"""Fangarr 3.52.0: laver Buddys figurer (popcorn-maskotten) til guiden ud fra de frie PNG-filer.
+
+Brug:  python3 scripts/lav_buddy_figurer.py <mappe med de frie PNG-filer>
+Mappen er "Popcorn-maskot frie PNG" (01-master.png … 26-jul.png, 2048×2048 med gennemsigtig baggrund).
+Filerne lægges i nyt-login/buddy/ som WebP. Hvilken figur der bruges hvornår, står i nyt-login/buddy_figur.py.
+Kræver opencv-python-headless og numpy (kun når billederne laves – ikke i guiden).
+"""
+import os
+import sys
+
+import cv2
+import numpy as np
+
+UD = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "nyt-login", "buddy")
+BAGGRUND = (47, 53, 36)          # #24352F (BGR) – den mørke mint-cirkel bag avataren (udgave B, valgt 11. dec.)
+
+# avatar (runde): tid på dagen -> figur. "dag" er nærbilledet (udgave B); de andre skæres ud af hele figurer.
+AVATAR = {"morgen": "24-morgen", "dag": "15-naerbillede", "aften": "12-3d-briller", "nat": "25-nat", "jul": "26-jul"}
+STOR = {"morgen": "24-morgen", "dag": "04-vinker", "aften": "19-sidder", "nat": "25-nat", "jul": "26-jul"}
+UDTRYK = {"leder": "06-leder", "undskyld": "14-undskyld", "nysgerrig": "05-nysgerrig", "jubel": "07-jubel"}
+HUE = {"25-nat", "26-jul"}       # figurer med hue: bredere udsnit, så huen kommer med
+
+
+def laes(mappe, navn):
+    im = cv2.imread(os.path.join(mappe, navn + ".png"), cv2.IMREAD_UNCHANGED)
+    if im is None or im.shape[2] != 4:
+        sys.exit("mangler eller er ikke gennemsigtig: %s.png" % navn)
+    return im
+
+
+def ansigt(im, navn):
+    """Øverste del af figuren (popcorn og ansigt) som kvadrat."""
+    if navn == "15-naerbillede":
+        return im
+    ys, _ = np.where(im[..., 3] > 30)
+    x0, x1 = (430, 1590) if navn in HUE else (540, 1510)
+    w, y0 = x1 - x0, max(0, ys.min() - 10)
+    ud = np.zeros((w, w, 4), np.uint8)
+    y1 = min(y0 + w, im.shape[0])
+    ud[: y1 - y0] = im[y0:y1, x0:x1]
+    return ud
+
+
+def avatar(f, px):
+    s = 1024
+    b = np.zeros((s, s, 4), np.uint8)
+    cv2.circle(b, (s // 2, s // 2), s // 2 - 6, BAGGRUND + (255,), -1, cv2.LINE_AA)
+    inner = cv2.resize(f, (int(s * .86), int(s * .86)), interpolation=cv2.INTER_AREA)
+    o, y = (s - inner.shape[1]) // 2, s - inner.shape[0]
+    roi = b[y:, o:o + inner.shape[1]]
+    a = inner[..., 3:4] / 255.0
+    roi[..., :3] = (inner[..., :3] * a + roi[..., :3] * (1 - a)).astype(np.uint8)
+    m = np.zeros((s, s), np.uint8)
+    cv2.circle(m, (s // 2, s // 2), s // 2 - 6, 255, -1, cv2.LINE_AA)
+    b[..., 3] = m
+    return mindre(b, px)
+
+
+def tæt(im):
+    """Figuren beskåret tæt (kvadrat med lidt luft)."""
+    ys, xs = np.where(im[..., 3] > 20)
+    x0, x1, y0, y1 = xs.min(), xs.max(), ys.min(), ys.max()
+    s = int(max(x1 - x0, y1 - y0) * 1.04)
+    cx, cy = (x0 + x1) // 2, (y0 + y1) // 2
+    ud = np.zeros((s, s, 4), np.uint8)
+    X0, Y0 = cx - s // 2, cy - s // 2
+    sx0, sy0, sx1, sy1 = max(X0, 0), max(Y0, 0), min(X0 + s, im.shape[1]), min(Y0 + s, im.shape[0])
+    ud[sy0 - Y0:sy1 - Y0, sx0 - X0:sx1 - X0] = im[sy0:sy1, sx0:sx1]
+    return ud
+
+
+def mindre(im, px):
+    r = cv2.resize(im, (px, px), interpolation=cv2.INTER_AREA)
+    if px <= 128:
+        bl = cv2.GaussianBlur(r[..., :3], (0, 0), 0.8)
+        r[..., :3] = cv2.addWeighted(r[..., :3], 1.4, bl, -0.4, 0)
+    return r
+
+
+def gem(navn, im):
+    sti = os.path.join(UD, navn + ".webp")
+    cv2.imwrite(sti, im, [cv2.IMWRITE_WEBP_QUALITY, 88])
+    print("%-22s %5.1f kB" % (navn + ".webp", os.path.getsize(sti) / 1024))
+
+
+def main():
+    if len(sys.argv) != 2:
+        sys.exit(__doc__)
+    mappe = sys.argv[1]
+    os.makedirs(UD, exist_ok=True)
+    for f in os.listdir(UD):
+        if f.endswith(".webp"):
+            os.remove(os.path.join(UD, f))
+    for tid, navn in AVATAR.items():
+        gem("av-" + tid, avatar(ansigt(laes(mappe, navn), navn), 128))
+    for tid, navn in STOR.items():
+        gem("stor-" + tid, mindre(tæt(laes(mappe, navn)), 320))
+    for u, navn in UDTRYK.items():
+        gem("udtryk-" + u, mindre(tæt(laes(mappe, navn)), 192))
+
+
+if __name__ == "__main__":
+    main()
