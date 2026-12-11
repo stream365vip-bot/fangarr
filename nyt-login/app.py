@@ -1989,50 +1989,57 @@ _WL_TMDB = {}
 
 
 def _wl_tmdb(h, key):
-    """TMDB-id for én titel i Plex' katalog (husket, så hele listen ikke slås op hver gang)."""
+    """TMDB-id, år og plakat for én titel i Plex' katalog (husket, så hele listen ikke slås op hver gang)."""
     key = str(key or "")
     if not key:
-        return ""
+        return {}
     if key in _WL_TMDB:
         return _WL_TMDB[key]
-    tm = ""
     try:
         m = httpx.get(f"https://discover.provider.plex.tv/library/metadata/{key}", headers=h, timeout=10, params={"includeGuids": 1})
         md = ((m.json() if m.content else {}).get("MediaContainer") or {}).get("Metadata") or [{}]
-        tm = next((g.get("id", "")[7:] for g in md[0].get("Guid") or [] if str(g.get("id", "")).startswith("tmdb://")), "")
     except Exception:
-        return ""
-    _WL_TMDB[key] = tm
-    return tm
+        return {}
+    d = md[0]
+    tm = next((g.get("id", "")[7:] for g in d.get("Guid") or [] if str(g.get("id", "")).startswith("tmdb://")), "")
+    ud = {"tmdb": tm, "year": str(d.get("year") or ""), "thumb": d.get("thumb") if str(d.get("thumb") or "").startswith("https://") else ""}
+    if tm:
+        _WL_TMDB[key] = ud
+    return ud
 
 
 def plex_watchlist_alle(token):
     """Hele Plex-kontoens watchlist med TMDB-id – kun til kontoens admin."""
-    h = {**plex_headers(token), "Accept": "application/json"}
+    # 3.57.4: Plex svarede 400 på forespørgslen i 3.57.3. Nu som Overseerr gør det: kun title/type + Guid, sortering efter dato,
+    # og sidestørrelsen i hovederne (X-Plex-Container-Start/-Size) – ikke som parametre. Hentes i sider à 50.
     md, status = [], 0
-    for host in ("https://discover.provider.plex.tv", "https://metadata.provider.plex.tv"):   # 3.57.3: prøv begge steder (Plex har flyttet listen)
-        r = httpx.get(host + "/library/sections/watchlist/all", headers=h, timeout=20,
-                      params={"includeGuids": 1, "includeFields": "title,type,year,ratingKey,thumb,guid", "includeElements": "Guid",
-                              "X-Plex-Container-Start": 0, "X-Plex-Container-Size": 300})
+    for start in range(0, 500, 50):
+        h = {**plex_headers(token), "Accept": "application/json", "X-Plex-Container-Start": str(start), "X-Plex-Container-Size": "50"}
+        r = httpx.get("https://discover.provider.plex.tv/library/sections/watchlist/all", headers=h, timeout=20,
+                      params={"includeFields": "title,type", "includeElements": "Guid", "sort": "watchlistedAt:desc"})
         status = r.status_code
         if r.status_code == 401:
             return None
+        if r.status_code != 200:
+            log.warning("Watchlist (hele listen): Plex svarede %s: %s", r.status_code, (r.text or "")[:200])
+            break
         try:
-            md = ((r.json() if r.content else {}).get("MediaContainer") or {}).get("Metadata") or []
+            mc = (r.json() if r.content else {}).get("MediaContainer") or {}
         except ValueError:
-            md = []
-        if md:
+            break
+        side = mc.get("Metadata") or []
+        md += side
+        if len(side) < 50 or len(md) >= int(mc.get("totalSize") or 0):
             break
     log.info("Watchlist (hele listen): Plex svarede %s med %d titler", status, len(md))
-    out = []
+    out, hh = [], {**plex_headers(token), "Accept": "application/json"}
     for m in md:
-        tm = next((g.get("id", "")[7:] for g in m.get("Guid") or [] if str(g.get("id", "")).startswith("tmdb://")), "")
-        if not tm.isdigit():
-            tm = _wl_tmdb(h, m.get("ratingKey") or str(m.get("guid") or "").rsplit("/", 1)[-1])   # 3.57.2: listen har ikke altid TMDB-id med
+        ex = _wl_tmdb(hh, m.get("ratingKey") or str(m.get("guid") or "").rsplit("/", 1)[-1])     # år og plakat kommer ikke med i listen
+        tm = next((g.get("id", "")[7:] for g in m.get("Guid") or [] if str(g.get("id", "")).startswith("tmdb://")), "") or ex.get("tmdb", "")
         if not tm.isdigit():
             continue
-        out.append({"type": "tv" if m.get("type") == "show" else "movie", "id": int(tm), "title": m.get("title") or "", "year": str(m.get("year") or ""),
-                    "poster": m.get("thumb") if str(m.get("thumb") or "").startswith("https://") else ""})
+        out.append({"type": "tv" if m.get("type") == "show" else "movie", "id": int(tm), "title": m.get("title") or "",
+                    "year": str(m.get("year") or ex.get("year") or ""), "poster": ex.get("thumb") or ""})
     log.info("Watchlist (hele listen): %d af %d titler fundet med TMDB-id", len(out), len(md))
     return out
 
