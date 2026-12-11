@@ -2008,12 +2008,22 @@ def _wl_tmdb(h, key):
 
 def plex_watchlist_alle(token):
     """Hele Plex-kontoens watchlist med TMDB-id – kun til kontoens admin."""
-    h = plex_headers(token)
-    r = httpx.get("https://discover.provider.plex.tv/library/sections/watchlist/all", headers=h, timeout=20,
-                  params={"includeGuids": 1, "X-Plex-Container-Start": 0, "X-Plex-Container-Size": 300})
-    if r.status_code == 401:
-        return None
-    md = ((r.json() if r.content else {}).get("MediaContainer") or {}).get("Metadata") or []
+    h = {**plex_headers(token), "Accept": "application/json"}
+    md, status = [], 0
+    for host in ("https://discover.provider.plex.tv", "https://metadata.provider.plex.tv"):   # 3.57.3: prøv begge steder (Plex har flyttet listen)
+        r = httpx.get(host + "/library/sections/watchlist/all", headers=h, timeout=20,
+                      params={"includeGuids": 1, "includeFields": "title,type,year,ratingKey,thumb,guid", "includeElements": "Guid",
+                              "X-Plex-Container-Start": 0, "X-Plex-Container-Size": 300})
+        status = r.status_code
+        if r.status_code == 401:
+            return None
+        try:
+            md = ((r.json() if r.content else {}).get("MediaContainer") or {}).get("Metadata") or []
+        except ValueError:
+            md = []
+        if md:
+            break
+    log.info("Watchlist (hele listen): Plex svarede %s med %d titler", status, len(md))
     out = []
     for m in md:
         tm = next((g.get("id", "")[7:] for g in m.get("Guid") or [] if str(g.get("id", "")).startswith("tmdb://")), "")
@@ -2023,6 +2033,7 @@ def plex_watchlist_alle(token):
             continue
         out.append({"type": "tv" if m.get("type") == "show" else "movie", "id": int(tm), "title": m.get("title") or "", "year": str(m.get("year") or ""),
                     "poster": m.get("thumb") if str(m.get("thumb") or "").startswith("https://") else ""})
+    log.info("Watchlist (hele listen): %d af %d titler fundet med TMDB-id", len(out), len(md))
     return out
 
 

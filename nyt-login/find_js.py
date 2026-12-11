@@ -219,7 +219,7 @@ function vvFit(){var v=window.visualViewport;if(!ov||!v)return;var lukket=v.heig
 try{if(window.visualViewport){visualViewport.addEventListener("resize",vvFit);visualViewport.addEventListener("scroll",vvFit);}}catch(e){}
 function leftText(){if(!LEFT)return "";if(LEFT.family)return "Ubegrænset";if(PTon())return pn(LEFT.points)+" Stream-point";var f=LEFT.film||0,t=LEFT.tv||0;
 return f+" film"+(t?" · "+t+" sæson"+(t===1?"":"er"):"")+" tilbage";}
-function leftPill(){if(!LEFT)return "";if(LEFT.family)return "<strong>∞</strong><span>ubegrænset</span>";if(PTon())return "<strong style='display:inline-flex;align-items:center;gap:5px'>"+coin(16)+pn(LEFT.points)+"<span aria-hidden='true'>&nbsp;pt</span></strong><span class='vh'> point</span>";var n=(LEFT.film||0)+(LEFT.tv||0);
+function leftPill(){if(!LEFT)return "";if(LEFT.family)return "<strong>∞</strong><span>ubegrænset</span>";if(PTon())return "<strong style='display:inline-flex;align-items:center;gap:5px'>"+coin(22)+pn(LEFT.points)+"<span aria-hidden='true'>&nbsp;pt</span></strong><span class='vh'> point</span>";var n=(LEFT.film||0)+(LEFT.tv||0);
 return n?"<strong>"+n+"</strong><span>ønske"+(n===1?"":"r")+"</span>":"<strong>+</strong><span>få flere</span>";}
 function updateLeft(l){if(l)LEFT=l;if(PTon()&&!PT)loadPT().then(function(){if(ov&&VIEW==="start")startView();});document.querySelectorAll("[data-s365-find-bar]").forEach(function(h){h.shadowRoot&&h.shadowRoot.querySelectorAll(".l").forEach(function(x){x.innerHTML=leftPill();x.title=leftText();});});}
 function setMine(w){var old={};MINE.forEach(function(x){old[x.id]=x.phase;});MINE=w||[];var now=Date.now();
