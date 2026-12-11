@@ -181,7 +181,10 @@ def titler():
                                      "ord": frozenset(str(o).strip().lower() for o in (f.get("noegleord") or []) if str(o).strip()),
                                      "stemmer": f.get("stemmer") or 0, "bedoemmelse": f.get("bedoemmelse"), "sprog": f.get("sprog") or "",
                                      "samling": (f.get("samling") or {}).get("id") if isinstance(f.get("samling"), dict) else None,
-                                     "samling_kendt": "samling" in f or r["kind"] != "movie", "nt": _norm(r["title"] or "")}
+                                     "samling_kendt": "samling" in f or r["kind"] != "movie", "nt": _norm(r["title"] or ""),
+                                     # 3.55.0: dansk og original titel fra TMDB ("Ringenes Herre" = The Lord of the Rings), aldersmærker og TMDB's genrer
+                                     "nt_alt": frozenset(_norm(x) for x in (f.get("titel"), f.get("original")) if x and _norm(x) != _norm(r["title"] or "")),
+                                     "alder": f.get("alder") or {}, "genre_ids": tuple(f.get("genrer") or ())}
     sj, df = _sjaelden(P, T)
     ordv = _ordvaegte(T)
     K = ordsort.kategorier()

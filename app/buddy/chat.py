@@ -24,15 +24,16 @@ from . import ai, forside, guide, katalog, mere, motor, profil, selvset, setreg
 
 D = {}
 MAX_TEGN, MAX_DOEGN, MAX_SAMTALE, UDLOEB_MIN, SLET_DAGE, RUNDER, MAX_KORT = 500, 40, 20, 45, 14, 5, 4
-MAX_KORT_NAVN = 8                # 3.49.3: "alle Olsen-banden-filmene" – flere kort, når kunden beder om alt med et bestemt navn
+MAX_KORT_NAVN = 12                # 3.49.3: "alle Olsen-banden-filmene" – flere kort, når kunden beder om alt med et bestemt navn
 MAX_DOEGN_TEST = 400            # 3.49.2: konti, der er mærket som testkonti i Fangarr › Guide › Buddy, kan afprøve uden at ramme loftet på 40
 PAUSE = "Buddy holder lige en pause for i dag. Du kan stadig søge og ønske som normalt – Buddy er klar igen i morgen."
 GENRER = [p["key"] for p in katalog.PUNKTER if p["gruppe"] == "genrer"]
 TRAEK = [p["key"] for p in katalog.PUNKTER if p["gruppe"] in ("stemning", "tempo", "miljo")] + ["animation", "miniserie", "familievenlig"]
-UNDGAA = list(motor.SPAER)
+UNDGAA = list(motor.SPAER) + ["animation"]      # 3.55.0: "ikke tegnefilm"
 NORDISK = ("da", "sv", "no", "nb", "nn", "is", "fi")
 MIN_FILM = 60                    # "en film" er mindst en time – kortere specials vises kun, når kunden selv beder om noget kort
 IKKE_SJOV = ("drama", "krimi", "thriller", "action", "gys", "krig", "scifi", "fantasy")
+OVERSET_MIN, OVERSET_BED = 60, 6.8
 KENDT_MIN, KENDT_TRAEK = 400, 3.0  # 3.54.5: under 400 stemmer hos TMDB tæller ikke som "kendt"
 TUNG_TRAEK = 4.0                  # 3.54.6: komedier, der også er krimi/thriller/action m.m., langt bagud ved "noget sjovt"
 DRAMA_TRAEK = 2.5               # 3.54.4: så meget holdes dramaer tilbage, når kunden vil have noget sjovt (komedie uden drama)
@@ -49,15 +50,17 @@ VAERKTOEJER = [
          "type": {"type": "string", "enum": ["film", "serie", "begge"]},
          "genrer": {"type": "array", "items": {"type": "string", "enum": GENRER}, "description": "Genrer, titlen SKAL have. Højst to."},
          "traek": {"type": "array", "items": {"type": "string", "enum": TRAEK}, "description": "Stemning, tempo og miljø, der trækker en titel op. Ikke et krav."},
-         "undgaa": {"type": "array", "items": {"type": "string", "enum": UNDGAA}, "description": "Det, titlen IKKE må indeholde tydeligt: vold, uhygge, tung, sex, sprog (groft sprog)."},
+         "undgaa": {"type": "array", "items": {"type": "string", "enum": UNDGAA}, "description": "Det, titlen IKKE må indeholde tydeligt: vold, uhygge, tung, sex, sprog (groft sprog), animation (\"ikke tegnefilm\")."},
          "max_minutter": {"type": "integer", "description": "Højeste spilletid for en film. Sættes den, søges der kun i film."},
          "min_minutter": {"type": "integer"},
          "max_timer_i_alt": {"type": "number", "description": "Højeste samlede spilletid for en hel serie, i timer. Sættes den, søges der kun i serier, hvor længden er kendt."},
          "max_afsnit": {"type": "integer", "description": "Højeste antal afsnit i en serie."},
+         "max_afsnit_minutter": {"type": "integer", "description": "Højeste længde pr. afsnit i minutter (fx 30 til frokostpausen eller sengetid). Søger i serier – og i film, der er kortere end det."},
+         "person": {"type": "string", "description": "En skuespiller eller instruktør, der SKAL være med. Brug den, når kunden kombinerer en person med andre krav (\"en sjov film med Tom Hanks under 2 timer\")."},
          "sprog": {"type": "string", "enum": ["dansk", "nordisk", "engelsk"], "description": "Originalsprog. \"Danske film/serier\" betyder ALTID sprog: dansk – ikke dansk_tale."},
          "boern": {"type": "boolean", "description": "Kun titler, der er mærket som familievenlige. Sæt den, når kunden nævner børn."},
          "dansk_tale": {"type": "boolean", "description": "Kun titler med dansk tale (dansk originalsprog eller dansk lydspor, fx dubbede børnefilm). Brug den KUN, når kunden siger dansk tale, på dansk eller dubbet – aldrig for \"danske film\"."},
-         "jul": {"type": "boolean", "description": "Sæt den, når kunden selv nævner jul eller julekalender. Ellers vises julekalendere ikke."},
+         "jul": {"type": "boolean", "description": "Kun titler om jul (julefilm, julekalendere). Sæt den, når kunden beder om jul. Ellers vises julekalendere ikke."},
          "fra_aar": {"type": "integer"}, "til_aar": {"type": "integer"},
          "ligner": {"type": "string", "description": "Titlen på noget, det skal ligne."},
          "titel": {"type": "string", "description": "Ord i titlen eller navnet på en filmserie, fx 'Olsen-banden' eller 'Harry Potter'. Brug det, når kunden vil se alle film eller serier med et bestemt navn. Giver alle, der passer – også dem, husstanden har set."},
@@ -95,6 +98,14 @@ Sådan arbejder du:
 - Virker noget ikke, eller spørger kunden, hvordan man gør noget, bruger du hjaelp. Er der driftproblemer lige nu, siger du det først. Er det en fejl på én bestemt titel, laver du et udkast med fejl_udkast.
 - Tilføj kun stemning (traek) som feelgood, når kunden selv beder om noget hyggeligt, varmt eller feelgood. "Noget sjovt" er genren komedie – intet andet.
 - "En god …", "den bedste …", "noget populært": sæt kendte.
+- Justerer kunden en søgning ("kortere", "helst dansk", "ikke tegnefilm"), så søg altid igen – med de tidligere krav plus ændringen. Svar aldrig uden nye kort.
+- Børn er højst 12 år (boern). Teenagere på 13+ får IKKE boern – brug i stedet undgaa (fx sex) og ingen familiefilm.
+- "Date night", "en film i aften til os to": type film.
+- "Korte afsnit", "20 minutter", "til sengetid": max_afsnit_minutter (ikke max_afsnit).
+- "Ikke tegnefilm": undgaa animation. En skuespiller eller instruktør sammen med andre krav: person.
+- Spørger kunden efter alle film i en filmserie, så sæt titel. Sig kun, at en titel mangler, hvis den ikke er blandt kortene og opslaget viser det.
+- Kort med tilstand "plex" kan ses nu. Kort med tilstand "kan" ligger IKKE på Stream365 endnu, men kan ønskes – sig aldrig begge dele om samme titel.
+- Beskriv kun titler med det, der står på kortet (linje, år, originalsprog, dansk tale). Kald kun noget dansk, nordisk eller norsk, hvis originalsproget siger det. Find ikke på detaljer om handlingen.
 - Når der vises kort, så skriv ingen punktliste med titlerne – kortene viser dem. Én eller to sætninger er nok.
 - Gentag ikke beskrivelser, du er i tvivl om – skriv hellere kort, hvad slags titel det er (fx "en dansk komedie fra 1990").
 - "Hvad kan jeg se?", "hvad skal vi se?", "giv mig et forslag" og lignende betyder, at kunden vil have noget at se NU: kald soeg_bibliotek uden krav (den bruger profilens smag) og vis tre titler. Det er ikke et spørgsmål om, hvad du kan.
@@ -214,11 +225,11 @@ def _kort_plex(keys, detaljer=False):
                    "linje": besk.get(k, ""), "maerker": [mere.ORD[p] for _, p in staerke[:3]], "tilstand": "plex",
                    "tilstand_tekst": "Ligger på Stream365 og kan ses nu. Skal ikke ønskes og koster ikke point.", "kan_oenskes": False,
                    "bedoemmelse": round(float(t["bedoemmelse"]), 1) if t.get("bedoemmelse") else None,
-                   "dansk_tale": True if t["sprog"] == "da" or "da" in (lyd.get(k) or ()) else (False if k in lyd else None)})
+                   "dansk_tale": True if t["sprog"] == "da" or "da" in (lyd.get(k) or ()) else (False if k in lyd else None), "originalsprog": t["sprog"] or None})
         if k[0] == "tv" and k in ser:
             ud[-1].update({a: b for a, b in zip(("saesoner", "afsnit", "timer_i_alt"), ser[k]) if b})
         if detaljer:
-            ud[-1]["indhold"] = {u: _grad(t["graenser"].get(u)) for u in UNDGAA}
+            ud[-1]["indhold"] = {u: _grad(t["graenser"].get(u)) for u in motor.SPAER}
             ud[-1]["advarsler"] = adv.get(k, [])
             ud[-1]["indhold_note"] = "Vi ved kun dette. Om der er blod, eller hvor meget der vises, ved vi ikke."
     return ud
@@ -227,6 +238,36 @@ def _kort_plex(keys, detaljer=False):
 _SER = {"at": 0, "d": {}}
 JUL_ORD = {"christmas", "advent calendar", "julekalender", "christmas calendar", "advent"}      # TMDB's nøgleord
 JUL_TITEL = re.compile(r"(?i)(^|[^a-zæøå])(jul|julen|julens|juleønske|julekalender|nissebanden|nisse|nisserne|pyrus|christmas)([^a-zæøå]|$)|^jule|^the julekalender")
+
+
+_JUL = {"at": 0, "d": set()}
+JUL_TEKST = re.compile(r"(?i)\b(jul|julen|juleaften|julefrokost|christmas|xmas|santa|julemand\w*|nisse\w*)\b")
+
+
+def _jul_titler():
+    """3.55.0: titler om jul – TMDB's nøgleord, titlen eller beskrivelsen. "jul: true" er et krav, ikke kun en tilladelse. Huskes i 10 min."""
+    if time.time() - _JUL["at"] > 600:
+        d = set()
+        for r in _rows("SELECT kind, tmdb, title, beskrivelse, facts FROM b_title WHERE i_plex=1 AND facts IS NOT NULL"):
+            try:
+                f = json.loads(r["facts"]) or {}
+            except (ValueError, TypeError):
+                continue
+            ord_ = {str(o).strip().lower() for o in f.get("noegleord") or []}
+            tekst = " ".join(str(x or "") for x in (r["title"], f.get("titel"), r["beskrivelse"], f.get("tekst_da")))
+            if ord_ & JUL_ORD or JUL_TITEL.search(r["title"] or "") or len(JUL_TEKST.findall(tekst)) >= 2 or (ord_ & {"christmas", "christmas eve", "santa claus"}):
+                d.add((r["kind"], r["tmdb"]))
+        _JUL.update(at=time.time(), d=d)
+    return _JUL["d"]
+
+
+BOERN_NEJ = {"R", "NC-17", "TV-MA", "TV-14", "PG-13", "15", "18", "16"}    # 3.55.0: amerikanske/danske aldersmærker, der ikke er til børn
+VOKSEN = {"R", "NC-17", "TV-MA", "18"}                                 # ... og som ikke passer til "uden vold/sex/groft sprog"
+
+
+def _alder_nej(t, graense):
+    a = t.get("alder") or {}
+    return any(str(v).strip().upper() in graense for v in a.values())
 
 
 def _julekalender(key, t):
@@ -309,7 +350,7 @@ def _find_i_katalog(tekst, aar=None):
     n = motor._norm(str(tekst or ""))
     if len(n) < 2:
         return None
-    hits = [k for k, t in T.items() if t["nt"] == n]
+    hits = [k for k, t in T.items() if t["nt"] == n] or [k for k, t in T.items() if n in (t.get("nt_alt") or ())]
     if not hits:
         navne = {}
         for k, t in T.items():
@@ -341,7 +382,12 @@ def soeg_bibliotek(uid, pid, k, _uden=False, skjul=None):
     except (TypeError, ValueError):
         mt = None
     ma = _tal(k.get("max_afsnit"))
-    ser = _serier() if (mt or ma) else {}
+    mam = _tal(k.get("max_afsnit_minutter"))
+    pers = None
+    if k.get("person"):                                # 3.55.0: person + andre krav i samme søgning
+        pp = med_person(uid, {"navn": k["person"], "_alle": True})
+        pers = set(pp.get("_noegler") or [])
+    ser = _serier() if (mt or ma or mam) else {}
     if mt or ma:
         typ, mx, mn = "serie", None, None              # samlet længde og antal afsnit findes kun for serier
     if (mx or mn) and not typ:
@@ -352,13 +398,14 @@ def soeg_bibliotek(uid, pid, k, _uden=False, skjul=None):
     sprog, fra, til = k.get("sprog"), _tal(k.get("fra_aar")), _tal(k.get("til_aar"))
     navn = _flad(k.get("titel"))
     navn = navn if len(navn) >= 3 else ""
-    antal = max(1, min(MAX_KORT_NAVN if navn else 6, _tal(k.get("antal")) or (MAX_KORT_NAVN if navn else 3)))
+    antal = MAX_KORT_NAVN if navn else max(1, min(6, _tal(k.get("antal")) or 3))      # 3.55.0: "alle X-filmene" viser altid alle (højst 12)
     i_serie = set()
     if navn:                                           # 3.49.3: alle titler med navnet – plus resten af de filmserier (TMDB's samlinger), de hører til
-        ramt = {key for key, t in T.items() if navn in _flad(t["title"])}
+        ramt = {key for key, t in T.items() if navn in _flad(t["title"]) or any(navn in _flad(a) for a in t.get("nt_alt") or ())}
         saml = {T[key]["samling"] for key in ramt if T[key].get("samling")}
         i_serie = ramt | {key for key, t in T.items() if t.get("samling") in saml}
     dansk, jul = bool(k.get("dansk_tale")), bool(k.get("jul"))
+    juls = _jul_titler() if jul else set()
     lyd = _lyd() if dansk else {}
     fakta = _ikke_fiktion()
     su, kun_su, su_ok = motor.standup(), bool(k.get("standup")), bool(k.get("standup_ok"))   # 3.53.2: stand-up kun, når kunden beder om det
@@ -389,7 +436,7 @@ def soeg_bibliotek(uid, pid, k, _uden=False, skjul=None):
         kryds = bool(kilde) and typ is not None and (kilde[0] == "movie") != (typ == "film")
         r = motor.ligner(kilde[0], kilde[1], begge=kryds, n=300 if kryds else 50, loft=300 if kryds else 50) if kilde else None
         if not r:
-            return {"titler": [], "fundet": 0, "note": "Titlen '%s' ligger ikke i biblioteket, så der kan ikke søges på det, der ligner den." % str(k["ligner"])[:60]}
+            return {"titler": [], "fundet": 0, "note": "Titlen '%s' ligger ikke i biblioteket, så der kan ikke søges på det, der ligner den. Søg igen NU med de genrer og den stemning, titlen har (fx The Office: komedie + absurd/satire, serie), og sig kort, at forslagene er i samme stil." % str(k["ligner"])[:60]}
         lig = {(x["kind"], x["tmdb"]): x["score"] for x in r["titler"]}
         dok_ok = dok_ok or (T[kilde]["v"][ix["dokumentar"]] or 0) >= mere.STAERK or kilde in fakta       # ligner en dokumentar: så er dokumentarer netop det, kunden vil have
     smag = {}
@@ -411,12 +458,24 @@ def soeg_bibliotek(uid, pid, k, _uden=False, skjul=None):
             continue
         if not jul and _julekalender(key, t):
             continue
+        if jul and key not in juls:
+            continue
+        if pers is not None and key not in pers:
+            continue
+        if mam:                                        # højst X minutter pr. afsnit (film: hele filmen)
+            if key[0] == "movie":
+                if not t["spilletid"] or t["spilletid"] > mam:
+                    continue
+            else:
+                s_ = ser.get(key)
+                if not s_ or not s_[1] or s_[2] is None or s_[2] * 60.0 / s_[1] > mam:
+                    continue
         if not navn and ((key in su and not (kun_su or su_ok or kilde in su)) or (kun_su and key not in su)):
             continue
         if key[0] == "movie" and (mx or mn):
             if not t["spilletid"] or (mx and t["spilletid"] > mx) or (mn and t["spilletid"] < mn):
                 continue
-        if key[0] == "movie" and t["spilletid"] and t["spilletid"] < MIN_FILM and not (mx and mx < MIN_FILM):
+        if key[0] == "movie" and t["spilletid"] and t["spilletid"] < MIN_FILM and not (mx and mx < MIN_FILM) and not (mam and mam < MIN_FILM):
             continue
         if dansk and t["sprog"] != "da" and "da" not in (lyd.get(key) or ()):
             continue
@@ -433,13 +492,21 @@ def soeg_bibliotek(uid, pid, k, _uden=False, skjul=None):
             continue
         if k.get("boern") and (v[ix["familievenlig"]] or 0) < mere.STAERK:
             continue
-        if any(t["graenser"].get(u) is None or t["graenser"][u] >= katalog.SPAER_FRA for u in undgaa):        # "ved ikke" tæller som nej, når kunden har bedt om at undgå noget
+        if k.get("boern") and (_alder_nej(t, BOERN_NEJ) or (key in fakta and "dokumentar" not in genrer)):
+            continue                                   # 3.55.0: Ted Lasso (TV-MA), The Simpsons (TV-14), Toppen af poppen (tv-program)
+        if {"vold", "sex", "sprog"} & set(undgaa) and _alder_nej(t, VOKSEN):
+            continue                                   # 3.55.0: "uden vold" – R/TV-MA/18 er aldrig med
+        if "animation" in undgaa and (v[ix["animation"]] or 0) >= mere.STAERK:
+            continue
+        if any(t["graenser"].get(u) is None or t["graenser"][u] >= katalog.SPAER_FRA for u in undgaa if u != "animation"):        # "ved ikke" tæller som nej, når kunden har bedt om at undgå noget
             continue
         point = sum(v[ix[x]] or 0 for x in traek) * 2 + sum(v[ix[g]] or 0 for g in genrer)
         if traek and not any((v[ix[x]] or 0) >= mere.STAERK for x in traek):
             continue
         point += (float(t["bedoemmelse"] or 6) - 6) * 0.5 + (smag.get(key) or (0,))[0] / 50.0 + (lig[key] / 25.0 if lig else 0)
         point += -min(t["stemmer"] or 0, 5000) / 2500.0 if k.get("overset") else min(t["stemmer"] or 0, 3000) / 3000.0
+        if k.get("overset") and ((t["stemmer"] or 0) < OVERSET_MIN or float(t["bedoemmelse"] or 0) < OVERSET_BED):
+            continue                                   # 3.55.0: en overset PERLE – godt bedømt og ikke helt ukendt
         if k.get("kendte"):                            # 3.54.4: "en god dansk film" – kendte og højt bedømte først (Jagten og Druk før de obskure)
             point += (float(t["bedoemmelse"] or 6) - 6) * 0.8 + min(t["stemmer"] or 0, 3000) / 1000.0
         if sjov:                                       # 3.54.4/3.54.5: "noget sjovt" – komedien skal være det bærende (ikke Green Book, Pulp Fiction, Tulsa King)
@@ -466,7 +533,9 @@ def soeg_bibliotek(uid, pid, k, _uden=False, skjul=None):
             nogler = _sikr(nogler, kand, antal, lambda key, a=forst[0][0]: key[0] != a)
     kort = _kort_plex(nogler)[:antal]
     krav = {a: b for a, b in (("type", typ), ("genrer", genrer), ("traek", traek), ("undgaa", undgaa), ("max_minutter", mx), ("min_minutter", mn), ("max_timer_i_alt", mt), ("max_afsnit", ma), ("sprog", sprog),
-                              ("boern", bool(k.get("boern")) or None), ("dansk_tale", dansk or None), ("jul", jul or None), ("fra_aar", fra), ("til_aar", til), ("ligner", T[kilde]["title"] if kilde else None), ("titel", str(k.get("titel"))[:60] if navn else None)) if b}
+                              ("boern", bool(k.get("boern")) or None), ("dansk_tale", dansk or None), ("jul", jul or None), ("fra_aar", fra), ("til_aar", til), ("ligner", T[kilde]["title"] if kilde else None), ("titel", str(k.get("titel"))[:60] if navn else None),
+                              ("max_afsnit_minutter", mam), ("person", str(k.get("person"))[:60] if pers is not None else None), ("kendte", bool(k.get("kendte")) or None),
+                              ("overset", bool(k.get("overset")) or None), ("standup", kun_su or None), ("standup_ok", su_ok or None)) if b}
     ud = {"titler": kort, "fundet": len(kand), "krav": krav, "det_sete": set_note, "sete_sprunget_over": len(sete)}
     if not kand and not _uden:                         # 3.49.0: ingen fund – hvad giver det, hvis ét krav slippes? (det mest "bløde" først)
         for felt, navn in LOESN:
@@ -532,6 +601,14 @@ def tjek_titel(uid, k):
     tekst = re.sub(r"\s+", " ", str(k.get("titel") or "")).strip()[:80]
     if len(tekst) < 2:
         return {"titler": [], "note": "Ingen titel at slå op."}
+    T = motor.titler()
+    n0 = motor._norm(tekst)
+    start = [key for key, t in T.items() if len(n0) >= 4 and any(x.startswith(n0 + ":") or x.startswith(n0 + " -") or x == n0 for x in (t["nt"],) + tuple(t.get("nt_alt") or ()))]
+    if len(start) >= 2:                                # 3.55.0: "Ringenes Herre" = alle tre film + serien
+        start.sort(key=lambda key: (T[key]["year"] or 9999))
+        kort = _kort_plex(start[:MAX_KORT_NAVN], detaljer=True)
+        if kort:
+            return {"titler": kort, "note": "Flere titler hedder noget med '%s' – alle ligger på Stream365." % tekst}
     hit = _find_i_katalog(tekst, _tal(k.get("aar")))
     if hit:
         kort = _kort_plex([hit], detaljer=True)
@@ -606,6 +683,8 @@ def med_person(uid, k):
         return {"titler": [], "note": "Ingen skuespiller eller instruktør hedder noget, der ligner '%s'." % navn}
     rk = {("plex" if "På Stream365" == r["title"] else "kan" if r["title"].startswith("Ikke på") else "auto"): r["items"] for r in p.get("rows") or []}
     plex = [(x["type"], int(x["id"])) for x in rk.get("plex") or []]
+    if k.get("_alle"):
+        return {"_noegler": plex}
     kort = _kort_plex(plex)[:max(1, min(MAX_KORT, _tal(k.get("antal")) or MAX_KORT))]
     return {"person": {"id": p["id"], "navn": p.get("name") or navn, "arbejde": p.get("job") or ""}, "titler": kort, "fundet": len(plex),
             "paa_stream365": len(plex), "kan_oenskes": len(rk.get("kan") or []),
@@ -907,6 +986,18 @@ def _sted(s):
 OPF = re.compile(r"^\s*(vis flere|flere|en serie i stedet|en film i stedet|vis dem uden kravet om (.+?))\s*[.!]?\s*$", re.I)
 
 
+def _seneste_krav(chat):
+    """Kravene fra samtalens seneste søgning i biblioteket – eller None."""
+    for r in _rows("SELECT opslag FROM b_chat_msg WHERE chat=? AND rolle='buddy' ORDER BY id DESC LIMIT 12", (chat,)):
+        try:
+            soegt = [o for o in json.loads(r["opslag"] or "[]") if o.get("navn") == "soeg_bibliotek" and isinstance(o.get("krav"), dict)]
+        except ValueError:
+            soegt = []
+        if soegt:
+            return dict(soegt[-1]["krav"])
+    return None
+
+
 def _opfoelgning(uid, pid, chat, tekst, vist):
     """Knapperne under et svar ("Vis flere", "En serie i stedet", "En film i stedet", "Vis dem uden kravet om …") køres som den seneste søgning i samtalen
     med én ændring – uden AI (3.49.1). Returnerer (tekst, kort, opslag, nærmeste) eller None, hvis beskeden ikke er en opfølgning, eller der ingen søgning er at bygge på."""
@@ -1005,6 +1096,10 @@ def svar(uid, pid, tekst, chat_id=None, model=None, grund="", kurs=None, test=Fa
     beskeder = historik + [{"role": "user", "content": tekst}]
     barn = barn_naevnt([b["content"] for b in beskeder if b.get("role") == "user" and isinstance(b.get("content"), str)])
     dansk = dansk_original(tekst)
+    forrige = _seneste_krav(chat) if chat_id else None
+    if forrige:                                        # 3.55.0: "kortere", "helst dansk" – de tidligere krav må ikke glemmes
+        system += ("\n\nSamtalens seneste søgning brugte disse krav: %s. Justerer kunden søgningen (fx kortere, helst dansk, mindre voldsom, en serie i stedet), "
+                   "så søg igen NU med alle de krav plus ændringen. Skifter kunden emne, så start forfra." % json.dumps(forrige, ensure_ascii=False))
     if SE_NU.search(tekst) and not SE_NU_IKKE.search(tekst):                            # 3.54.2: "Hvad kan jeg se?" blev læst som "hvad kan du?"
         system += "\n\nKundens seneste besked betyder: find noget at se nu. Kald soeg_bibliotek (uden krav, medmindre kunden nævner nogen) og vis titler."
     post, m = ai.D.get("ai_post") or ai._post, ai.MODELLER[model]

@@ -310,9 +310,9 @@ def test_julekalendere_vises_kun_naar_kunden_naevner_jul(k):
     _serie(904, "Vinterdrama", 6, 40)
     main.kunder.run("UPDATE b_title SET facts=json_set(facts,'$.noegleord',json(?)) WHERE kind='tv' AND tmdb=904", (json.dumps(["Advent Calendar"]),))
     motor._C["stempel"] = None
-    chat._SER["at"] = chat._FAK["at"] = 0
+    chat._SER["at"] = chat._FAK["at"] = chat._JUL["at"] = 0
     fund = {x["tmdb"] for x in chat.soeg_bibliotek(JESPER, pid, {"type": "serie", "max_timer_i_alt": 6, "antal": 6, "ogsaa_sete": True})["titler"]}
     assert 903 in fund and not {901, 902, 904} & fund
     r = chat.soeg_bibliotek(JESPER, pid, {"type": "serie", "max_timer_i_alt": 6, "antal": 6, "jul": True, "ogsaa_sete": True})
-    assert {901, 902, 903, 904} <= {x["tmdb"] for x in r["titler"]} and r["krav"]["jul"] is True
+    assert {901, 902, 904} <= {x["tmdb"] for x in r["titler"]} and 903 not in {x["tmdb"] for x in r["titler"]} and r["krav"]["jul"] is True    # 3.55.0: jul er et krav
     assert chat.tjek_titel(JESPER, {"titel": "Nissebanden"})["titler"][0]["tmdb"] == 902          # en bestemt titel kan altid slås op

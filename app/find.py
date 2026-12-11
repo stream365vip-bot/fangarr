@@ -289,6 +289,8 @@ def person(pid):
             continue
         if k == "tv" and r.get("character") and re.search(r"\b(self|himself|herself|host|vært|sig selv)\b", r.get("character") or "", re.I):
             continue    # talkshows og gæsteoptrædener som sig selv
+        if k == "tv" and r.get("episodeCount") is not None and int(r.get("episodeCount") or 0) < 3:
+            continue    # 3.55.0: gæsteroller i 1–2 afsnit (Sidse Babett Knudsen i The Simpsons)
         seen.add((k, r["id"]))
         st = (r.get("mediaInfo") or {}).get("status")
         start = _date(r.get("releaseDate") if k == "movie" else r.get("firstAirDate"))
