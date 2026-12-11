@@ -42,4 +42,6 @@ def til_guiden_js():
             "av": {n: url("av-" + n) for n in navne}, "stor": {n: url("stor-" + n) for n in navne},
             "blink": {n: ekstra("av", n, "blink") for n in navne}, "tal": {n: ekstra("av", n, "tal") for n in navne},
             "storblink": {n: ekstra("stor", n, "blink") for n in navne},
+            "hoved": {n: url("hoved-" + n) for n in navne}, "hovedblink": {n: ekstra("hoved", n, "blink") for n in navne},
+            "hovedtal": {n: ekstra("hoved", n, "tal") for n in navne},   # 3.53.1: knappen "Spørg Buddy"
             "udtryk": {n: url("udtryk-" + n) for n in UDTRYK}}

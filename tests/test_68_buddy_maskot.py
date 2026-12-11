@@ -74,3 +74,13 @@ def test_bevaegelser_i_guiden():
     i = js.index("var BF_CSS"); css = js[i:js.index(";", js.index("prefers-reduced-motion", i))]
     for forbudt in ("width:", "height:", "top:", "left:", "margin"):
         assert forbudt not in css
+
+
+# 3.53.1: mørk knap "Spørg Buddy" med hovedet over kanten, større ikon ved tre bud
+def test_spoerg_buddy_knap():
+    import buddy_figur
+    from find_js import FIND_JS as js
+    d = buddy_figur.til_guiden_js()
+    assert set(d["hoved"]) == set(d["av"]) and "-blink" in d["hovedblink"]["dag"] and d["hovedblink"]["nat"] == d["hoved"]["nat"]
+    assert "Spørg Buddy</button>" in js and 'bfLag("hoved",' in js and "linear-gradient(#15171B,#15171B) padding-box" in js
+    assert "bfAvKort(36)" in js and "bfAv(28)" not in js
