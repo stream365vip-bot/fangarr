@@ -176,7 +176,7 @@ def titler():
                 x = am.get(k)
             v.append(x)
         T[(r["kind"], r["tmdb"])] = {"kind": r["kind"], "tmdb": r["tmdb"], "title": r["title"] or "", "year": r["year"], "v": v,
-                                     "maerket": bool(r["ai_marks"]), "kendskab": r["kendskab"], "spilletid": f.get("spilletid"),
+                                     "maerket": bool(r["ai_marks"]), "kendskab": r["kendskab"], "spilletid": f.get("spilletid") if (f.get("spilletid") or 0) >= 3 else None,      # 3.55.1: "1 min." (Friends: The Reunion) er en fejl i TMDB
                                      "afsluttet": (f.get("serie_status") or "") in ("Ended", "Canceled"), "graenser": {k: am.get(k) for k in SPAER},
                                      "ord": frozenset(str(o).strip().lower() for o in (f.get("noegleord") or []) if str(o).strip()),
                                      "stemmer": f.get("stemmer") or 0, "bedoemmelse": f.get("bedoemmelse"), "sprog": f.get("sprog") or "",

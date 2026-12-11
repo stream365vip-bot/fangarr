@@ -63,3 +63,49 @@ def test_nye_parametre_og_regler():
     assert "animation" in chat.UNDGAA and "Teenagere" in chat.SYSTEM and "Date night" in chat.SYSTEM
     s = json.dumps(chat.VAERKTOEJER, ensure_ascii=False)
     assert "max_afsnit_minutter" in s and '"person"' in s and chat.MAX_KORT_NAVN == 12
+
+
+def test_anfoerselstegn_i_type_fjernes():
+    assert chat._ren_inp({"type": '"film"', "genrer": [' "komedie" '], "antal": 3}) == {"type": "film", "genrer": ["komedie"], "antal": 3}
+
+
+def test_afsnitslaengde_rammer_ikke_film(k):
+    cl, pid = k
+    r = chat.soeg_bibliotek(JESPER, pid, {"max_minutter": 120, "max_afsnit_minutter": 30, "antal": 6, "ogsaa_sete": True})
+    assert any(x["type"] == "movie" for x in r["titler"])
+    r = chat.soeg_bibliotek(JESPER, pid, {"max_afsnit_minutter": 30, "antal": 6, "ogsaa_sete": True})
+    assert all(x["type"] == "tv" for x in r["titler"]) and r["krav"].get("type") == "serie"
+
+
+def test_mindst_antal_afsnit(k):
+    cl, pid = k
+    _serie(961, "Lang lang serie", 120, 40)
+    _serie(962, "Mini", 5, 50)
+    motor._C["stempel"] = None
+    chat._SER["at"] = chat._FAK["at"] = 0
+    fund = {x["tmdb"] for x in chat.soeg_bibliotek(JESPER, pid, {"min_afsnit": 40, "antal": 6, "ogsaa_sete": True})["titler"]}
+    assert 961 in fund and 962 not in fund
+
+
+def test_tvungen_soegning_naar_buddy_paastaar_at_have_soegt(k, monkeypatch):
+    cl, pid = k
+    kald = []
+
+    def post(payload, key):
+        kald.append(payload)
+        if len(kald) == 1:
+            return 200, {"stop_reason": "tool_use", "usage": {}, "content": [{"type": "tool_use", "id": "a", "name": "soeg_bibliotek", "input": {"genrer": ["komedie"]}}]}
+        if len(kald) == 2:
+            return 200, {"stop_reason": "end_turn", "usage": {}, "content": [{"type": "text", "text": "Her er komedier."}]}
+        if len(kald) == 3:
+            return 200, {"stop_reason": "end_turn", "usage": {}, "content": [{"type": "text", "text": "Jeg har søgt igen. Her er de nye forslag."}]}
+        if len(kald) == 4:
+            assert payload.get("tool_choice") == {"type": "tool", "name": "soeg_bibliotek"}
+            return 200, {"stop_reason": "tool_use", "usage": {}, "content": [{"type": "tool_use", "id": "b", "name": "soeg_bibliotek", "input": {"genrer": ["komedie"], "type": "film"}}]}
+        assert "tool_choice" not in payload
+        return 200, {"stop_reason": "end_turn", "usage": {}, "content": [{"type": "text", "text": "Her er film."}]}
+    from app.buddy import ai
+    monkeypatch.setitem(ai.D, "ai_post", post)
+    r1 = chat.svar(JESPER, pid, "en komedie")
+    r2 = chat.svar(JESPER, pid, "ikke tegnefilm", chat_id=r1["chat"])
+    assert len(kald) == 5 and [o["navn"] for o in r2["opslag"]] == ["soeg_bibliotek"]

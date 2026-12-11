@@ -34,6 +34,7 @@ NORDISK = ("da", "sv", "no", "nb", "nn", "is", "fi")
 MIN_FILM = 60                    # "en film" er mindst en time – kortere specials vises kun, når kunden selv beder om noget kort
 IKKE_SJOV = ("drama", "krimi", "thriller", "action", "gys", "krig", "scifi", "fantasy")
 OVERSET_MIN, OVERSET_BED = 60, 6.8
+FAA_STEMMER, FAA_TRAEK = 30, 1.0
 KENDT_MIN, KENDT_TRAEK = 400, 3.0  # 3.54.5: under 400 stemmer hos TMDB tæller ikke som "kendt"
 TUNG_TRAEK = 4.0                  # 3.54.6: komedier, der også er krimi/thriller/action m.m., langt bagud ved "noget sjovt"
 DRAMA_TRAEK = 2.5               # 3.54.4: så meget holdes dramaer tilbage, når kunden vil have noget sjovt (komedie uden drama)
@@ -56,6 +57,7 @@ VAERKTOEJER = [
          "max_timer_i_alt": {"type": "number", "description": "Højeste samlede spilletid for en hel serie, i timer. Sættes den, søges der kun i serier, hvor længden er kendt."},
          "max_afsnit": {"type": "integer", "description": "Højeste antal afsnit i en serie."},
          "max_afsnit_minutter": {"type": "integer", "description": "Højeste længde pr. afsnit i minutter (fx 30 til frokostpausen eller sengetid). Søger i serier – og i film, der er kortere end det."},
+         "min_afsnit": {"type": "integer", "description": "Mindste antal afsnit i en serie (\"mange sæsoner\", \"noget vi kan se længe\": fx 40). Søger kun i serier."},
          "person": {"type": "string", "description": "En skuespiller eller instruktør, der SKAL være med. Brug den, når kunden kombinerer en person med andre krav (\"en sjov film med Tom Hanks under 2 timer\")."},
          "sprog": {"type": "string", "enum": ["dansk", "nordisk", "engelsk"], "description": "Originalsprog. \"Danske film/serier\" betyder ALTID sprog: dansk – ikke dansk_tale."},
          "boern": {"type": "boolean", "description": "Kun titler, der er mærket som familievenlige. Sæt den, når kunden nævner børn."},
@@ -100,7 +102,11 @@ Sådan arbejder du:
 - "En god …", "den bedste …", "noget populært": sæt kendte.
 - Justerer kunden en søgning ("kortere", "helst dansk", "ikke tegnefilm"), så søg altid igen – med de tidligere krav plus ændringen. Svar aldrig uden nye kort.
 - Børn er højst 12 år (boern). Teenagere på 13+ får IKKE boern – brug i stedet undgaa (fx sex) og ingen familiefilm.
-- "Date night", "en film i aften til os to": type film.
+- "Date night", "en film i aften til os to": type film med traek romantisk eller feelgood (eller genre komedie/romantik) og undgaa tung – aldrig lange, voldsomme film.
+- Beskriver kunden en titel uden at kende navnet ("den danske film med fire lærere der drikker" = Druk), så brug din viden og slå den ORIGINALE titel op med tjek_titel. "Vi elskede Broen" betyder titlen Broen – navnet er kun selve titlen, aldrig hele sætningen.
+- Siger du, at du har søgt, så skal du have kaldt soeg_bibliotek i samme svar.
+- "Kortere" om film: max_minutter. max_afsnit_minutter gælder kun serier.
+- "Mange sæsoner", "noget vi kan se længe": type serie og min_afsnit (fx 40).
 - "Korte afsnit", "20 minutter", "til sengetid": max_afsnit_minutter (ikke max_afsnit).
 - "Ikke tegnefilm": undgaa animation. En skuespiller eller instruktør sammen med andre krav: person.
 - Spørger kunden efter alle film i en filmserie, så sæt titel. Sig kun, at en titel mangler, hvis den ikke er blandt kortene og opslaget viser det.
@@ -240,14 +246,15 @@ JUL_ORD = {"christmas", "advent calendar", "julekalender", "christmas calendar",
 JUL_TITEL = re.compile(r"(?i)(^|[^a-zæøå])(jul|julen|julens|juleønske|julekalender|nissebanden|nisse|nisserne|pyrus|christmas)([^a-zæøå]|$)|^jule|^the julekalender")
 
 
-_JUL = {"at": 0, "d": set()}
+_JUL = {"at": 0, "d": {}}
+JUL_SVAG = 3.0                       # 3.55.1: film, der blot foregår omkring jul (The Apartment), kommer efter de rigtige julefilm
 JUL_TEKST = re.compile(r"(?i)\b(jul|julen|juleaften|julefrokost|christmas|xmas|santa|julemand\w*|nisse\w*)\b")
 
 
 def _jul_titler():
     """3.55.0: titler om jul – TMDB's nøgleord, titlen eller beskrivelsen. "jul: true" er et krav, ikke kun en tilladelse. Huskes i 10 min."""
     if time.time() - _JUL["at"] > 600:
-        d = set()
+        d = {}
         for r in _rows("SELECT kind, tmdb, title, beskrivelse, facts FROM b_title WHERE i_plex=1 AND facts IS NOT NULL"):
             try:
                 f = json.loads(r["facts"]) or {}
@@ -255,8 +262,10 @@ def _jul_titler():
                 continue
             ord_ = {str(o).strip().lower() for o in f.get("noegleord") or []}
             tekst = " ".join(str(x or "") for x in (r["title"], f.get("titel"), r["beskrivelse"], f.get("tekst_da")))
-            if ord_ & JUL_ORD or JUL_TITEL.search(r["title"] or "") or len(JUL_TEKST.findall(tekst)) >= 2 or (ord_ & {"christmas", "christmas eve", "santa claus"}):
-                d.add((r["kind"], r["tmdb"]))
+            staerk = bool(JUL_TITEL.search(r["title"] or "") or JUL_TEKST.search(" ".join(str(x or "") for x in (r["title"], f.get("titel"), f.get("original"))))
+                          or len(JUL_TEKST.findall(tekst)) >= 2 or ord_ & {"santa claus", "christmas party", "christmas tree", "christmas movie", "holiday season"})
+            if staerk or ord_ & JUL_ORD or (ord_ & {"christmas", "christmas eve"}):
+                d[(r["kind"], r["tmdb"])] = staerk
         _JUL.update(at=time.time(), d=d)
     return _JUL["d"]
 
@@ -387,11 +396,14 @@ def soeg_bibliotek(uid, pid, k, _uden=False, skjul=None):
     if k.get("person"):                                # 3.55.0: person + andre krav i samme søgning
         pp = med_person(uid, {"navn": k["person"], "_alle": True})
         pers = set(pp.get("_noegler") or [])
-    ser = _serier() if (mt or ma or mam) else {}
-    if mt or ma:
+    ser = _serier() if (mt or ma or mam or _tal(k.get("min_afsnit"))) else {}
+    if mt or ma or _tal(k.get("min_afsnit")):
         typ, mx, mn = "serie", None, None              # samlet længde og antal afsnit findes kun for serier
-    if (mx or mn) and not typ:
+    if (mx or mn) and not typ and not mam:
         typ = "film"                                   # længde i minutter kendes kun for film
+    if mam and not (mx or mn) and typ != "film":
+        typ = "serie"                                  # 3.55.1: afsnitslængde gælder kun serier; uden max_minutter ingen film
+    ms = _tal(k.get("min_afsnit"))
     genrer = [g for g in (k.get("genrer") or []) if g in ix][:2]
     traek = [x for x in (k.get("traek") or []) if x in ix][:6]
     undgaa = [x for x in (k.get("undgaa") or []) if x in UNDGAA]
@@ -405,7 +417,7 @@ def soeg_bibliotek(uid, pid, k, _uden=False, skjul=None):
         saml = {T[key]["samling"] for key in ramt if T[key].get("samling")}
         i_serie = ramt | {key for key, t in T.items() if t.get("samling") in saml}
     dansk, jul = bool(k.get("dansk_tale")), bool(k.get("jul"))
-    juls = _jul_titler() if jul else set()
+    juls = _jul_titler() if jul else {}
     lyd = _lyd() if dansk else {}
     fakta = _ikke_fiktion()
     su, kun_su, su_ok = motor.standup(), bool(k.get("standup")), bool(k.get("standup_ok"))   # 3.53.2: stand-up kun, når kunden beder om det
@@ -462,20 +474,20 @@ def soeg_bibliotek(uid, pid, k, _uden=False, skjul=None):
             continue
         if pers is not None and key not in pers:
             continue
-        if mam:                                        # højst X minutter pr. afsnit (film: hele filmen)
-            if key[0] == "movie":
-                if not t["spilletid"] or t["spilletid"] > mam:
-                    continue
-            else:
-                s_ = ser.get(key)
-                if not s_ or not s_[1] or s_[2] is None or s_[2] * 60.0 / s_[1] > mam:
-                    continue
+        if mam and key[0] == "tv":                     # højst X minutter pr. afsnit – kun serier (film styres af max_minutter)
+            s_ = ser.get(key)
+            if not s_ or not s_[1] or s_[2] is None or s_[2] * 60.0 / s_[1] > mam:
+                continue
+        if ms and key[0] == "tv":                      # 3.55.1: "mange sæsoner" – mindst X afsnit
+            s_ = ser.get(key)
+            if not s_ or (s_[1] or 0) < ms:
+                continue
         if not navn and ((key in su and not (kun_su or su_ok or kilde in su)) or (kun_su and key not in su)):
             continue
         if key[0] == "movie" and (mx or mn):
             if not t["spilletid"] or (mx and t["spilletid"] > mx) or (mn and t["spilletid"] < mn):
                 continue
-        if key[0] == "movie" and t["spilletid"] and t["spilletid"] < MIN_FILM and not (mx and mx < MIN_FILM) and not (mam and mam < MIN_FILM):
+        if key[0] == "movie" and t["spilletid"] and t["spilletid"] < MIN_FILM and not (mx and mx < MIN_FILM):
             continue
         if dansk and t["sprog"] != "da" and "da" not in (lyd.get(key) or ()):
             continue
@@ -517,6 +529,10 @@ def soeg_bibliotek(uid, pid, k, _uden=False, skjul=None):
                 point -= TUNG_TRAEK
         if k.get("kendte") and (t["stemmer"] or 0) < KENDT_MIN:
             point -= KENDT_TRAEK                       # 3.54.5: "god" – titler med få stemmer (Casanova, Juliane) bagerst
+        if jul and not juls.get(key):
+            point -= JUL_SVAG
+        if not navn and not k.get("overset") and (t["stemmer"] or 0) < FAA_STEMMER:
+            point -= FAA_TRAEK                         # 3.55.1: et lille gulv – titler, næsten ingen har bedømt, kommer ikke øverst
         if not fam_ok and max(v[ix["familie"]] or 0, v[ix["animation"]] or 0) >= mere.STAERK:
             point -= FAMILIE_TRAEK
         bag = not dok_ok and ((v[ix["dokumentar"]] or 0) >= mere.STAERK or key in fakta)       # "en god krimi" eller "en kort serie" er ikke et tv-program om virkeligheden
@@ -534,7 +550,7 @@ def soeg_bibliotek(uid, pid, k, _uden=False, skjul=None):
     kort = _kort_plex(nogler)[:antal]
     krav = {a: b for a, b in (("type", typ), ("genrer", genrer), ("traek", traek), ("undgaa", undgaa), ("max_minutter", mx), ("min_minutter", mn), ("max_timer_i_alt", mt), ("max_afsnit", ma), ("sprog", sprog),
                               ("boern", bool(k.get("boern")) or None), ("dansk_tale", dansk or None), ("jul", jul or None), ("fra_aar", fra), ("til_aar", til), ("ligner", T[kilde]["title"] if kilde else None), ("titel", str(k.get("titel"))[:60] if navn else None),
-                              ("max_afsnit_minutter", mam), ("person", str(k.get("person"))[:60] if pers is not None else None), ("kendte", bool(k.get("kendte")) or None),
+                              ("max_afsnit_minutter", mam), ("min_afsnit", ms), ("person", str(k.get("person"))[:60] if pers is not None else None), ("kendte", bool(k.get("kendte")) or None),
                               ("overset", bool(k.get("overset")) or None), ("standup", kun_su or None), ("standup_ok", su_ok or None)) if b}
     ud = {"titler": kort, "fundet": len(kand), "krav": krav, "det_sete": set_note, "sete_sprunget_over": len(sete)}
     if not kand and not _uden:                         # 3.49.0: ingen fund – hvad giver det, hvis ét krav slippes? (det mest "bløde" først)
@@ -952,7 +968,23 @@ def barn_naevnt(tekster):
     return False
 
 
+PAASTAAET = re.compile(r"(?i)\b(har søgt|søgt igen|søger igen|nye forslag)\b")
+
+
+def _ren_inp(v):
+    """3.55.1: modellen sender en gang imellem "\"film\"" – anførselstegn og mellemrum fjernes fra alle tekstværdier (også i lister)."""
+    if isinstance(v, str):
+        return v.strip().strip('"\'').strip()
+    if isinstance(v, list):
+        return [_ren_inp(x) for x in v]
+    if isinstance(v, dict):
+        return {a: _ren_inp(b) for a, b in v.items()}
+    return v
+
+
 def _udfoer(uid, pid, navn, inp, vist=None, barn=False, dansk=False):
+    if isinstance(inp, dict):
+        inp.update(_ren_inp(inp))                      # på stedet, så loggen viser de rensede krav
     if navn == "soeg_bibliotek":
         if barn and isinstance(inp, dict):
             inp["boern"] = True                        # modellen kan ikke slå det fra; opslaget i loggen viser kravet
@@ -1104,6 +1136,7 @@ def svar(uid, pid, tekst, chat_id=None, model=None, grund="", kurs=None, test=Fa
         system += "\n\nKundens seneste besked betyder: find noget at se nu. Kald soeg_bibliotek (uden krav, medmindre kunden nævner nogen) og vis titler."
     post, m = ai.D.get("ai_post") or ai._post, ai.MODELLER[model]
     sete, opslag, ind, ud_tok, slut, fejl, udkast, steder, tjekket, handl, naer, person = {}, [], 0, 0, "", "", None, {}, [], {}, None, None
+    tvunget = False
     try:
         for _ in range(RUNDER):
             kode, body = post({"model": model, "max_tokens": 1200, "system": system, "messages": beskeder, "tools": VAERKTOEJER, **m.get("ekstra", {})}, ai.noegle())
@@ -1115,6 +1148,10 @@ def svar(uid, pid, tekst, chat_id=None, model=None, grund="", kurs=None, test=Fa
             kald = [b for b in indhold if b.get("type") == "tool_use"]
             if body.get("stop_reason") != "tool_use" or not kald:
                 slut = " ".join(b.get("text") or "" for b in indhold if b.get("type") == "text").strip()
+                if forrige and not opslag and not tvunget and PAASTAAET.search(slut) and (m.get("ekstra", {}).get("thinking") or {}).get("type") in (None, "disabled"):
+                    tvunget = True                     # 3.55.1: "jeg har søgt igen … her er de nye forslag" uden at have søgt – søg nu
+                    m = dict(m, ekstra=dict(m.get("ekstra", {}), tool_choice={"type": "tool", "name": "soeg_bibliotek"}))
+                    continue
                 break
             beskeder.append({"role": "assistant", "content": indhold})
             svarblokke = []
@@ -1141,6 +1178,7 @@ def svar(uid, pid, tekst, chat_id=None, model=None, grund="", kurs=None, test=Fa
                                "fundet": res.get("fundet", len(res["titler"]) if "titler" in res else len(res["afsnit"]) if "afsnit" in res else None)})
                 svarblokke.append({"type": "tool_result", "tool_use_id": b.get("id"), "content": json.dumps(_til_model(res), ensure_ascii=False)})
             beskeder.append({"role": "user", "content": svarblokke})
+            m = ai.MODELLER[model]                     # en tvungen søgning gælder kun én runde
         else:
             slut = "Jeg kunne ikke finde et godt svar. Prøv at skrive det på en anden måde."
     except Exception as e:
