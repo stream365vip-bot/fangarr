@@ -45,3 +45,18 @@ def test_svaret_renses():
     assert chat._rens("Den **bedste** er nok denne.", []) == "Den bedste er nok denne."
     hj = "1. Åbn Plex\n2. Vælg Casanova-indstillingen"
     assert chat._rens(hj, []) == hj                               # hjælpetrin uden kort røres ikke
+
+
+# 3.53.3: "danske film" = dansk originalsprog
+def test_danske_film_er_dansk_originalsprog(k):
+    cl, pid = k
+    for t in ("Find en god dansk film", "danske serier", "Har I nogle danske komedier?"):
+        assert chat.dansk_original(t), t
+    for t in ("film med dansk tale til ungerne", "en tegnefilm på dansk", "film med danske tekster", "Find en god film", "en dubbet dansk version"):
+        assert not chat.dansk_original(t), t
+    inp = {"genrer": ["komedie"], "dansk_tale": True, "antal": 6}
+    r = chat._udfoer(JESPER, pid, "soeg_bibliotek", inp, dansk=True)
+    assert inp.get("sprog") == "dansk" and "dansk_tale" not in inp and [x["tmdb"] for x in r["titler"]] == [103]
+    inp = {"genrer": ["komedie"], "dansk_tale": True}
+    chat._udfoer(JESPER, pid, "soeg_bibliotek", inp, dansk=False)
+    assert inp.get("dansk_tale") and "sprog" not in inp
