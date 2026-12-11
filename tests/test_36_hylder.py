@@ -69,7 +69,7 @@ def test_mdblist_og_status(client, monkeypatch):
     ids = [x["id"] for x in sh["items"]]
     assert ids[0] == 1 and 3 not in ids          # i Plex øverst; 3 er set af kunden → skjult
     badges = {x["id"]: x["badge"] for x in sh["items"]}
-    assert badges[1] == "SE NU" and badges[4].startswith("UDKOMMER 18. DEC") and badges[5] == "KOMMER AUTOMATISK" and badges[6] == "PÅ VEJ"
+    assert badges[1] == "SE NU" and badges[4].startswith("UDKOMMER 18. DEC") and badges[5] == "KOMMER AUTOMATISK" and badges[6] == "SØGES"
     assert badges[2] in ("KAN ØNSKES", "KAN IKKE SKAFFES LIGE NU", "KLAR")
     # kunden har slået "skjul det sete" fra
     d = post(client, "hylder", {"hide": False}).json()

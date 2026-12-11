@@ -1514,6 +1514,72 @@ def plex_guid(kind, tmdb):
     return ""
 
 
+# ---------------------------------------------------------------- 3.57.0: Plex watchlist pr. profil
+# Plex har kun én watchlist pr. konto. Det, en profil selv lægger på fra guiden, huskes her pr. profil, så hver person i hjemmet kun ser
+# (og kan fjerne) sit eget. Kun kontoens admin (hovedprofilen, eller kontoen selv, når Buddy ikke er slået til) ser hele Plex-watchlisten.
+
+def _wl_master(uid, pid):
+    from .buddy import guide as bguide, profil
+    if not bguide.er_til(uid):
+        return True
+    try:
+        pid = int(pid)
+    except (TypeError, ValueError):
+        return False
+    return any(p["id"] == pid and p["master"] for p in profil.liste(uid))
+
+
+def _wl_pid(uid, pid):
+    from .buddy import guide as bguide, profil
+    if not bguide.er_til(uid):
+        return 0
+    try:
+        pid = int(pid)
+    except (TypeError, ValueError):
+        return None
+    return pid if profil.findes(uid, pid) else None
+
+
+@router.post("/wl")
+async def r_wl(req: Request):
+    kob._check(req)
+    b = await req.json()
+    uid = int(b.get("uid") or 0)
+    hvad = b.get("hvad") or "liste"
+    if not uid:
+        raise HTTPException(400, "Ugyldig forespørgsel.")
+    kunder.run("CREATE TABLE IF NOT EXISTS g_wl (uid INTEGER, pid INTEGER, kind TEXT, tmdb INTEGER, title TEXT, year TEXT, poster TEXT, at TEXT, "
+               "PRIMARY KEY (uid, pid, kind, tmdb))")
+    pid = _wl_pid(uid, b.get("pid"))
+    if hvad == "master":
+        return {"master": _wl_master(uid, b.get("pid"))}
+    if pid is None:
+        return {"items": [], "master": False}
+    if hvad in ("tilfoej", "fjern"):
+        try:
+            kind, tmdb = b.get("type"), int(b.get("id"))
+        except (TypeError, ValueError):
+            raise HTTPException(400, "Ugyldig forespørgsel.") from None
+        if kind not in ("movie", "tv"):
+            raise HTTPException(400, "Ugyldig forespørgsel.")
+        if hvad == "fjern":
+            kunder.run("DELETE FROM g_wl WHERE uid=? AND pid=? AND kind=? AND tmdb=?", (uid, pid, kind, tmdb))
+        else:
+            d = {}
+            try:
+                d = _sx(f"/{kind}/{tmdb}", language="da") or {}
+            except Exception:
+                pass
+            title = d.get("title") or d.get("name") or str(b.get("title") or "")[:120]
+            year = (d.get("releaseDate") or d.get("firstAirDate") or str(b.get("year") or ""))[:4]
+            poster = (IMG + "w185" + d["posterPath"]) if d.get("posterPath") else ""
+            kunder.run("INSERT OR REPLACE INTO g_wl (uid, pid, kind, tmdb, title, year, poster, at) VALUES (?,?,?,?,?,?,?,?)",
+                       (uid, pid, kind, tmdb, title, year, poster, datetime.datetime.now().isoformat(timespec="seconds")))
+    rows = kunder.rows("SELECT kind, tmdb, title, year, poster FROM g_wl WHERE uid=? AND pid=? ORDER BY at DESC", (uid, pid))
+    return {"items": [{"type": r["kind"], "id": r["tmdb"], "title": r["title"], "year": r["year"], "poster": r["poster"]} for r in rows],
+            "master": _wl_master(uid, b.get("pid"))}
+
+
 @router.post("/season")
 async def r_season(req: Request):
     kob._check(req)
