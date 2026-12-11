@@ -1746,8 +1746,8 @@ try{document.documentElement.classList.add(location.hash&&location.hash!=='#top'
 <style>/* 3.54.2: på smalle telefoner står bølgerne i toppen, og Menu er kun et ikon (der er ikke plads til hele logoet ved siden af Drift, klokken og kontoen) */
 /* 3.57.0 (valg 3C, Jesper 11. dec.): det fulde logo står øverst, og menuen ligger i profilknappen til højre – burgeren og Min konto-knappen er samlet dér */
 @media (max-width: 960px) { .gbar [data-menu], .gbar > [data-s365-konto] { display: none !important; } .gbar .brand { flex: none; } .gbar .brand .lm { height: 26px; }
-  .gbar .gpm { all: unset; box-sizing: border-box; cursor: pointer; flex: none; margin-left: auto; position: relative; display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: 50%; background: #17352A; color: #58D9AE; font: 800 16px/1 var(--body); }
-  #s365-tools.m + .gpm, #s365-tools.m ~ .gpm { margin-left: 0; }
+  .gbar .gpm { all: unset; box-sizing: border-box; cursor: pointer; flex: none; order: 99; margin-left: 4px; position: relative; display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: 50%; background: #17352A; color: #58D9AE; font: 800 16px/1 var(--body); }
+  .gbar #s365-tools.m { order: 50; margin-left: auto; }
   .gbar .gpm > svg { width: 22px; height: 22px; stroke: currentColor; stroke-width: 2; fill: none; stroke-linecap: round; }
   .gpm .gpb { position: absolute; right: -4px; bottom: -3px; width: 19px; height: 19px; border-radius: 50%; background: var(--bg, #0B0C0E); color: var(--fg); display: grid; place-items: center; }
   .gpm .gpb svg { width: 12px; height: 12px; stroke: currentColor; stroke-width: 2.6; fill: none; stroke-linecap: round; }
@@ -1758,7 +1758,7 @@ try{document.documentElement.classList.add(location.hash&&location.hash!=='#top'
   .gpd a:hover, .gpd button:hover, .gpd a:focus-visible, .gpd button:focus-visible { background: rgba(255,255,255,.06); }
   .gpd svg { width: 18px; height: 18px; stroke: currentColor; stroke-width: 2; fill: none; stroke-linecap: round; stroke-linejoin: round; color: var(--muted); flex: none; }
   .gpd .gpl { border-top: 1px solid var(--line); margin-top: 4px; padding-top: 4px; } }
-@media (max-width: 600px) { .gbar [data-s365-tool=status] { display: none !important; } .gbar { gap: 8px; } }</style>
+@media (max-width: 600px) { .gbar { gap: 6px; padding: 10px 12px; } .gbar #s365-tools { gap: 6px; } }</style>
 <script>
 (function () {   // 3.57.0 (valg 3C): menuen i profilknappen øverst til højre på telefon og tablet
   var bar = document.querySelector('.gbar'); if (!bar) return;
@@ -1769,13 +1769,11 @@ try{document.documentElement.classList.add(location.hash&&location.hash!=='#top'
   function tegn() { var n = navn(); b.innerHTML = (n ? n.charAt(0).toUpperCase() : P('<circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/>')) + '<span class="gpb">' + P('<path d="M5 7h14M5 12h14M5 17h14"/>') + '</span>'; }
   function items() {
     var n = navn(), nyt = document.querySelector('a[data-nav="nyt"]'), h = '<div class="gph">' + (n ? n.replace(/[<>&]/g, '') : 'Menu') + '</div>';
-    h += '<a href="#top" role="menuitem">' + P('<path d="M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.6 6.6 19.5l1.2-6L3.3 9.3l6.1-.7z"/>') + 'Guidens forside</a>';
     if (nyt && nyt.style.display !== 'none') h += '<a href="#nyt" role="menuitem">' + P('<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>') + 'Nyt</a>';
     h += '<a href="#watchlist" role="menuitem">' + P('<path d="M6 3h12v18l-6-4-6 4z"/>') + 'Din Plex watchlist</a>';
     h += '<button type="button" data-g="konto" role="menuitem">' + P('<circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/>') + 'Min konto</button>';
     if (window.S365Profil && S365Profil.skift) h += '<button type="button" data-g="profil" role="menuitem">' + P('<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM23 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/>') + 'Skift profil</button>';
     h += '<a href="#vejledninger" role="menuitem" class="gpl">' + P('<path d="M4 5h7v14H4zM13 5h7v14h-7z"/>') + 'Alle vejledninger</a>';
-    h += '<button type="button" data-g="menu" role="menuitem">' + P('<path d="M5 7h14M5 12h14M5 17h14"/>') + 'Hele menuen</button>';
     h += '<button type="button" data-g="ud" role="menuitem">' + P('<path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4M10 17l5-5-5-5M15 12H3"/>') + 'Log ud</button>';
     dd.innerHTML = h;
   }
