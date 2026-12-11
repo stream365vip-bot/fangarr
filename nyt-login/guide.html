@@ -1745,7 +1745,7 @@ try{document.documentElement.classList.add(location.hash&&location.hash!=='#top'
 </script>
 <style>/* 3.54.2: på smalle telefoner står bølgerne i toppen, og Menu er kun et ikon (der er ikke plads til hele logoet ved siden af Drift, klokken og kontoen) */
 /* 3.57.0 (valg 3C, Jesper 11. dec.): det fulde logo står øverst, og menuen ligger i profilknappen til højre – burgeren og Min konto-knappen er samlet dér */
-@media (max-width: 960px) { .gbar [data-menu], .gbar > [data-s365-konto] { display: none !important; } .gbar .brand { flex: none; } .gbar .brand .lm { height: 26px; }
+@media (max-width: 960px) { .gbar [data-menu], .gbar > [data-s365-konto] { display: none !important; } .gbar .brand { flex: none; text-decoration: none; color: var(--fg); } .gbar .brand .lm { height: 26px; }
   .gbar .gpm { all: unset; box-sizing: border-box; cursor: pointer; flex: none; order: 99; margin-left: 4px; position: relative; display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: 50%; background: #17352A; color: #58D9AE; font: 800 16px/1 var(--body); }
   .gbar #s365-tools.m { order: 50; margin-left: auto; }
   .gbar .gpm > svg { width: 22px; height: 22px; stroke: currentColor; stroke-width: 2; fill: none; stroke-linecap: round; }
