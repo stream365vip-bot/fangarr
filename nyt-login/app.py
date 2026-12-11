@@ -2002,13 +2002,30 @@ def _wl_tmdb(h, key):
         return {}
     d = md[0]
     tm = next((g.get("id", "")[7:] for g in d.get("Guid") or [] if str(g.get("id", "")).startswith("tmdb://")), "")
+    if not tm:
+        log.info("Watchlist (hele listen): Plex' titelopslag svarede %s – Guid: %s", m.status_code, str(d.get("Guid"))[:160])
     ud = {"tmdb": tm, "year": str(d.get("year") or ""), "thumb": d.get("thumb") if str(d.get("thumb") or "").startswith("https://") else ""}
     if tm:
         _WL_TMDB[key] = ud
     return ud
 
 
-def plex_watchlist_alle(token):
+def _wl_soeg(uid, title, kind, year):
+    """3.57.5: sidste udvej – find titlen i Fangarrs søgning (TMDB via Seerr) på navn, type og år."""
+    t = kob_token()
+    if not t or not title:
+        return {}
+    try:
+        r = httpx.post(KONTO_URL + "/find/search", json={"q": title, "uid": uid}, headers={"X-Nyt-Token": t}, timeout=15)
+        res = (r.json() or {}).get("results") or [] if r.status_code == 200 else []
+    except Exception:
+        return {}
+    res = [x for x in res if x.get("type") == kind]
+    best = next((x for x in res if year and x.get("year") == year), None) or (res[0] if res else None)
+    return {"tmdb": str(best["id"]), "year": best.get("year") or "", "thumb": best.get("poster") or ""} if best and best.get("id") else {}
+
+
+def plex_watchlist_alle(token, uid=0):
     """Hele Plex-kontoens watchlist med TMDB-id – kun til kontoens admin."""
     # 3.57.4: Plex svarede 400 på forespørgslen i 3.57.3. Nu som Overseerr gør det: kun title/type + Guid, sortering efter dato,
     # og sidestørrelsen i hovederne (X-Plex-Container-Start/-Size) – ikke som parametre. Hentes i sider à 50.
@@ -2033,9 +2050,16 @@ def plex_watchlist_alle(token):
             break
     log.info("Watchlist (hele listen): Plex svarede %s med %d titler", status, len(md))
     out, hh = [], {**plex_headers(token), "Accept": "application/json"}
+    if md:
+        log.info("Watchlist (hele listen): første titel har felterne %s", ",".join(sorted(md[0].keys()))[:300])
     for m in md:
-        ex = _wl_tmdb(hh, m.get("ratingKey") or str(m.get("guid") or "").rsplit("/", 1)[-1])     # år og plakat kommer ikke med i listen
+        key = m.get("ratingKey") or str(m.get("guid") or "").rsplit("/", 1)[-1]
+        ex = _wl_tmdb(hh, key)     # år og plakat kommer ikke med i listen
         tm = next((g.get("id", "")[7:] for g in m.get("Guid") or [] if str(g.get("id", "")).startswith("tmdb://")), "") or ex.get("tmdb", "")
+        if not tm.isdigit():
+            ex = _wl_soeg(uid, m.get("title") or "", "tv" if m.get("type") == "show" else "movie", str(m.get("year") or ex.get("year") or ""))
+            tm = ex.get("tmdb", "")
+            log.info("Watchlist (hele listen): '%s' (nøgle %s) fandtes ikke hos Plex med TMDB-id – søgning gav %s", (m.get("title") or "")[:60], key or "ingen", tm or "intet")
         if not tm.isdigit():
             continue
         out.append({"type": "tv" if m.get("type") == "show" else "movie", "id": int(tm), "title": m.get("title") or "",
@@ -2067,7 +2091,7 @@ async def api_watchlist_alle(req: Request):
     if not tok:
         return JSONResponse({"detail": {"need": "plex"}}, status_code=401)
     try:
-        items = await asyncio.to_thread(plex_watchlist_alle, tok)
+        items = await asyncio.to_thread(plex_watchlist_alle, tok, s[0])
     except Exception:
         return JSONResponse({"detail": "Plex svarer ikke lige nu."}, status_code=503)
     finally:
