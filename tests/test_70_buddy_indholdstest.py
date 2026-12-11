@@ -109,3 +109,11 @@ def test_tvungen_soegning_naar_buddy_paastaar_at_have_soegt(k, monkeypatch):
     r1 = chat.svar(JESPER, pid, "en komedie")
     r2 = chat.svar(JESPER, pid, "ikke tegnefilm", chat_id=r1["chat"])
     assert len(kald) == 5 and [o["navn"] for o in r2["opslag"]] == ["soeg_bibliotek"]
+
+
+def test_forslag_i_buddy_kommer_fra_en_pulje():
+    import sys
+    sys.path.insert(0, "nyt-login")
+    import buddy_kan
+    l = buddy_kan.til_guiden_js()
+    assert all(k["eksempel"] in k["eksempler"] and len(k["eksempler"]) >= 3 for k in l) and [k["titel"] for k in l if k["forrest"]] == ["Find noget at se"]
