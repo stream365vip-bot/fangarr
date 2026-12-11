@@ -83,6 +83,11 @@ def pytest_configure(config):
 def _buddy_uden_tilfaeldighed(request, monkeypatch):
     """3.53.2 trækker Buddys forslag tilfældigt blandt de næsten lige så gode. Testene, der forventer bestemte titler, skal give
     det samme hver gang – kun test_69 (som tester selve blandingen) får tilfældigheden."""
+    try:
+        from app.buddy import chat as _c
+        _c._JUL["at"] = 0                              # 3.55.0: julelisten huskes 10 min – hver test bygger sin egen
+    except Exception:
+        pass
     if "test_69" in request.node.nodeid:
         return
     try:
