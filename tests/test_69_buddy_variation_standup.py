@@ -70,3 +70,22 @@ def test_hvad_kan_jeg_se():
     for t in ("Hvad kan du?", "Hvad kan du se på min konto", "hvor mange point har jeg", "billedet hakker"):
         assert not f(t), t
     assert "Hvad kan jeg se?" in chat.SYSTEM and "hjælpe med hjælp" in chat.SYSTEM
+
+
+# 3.54.4: en film OM en komiker er ikke stand-up, og "gerne stand-up" blander
+def test_standup_praecis_og_gerne(k):
+    import json
+    cl, pid = k
+    main.kunder.run("UPDATE b_title SET beskrivelse='Et soloshow med stand-up og parodier.' WHERE kind='movie' AND tmdb=105")
+    main.kunder.run("UPDATE b_title SET beskrivelse='Romantisk drama om en stand-up comedian.', facts=json_set(facts,'$.genrer',json('[35,18,10749]')) WHERE kind='movie' AND tmdb=104")
+    motor._SU["at"] = 0
+    su = motor.standup()
+    assert ("movie", 105) in su and ("movie", 104) not in su
+    blandet = {x["tmdb"] for x in chat.soeg_bibliotek(JESPER, pid, {"genrer": ["komedie"], "max_minutter": 120, "standup_ok": True, "antal": 6})["titler"]}
+    assert 105 in blandet and len(blandet) > 1
+
+
+def test_sjovt_og_kendte_i_instruksen():
+    props = next(t for t in chat.VAERKTOEJER if t["name"] == "soeg_bibliotek")["input_schema"]["properties"]
+    assert "kendte" in props and "standup_ok" in props
+    assert "Noget sjovt" in chat.SYSTEM and "sæt kendte" in chat.SYSTEM and chat.DRAMA_TRAEK > 0

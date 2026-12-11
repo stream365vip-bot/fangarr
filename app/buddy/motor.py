@@ -131,6 +131,7 @@ def _rows(sql, args=()):
 
 STANDUP_ORD = {"stand-up comedy", "stand up comedy", "stand-up comedian", "stand-up special", "comedy special", "one-man show", "one man show", "stand-up", "standup comedy"}
 STANDUP_TEKST = re.compile(r"(?i)stand[\s-]?up|soloshow|one[\s-]man[\s-]show|comedy[\s-]?special|comedyshow|komikershow")
+STANDUP_GENRER = {35, 99, 10402, 10770, 10767}   # 3.54.4: komedie, dokumentar, musik, tv-film, talkshow – et show har ikke drama eller romantik (The Big Sick er en film OM en komiker)
 _SU = {"at": 0, "d": frozenset(), "st": None}
 
 
@@ -147,7 +148,8 @@ def standup():
                 continue
             ord_ = {str(o).strip().lower() for o in f.get("noegleord") or []}
             tekst = " ".join(str(x or "") for x in (r["beskrivelse"], f.get("tekst_da"), f.get("tekst_en")))
-            if ord_ & STANDUP_ORD or STANDUP_TEKST.search(tekst):
+            gen = set(f.get("genrer") or [])
+            if (ord_ & STANDUP_ORD or STANDUP_TEKST.search(tekst)) and gen <= STANDUP_GENRER:
                 d.add((r["kind"], r["tmdb"]))
         _SU.update(at=time.time(), d=frozenset(d), st=_C["stempel"])
     return _SU["d"]
