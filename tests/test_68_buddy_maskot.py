@@ -102,3 +102,13 @@ def test_nyt_logo_og_ikon():
     r = cl.get("/logo-boelger.svg")
     assert r.status_code == 200 and r.headers["content-type"].startswith("image/svg")
     assert cl.get("/icon-maskable-512.png").status_code == 200
+
+
+# 3.54.1: appen åbner altid på forsiden, og "tilbage" fra et direkte link fører til forsiden
+def test_appen_aabner_paa_forsiden():
+    html = (ROD / "nyt-login" / "guide.html").read_text(encoding="utf-8")
+    assert "display-mode: standalone" in html and "[?&]app=1" in html and "history.pushState(null,'',u)" in html
+    assert html.index("display-mode: standalone") < html.index("</head>")      # før siden tegnes
+    from fastapi.testclient import TestClient
+    m = TestClient(_nyt().app, base_url="https://nyt.stream365.vip").get("/site.webmanifest").json()
+    assert m["start_url"] == "/?app=1"

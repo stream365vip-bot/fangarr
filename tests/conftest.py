@@ -77,3 +77,17 @@ def _ingen_youtube(monkeypatch, request):
 
 def pytest_configure(config):
     config.addinivalue_line("markers", "youtube: testen styrer selv YouTube-tjekket")
+
+
+@pytest.fixture(autouse=True)
+def _buddy_uden_tilfaeldighed(request, monkeypatch):
+    """3.53.2 trækker Buddys forslag tilfældigt blandt de næsten lige så gode. Testene, der forventer bestemte titler, skal give
+    det samme hver gang – kun test_69 (som tester selve blandingen) får tilfældigheden."""
+    if "test_69" in request.node.nodeid:
+        return
+    try:
+        from app.buddy import chat
+        monkeypatch.setattr(chat, "VARIATION", 1)
+        monkeypatch.setattr(chat, "BLAND_MARGIN", 0.0)
+    except Exception:
+        pass

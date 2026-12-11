@@ -736,7 +736,16 @@ html.s365-pg .gmain > section.pg-on { border-top: 0; padding-top: 18px; }
 html.s365-pg .gmain [id], html.s365-pg #oensk-trin, html.s365-pg .gmain section[id] { scroll-margin-top: 8px; }
 .gmain h2[tabindex="-1"]:focus { outline: none; }
 </style>
-<script>try{document.documentElement.classList.add(location.hash&&location.hash!=='#top'&&location.hash!=='#'?'s365-pg':'s365-fr');}catch(e){}</script></head>
+<script>
+/* 3.54.1: appen åbner altid på forsiden. Startes guiden fra hjemmeskærmen (eller genåbnes, hvor telefonen husker sidste side), vises forsiden –
+   men ikke når kunden selv genindlæser siden. Åbnes et link direkte til en vejledning i browseren, lægges forsiden bag den, så "tilbage" fører dertil. */
+try{(function(){var L=location,q=L.search,h=L.hash.replace('#',''),nav=((performance.getEntriesByType&&performance.getEntriesByType('navigation')[0])||{}).type||'navigate';
+var app=/[?&]app=1/.test(q)||navigator.standalone||(window.matchMedia&&matchMedia('(display-mode: standalone), (display-mode: minimal-ui), (display-mode: fullscreen)').matches);
+var ren=L.pathname+q.replace(/([?&])app=1(&|$)/,function(m,a,b){return b?a:'';}).replace(/^\?$/,'');
+if(app&&nav!=='reload'&&nav!=='back_forward'){history.replaceState(null,'',ren+'#top');}
+else{if(ren!==L.pathname+q)history.replaceState(null,'',ren+L.hash);
+ if(h&&h!=='top'&&nav==='navigate'){var u=L.href;history.replaceState(null,'',ren+'#top');history.pushState(null,'',u);}}})();}catch(e){}
+try{document.documentElement.classList.add(location.hash&&location.hash!=='#top'&&location.hash!=='#'?'s365-pg':'s365-fr');}catch(e){}</script></head>
 <body>
 <div class="gbar"><button type="button" data-menu aria-label="Åbn menuen"><svg class="gi " viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>Menu</button><div class="brand"><img class="lm" src="/logo-boelger.svg?v=3540" alt="" width="30" height="24"><span>Stream<b>365</b></span></div></div>
 <div class="shell">
