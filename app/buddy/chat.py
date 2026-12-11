@@ -34,6 +34,7 @@ NORDISK = ("da", "sv", "no", "nb", "nn", "is", "fi")
 MIN_FILM = 60                    # "en film" er mindst en time – kortere specials vises kun, når kunden selv beder om noget kort
 IKKE_SJOV = ("drama", "krimi", "thriller", "action", "gys", "krig", "scifi", "fantasy")
 KENDT_MIN, KENDT_TRAEK = 400, 3.0  # 3.54.5: under 400 stemmer hos TMDB tæller ikke som "kendt"
+TUNG_TRAEK = 4.0                  # 3.54.6: komedier, der også er krimi/thriller/action m.m., langt bagud ved "noget sjovt"
 DRAMA_TRAEK = 2.5               # 3.54.4: så meget holdes dramaer tilbage, når kunden vil have noget sjovt (komedie uden drama)
 FAMILIE_TRAEK = 2.0              # så meget holdes familiefilm og animation tilbage, når kunden ikke har nævnt børn, familie eller animation
 PROBLEMER = {"tekster": "Undertekster", "lyd": "Lyd", "billede": "Billede", "mangler": "Mangler afsnit eller indhold", "andet": "Andet"}
@@ -94,6 +95,7 @@ Sådan arbejder du:
 - Virker noget ikke, eller spørger kunden, hvordan man gør noget, bruger du hjaelp. Er der driftproblemer lige nu, siger du det først. Er det en fejl på én bestemt titel, laver du et udkast med fejl_udkast.
 - Tilføj kun stemning (traek) som feelgood, når kunden selv beder om noget hyggeligt, varmt eller feelgood. "Noget sjovt" er genren komedie – intet andet.
 - "En god …", "den bedste …", "noget populært": sæt kendte.
+- Når der vises kort, så skriv ingen punktliste med titlerne – kortene viser dem. Én eller to sætninger er nok.
 - Gentag ikke beskrivelser, du er i tvivl om – skriv hellere kort, hvad slags titel det er (fx "en dansk komedie fra 1990").
 - "Hvad kan jeg se?", "hvad skal vi se?", "giv mig et forslag" og lignende betyder, at kunden vil have noget at se NU: kald soeg_bibliotek uden krav (den bruger profilens smag) og vis tre titler. Det er ikke et spørgsmål om, hvad du kan.
 - Spørger kunden, hvad DU kan, eller hvordan du bruges, så slå op med hjaelp (emne: Buddy), og svar kort med tre-fire eksempler fra afsnittet – ikke en liste med trin. Skriv almindeligt dansk (fx "hjælpe, når noget driller" – ikke "hjælpe med hjælp").
@@ -232,6 +234,25 @@ def _julekalender(key, t):
     return key[0] == "tv" and (bool(t["ord"] & JUL_ORD) or bool(JUL_TITEL.search(t["title"] or "")))
 
 
+TUNGE_GENRER = {80, 53, 27, 10752, 28, 878, 9648, 36, 10759, 10765, 10768}   # 3.54.6: TMDB's krimi, thriller, gys, krig, action, sci-fi, mysterie, historie (film og tv)
+_TUNG = {"at": 0, "d": set()}
+
+
+def _tunge():
+    """Titler, TMDB også kalder krimi, thriller, gys, krig, action, sci-fi, mysterie eller historie. "Noget sjovt" er ikke Pulp Fiction,
+    Parasite, Tulsa King eller Teen Wolf, selv om de også står som komedie (3.54.6). Drama alene tæller ikke (Intouchables). Huskes i 10 min."""
+    if time.time() - _TUNG["at"] > 600:
+        d = set()
+        for r in _rows("SELECT kind, tmdb, facts FROM b_title WHERE i_plex=1 AND facts IS NOT NULL"):
+            try:
+                if TUNGE_GENRER & set((json.loads(r["facts"]) or {}).get("genrer") or []):
+                    d.add((r["kind"], r["tmdb"]))
+            except (ValueError, TypeError):
+                pass
+        _TUNG.update(at=time.time(), d=d)
+    return _TUNG["d"]
+
+
 IKKE_FIKTION = {99, 10764, 10767, 10763}          # TMDB's genrer Dokumentar, Reality, Talk og News
 _FAK = {"at": 0, "d": set()}
 
@@ -342,7 +363,8 @@ def soeg_bibliotek(uid, pid, k, _uden=False, skjul=None):
     fakta = _ikke_fiktion()
     su, kun_su, su_ok = motor.standup(), bool(k.get("standup")), bool(k.get("standup_ok"))   # 3.53.2: stand-up kun, når kunden beder om det
     dok_ok = "dokumentar" in genrer                 # 3.47.2: gælder også søgning på serielængde – "en kort serie" er ikke en tv-dokumentar
-    sjov = "komedie" in genrer and "drama" not in genrer and not {"roerende", "alvorlig"} & set(traek)
+    sjov = "komedie" in genrer and len(genrer) == 1 and not {"roerende", "alvorlig", "spaending", "moerk"} & set(traek)
+    tunge = _tunge() if sjov else set()
     fam_ok = bool(k.get("boern")) or bool({"familie", "animation", "familievenlig"} & set(genrer + traek))
     sete, set_note = set(), "Titler, husstanden har set, er taget med, fordi kunden bad om det."
     if not k.get("ogsaa_sete") and not _flad(k.get("titel")):
@@ -424,6 +446,8 @@ def soeg_bibliotek(uid, pid, k, _uden=False, skjul=None):
             andet = max((v[ix[g]] or 0) for g in IKKE_SJOV)
             if andet >= mere.STAERK and (v[ix["komedie"]] or 0) < andet:
                 point -= DRAMA_TRAEK
+            if key in tunge:
+                point -= TUNG_TRAEK
         if k.get("kendte") and (t["stemmer"] or 0) < KENDT_MIN:
             point -= KENDT_TRAEK                       # 3.54.5: "god" – titler med få stemmer (Casanova, Juliane) bagerst
         if not fam_ok and max(v[ix["familie"]] or 0, v[ix["animation"]] or 0) >= mere.STAERK:
@@ -1080,7 +1104,7 @@ def _rens(tekst, kort):
     punktliste, der bare gentager dem (Haiku gør det trods instruksen)."""
     tekst = re.sub(r"\*\*(.+?)\*\*|__(.+?)__", lambda m: m.group(1) or m.group(2), tekst or "")
     navne = [_flad(x.get("title") or x.get("titel") or "") for x in kort or []]
-    navne = [n for n in navne if len(n) >= 3]
+    navne = [n for n in navne if len(n) >= 2]           # 3.54.6: også korte titler som "Op"
     if navne:
         linjer = [l for l in tekst.split("\n") if not (re.match(r"\s*([-•*]|\d+[.)])\s+", l) and any(n in _flad(l) for n in navne))]
         tekst = re.sub(r"\n{3,}", "\n\n", "\n".join(linjer)).strip()
