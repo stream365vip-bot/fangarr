@@ -32,6 +32,7 @@ TRAEK = [p["key"] for p in katalog.PUNKTER if p["gruppe"] in ("stemning", "tempo
 UNDGAA = list(motor.SPAER)
 NORDISK = ("da", "sv", "no", "nb", "nn", "is", "fi")
 MIN_FILM = 60                    # "en film" er mindst en time – kortere specials vises kun, når kunden selv beder om noget kort
+DRAMA_TRAEK = 1.5               # 3.54.4: så meget holdes dramaer tilbage, når kunden vil have noget sjovt (komedie uden drama)
 FAMILIE_TRAEK = 2.0              # så meget holdes familiefilm og animation tilbage, når kunden ikke har nævnt børn, familie eller animation
 PROBLEMER = {"tekster": "Undertekster", "lyd": "Lyd", "billede": "Billede", "mangler": "Mangler afsnit eller indhold", "andet": "Andet"}
 GRAD = ((0.3, "nej"), (0.6, "lidt"), (2, "tydeligt"))
@@ -58,7 +59,9 @@ VAERKTOEJER = [
          "ligner": {"type": "string", "description": "Titlen på noget, det skal ligne."},
          "titel": {"type": "string", "description": "Ord i titlen eller navnet på en filmserie, fx 'Olsen-banden' eller 'Harry Potter'. Brug det, når kunden vil se alle film eller serier med et bestemt navn. Giver alle, der passer – også dem, husstanden har set."},
          "overset": {"type": "boolean", "description": "Foretræk mindre kendte titler."},
-         "standup": {"type": "boolean", "description": "Kun stand-up-shows. Sæt den KUN, når kunden selv beder om stand-up eller et comedy-show. Ellers vises stand-up aldrig."},
+         "kendte": {"type": "boolean", "description": "Foretræk kendte og højt bedømte titler. Sæt den, når kunden skriver \"god\", \"bedste\", \"populær\", \"kendt\" eller \"anbefal\"."},
+         "standup": {"type": "boolean", "description": "Kun stand-up-shows. Sæt den KUN, når kunden beder om stand-up og intet andet (\"har I stand-up?\"). Ellers vises stand-up aldrig."},
+         "standup_ok": {"type": "boolean", "description": "Stand-up MÅ være med blandt forslagene, men andet også. Brug den, når kunden skriver fx \"gerne stand-up\", \"også stand-up\" eller \"stand-up eller en komedie\"."},
          "ogsaa_sete": {"type": "boolean", "description": "Tag også titler med, som husstanden har set. Normalt springes de over."},
          "antal": {"type": "integer", "description": "1-6, normalt 3."}}}},
     {"name": "tjek_titel",
@@ -87,6 +90,8 @@ Sådan arbejder du:
 - Nævner kunden en bestemt titel, bruger du tjek_titel. Leder kunden efter noget at se, bruger du soeg_bibliotek og sætter kundens krav ind som krav.
 - Beskriver kunden en film uden at kende navnet, eller staver titlen forkert, må du gætte titlen ud fra det, du ved om film – men du skal slå gættet op med tjek_titel, før du svarer, og du må kun nævne titler, opslaget har bekræftet. Er du i tvivl mellem to, så slå begge op. Kan du ikke gætte den, så bed om én ting mere (en skuespiller, et årstal).
 - Virker noget ikke, eller spørger kunden, hvordan man gør noget, bruger du hjaelp. Er der driftproblemer lige nu, siger du det først. Er det en fejl på én bestemt titel, laver du et udkast med fejl_udkast.
+- Tilføj kun stemning (traek) som feelgood, når kunden selv beder om noget hyggeligt, varmt eller feelgood. "Noget sjovt" er genren komedie – intet andet.
+- "En god …", "den bedste …", "noget populært": sæt kendte.
 - "Hvad kan jeg se?", "hvad skal vi se?", "giv mig et forslag" og lignende betyder, at kunden vil have noget at se NU: kald soeg_bibliotek uden krav (den bruger profilens smag) og vis tre titler. Det er ikke et spørgsmål om, hvad du kan.
 - Spørger kunden, hvad DU kan, eller hvordan du bruges, så slå op med hjaelp (emne: Buddy), og svar kort med tre-fire eksempler fra afsnittet – ikke en liste med trin. Skriv almindeligt dansk (fx "hjælpe, når noget driller" – ikke "hjælpe med hjælp").
 - Brug kun et afsnit fra hjaelp, når det svarer på netop det, kunden spørger om. Passer ingen af dem, giver du ingen trin: er det en fejl, spørger du kort, hvilken enhed det er på, og hvad der sker; ellers siger du, at det kan du ikke hjælpe med.
@@ -332,8 +337,9 @@ def soeg_bibliotek(uid, pid, k, _uden=False, skjul=None):
     dansk, jul = bool(k.get("dansk_tale")), bool(k.get("jul"))
     lyd = _lyd() if dansk else {}
     fakta = _ikke_fiktion()
-    su, kun_su = motor.standup(), bool(k.get("standup"))   # 3.53.2: stand-up kun, når kunden beder om det
+    su, kun_su, su_ok = motor.standup(), bool(k.get("standup")), bool(k.get("standup_ok"))   # 3.53.2: stand-up kun, når kunden beder om det
     dok_ok = "dokumentar" in genrer                 # 3.47.2: gælder også søgning på serielængde – "en kort serie" er ikke en tv-dokumentar
+    sjov = "komedie" in genrer and "drama" not in genrer and not {"roerende", "alvorlig"} & set(traek)
     fam_ok = bool(k.get("boern")) or bool({"familie", "animation", "familievenlig"} & set(genrer + traek))
     sete, set_note = set(), "Titler, husstanden har set, er taget med, fordi kunden bad om det."
     if not k.get("ogsaa_sete") and not _flad(k.get("titel")):
@@ -380,7 +386,7 @@ def soeg_bibliotek(uid, pid, k, _uden=False, skjul=None):
             continue
         if not jul and _julekalender(key, t):
             continue
-        if not navn and ((key in su and not (kun_su or kilde in su)) or (kun_su and key not in su)):
+        if not navn and ((key in su and not (kun_su or su_ok or kilde in su)) or (kun_su and key not in su)):
             continue
         if key[0] == "movie" and (mx or mn):
             if not t["spilletid"] or (mx and t["spilletid"] > mx) or (mn and t["spilletid"] < mn):
@@ -409,6 +415,10 @@ def soeg_bibliotek(uid, pid, k, _uden=False, skjul=None):
             continue
         point += (float(t["bedoemmelse"] or 6) - 6) * 0.5 + (smag.get(key) or (0,))[0] / 50.0 + (lig[key] / 25.0 if lig else 0)
         point += -min(t["stemmer"] or 0, 5000) / 2500.0 if k.get("overset") else min(t["stemmer"] or 0, 3000) / 3000.0
+        if k.get("kendte"):                            # 3.54.4: "en god dansk film" – kendte og højt bedømte først (Jagten og Druk før de obskure)
+            point += (float(t["bedoemmelse"] or 6) - 6) * 0.8 + min(t["stemmer"] or 0, 3000) / 1000.0
+        if sjov and (v[ix["drama"]] or 0) >= mere.STAERK and (v[ix["komedie"]] or 0) < (v[ix["drama"]] or 0):
+            point -= DRAMA_TRAEK                       # 3.54.4: "noget sjovt" – dramaer med lidt humor (Green Book, The Terminal) bagud
         if not fam_ok and max(v[ix["familie"]] or 0, v[ix["animation"]] or 0) >= mere.STAERK:
             point -= FAMILIE_TRAEK
         bag = not dok_ok and ((v[ix["dokumentar"]] or 0) >= mere.STAERK or key in fakta)       # "en god krimi" eller "en kort serie" er ikke et tv-program om virkeligheden
