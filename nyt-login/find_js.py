@@ -80,6 +80,7 @@ var BIG_CSS=":host{all:initial;display:block;margin:4px 0 22px;min-width:0;max-w
 ".rb{position:relative;display:block;border-radius:999px;padding:2.5px;overflow:hidden;isolation:isolate;box-shadow:0 10px 40px rgba(139,124,255,.25)}"+
 ".rb:before{content:'';position:absolute;left:50%;top:50%;width:2400px;height:2400px;margin:-1200px 0 0 -1200px;z-index:-1;background:conic-gradient(#58D9AE,#8B7CFF,#FF6FB1,#F5C518,#58D9AE);animation:rot 4s linear infinite}"+
 ".rb .t,.u li,p{text-wrap:pretty}.u li{white-space:nowrap}"+
+".rb:before{will-change:transform}.rb .f{position:relative;z-index:1}"+      /* 3.54.2: Chrome kunne tegne den drejende regnbue OVEN PÅ feltet (kun kanten skal ses) */
 "@keyframes rot{to{transform:rotate(360deg)}}@media(prefers-reduced-motion:reduce){.rb:before{animation:none}}"+
 ".f{all:unset;box-sizing:border-box;cursor:text;display:flex;align-items:center;gap:12px;width:100%;min-height:62px;padding:0 9px 0 20px;border-radius:999px;background:var(--surface,#15171B);font:500 15.5px/1.25 "+FB+";color:var(--muted,#A3ABA8)}"+
 ".f:focus-visible{outline:2px solid #fff;outline-offset:4px}.f svg{color:#58D9AE;flex:none}.t{flex:1;min-width:0}.t b{color:var(--fg,#F4F5F6);font-weight:700}"+
