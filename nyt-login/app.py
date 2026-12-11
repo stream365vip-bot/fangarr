@@ -8,6 +8,7 @@ Sådan virker det (samme metode som login i Seerr):
 Brugerens kodeord ses aldrig, og brugerens Plex-nøgle gemmes ikke – den bruges kun til det ene opslag.
 """
 
+import asyncio
 import base64
 import datetime
 import hashlib
@@ -1984,6 +1985,27 @@ async def _wl_fangarr(s, body):
         return None
 
 
+_WL_TMDB = {}
+
+
+def _wl_tmdb(h, key):
+    """TMDB-id for én titel i Plex' katalog (husket, så hele listen ikke slås op hver gang)."""
+    key = str(key or "")
+    if not key:
+        return ""
+    if key in _WL_TMDB:
+        return _WL_TMDB[key]
+    tm = ""
+    try:
+        m = httpx.get(f"https://discover.provider.plex.tv/library/metadata/{key}", headers=h, timeout=10, params={"includeGuids": 1})
+        md = ((m.json() if m.content else {}).get("MediaContainer") or {}).get("Metadata") or [{}]
+        tm = next((g.get("id", "")[7:] for g in md[0].get("Guid") or [] if str(g.get("id", "")).startswith("tmdb://")), "")
+    except Exception:
+        return ""
+    _WL_TMDB[key] = tm
+    return tm
+
+
 def plex_watchlist_alle(token):
     """Hele Plex-kontoens watchlist med TMDB-id – kun til kontoens admin."""
     h = plex_headers(token)
@@ -1995,6 +2017,8 @@ def plex_watchlist_alle(token):
     out = []
     for m in md:
         tm = next((g.get("id", "")[7:] for g in m.get("Guid") or [] if str(g.get("id", "")).startswith("tmdb://")), "")
+        if not tm.isdigit():
+            tm = _wl_tmdb(h, m.get("ratingKey") or str(m.get("guid") or "").rsplit("/", 1)[-1])   # 3.57.2: listen har ikke altid TMDB-id med
         if not tm.isdigit():
             continue
         out.append({"type": "tv" if m.get("type") == "show" else "movie", "id": int(tm), "title": m.get("title") or "", "year": str(m.get("year") or ""),
@@ -2025,7 +2049,7 @@ async def api_watchlist_alle(req: Request):
     if not tok:
         return JSONResponse({"detail": {"need": "plex"}}, status_code=401)
     try:
-        items = plex_watchlist_alle(tok)
+        items = await asyncio.to_thread(plex_watchlist_alle, tok)
     except Exception:
         return JSONResponse({"detail": "Plex svarer ikke lige nu."}, status_code=503)
     finally:

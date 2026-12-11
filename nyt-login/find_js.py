@@ -700,6 +700,8 @@ r.querySelector("button").addEventListener("click",function(e){if(e.target.close
 var glDone=false;window.addEventListener("scroll",function(){if(glDone||window.scrollY<300)return;glDone=true;var b=r.querySelector(".f");b.classList.add("gl");setTimeout(function(){b.classList.remove("gl");},1800);},{passive:true});
 var g=document.querySelector(".gbar");function top(){var cs=g&&getComputedStyle(g);h.style.top=(g&&cs.display!=="none"&&(cs.position==="fixed"||cs.position==="sticky")?g.getBoundingClientRect().height:0)+"px";}
 top();window.addEventListener("resize",top);
+// 3.57.2: toppen kan blive højere, når Drift og klokken er hentet – søgelinjen må aldrig ligge hen over logoet
+if(g&&window.ResizeObserver){try{new ResizeObserver(top).observe(g);}catch(e){}}setTimeout(top,1200);setTimeout(top,3500);
 m.insertBefore(h,m.firstChild);
 var p=document.createElement("div");p.setAttribute("data-s365-find-bar","");var pr=p.attachShadow({mode:"open"});
 pr.innerHTML="<style>"+BIG_CSS+"</style><div class='c'><div class='e' id='hi'>"+esc(greet().e)+"</div><h3 id='hq'>"+esc(greet().q)+"</h3>"+
@@ -714,7 +716,10 @@ setTimeout(function(){if(!FSF)api("forslag",{}).then(function(j){FSF=j;if(!FS)FS
 var slot=document.getElementById("s365-find-slot");var wrap=m.querySelector(".hero .entry")||m.querySelector(".hero");if(slot)slot.appendChild(p);else if(wrap&&wrap.parentNode)wrap.parentNode.insertBefore(p,wrap.classList.contains("entry")?wrap:wrap.nextSibling);else h.parentNode.insertBefore(p,h.nextSibling);
 hyBar(p);paintPill();
 var w=r.querySelector(".w");   // 2.15.0 (Jespers valg A): søgelinjen øverst vises først, når det store felt er rullet væk
-if(window.IntersectionObserver){new IntersectionObserver(function(es){w.classList.toggle("on",!es[0].isIntersecting&&es[0].boundingClientRect.top<0);},{threshold:0}).observe(p);}else w.classList.add("on");
+if(window.IntersectionObserver){new IntersectionObserver(function(es){top();w.classList.toggle("on",!es[0].isIntersecting&&es[0].boundingClientRect.top<0);},{threshold:0}).observe(p);}else w.classList.add("on");
+// 3.57.2: på undersiderne (Nyt, Din Plex watchlist) står kun søgefeltet – hilsen, tekst og "Tilføjet for …" er forsidens (Jesper 11. dec.)
+function subSide(){var sub=location.hash==="#nyt"||location.hash==="#watchlist";["#hi","#hq",".au",".tk",".nb",".fr"].forEach(function(q){var x=pr.querySelector(q);if(x)x.style.display=sub?"none":"";});}
+subSide();window.addEventListener("hashchange",function(){setTimeout(subSide,0);});
 tickerSetup(pr);}   // 3.43.0: linjen står under søgefeltet øverst og følger ikke med, når man ruller
 // 2.22.6 (Jespers valg A): hilsen med fornavn efter tidspunktet i den lille overskrift – fylder intet ekstra
 var FIRST="";
