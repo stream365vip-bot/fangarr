@@ -84,3 +84,21 @@ def test_spoerg_buddy_knap():
     assert set(d["hoved"]) == set(d["av"]) and "-blink" in d["hovedblink"]["dag"] and d["hovedblink"]["nat"] == d["hoved"]["nat"]
     assert "Spørg Buddy</button>" in js and 'bfLag("hoved",' in js and "linear-gradient(#15171B,#15171B) padding-box" in js
     assert "bfAvKort(36)" in js and "bfAv(28)" not in js
+
+
+# 3.54.0: nyt logo (bølgerne + Stream365) i hele guiden og nyt app-ikon
+def test_nyt_logo_og_ikon():
+    from PIL import Image
+    d = ROD / "nyt-login" / "ikoner"
+    assert {"logo-boelger.svg", "favicon.svg", "favicon.ico", "apple-touch-icon.png", "icon-192.png", "icon-512.png", "icon-maskable-512.png"} <= {p.name for p in d.iterdir()}
+    assert Image.open(d / "icon-512.png").size == (512, 512) and Image.open(d / "apple-touch-icon.png").size == (180, 180)
+    assert "#F2B84B" in (d / "logo-boelger.svg").read_text()
+    html = (ROD / "nyt-login" / "guide.html").read_text(encoding="utf-8")
+    assert html.count('class="lm" src="/logo-boelger.svg') == 3 and "-guiden</div>" not in html
+    from fastapi.testclient import TestClient
+    cl = TestClient(_nyt().app, base_url="https://nyt.stream365.vip")
+    m = cl.get("/site.webmanifest").json()
+    assert any(i["purpose"] == "maskable" for i in m["icons"])
+    r = cl.get("/logo-boelger.svg")
+    assert r.status_code == 200 and r.headers["content-type"].startswith("image/svg")
+    assert cl.get("/icon-maskable-512.png").status_code == 200

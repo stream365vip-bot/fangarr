@@ -320,7 +320,7 @@ PAGE = """<!doctype html>
 *{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0B0C0E;color:#ECEEF1;
 font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding:24px}
 main{width:100%;max-width:420px;background:#121418;border:1px solid #262A32;border-radius:18px;padding:32px 28px;text-align:center}
-.logo{width:48px;height:48px;border-radius:14px;background:#58D9AE;color:#06231A;display:grid;place-items:center;font-weight:700;font-size:20px;margin:0 auto 18px}
+.logo{width:56px;height:56px;border-radius:13px;overflow:hidden;margin:0 auto 18px;box-shadow:0 0 0 1px rgba(255,255,255,.1)}.logo img{display:block;width:56px;height:56px}
 h1{font-size:24px;line-height:1.25;margin:0 0 8px}p{color:#9BA3AE;margin:0 0 22px}
 a.btn,button.btn{display:flex;align-items:center;justify-content:center;width:100%;min-height:50px;border-radius:12px;border:0;background:#58D9AE;color:#06231A;
 font:inherit;font-weight:700;cursor:pointer;text-decoration:none}
@@ -340,7 +340,7 @@ label.acc input{width:20px;height:20px;accent-color:#58D9AE;flex:none;margin-top
 label.o input{width:20px;height:20px;margin-top:2px;accent-color:#58D9AE;flex:none}
 .note{background:#3A1C1B;border:1px solid #5A2A28;color:#FFC1BD;border-radius:12px;padding:12px 14px;margin:0 0 14px}
 </style></head><body><main>
-<div class="logo" aria-hidden="true">365</div>
+<div class="logo" aria-hidden="true"><img src="/icon-192.png?v=3540" alt="" width="56" height="56"></div>
 __BODY__
 </main></body></html>"""
 
@@ -1991,16 +1991,19 @@ def wl_ok():
 # ---------------------------------------------------------------- bogmærke- og app-ikon (Fangarr 2.12.0)
 # Ligger i billedet (ikoner/), så de kan hentes uden login – browsere og telefoner henter ikonet uden cookie.
 ICON_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "ikoner")
-ICON_TAGS = ('<link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="icon" href="/favicon.ico" sizes="32x32">'
-             '<link rel="apple-touch-icon" href="/apple-touch-icon.png"><link rel="manifest" href="/site.webmanifest">'
-             '<meta name="apple-mobile-web-app-title" content="Stream365"><meta name="application-name" content="Stream365">')
+IKON_V = "3540"                   # 3.54.0: nyt logo og app-ikon (bølgerne) – skift tallet, når ikonerne laves om, så telefoner henter dem igen
+ICON_TAGS = ('<link rel="icon" href="/favicon.svg?v=%s" type="image/svg+xml"><link rel="icon" href="/favicon.ico?v=%s" sizes="32x32">'
+             '<link rel="apple-touch-icon" href="/apple-touch-icon.png?v=%s"><link rel="manifest" href="/site.webmanifest?v=%s">'
+             '<meta name="apple-mobile-web-app-title" content="Stream365"><meta name="application-name" content="Stream365">') % ((IKON_V,) * 4)
 ICONS = {"favicon.svg": "image/svg+xml", "favicon.ico": "image/x-icon", "apple-touch-icon.png": "image/png",
-         "apple-touch-icon-precomposed.png": "image/png", "icon-192.png": "image/png", "icon-512.png": "image/png"}
+         "apple-touch-icon-precomposed.png": "image/png", "icon-192.png": "image/png", "icon-512.png": "image/png",
+         "icon-maskable-512.png": "image/png", "logo-boelger.svg": "image/svg+xml"}
 PAGE = PAGE.replace("__ICON_TAGS__", ICON_TAGS)
 MANIFEST = {"name": "Stream365-guiden", "short_name": "Stream365", "start_url": "/", "scope": "/", "display": "minimal-ui",
             "background_color": "#0B0C0E", "theme_color": "#0B0C0E", "lang": "da",
-            "icons": [{"src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
-                      {"src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"}]}
+            "icons": [{"src": "/icon-192.png?v=" + IKON_V, "sizes": "192x192", "type": "image/png", "purpose": "any"},
+                      {"src": "/icon-512.png?v=" + IKON_V, "sizes": "512x512", "type": "image/png", "purpose": "any"},
+                      {"src": "/icon-maskable-512.png?v=" + IKON_V, "sizes": "512x512", "type": "image/png", "purpose": "maskable"}]}
 
 
 @app.get("/site.webmanifest")
