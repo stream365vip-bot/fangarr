@@ -213,6 +213,9 @@ var CSS=":host{all:initial}*{box-sizing:border-box}"+
 ".steps li i{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-size:12px;background:var(--surface-2,#1C1F24)}.steps li.on i{background:#58D9AE;color:#062219}";
 
 var ov=null,root,bd,qi,hist=[],timer=null,poll=null,sid=0;
+/* 3.54.3: tastaturet må ikke dække skrivefeltet. Chrome på Android lægger tastaturet OVEN PÅ siden, så vinduet følger den synlige del af skærmen. */
+function vvFit(){var v=window.visualViewport;if(!ov||!v)return;var lukket=v.height>=window.innerHeight-2&&v.offsetTop<1;ov.style.top=lukket?"":v.offsetTop+"px";ov.style.height=lukket?"":v.height+"px";ov.style.bottom=lukket?"":"auto";}
+try{if(window.visualViewport){visualViewport.addEventListener("resize",vvFit);visualViewport.addEventListener("scroll",vvFit);}}catch(e){}
 function leftText(){if(!LEFT)return "";if(LEFT.family)return "Ubegrænset";if(PTon())return pn(LEFT.points)+" Stream-point";var f=LEFT.film||0,t=LEFT.tv||0;
 return f+" film"+(t?" · "+t+" sæson"+(t===1?"":"er"):"")+" tilbage";}
 function leftPill(){if(!LEFT)return "";if(LEFT.family)return "<strong>∞</strong><span>ubegrænset</span>";if(PTon())return "<strong style='display:inline-flex;align-items:center;gap:5px'>"+coin(16)+pn(LEFT.points)+"<span aria-hidden='true'>&nbsp;pt</span></strong><span class='vh'> point</span>";var n=(LEFT.film||0)+(LEFT.tv||0);
