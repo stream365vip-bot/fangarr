@@ -102,3 +102,13 @@ def test_sikr_og_blanding(k):
     motor._SU["at"] = 0
     r = chat.soeg_bibliotek(JESPER, pid, {"genrer": ["komedie"], "standup_ok": True, "antal": 3})
     assert 110 in [x["tmdb"] for x in r["titler"]]
+
+
+# 3.54.6: "noget sjovt" – komedier, der også er krimi/thriller/action, kommer bagerst
+def test_sjovt_uden_krimi(k):
+    cl, pid = k
+    main.kunder.run("UPDATE b_title SET facts=json_set(facts,'$.genrer',json('[35,80]')) WHERE kind='movie' AND tmdb IN (101,102,103,104)")
+    chat._TUNG["at"] = 0
+    r = chat.soeg_bibliotek(JESPER, pid, {"genrer": ["komedie"], "max_minutter": 120, "antal": 5})
+    assert [x["tmdb"] for x in r["titler"]][0] == 105
+    chat._TUNG["at"] = 0
