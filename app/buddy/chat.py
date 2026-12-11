@@ -15,6 +15,7 @@ import difflib
 import json
 import math
 import pathlib
+import random
 import re
 import threading
 import time
@@ -57,6 +58,7 @@ VAERKTOEJER = [
          "ligner": {"type": "string", "description": "Titlen på noget, det skal ligne."},
          "titel": {"type": "string", "description": "Ord i titlen eller navnet på en filmserie, fx 'Olsen-banden' eller 'Harry Potter'. Brug det, når kunden vil se alle film eller serier med et bestemt navn. Giver alle, der passer – også dem, husstanden har set."},
          "overset": {"type": "boolean", "description": "Foretræk mindre kendte titler."},
+         "standup": {"type": "boolean", "description": "Kun stand-up-shows. Sæt den KUN, når kunden selv beder om stand-up eller et comedy-show. Ellers vises stand-up aldrig."},
          "ogsaa_sete": {"type": "boolean", "description": "Tag også titler med, som husstanden har set. Normalt springes de over."},
          "antal": {"type": "integer", "description": "1-6, normalt 3."}}}},
     {"name": "tjek_titel",
@@ -328,6 +330,7 @@ def soeg_bibliotek(uid, pid, k, _uden=False, skjul=None):
     dansk, jul = bool(k.get("dansk_tale")), bool(k.get("jul"))
     lyd = _lyd() if dansk else {}
     fakta = _ikke_fiktion()
+    su, kun_su = motor.standup(), bool(k.get("standup"))   # 3.53.2: stand-up kun, når kunden beder om det
     dok_ok = "dokumentar" in genrer                 # 3.47.2: gælder også søgning på serielængde – "en kort serie" er ikke en tv-dokumentar
     fam_ok = bool(k.get("boern")) or bool({"familie", "animation", "familievenlig"} & set(genrer + traek))
     sete, set_note = set(), "Titler, husstanden har set, er taget med, fordi kunden bad om det."
@@ -375,6 +378,8 @@ def soeg_bibliotek(uid, pid, k, _uden=False, skjul=None):
             continue
         if not jul and _julekalender(key, t):
             continue
+        if not navn and ((key in su and not (kun_su or kilde in su)) or (kun_su and key not in su)):
+            continue
         if key[0] == "movie" and (mx or mn):
             if not t["spilletid"] or (mx and t["spilletid"] > mx) or (mn and t["spilletid"] < mn):
                 continue
@@ -409,7 +414,7 @@ def soeg_bibliotek(uid, pid, k, _uden=False, skjul=None):
     kand.sort(key=lambda x: (x[3], -x[0], x[1]))                # dokumentarer og reality kommer altid efter alt andet – uanset profilens smag
     if navn:                                           # en filmserie vises i den rækkefølge, filmene kom
         kand.sort(key=lambda x: (T[x[2]]["year"] or 9999, x[1]))
-    kort = _kort_plex([x[2] for x in kand[:antal * 3]])[:antal]
+    kort = _kort_plex(_bland(kand, antal, fast=bool(navn)))[:antal]
     krav = {a: b for a, b in (("type", typ), ("genrer", genrer), ("traek", traek), ("undgaa", undgaa), ("max_minutter", mx), ("min_minutter", mn), ("max_timer_i_alt", mt), ("max_afsnit", ma), ("sprog", sprog),
                               ("boern", bool(k.get("boern")) or None), ("dansk_tale", dansk or None), ("jul", jul or None), ("fra_aar", fra), ("til_aar", til), ("ligner", T[kilde]["title"] if kilde else None), ("titel", str(k.get("titel"))[:60] if navn else None)) if b}
     ud = {"titler": kort, "fundet": len(kand), "krav": krav, "det_sete": set_note, "sete_sprunget_over": len(sete)}
@@ -422,6 +427,28 @@ def soeg_bibliotek(uid, pid, k, _uden=False, skjul=None):
                     ud["note"] = "Ingen titler opfylder alle krav. Uden kravet om %s er der %d. Sig det, og spørg, om kunden vil se dem – vis ikke nogen endnu." % (navn, n)
                     break
     return ud
+
+
+BLAND_MARGIN = 1.0     # højst så meget dårligere end den bedste (fx en lidt lavere bedømmelse) – "ligner X" giver stadig kun det, der ligner
+VARIATION = 5          # 3.53.2: forslagene trækkes blandt de ~5×antal bedste, så samme spørgsmål ikke giver de samme tre hver gang
+
+
+def _bland(kand, antal, fast=False):
+    """Nøgler til kortene. De bedste vejer mest, men der trækkes tilfældigt blandt de øverste, så Buddy ikke gentager sig.
+    Dokumentarer, der er holdt tilbage, blandes ikke op foran resten. fast=True (en filmserie i rækkefølge): ingen blanding."""
+    if fast or len(kand) <= antal:
+        return [x[2] for x in kand[:antal * 3]]
+    top = kand[0][0]
+    pulje = [x for i, x in enumerate(kand[:antal * VARIATION]) if x[3] == kand[0][3] and (i < antal or x[0] >= top - BLAND_MARGIN)]   # kun dem, der er næsten lige så gode
+    vaegt = [1.0 / (i + 2) for i in range(len(pulje))]
+    valgt = []
+    while pulje and len(valgt) < antal * 3:
+        i = random.choices(range(len(pulje)), weights=vaegt)[0]
+        valgt.append(pulje.pop(i)[2])
+        vaegt.pop(i)
+    rang = {x[2]: i for i, x in enumerate(kand)}
+    forst = sorted(valgt[:antal], key=rang.get)        # de valgte vises med den bedste først
+    return forst + valgt[antal:] + [x[2] for x in kand if x[2] not in set(valgt)][:max(0, antal * 3 - len(valgt))]
 
 
 def _flad(s):
@@ -954,6 +981,7 @@ def svar(uid, pid, tekst, chat_id=None, model=None, grund="", kurs=None, test=Fa
         slut = (slut[:mk.start()] + slut[mk.end():]).strip()
     elif 0 < len(tjekket) <= 2 and not udkast:            # kunden spurgte til en bestemt titel: kortet skal med, også når modellen glemmer linjen
         kort = [sete[i] for i in dict.fromkeys(tjekket)]
+    slut = _rens(slut, kort)
     links = []
     mg = re.search(r"(?mi)^\s*GUIDE:\s*(.*)$", slut)
     if mg:
@@ -989,6 +1017,19 @@ def svar(uid, pid, tekst, chat_id=None, model=None, grund="", kurs=None, test=Fa
     if person and not fejl:
         ud["handlinger"] = [{"type": "person", "id": person["id"], "tekst": "Se alt med %s" % person["navn"]}] + (ud.get("handlinger") or [])
     return ud
+
+
+def _rens(tekst, kort):
+    """3.53.2: guiden viser ikke markdown, så **fed** og __fed__ bliver til almindelig tekst. Står titlerne på kort, fjernes en
+    punktliste, der bare gentager dem (Haiku gør det trods instruksen)."""
+    tekst = re.sub(r"\*\*(.+?)\*\*|__(.+?)__", lambda m: m.group(1) or m.group(2), tekst or "")
+    navne = [_flad(x.get("title") or x.get("titel") or "") for x in kort or []]
+    navne = [n for n in navne if len(n) >= 3]
+    if navne:
+        linjer = [l for l in tekst.split("\n") if not (re.match(r"\s*([-•*]|\d+[.)])\s+", l) and any(n in _flad(l) for n in navne))]
+        tekst = re.sub(r"\n{3,}", "\n\n", "\n".join(linjer)).strip()
+        tekst = re.sub(r":\s*$", ".", tekst)
+    return tekst
 
 
 def _alarm(fejl):

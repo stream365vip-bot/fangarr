@@ -129,6 +129,30 @@ def _rows(sql, args=()):
         con.close()
 
 
+STANDUP_ORD = {"stand-up comedy", "stand up comedy", "stand-up comedian", "stand-up special", "comedy special", "one-man show", "one man show", "stand-up", "standup comedy"}
+STANDUP_TEKST = re.compile(r"(?i)stand[\s-]?up|soloshow|one[\s-]man[\s-]show|comedy[\s-]?special|comedyshow|komikershow")
+_SU = {"at": 0, "d": frozenset(), "st": None}
+
+
+def standup():
+    """3.53.2: stand-up-shows (TMDB's nøgleord eller "stand-up"/"soloshow" i beskrivelsen). Jesper: anbefales kun, når kunden beder om det.
+    Gælder alle titler – også dem, der kan ønskes. Huskes i 10 min."""
+    import time
+    if time.time() - _SU["at"] > 600 or _SU["st"] is not _C["stempel"]:      # også når kataloget er læst ind igen
+        d = set()
+        for r in _rows("SELECT kind, tmdb, facts, beskrivelse FROM b_title WHERE facts IS NOT NULL"):
+            try:
+                f = json.loads(r["facts"]) or {}
+            except (ValueError, TypeError):
+                continue
+            ord_ = {str(o).strip().lower() for o in f.get("noegleord") or []}
+            tekst = " ".join(str(x or "") for x in (r["beskrivelse"], f.get("tekst_da"), f.get("tekst_en")))
+            if ord_ & STANDUP_ORD or STANDUP_TEKST.search(tekst):
+                d.add((r["kind"], r["tmdb"]))
+        _SU.update(at=time.time(), d=frozenset(d), st=_C["stempel"])
+    return _SU["d"]
+
+
 def titler():
     """{(kind, tmdb): titel} med værdier klar til sammenligning. Læses ind igen, når noget i kataloget er ændret."""
     st = _rows("SELECT COUNT(*) n, COALESCE(MAX(marked_at),'') m, COALESCE(MAX(facts_at),'') f, COALESCE(SUM(i_plex),0) p FROM b_title")[0]

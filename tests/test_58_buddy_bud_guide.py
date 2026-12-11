@@ -166,7 +166,7 @@ def test_guiden_viser_buddene():
         s = find_js.FIND_JS
     finally:
         sys.path.remove(str(nyt))
-    for x in ("Dine tre bud i dag", "Har set den", "Markeret som set", "Hvad syntes du?", "Fortryd", 'api("bud"', "data-a='bs'", "data-a='ts'", "budLoad()"):
+    for x in ("Buddy anbefaler", "Har set den", "Markeret som set", "Hvad syntes du?", "Fortryd", 'api("bud"', "data-a='bs'", "data-a='ts'", "budLoad()"):
         assert x in s, x
     app = (nyt / "app.py").read_text(encoding="utf-8")
     assert '"bud": 300' in app and '"form", "rolle", "sete", "ikke", "spring", "at", "tekst", "chat", "hele")' in app

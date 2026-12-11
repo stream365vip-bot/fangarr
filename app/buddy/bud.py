@@ -224,6 +224,7 @@ def dagens(uid, pid, dag, historik=(), _husk=None, ekstra=()):
     uid, pid = int(uid), int(pid)
     n = dag.toordinal()
     nylig = {k for d, k in historik if 0 < (dag - d).days <= IGEN_DAGE} | set(ekstra or ())      # ekstra: det, profilen allerede har fået vist i dag
+    nylig |= motor.standup()                        # 3.53.2: stand-up anbefales ikke i de tre bud (Jesper)
     T = motor.titler()
     svar = selvset.svar_for(pid) if pid else {}
     q = selvset.spoergsmaal(uid, pid) if pid else {"fravalg": [], "form": "begge"}

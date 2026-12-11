@@ -776,7 +776,7 @@ return "<div class='bdo' role='status'>"+bfFig(BF.udtryk.jubel,56,"flex:none",s.
 (s.kan_bedoemmes&&!s.tak?"<span class='bdv'><button type='button' data-a='bv' data-v='elsker'>Elsker den</button><button type='button' data-a='bv' data-v='kan_lide'>Kan lide den</button><button type='button' data-a='bv' data-v='ikke_for_mig'>Ikke for mig</button></span>":"")+
 "<span class='bdv'><button type='button' class='lk' data-a='bf'>Fortryd</button><button type='button' class='lk' data-a='bx'>Luk</button></span></div>";}
 function budHtml(){if(!BUD||!BUD.length)return "";
-return "<section class='bd' aria-labelledby='bdh'><div class='bdt'><span style='align-self:center'>"+bfAvKort(36)+"</span><span class='e bde'>BUDDY</span><h3 id='bdh'>Dine tre bud i dag</h3></div>"+budSidst()+"<div class='bdg'>"+BUD.map(budKort).join("")+"</div>"+
+return "<section class='bd' aria-labelledby='bdh'><div class='bdt'><span style='align-self:center'>"+bfAvKort(36)+"</span><span class='e bde'>I DAG</span><h3 id='bdh'>Buddy anbefaler</h3></div>"+budSidst()+"<div class='bdg'>"+BUD.map(budKort).join("")+"</div>"+
 // 3.41.0, trin S3: indgangen til gennemgangen "Hvad har du selv set?"
 (BUDG>0&&window.S365Profil&&window.S365Profil.gennemgang?"<div class='bdn'>"+bfFig(BF.udtryk.nysgerrig,56,"flex:none")+"<span class='bdni' aria-hidden='true'>"+BUDG+"</span><span class='bdnt'><b>Hvad har du selv set?</b><span>"+(BUDG===1?"1 titel er":BUDG+" titler er")+" set på kontoen, uden at jeg ved, om det var dig. Fortæl mig det, så rammer jeg bedre.</span></span><button type='button' data-a='gen'>Gå dem igennem</button></div>":"")+"</section>";}
 function budTryk(b,a){var pid=bPid();if(pid===undefined||BUDB)return;
