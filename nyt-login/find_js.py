@@ -700,6 +700,8 @@ r.querySelector("button").addEventListener("click",function(e){if(e.target.close
 var glDone=false;window.addEventListener("scroll",function(){if(glDone||window.scrollY<300)return;glDone=true;var b=r.querySelector(".f");b.classList.add("gl");setTimeout(function(){b.classList.remove("gl");},1800);},{passive:true});
 var g=document.querySelector(".gbar");function top(){var cs=g&&getComputedStyle(g);h.style.top=(g&&cs.display!=="none"&&(cs.position==="fixed"||cs.position==="sticky")?g.getBoundingClientRect().height:0)+"px";}
 top();window.addEventListener("resize",top);
+// 3.57.2: toppen kan blive højere, når Drift og klokken er hentet – søgelinjen må aldrig ligge hen over logoet
+if(g&&window.ResizeObserver){try{new ResizeObserver(top).observe(g);}catch(e){}}setTimeout(top,1200);setTimeout(top,3500);
 m.insertBefore(h,m.firstChild);
 var p=document.createElement("div");p.setAttribute("data-s365-find-bar","");var pr=p.attachShadow({mode:"open"});
 pr.innerHTML="<style>"+BIG_CSS+"</style><div class='c'><div class='e' id='hi'>"+esc(greet().e)+"</div><h3 id='hq'>"+esc(greet().q)+"</h3>"+
@@ -714,7 +716,10 @@ setTimeout(function(){if(!FSF)api("forslag",{}).then(function(j){FSF=j;if(!FS)FS
 var slot=document.getElementById("s365-find-slot");var wrap=m.querySelector(".hero .entry")||m.querySelector(".hero");if(slot)slot.appendChild(p);else if(wrap&&wrap.parentNode)wrap.parentNode.insertBefore(p,wrap.classList.contains("entry")?wrap:wrap.nextSibling);else h.parentNode.insertBefore(p,h.nextSibling);
 hyBar(p);paintPill();
 var w=r.querySelector(".w");   // 2.15.0 (Jespers valg A): søgelinjen øverst vises først, når det store felt er rullet væk
-if(window.IntersectionObserver){new IntersectionObserver(function(es){w.classList.toggle("on",!es[0].isIntersecting&&es[0].boundingClientRect.top<0);},{threshold:0}).observe(p);}else w.classList.add("on");
+if(window.IntersectionObserver){new IntersectionObserver(function(es){top();w.classList.toggle("on",!es[0].isIntersecting&&es[0].boundingClientRect.top<0);},{threshold:0}).observe(p);}else w.classList.add("on");
+// 3.57.2: på undersiderne (Nyt, Din Plex watchlist) står kun søgefeltet – hilsen, tekst og "Tilføjet for …" er forsidens (Jesper 11. dec.)
+function subSide(){var sub=location.hash==="#nyt"||location.hash==="#watchlist";["#hi","#hq",".au",".tk",".nb",".fr"].forEach(function(q){var x=pr.querySelector(q);if(x)x.style.display=sub?"none":"";});}
+subSide();window.addEventListener("hashchange",function(){setTimeout(subSide,0);});
 tickerSetup(pr);}   // 3.43.0: linjen står under søgefeltet øverst og følger ikke med, når man ruller
 // 2.22.6 (Jespers valg A): hilsen med fornavn efter tidspunktet i den lille overskrift – fylder intet ekstra
 var FIRST="";
@@ -775,7 +780,7 @@ var k=b==="SE NU"||b==="DELVIST"?"se":b.indexOf("KLAR")===0||b==="KAN ØNSKES"?"
 if(b==="SE NU")return {t:b,k:k,bw:true};
 if(b.indexOf("UDKOMMER ")===0)b=b.slice(9);else if(b==="KOMMER AUTOMATISK")b="KOMMER SELV";else if(b.indexOf("KAN IKKE")===0)b="FÅS IKKE";else if(b.indexOf("KLAR CA.")===0)b=b.slice(5);
 return {t:b,k:k};}
-function hyMrk(b){return !b.t?"":b.bw?"<i class='bw' role='img' aria-label='Ligger på Stream365' title='Ligger på Stream365'><img src='/logo-boelger.svg?v=3540' alt='' width='32' height='26'></i>":"<i class='"+b.k+"'>"+esc(b.t)+"</i>";}
+function hyMrk(b){return !b.t?"":b.bw?"<i class='bw' role='img' aria-label='Ligger på Stream365' title='Ligger på Stream365'><img src='/logo-boelger.svg?v=3540' alt='' width='22' height='18'></i>":"<i class='"+b.k+"'>"+esc(b.t)+"</i>";}
 function wlKort(x,fjern){return "<span class='wlk'>"+hyCard({type:x.type,id:x.id,title:x.title,year:x.year,poster:x.poster,badge:""})+(fjern?"<button type='button' class='wlx' data-a='wlx' data-k='"+x.type+"' data-id='"+(+x.id)+"' data-t='"+esc(x.title||"")+"' data-y='"+esc(x.year||"")+"' aria-label='Fjern "+esc(x.title||"")+" fra din Plex watchlist'>×</button>":"")+"</span>";}
 function wlRaekke(){return "<section class='sh rw'><div class='rh'><h4><span class='hh'>Din Plex watchlist</span></h4><button type='button' class='va' data-a='wlg'>Vis alle ›</button></div><div class='prow'>"+WLL.items.map(function(x){return wlKort(x,true);}).join("")+"</div></section>";}
 function wlSide(){var h="<div class='td nyb'><button type='button' class='tl tlp' data-a='nyx'>"+ic("back",16)+" Tilbage til forsiden</button></div><h3 class='nyh'>Din Plex watchlist</h3><p class='mu nyp'>Det, "+(bPid()!==undefined&&window.S365Profil&&S365Profil.navn?esc(S365Profil.navn):"du")+" selv har lagt på fra guiden. Tryk × for at fjerne en titel – den forsvinder også fra Plex.</p>";
@@ -887,7 +892,7 @@ var HY_CSS=":host{all:initial;display:block;margin:6px 0 24px;min-width:0;max-wi
 ".vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}.mu{color:var(--muted,#A3ABA8)}.em{margin:8px 0 0}"+
 ".td{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 6px}.e,.ey{font:800 11.5px/1 "+FB+";letter-spacing:.16em;color:#58D9AE}.tb{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}"+
 ".tl{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 13px;border-radius:999px;background:var(--surface,#15171B);border:1px solid var(--line,#262A30);font:700 13px/1 "+FB+";color:var(--fg,#F4F5F6)}"+
-".tlp{min-height:44px;padding:0 18px;font-size:14.5px;background:linear-gradient(90deg,#58D9AE,#F2B84B);border:0;color:#0B0D10}.tlp svg{flex:none}.tlp:hover{filter:brightness(1.06)}.nyb{position:sticky;top:8px;z-index:3}"+
+".tlp{min-height:44px;padding:0 18px;font-size:14.5px;background:linear-gradient(90deg,#58D9AE,#F2B84B);border:0;color:#0B0D10}.tlp svg{flex:none}.tlp:hover{filter:brightness(1.06)}.nyb{position:sticky;top:8px;z-index:3}@media(max-width:960px){.nyb{top:76px}}"+
 ".tl:hover{border-color:#58D9AE}button:focus-visible,a:focus-visible{outline:2px solid #58D9AE;outline-offset:2px}"+
 ".sh{margin-top:18px}.rh{display:flex;align-items:center;justify-content:space-between;gap:10px}h4{margin:0 0 10px;font:800 17px/1.2 "+FT+";min-width:0}"+
 ".hh{all:unset;cursor:pointer;display:flex;align-items:center;gap:10px;min-height:36px;max-width:100%;border-radius:10px}.hh .ht{min-width:0}.hh .ht.il{display:flex;align-items:baseline;flex-wrap:wrap;column-gap:8px}.hh .ht.il small{display:inline;margin-top:0;white-space:nowrap}.hh small{display:block;font:500 12.5px/1.3 "+FB+";color:var(--muted,#A3ABA8);margin-top:2px}"+
@@ -898,7 +903,7 @@ var HY_CSS=":host{all:initial;display:block;margin:6px 0 24px;min-width:0;max-wi
 ".sgc{all:unset;cursor:pointer;flex:none;width:118px;scroll-snap-align:start}.sgc:focus-visible{outline:2px solid #58D9AE;outline-offset:3px;border-radius:12px}"+
 ".sgp{display:block;position:relative;aspect-ratio:2/3;border-radius:12px;background:var(--surface-2,#1C1F24) center/cover no-repeat;box-shadow:0 6px 18px rgba(0,0,0,.35)}"+
 "i{font:800 9.5px/1.15 "+FB+";letter-spacing:.05em;padding:5px 7px;border-radius:999px;font-style:normal;white-space:nowrap}.sgp i{position:absolute;left:6px;bottom:6px;max-width:calc(100% - 12px);overflow:hidden;text-overflow:ellipsis}"+
-"i.bw{display:grid;place-items:center;width:auto;height:auto;padding:0!important;border-radius:0;background:none!important;box-shadow:none!important;border:0!important;flex:none}.bw img{display:block;width:32px;height:26px;filter:drop-shadow(0 1px 2px rgba(0,0,0,.9)) drop-shadow(0 0 6px rgba(0,0,0,.7))}"+
+"i.bw{display:grid;place-items:center;width:auto;height:auto;padding:0!important;border-radius:0;background:none!important;box-shadow:none!important;border:0!important;flex:none}.bw img{display:block;width:22px;height:18px;filter:drop-shadow(0 1px 2px rgba(0,0,0,.9)) drop-shadow(0 0 6px rgba(0,0,0,.7))}"+
 "i.se{background:#F2F4F3;color:#0B0C0F}i.kl{background:#58D9AE;color:#062219}i.st{background:#2C5A49;color:#E6FFF6}i.no{background:#3A3F4A;color:#E3E6E5}"+
 ".sgc b{display:block;font:700 13px/1.3 "+FB+";margin-top:7px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--fg,#F4F5F6)}.sgc .mu{display:block;font-size:12px;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}"+
 ".hlst{list-style:none;margin:0;padding:0;border-radius:14px;background:var(--surface,#15171B);border:1px solid var(--line,#262A30);overflow:hidden}.hlst li+li{border-top:1px solid var(--line,#262A30)}"+

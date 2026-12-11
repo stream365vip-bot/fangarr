@@ -360,6 +360,13 @@ def for_guiden(uid, pid, svar, kilder, sete=None, dag=None, nyt=None, nye=None):
                 uge = len(vist & set(nye({r.get("shelf") for r in side}, NYT_UGE))) if nye else 0
             except Exception:
                 uge = 0
+            try:      # 3.57.2: "Nyt på Stream365" står med sin periode, så "Vis alle 34" ikke ser forkert ud ved siden af "19 nye i denne uge"
+                from .. import hylder
+                dage = {sh["id"]: sh["param"] for sh in hylder.shelves() if sh["source"] == "plex_nyt"}
+                side = [dict(r, title="%s · de seneste %s dage" % (r.get("title") or "Nyt på Stream365", dage[r.get("shelf")]))
+                        if r.get("shelf") in dage and str(dage[r.get("shelf")]).isdigit() and "seneste" not in str(r.get("title")) else r for r in side]
+            except Exception:
+                pass
             ud["nyt"] = {"shelves": side, "uge": uge}
         return ud
     except Exception as e:
