@@ -747,7 +747,7 @@ var CSS=TOOL_BTN+".b{position:absolute;top:-7px;right:-7px;min-width:19px;height
 ".p{position:fixed;z-index:61;max-height:78vh;overflow:auto;background:var(--surface,#15171B);color:var(--fg,#F4F5F6);border:1px solid var(--line,#262A30);border-radius:16px;box-shadow:0 18px 44px rgba(0,0,0,.6);padding:14px;font:15px/1.4 'DM Sans','Segoe UI',system-ui,sans-serif}.p[hidden]{display:none}"+
 ".p h3{margin:4px 2px 6px;font-size:15px;font-weight:700}.p h3+.e{color:var(--muted,#A3ABA8);font-size:14px;margin:0 2px 8px}.it{all:unset;box-sizing:border-box;cursor:pointer;display:flex;gap:10px;align-items:flex-start;width:100%;padding:10px 8px;border-radius:10px}"+
 ".it:hover{background:rgba(var(--acc-rgb,88,217,174),.08)}.it:focus-visible{outline:2px solid var(--mint,#58D9AE)}.it b{display:block;font-weight:700}.it small{display:block;color:var(--muted,#A3ABA8);font-size:13px;margin-top:2px}"+
-".k{flex:none;width:30px;height:30px;border-radius:9px;display:grid;place-items:center;font-size:15px;background:rgba(var(--acc-rgb,88,217,174),.14);color:var(--mint,#58D9AE)}.k.svar{background:rgba(139,124,255,.16);color:#B9A2FF}.k.foelg{background:rgba(247,195,95,.16);color:#F7C35F}"+
+".k{flex:none;width:30px;height:30px;border-radius:9px;display:grid;place-items:center;font-size:15px;background:rgba(var(--acc-rgb,88,217,174),.14);color:var(--mint,#58D9AE)}.k.svar{background:rgba(242,184,75,.16);color:#F7D58A}.k.foelg{background:rgba(247,195,95,.16);color:#F7C35F}"+
 ".nw{font-weight:700}.old{opacity:.62}.dt{flex:none;width:9px;height:9px;border-radius:50%;margin-top:6px}.hd{display:flex;align-items:center;justify-content:space-between;margin-bottom:4px}"+
 ".x{all:unset;cursor:pointer;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;font-size:20px;color:var(--muted,#A3ABA8)}.x:hover{color:var(--fg,#F4F5F6)}"+
 ".rw{display:flex;align-items:center;gap:2px}.rw .it{flex:1;min-width:0}.rm{all:unset;cursor:pointer;flex:none;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-size:18px;color:var(--muted,#A3ABA8);opacity:.7}"+
@@ -1259,7 +1259,7 @@ def api_stat_js(req: Request):
 TEMA_ON = os.environ.get("TEMA", "1") != "0"
 TEMA_NAVNE = ("mork", "varm")
 _DARK_VARS = ("--fg:#F4F5F6;--mint:#58D9AE;--mint-ink:#062219;--yellow:#FFD54F;--amber:#F7C35F;--coral:#FF8A80;"
-              "--green:#6FE3BC;--pink:#F4A7D3;--sky:#8CC8FF;--purple:#B9A2FF;--gold:#F2C94C;--line:#262A30;"
+              "--green:#6FE3BC;--pink:#F4A7D3;--sky:#8CC8FF;--purple:#F7D58A;--gold:#F2C94C;--line:#262A30;"
               "--muted:#A3ABA8;--surface:#15171B;--surface-2:#1C1F24;--bg:#0B0C0E;--acc-rgb:88,217,174")
 TEMA_CSS = (
     "html[data-tema=varm]{color-scheme:dark;--bg:#24201C;--surface:#2E2924;--surface-2:#38322C;--line:#4A4239;"
