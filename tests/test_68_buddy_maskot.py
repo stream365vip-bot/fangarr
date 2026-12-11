@@ -112,3 +112,11 @@ def test_appen_aabner_paa_forsiden():
     from fastapi.testclient import TestClient
     m = TestClient(_nyt().app, base_url="https://nyt.stream365.vip").get("/site.webmanifest").json()
     assert m["start_url"] == "/?app=1"
+
+
+# 3.54.3: tastaturet dækker ikke Buddys skrivefelt
+def test_tastatur_daekker_ikke():
+    from find_js import FIND_JS as js
+    html = (ROD / "nyt-login" / "guide.html").read_text(encoding="utf-8")
+    assert "interactive-widget=resizes-content" in html
+    assert "function vvFit()" in js and 'visualViewport.addEventListener("resize",vvFit)' in js
