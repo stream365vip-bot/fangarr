@@ -672,7 +672,7 @@ db.addEventListener("click",function(e){e.stopPropagation();PANEL=!PANEL;if(!PAN
 document.addEventListener("click",function(e){if(PANEL&&!host.contains(e.target)&&e.composedPath().indexOf(dh)<0){PANEL=false;layout();}});
 document.addEventListener("keydown",function(e){if(PANEL&&e.key==="Escape"){PANEL=false;layout();db.focus();}});
 paintDot();
-function esc(t){var d=document.createElement("div");d.textContent=t==null?"":String(t);return d.innerHTML;}
+function esc(t){return String(t==null?"":t).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
 function pct(u){return u==null?"":(u>=99.995?"100":u.toFixed(u>=99?2:1).replace(".",","))+" %";}
 function render(s){
  var items=s.items||[],bad=items.filter(function(i){return i.state!=="up";}),dot,txt,cls;
@@ -742,7 +742,7 @@ var TOOL_BTN="button{all:unset;box-sizing:border-box;cursor:pointer;position:rel
 "border:1px solid var(--line,#262A30);background:var(--surface,#15171B);color:var(--fg,#F4F5F6)}button:hover{border-color:var(--mint,#58D9AE)}button:focus-visible{outline:2px solid var(--mint,#58D9AE);outline-offset:2px}";
 function gbarBottom(){var g=document.querySelector(".gbar");if(!g||getComputedStyle(g).display==="none")return null;return Math.max(0,g.getBoundingClientRect().bottom);}
 var P=window.S365P||{};var MSG=[],NEWS=[],CONTACT=null,OPEN=false,PREV="";
-function esc(t){var d=document.createElement("div");d.textContent=t==null?"":String(t);return d.innerHTML;}
+function esc(t){return String(t==null?"":t).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
 var IC='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg>';
 var CSS=TOOL_BTN+".b{position:absolute;top:-7px;right:-7px;min-width:19px;height:19px;padding:0 5px;border-radius:999px;background:#E0457B;color:#fff;font:700 11.5px/19px 'DM Sans',system-ui,sans-serif;text-align:center}.b[hidden]{display:none}"+
 ".p{position:fixed;z-index:61;max-height:78vh;overflow:auto;background:var(--surface,#15171B);color:var(--fg,#F4F5F6);border:1px solid var(--line,#262A30);border-radius:16px;box-shadow:0 18px 44px rgba(0,0,0,.6);padding:14px;font:15px/1.4 'DM Sans','Segoe UI',system-ui,sans-serif}.p[hidden]{display:none}"+
@@ -1949,6 +1949,12 @@ async def api_watchlist(req: Request):
             raise ValueError
     except Exception:
         return JSONResponse({"detail": "Ugyldig forespørgsel."}, status_code=400)
+    if b.get("fjern"):
+        # review 11. dec.: én Plex-watchlist pr. konto – står titlen også på en anden profils liste, fjernes den kun fra denne profils liste
+        andre = await _wl_fangarr(s, {"hvad": "andre", "pid": b.get("pid"), "type": kind, "id": tmdb}, felt="andre")
+        if andre:
+            items = await _wl_fangarr(s, {"hvad": "fjern", "pid": b.get("pid"), "type": kind, "id": tmdb})
+            return JSONResponse({"ok": True, "items": items, "kun_listen": True}, headers={"Cache-Control": "no-store"})
     tok = wl_token(req, s[0])
     if not tok:
         return JSONResponse({"detail": {"need": "plex"}}, status_code=401)
@@ -1972,7 +1978,7 @@ async def api_watchlist(req: Request):
     return JSONResponse({"ok": True, "items": items}, headers={"Cache-Control": "no-store"})
 
 
-async def _wl_fangarr(s, body):
+async def _wl_fangarr(s, body, felt="items"):
     """3.57.0: profilens egen del af Plex watchlist ligger i Fangarr. Fejler det, er Plex-delen stadig gjort – listen retter sig næste gang."""
     t = kob_token()
     if not t:
@@ -1980,7 +1986,7 @@ async def _wl_fangarr(s, body):
     try:
         async with httpx.AsyncClient(timeout=15) as cl:
             r = await cl.post(KONTO_URL + "/find/wl", json={**body, "uid": s[0], "name": s[1]}, headers={"X-Nyt-Token": t})
-        return (r.json() or {}).get("items") if r.status_code == 200 else None
+        return (r.json() or {}).get(felt) if r.status_code == 200 else None
     except Exception:
         return None
 
@@ -2006,6 +2012,8 @@ def _wl_tmdb(h, key):
         log.info("Watchlist (hele listen): Plex' titelopslag svarede %s – Guid: %s", m.status_code, str(d.get("Guid"))[:160])
     ud = {"tmdb": tm, "year": str(d.get("year") or ""), "thumb": d.get("thumb") if str(d.get("thumb") or "").startswith("https://") else ""}
     if tm:
+        if len(_WL_TMDB) > 5000:
+            _WL_TMDB.clear()
         _WL_TMDB[key] = ud
     return ud
 
