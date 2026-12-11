@@ -144,6 +144,7 @@ var CSS=":host{all:initial}*{box-sizing:border-box}"+
 ".eps{margin:4px 0 4px 14px;padding:6px 0 6px 12px;border-left:2px solid var(--line,#262A30);display:flex;flex-direction:column;gap:2px;font-size:13.5px}"+
 ".ep{display:flex;align-items:center;gap:10px;padding:5px 8px;border-radius:8px;color:var(--muted,#A3ABA8)}.ep i{font-style:normal;width:16px;display:grid;place-items:center}.ep b{min-width:22px;font-weight:700}.ep span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ep em{font-style:normal;font-size:12px}"+
 ".ep.in{color:var(--fg,#F4F5F6)}.ep.in i,.ep.in em{color:#58D9AE}"+
+".ep span small{margin-left:8px;font-size:12px;opacity:.75}.ep.fr i,.ep.fr em{color:#F2B84B}"+
 ".prow{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding:2px 2px 8px;scrollbar-width:thin}"+
 ".sgc{all:unset;cursor:pointer;flex:none;width:118px;scroll-snap-align:start}.sgc:focus-visible{outline:2px solid #58D9AE;outline-offset:3px;border-radius:12px}"+
 ".sgp{display:block;position:relative;aspect-ratio:2/3;border-radius:12px;background:var(--surface-2,#1C1F24) center/cover no-repeat;box-shadow:0 6px 18px rgba(0,0,0,.35)}"+
@@ -386,15 +387,19 @@ function check(){T.checking=true;renderTitle();api("check",{type:T.type,id:T.id}
 if(j.wish)T.wish=j.wish;if(j.seasons)T.seasons=j.seasons;if(j.sprog)T.sprog=j.sprog;renderTitle();}).catch(function(){T.checking=false;T.avail={found:null,busy:true};renderTitle();});}
 var ST_TXT={plex:"Ligger i Plex",mine:"Ønsket",auto:"Kommer automatisk",ikke_udkommet:"Ikke udkommet"};
 function epsHtml(x){if(x==="loading")return "<div class='eps'><span class='mu'>Henter afsnit …</span></div>";if(x==="fejl")return "<div class='eps'><span class='mu'>Afsnittene kan ikke hentes lige nu.</span></div>";
-var h="<div class='eps'>";(x.episodes||[]).forEach(function(e){h+="<div class='ep"+(e.plex?" in":"")+"'><i>"+(e.plex?ic("ok",14):"–")+"</i><b>"+e.n+"</b><span>"+esc(e.title||("Afsnit "+e.n))+"</span><em>"+(e.plex?"I Plex":"Mangler")+"</em></div>";});return h+"</div>";}
+var td=isoToday(),h="<div class='eps'>";(x.episodes||[]).forEach(function(e){var fr=!e.plex&&e.date&&e.date>td,dt=e.date?kortDato(e.date):"";
+// 3.56.0: udgivelsesdato på hvert afsnit – "Kommer 18. dec." for det, der ikke er udkommet (Jesper 11. dec.)
+h+="<div class='ep"+(e.plex?" in":"")+(fr?" fr":"")+"'><i>"+(e.plex?ic("ok",14):fr?ic("cal",13):"–")+"</i><b>"+e.n+"</b><span>"+esc(e.title||("Afsnit "+e.n))+(dt&&!fr?"<small>"+esc(dt)+"</small>":"")+"</span><em>"+(e.plex?"I Plex":fr?"Kommer "+esc(dt):"Mangler")+"</em></div>";});return h+"</div>";}
+function kortDato(d){var m=/^(\d{4})-(\d{2})-(\d{2})/.exec(d||"");if(!m)return "";var y=+m[1]!==new Date().getFullYear()?" "+m[1]:"";return (+m[3])+". "+["jan.","feb.","mar.","apr.","maj","jun.","jul.","aug.","sep.","okt.","nov.","dec."][+m[2]-1]+y;}
 function seasonRow(s,o){var st=ST_TXT[s.state]||(o.on?"Klar "+about(s.eta):"Kan ikke skaffes");
 if(s.state!=="plex"&&s.inplex)st=s.inplex+" af "+s.episodes+" i Plex · "+st;
 var wp=T&&T.wish&&T.wish.points&&T.wish.points.seasons&&T.wish.points.seasons[String(s.n)];
 var stH=wp&&o.on?"<span class='spp'>"+pn(wp.points)+" "+coin(14)+"</span>":null;
-var op=T&&T.open&&T.open[s.n],can=s.inplex>0;
+var op=T&&T.open&&T.open[s.n],can=s.inplex>0||(o.alle&&s.episodes>0&&s.state!=="ikke_udkommet");
 return "<div class='sw'><label class='se'>"+(o.box?"<input type='checkbox' data-sn='"+s.n+"'"+(o.on?"":" disabled")+(o.checked?" checked":"")+">":"")+"<span>Sæson "+s.n+(s.episodes?" · "+s.episodes+" afsnit":"")+"</span>"+(stH||"<span class='mu'>"+esc(st)+"</span>")+
 (can?"<button type='button' class='sx"+(op?" op":"")+"' data-a='eps' data-sn='"+s.n+"' aria-expanded='"+(op?"true":"false")+"' aria-label='Vis afsnit i sæson "+s.n+"'>"+ic("b",16)+"</button>":"")+"</label>"+(op?epsHtml(op):"")+"</div>";}
-function seasonsRO(d){if(d.type!=="tv"||!(d.seasons||[]).some(function(s){return s.inplex>0;}))return "";var h="<div class='ss'>";(d.seasons||[]).forEach(function(s){h+=seasonRow(s,{});});return h+"</div>";}
+function seasonsRO(d){if(d.type!=="tv"||!(d.seasons||[]).some(function(s){return s.inplex>0;}))return "";var h="<div class='ss'>";(d.seasons||[]).forEach(function(s){h+=seasonRow(s,{alle:true});});return h+"</div>";}
+function delvisTv(d){return d.type==="tv"&&(d.seasons||[]).some(function(s){return s.inplex>0;});}
 function toggleEps(n){if(!T)return;T.open=T.open||{};if(T.open[n]){delete T.open[n];renderTitle();return;}T.open[n]="loading";renderTitle();var id=T.id;
 api("season",{type:"tv",id:id,n:n}).then(function(j){if(T&&T.id===id&&T.open&&T.open[n]){T.open[n]=j;renderTitle();}}).catch(function(){if(T&&T.id===id&&T.open&&T.open[n]){T.open[n]="fejl";renderTitle();}});}
 function followBtn(d,later){return d.following?"<button type='button' class='bt flw on' style='margin-top:10px;width:100%' data-a='flw'>"+ic("ok",16)+(later?" Gemt i din kalender · Fjern":" Du får besked i din kalender · Stop")+"</button>":
@@ -415,16 +420,17 @@ var base="Den er ønsket og hentes automatisk, ";
 if(dd.digital&&dd.digital>td){h3="Venter på digital udgivelse";p=base+"når den udkommer digitalt – du skal ikke gøre noget.";
 dl=(dd.theatrical?"🎬 Biografpremiere <b>"+dk(dd.theatrical)+"</b> · ":"")+"💻 Digital udgivelse ca. <b>"+dk(dd.digital)+"</b>";}
 else if(!dd.digital&&dd.theatrical&&dd.theatrical>old){h3="Venter på digital udgivelse";p=base+"når den udkommer digitalt – du skal ikke gøre noget. Datoen er ikke annonceret endnu, men film kommer typisk 2–3 måneder efter biografpremieren ("+dk(dd.theatrical)+").";}
-else{h3="På vej til Stream365";p=base+"så snart der er en udgave i god kvalitet – du skal ikke gøre noget.";if(dd.digital)dl="💻 Udkom digitalt <b>"+dk(dd.digital)+"</b>";}
+else{h3="Vi søger stadig efter den";p="Den er udkommet, og serveren leder af sig selv efter en udgave i god kvalitet med danske tekster. Den er allerede ønsket, så et ønske mere gør det ikke hurtigere.";if(dd.digital)dl="💻 Udkom digitalt <b>"+dk(dd.digital)+"</b>";}
 return "<div class='bx'><h3>"+h3+"</h3><p class='mu'>"+p+(dl?"<br>"+dl:"")+"</p>"+flwHint(d,"plex")+followBtn(d)+"</div>";}
 function stateBox(d){var w=d.wish||{},L=w.left||{};
 if(d.state==="plex")return "<div class='bx'><h3>"+ic("ok")+" Ligger på Stream365</h3><p class='mu'>"+(d.plex&&d.plex.url?"Tryk på knappen, så åbner "+esc(d.title)+" direkte i Plex. God fornøjelse!":"Åbn Plex og søg efter "+esc(d.title)+". God fornøjelse!")+"</p>"+plexBtn(d)+wlBtn(d.type,d.id,d.title,d.year)+setHtml(d)+seasonsRO(d)+fejlBtn()+"</div>";
 if(d.state==="mine")return "<div class='bx k'><h3>Du har ønsket den</h3><p class='mu'>Den er på vej. Se nedtællingen under Dine ønsker.</p><div class='bts'><button type='button' class='bt' data-a='home'>Se dine ønsker</button></div></div>";
 if(d.state==="paavej")return paavejBox(d);
+if(d.state==="auto"&&delvisTv(d))return "<div class='bx'><h3>Delvist på Stream365</h3><p class='mu'>Nogle afsnit ligger i Plex. Resten henter vi selv, når de udkommer – du skal ikke bruge et ønske. Tryk på pilen ved en sæson for at se, hvilke afsnit der ligger klar, og hvornår de næste kommer.</p>"+plexBtn(d)+seasonsRO(d)+flwHint(d,"plex")+followBtn(d)+fejlBtn()+"</div>";
 if(d.state==="auto")return "<div class='bx'><h3>Kommer automatisk</h3><p class='mu'>Nye film og serier som denne henter vi selv"+(d.dates&&d.dates.digital?", når den udkommer digitalt "+dk(d.dates.digital):"")+". Du skal ikke bruge et ønske på den.</p>"+flwHint(d,"plex")+followBtn(d)+"</div>";
 if(d.state==="ikke_udkommet"){var dd=d.dates||{};return "<div class='bx'><h3>Ikke udkommet endnu</h3><p class='mu'>"+(dd.theatrical?"Biografpremiere: <b>"+dk(dd.theatrical)+"</b><br>":"")+(dd.digital?"Udkommer digitalt: <b>"+dk(dd.digital)+"</b><br>":"")+
 (d.next?"Næste afsnit: <b>"+dk(d.next.date)+"</b><br>":"")+"Den kan ønskes, når den er udkommet digitalt.</p>"+flwHint(d,"kan")+followBtn(d)+"</div>";}
-if(d.state==="delvist")return "<div class='bx'><h3>Delvist på Stream365</h3><p class='mu'>Nogle sæsoner ligger i Plex. De øvrige er ikke udkommet endnu eller kommer automatisk.</p>"+plexBtn(d)+seasonsRO(d)+fejlBtn()+"</div>";
+if(d.state==="delvist")return "<div class='bx'><h3>Delvist på Stream365</h3><p class='mu'>Nogle afsnit ligger i Plex. Tryk på pilen ved en sæson for at se, hvilke afsnit der ligger klar, og hvornår de næste kommer.</p>"+plexBtn(d)+seasonsRO(d)+fejlBtn()+"</div>";
 if(d.checking)return "<div class='bx k'><div class='row'><span class='spin'></span><div><h3>Tjekker om vi kan skaffe den …</h3><span class='mu'>Vi kigger hos vores kilder. Det tager typisk 5–30 sekunder.</span></div></div></div>";
 var av=d.avail||{};
 if(av.found===false)return "<div class='bx'><h3>Kan ikke skaffes lige nu</h3><p class='mu'>Vi har ikke fundet en god udgave hos vores kilder. Vi leder igen af os selv – tryk Giv mig besked, så kan du se det i din kalender, når den kan ønskes.</p>"+followBtn(d)+"</div>";

@@ -485,6 +485,14 @@ def _status(kind, tmdb, s, today):
         code = "delvist"
     elif st in (2, 3):
         code = "paavej"
+        # 3.56.0: "På vej" siger intet – udkommer den senere, vises datoen; er den udkommet, står der, at vi søger (Jesper 11. dec.)
+        frem = start if start and start > today else None
+        if kind == "movie":
+            _, digi = find._release_dates(d)
+            if digi and digi > today:
+                frem = digi
+        if frem:
+            code, start = "udkommer", frem
     elif not start or start > today:
         code = "udkommer"
     elif find._is_auto(kind, d, s):
@@ -630,7 +638,7 @@ def _badge(st, start, av, s):
     if st == "delvist":
         return "DELVIST", None
     if st == "paavej":
-        return "PÅ VEJ", None
+        return "SØGES", None
     if st == "udkommer":
         try:
             d = datetime.date.fromisoformat(start)
