@@ -32,7 +32,9 @@ TRAEK = [p["key"] for p in katalog.PUNKTER if p["gruppe"] in ("stemning", "tempo
 UNDGAA = list(motor.SPAER)
 NORDISK = ("da", "sv", "no", "nb", "nn", "is", "fi")
 MIN_FILM = 60                    # "en film" er mindst en time – kortere specials vises kun, når kunden selv beder om noget kort
-DRAMA_TRAEK = 1.5               # 3.54.4: så meget holdes dramaer tilbage, når kunden vil have noget sjovt (komedie uden drama)
+IKKE_SJOV = ("drama", "krimi", "thriller", "action", "gys", "krig", "scifi", "fantasy")
+KENDT_MIN, KENDT_TRAEK = 400, 3.0  # 3.54.5: under 400 stemmer hos TMDB tæller ikke som "kendt"
+DRAMA_TRAEK = 2.5               # 3.54.4: så meget holdes dramaer tilbage, når kunden vil have noget sjovt (komedie uden drama)
 FAMILIE_TRAEK = 2.0              # så meget holdes familiefilm og animation tilbage, når kunden ikke har nævnt børn, familie eller animation
 PROBLEMER = {"tekster": "Undertekster", "lyd": "Lyd", "billede": "Billede", "mangler": "Mangler afsnit eller indhold", "andet": "Andet"}
 GRAD = ((0.3, "nej"), (0.6, "lidt"), (2, "tydeligt"))
@@ -92,6 +94,7 @@ Sådan arbejder du:
 - Virker noget ikke, eller spørger kunden, hvordan man gør noget, bruger du hjaelp. Er der driftproblemer lige nu, siger du det først. Er det en fejl på én bestemt titel, laver du et udkast med fejl_udkast.
 - Tilføj kun stemning (traek) som feelgood, når kunden selv beder om noget hyggeligt, varmt eller feelgood. "Noget sjovt" er genren komedie – intet andet.
 - "En god …", "den bedste …", "noget populært": sæt kendte.
+- Gentag ikke beskrivelser, du er i tvivl om – skriv hellere kort, hvad slags titel det er (fx "en dansk komedie fra 1990").
 - "Hvad kan jeg se?", "hvad skal vi se?", "giv mig et forslag" og lignende betyder, at kunden vil have noget at se NU: kald soeg_bibliotek uden krav (den bruger profilens smag) og vis tre titler. Det er ikke et spørgsmål om, hvad du kan.
 - Spørger kunden, hvad DU kan, eller hvordan du bruges, så slå op med hjaelp (emne: Buddy), og svar kort med tre-fire eksempler fra afsnittet – ikke en liste med trin. Skriv almindeligt dansk (fx "hjælpe, når noget driller" – ikke "hjælpe med hjælp").
 - Brug kun et afsnit fra hjaelp, når det svarer på netop det, kunden spørger om. Passer ingen af dem, giver du ingen trin: er det en fejl, spørger du kort, hvilken enhed det er på, og hvad der sker; ellers siger du, at det kan du ikke hjælpe med.
@@ -417,8 +420,12 @@ def soeg_bibliotek(uid, pid, k, _uden=False, skjul=None):
         point += -min(t["stemmer"] or 0, 5000) / 2500.0 if k.get("overset") else min(t["stemmer"] or 0, 3000) / 3000.0
         if k.get("kendte"):                            # 3.54.4: "en god dansk film" – kendte og højt bedømte først (Jagten og Druk før de obskure)
             point += (float(t["bedoemmelse"] or 6) - 6) * 0.8 + min(t["stemmer"] or 0, 3000) / 1000.0
-        if sjov and (v[ix["drama"]] or 0) >= mere.STAERK and (v[ix["komedie"]] or 0) < (v[ix["drama"]] or 0):
-            point -= DRAMA_TRAEK                       # 3.54.4: "noget sjovt" – dramaer med lidt humor (Green Book, The Terminal) bagud
+        if sjov:                                       # 3.54.4/3.54.5: "noget sjovt" – komedien skal være det bærende (ikke Green Book, Pulp Fiction, Tulsa King)
+            andet = max((v[ix[g]] or 0) for g in IKKE_SJOV)
+            if andet >= mere.STAERK and (v[ix["komedie"]] or 0) < andet:
+                point -= DRAMA_TRAEK
+        if k.get("kendte") and (t["stemmer"] or 0) < KENDT_MIN:
+            point -= KENDT_TRAEK                       # 3.54.5: "god" – titler med få stemmer (Casanova, Juliane) bagerst
         if not fam_ok and max(v[ix["familie"]] or 0, v[ix["animation"]] or 0) >= mere.STAERK:
             point -= FAMILIE_TRAEK
         bag = not dok_ok and ((v[ix["dokumentar"]] or 0) >= mere.STAERK or key in fakta)       # "en god krimi" eller "en kort serie" er ikke et tv-program om virkeligheden
@@ -426,7 +433,14 @@ def soeg_bibliotek(uid, pid, k, _uden=False, skjul=None):
     kand.sort(key=lambda x: (x[3], -x[0], x[1]))                # dokumentarer og reality kommer altid efter alt andet – uanset profilens smag
     if navn:                                           # en filmserie vises i den rækkefølge, filmene kom
         kand.sort(key=lambda x: (T[x[2]]["year"] or 9999, x[1]))
-    kort = _kort_plex(_bland(kand, antal, fast=bool(navn)))[:antal]
+    nogler = _bland(kand, antal, fast=bool(navn))
+    if su_ok and not kun_su:                           # 3.54.5: "gerne stand-up" – mindst ét stand-up-show blandt forslagene
+        nogler = _sikr(nogler, kand, antal, lambda key: key in su)
+    if not typ and not navn and not kun_su:            # 3.54.5: åbne spørgsmål viser både film og serier
+        forst = nogler[:antal]
+        if len(forst) >= 3 and len({key[0] for key in forst}) == 1:
+            nogler = _sikr(nogler, kand, antal, lambda key, a=forst[0][0]: key[0] != a)
+    kort = _kort_plex(nogler)[:antal]
     krav = {a: b for a, b in (("type", typ), ("genrer", genrer), ("traek", traek), ("undgaa", undgaa), ("max_minutter", mx), ("min_minutter", mn), ("max_timer_i_alt", mt), ("max_afsnit", ma), ("sprog", sprog),
                               ("boern", bool(k.get("boern")) or None), ("dansk_tale", dansk or None), ("jul", jul or None), ("fra_aar", fra), ("til_aar", til), ("ligner", T[kilde]["title"] if kilde else None), ("titel", str(k.get("titel"))[:60] if navn else None)) if b}
     ud = {"titler": kort, "fundet": len(kand), "krav": krav, "det_sete": set_note, "sete_sprunget_over": len(sete)}
@@ -461,6 +475,17 @@ def _bland(kand, antal, fast=False):
     rang = {x[2]: i for i, x in enumerate(kand)}
     forst = sorted(valgt[:antal], key=rang.get)        # de valgte vises med den bedste først
     return forst + valgt[antal:] + [x[2] for x in kand if x[2] not in set(valgt)][:max(0, antal * 3 - len(valgt))]
+
+
+def _sikr(nogler, kand, antal, krav):
+    """Sørg for, at mindst én af de første `antal` opfylder krav – ellers sættes den bedste, der gør, ind på sidste plads."""
+    if any(krav(key) for key in nogler[:antal]):
+        return nogler
+    bedst = next((x[2] for x in kand if krav(x[2]) and x[2] not in nogler[:antal]), None)
+    if not bedst:
+        return nogler
+    rest = [key for key in nogler if key != bedst]
+    return rest[:antal - 1] + [bedst] + rest[antal - 1:]
 
 
 def _flad(s):
