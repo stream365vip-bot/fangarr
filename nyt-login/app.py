@@ -1999,7 +1999,7 @@ ICONS = {"favicon.svg": "image/svg+xml", "favicon.ico": "image/x-icon", "apple-t
          "apple-touch-icon-precomposed.png": "image/png", "icon-192.png": "image/png", "icon-512.png": "image/png",
          "icon-maskable-512.png": "image/png", "logo-boelger.svg": "image/svg+xml"}
 PAGE = PAGE.replace("__ICON_TAGS__", ICON_TAGS)
-MANIFEST = {"name": "Stream365-guiden", "short_name": "Stream365", "start_url": "/", "scope": "/", "display": "minimal-ui",
+MANIFEST = {"name": "Stream365-guiden", "short_name": "Stream365", "start_url": "/?app=1", "scope": "/", "display": "minimal-ui",
             "background_color": "#0B0C0E", "theme_color": "#0B0C0E", "lang": "da",
             "icons": [{"src": "/icon-192.png?v=" + IKON_V, "sizes": "192x192", "type": "image/png", "purpose": "any"},
                       {"src": "/icon-512.png?v=" + IKON_V, "sizes": "512x512", "type": "image/png", "purpose": "any"},
