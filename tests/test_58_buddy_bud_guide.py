@@ -171,3 +171,17 @@ def test_guiden_viser_buddene():
     app = (nyt / "app.py").read_text(encoding="utf-8")
     assert '"bud": 300' in app and '"form", "rolle", "sete", "ikke", "spring", "at", "tekst", "chat", "hele")' in app
     assert forside is not None
+
+
+def test_har_set_den_paa_et_gammelt_bud_gemmes_alligevel(p):  # noqa: F811
+    """3.56.0: en side, der har stået åben, viser et bud, der ikke længere er dagens – trykket må ikke være dødt."""
+    cl, pid = p
+    _svar(pid, m1="elsker", m2="elsker", m3="kan_lide")
+    j = bud.for_guiden(JESPER, pid, dag=DAG)
+    se = _kort(j, "se")
+    ider = {x["id"] for x in j["bud"] if x.get("id")}
+    anden = main.kunder.one("SELECT kind, tmdb, title FROM b_title WHERE i_plex=1 AND kind='movie' AND tmdb NOT IN (%s) ORDER BY tmdb LIMIT 1" % ",".join(str(i) for i in ider))
+    foer = main.kunder.rows("SELECT * FROM b_bud ORDER BY id")
+    j2 = bud.for_guiden(JESPER, pid, "set", "se", anden["kind"], anden["tmdb"], dag=DAG)
+    assert j2["sidst"]["uden_fortryd"] and setreg.tilstande(JESPER, pid)[(anden["kind"], anden["tmdb"])]["t"] == "mig"
+    assert main.kunder.rows("SELECT * FROM b_bud ORDER BY id") == foer and _kort(j2, "se")["id"] == se["id"]

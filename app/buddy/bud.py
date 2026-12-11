@@ -470,9 +470,14 @@ def for_guiden(uid, pid, hvad="", rolle="", kind=None, tmdb=None, dag=None, foer
         return _ud(uid, pid, rk)
     mine = [r for r in rk if r["rolle"] == rolle]
     if hvad == "set":
-        nu = next((r for r in reversed(mine) if r["status"] == "vist"), None)
-        if not nu or (nu["kind"], nu["tmdb"]) != (kind, tmdb):
-            return _ud(uid, pid, rk)                             # buddet står der ikke længere (fx trykket på en anden enhed)
+        nu = next((r for r in reversed(mine) if r["status"] == "vist" and (r["kind"], r["tmdb"]) == (kind, tmdb)), None)
+        if not nu:
+            # 3.56.0: buddet er ikke længere dagens (fx en side, der har stået åben siden i går) – trykket gemmes alligevel i set-registeret,
+            # så knappen aldrig er "død" (Jesper 11. dec.: "jeg kan ikke trykke har set den på kortet")
+            if not _rows("SELECT 1 x FROM b_title WHERE kind=? AND tmdb=? AND i_plex=1", (kind, tmdb)) or setreg.marker(uid, pid, kind, tmdb) is None:
+                return _ud(uid, pid, rk)
+            t = next((r["title"] for r in rk if (r["kind"], r["tmdb"]) == (kind, tmdb)), "")
+            return _ud(uid, pid, _dagens_rk(uid, pid, dag), sidst={"rolle": rolle, "type": kind, "id": tmdb, "title": t, "uden_fortryd": True})
         foer = setreg.marker(uid, pid, kind, tmdb)
         if foer is None:
             return _ud(uid, pid, rk)

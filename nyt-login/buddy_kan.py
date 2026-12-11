@@ -12,22 +12,33 @@ import html
 BUDDY_KAN = [
     {"id": "find", "ikon": "heart", "titel": "Find noget at se", "eksempel": "noget hyggeligt på under to timer",
      "tekst": "Skriv, hvad du har lyst til: stemning, længde, dansk tale eller noget til børnene. Buddy foreslår kun titler, der ligger på Stream365, og springer det over, husstanden allerede har set.",
-     "vaerktoejer": ["soeg_bibliotek"]},
+     "vaerktoejer": ["soeg_bibliotek"], "forrest": True,
+     "eksempler": ["noget hyggeligt på under to timer", "en spændende dansk krimiserie", "en sjov film vi kan se med børnene", "noget feelgood til i aften",
+                   "en kort serie vi kan nå i weekenden", "en nervepirrende thriller", "noget der ligner Breaking Bad", "en julefilm med dansk tale",
+                   "en film med god musik", "overrask mig"]},
     {"id": "har", "ikon": "soeg", "titel": "Har I den?", "eksempel": "har I alle Harry Potter-filmene?",
      "tekst": "Spørg efter en titel, en filmserie eller en skuespiller. Ligger titlen ikke på Stream365, kan du ønske den direkte fra svaret.",
-     "vaerktoejer": ["tjek_titel", "med_person"]},
+     "vaerktoejer": ["tjek_titel", "med_person"],
+     "eksempler": ["har I alle Harry Potter-filmene?", "har I den nyeste sæson af The Bear?", "film med Mads Mikkelsen", "ligger Ringenes Herre herinde?",
+                   "noget Christopher Nolan har instrueret"]},
     {"id": "husk", "ikon": "spm", "titel": "Kan du ikke huske titlen?", "eksempel": "den med manden, der vågner til den samme dag igen og igen",
      "tekst": "Beskriv handlingen, så godt du kan. Buddy gætter titlen og ser efter, om den ligger på Stream365.",
-     "vaerktoejer": ["tjek_titel"]},
+     "vaerktoejer": ["tjek_titel"],
+     "eksempler": ["den med manden, der vågner til den samme dag igen og igen", "den danske film med fire lærere, der drikker", "serien om kemilæreren, der laver stoffer",
+                   "filmen hvor han sidder fast på Mars og dyrker kartofler", "den gamle film med kæmpehajen ved stranden"]},
     {"id": "hjaelp", "ikon": "plus", "titel": "Hjælp, når noget driller", "eksempel": "billedet hakker på mit tv",
      "tekst": "Buddy slår op i guiden her og giver dig trinene. Er det en fejl på én bestemt titel, laver Buddy en fejlmelding, som du selv sender med ét tryk.",
-     "vaerktoejer": ["hjaelp", "fejl_udkast"]},
+     "vaerktoejer": ["hjaelp", "fejl_udkast"],
+     "eksempler": ["billedet hakker på mit tv", "der er ingen danske tekster", "hvordan ønsker jeg en film?", "hvordan fjerner jeg Plex' reklamer?",
+                   "lyden passer ikke til billedet"]},
     {"id": "konto", "ikon": "konto", "titel": "Din konto", "eksempel": "hvor mange point har jeg?",
      "tekst": "Spørg til dine point, dine ønsker og din næste betaling. Buddy kan kun se din egen konto.",
-     "vaerktoejer": ["konto"]},
+     "vaerktoejer": ["konto"],
+     "eksempler": ["hvor mange point har jeg?", "hvornår er min næste betaling?", "hvad har jeg ønsket?"]},
     {"id": "ven", "ikon": "smil", "titel": "Henvis en ven", "eksempel": "min ven vil gerne på Stream365",
      "tekst": "Kontoen er til din egen husstand. Vil en ven eller et familiemedlem med, får de deres egen konto med første måned gratis. Buddy åbner formularen for dig.",
-     "vaerktoejer": ["ny_bruger"]},
+     "vaerktoejer": ["ny_bruger"],
+     "eksempler": ["min ven vil gerne på Stream365", "kan min søster få sin egen konto?", "hvordan henviser jeg en ven?"]},
 ]
 
 KAN_IKKE = ["Buddy kan ikke købe, ønske eller ændre noget for dig. Det gør du selv med knapperne i svaret.",
@@ -44,7 +55,8 @@ START, SLUT = "<!-- buddy-kan:start (lavet af scripts/buddy_vejledninger.py ud f
 
 def til_guiden_js():
     """Det, startskærmen i guiden skal bruge – intet om opslagene bag."""
-    return [{"ikon": k["ikon"], "titel": k["titel"], "eksempel": k["eksempel"]} for k in BUDDY_KAN]
+    return [{"ikon": k["ikon"], "titel": k["titel"], "eksempel": k["eksempel"], "eksempler": k.get("eksempler") or [k["eksempel"]],
+             "forrest": bool(k.get("forrest"))} for k in BUDDY_KAN]
 
 
 def afsnit_html():

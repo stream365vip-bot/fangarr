@@ -815,6 +815,8 @@ def for_guide(uid, c, hide=True):
                         AV = _avail_alle()
                     av = _avail_fra(AV, x["kind"], x["tmdb"])
                 badge, eta = _badge(x["st"], x["start"], av, s)
+                if badge.startswith("KAN IKKE"):
+                    continue                    # 3.56.0: "Fås ikke" hjælper ingen – titlen kommer på hylden, når natsøgningen finder den (kan stadig søges frem)
                 cd = _card(x["kind"], x["tmdb"], x["title"], x["year"], x["poster"], badge, eta)
                 # 3.11.2: "Nyeste først" går efter hele udgivelsesdatoen (film: premiere, serie: første afsnit) – ikke kun året,
                 # så film og serier fra flere lister blandes efter dato (Jesper 3. dec.)

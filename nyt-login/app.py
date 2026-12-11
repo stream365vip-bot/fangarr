@@ -1891,12 +1891,12 @@ def _guid_from_fangarr(kind, tmdb):
         return ""
 
 
-def _wl_put(h, hexid):
+def _wl_put(h, hexid, fjern=False):
     """Plex har flyttet watchlisten fra metadata.provider til discover.provider (det gamle sted svarer 404).
     Prøv det nye sted først og det gamle bagefter. Et nej her betyder ikke, at titlen er ukendt (derfor 502, ikke 404)."""
     last = 0
     for host in ("https://discover.provider.plex.tv", "https://metadata.provider.plex.tv"):
-        a = httpx.put(host + "/actions/addToWatchlist", headers=h, timeout=15, params={"ratingKey": hexid})
+        a = httpx.put(host + ("/actions/removeFromWatchlist" if fjern else "/actions/addToWatchlist"), headers=h, timeout=15, params={"ratingKey": hexid})
         if a.status_code in (200, 204):
             return 200
         if a.status_code == 401:
@@ -1906,13 +1906,13 @@ def _wl_put(h, hexid):
     return 502 if last in (0, 404) else last
 
 
-def plex_watchlist(token, kind, tmdb, title, year):
+def plex_watchlist(token, kind, tmdb, title, year, fjern=False):
     """Find titlens plex://-id (først i vores eget Plex, ellers Plex' søgning bekræftet på TMDB-id) og læg den i
     kundens watchlist."""
     h = plex_headers(token)
     g = _guid_from_fangarr(kind, tmdb)
     if g:
-        return _wl_put(h, g.rsplit("/", 1)[-1])
+        return _wl_put(h, g.rsplit("/", 1)[-1], fjern)
     want = "show" if kind == "tv" else "movie"
     r = httpx.get("https://discover.provider.plex.tv/library/search", headers=h, timeout=15,
                   params={"query": title, "limit": 15, "searchTypes": "tv" if kind == "tv" else "movies",
@@ -1927,7 +1927,7 @@ def plex_watchlist(token, kind, tmdb, title, year):
                       params={"includeGuids": 1})
         md = ((m.json() if m.content else {}).get("MediaContainer") or {}).get("Metadata") or [{}]
         if any(x.get("id") == f"tmdb://{tmdb}" for x in md[0].get("Guid") or []):
-            return _wl_put(h, hexid)
+            return _wl_put(h, hexid, fjern)
     return 404
 
 
@@ -1951,7 +1951,7 @@ async def api_watchlist(req: Request):
     if not tok:
         return JSONResponse({"detail": {"need": "plex"}}, status_code=401)
     try:
-        code = plex_watchlist(tok, kind, tmdb, title, year)
+        code = plex_watchlist(tok, kind, tmdb, title, year, bool(b.get("fjern")))     # 3.56.0: tryk igen = fjern fra watchlisten
     except Exception as e:
         log.warning("Watchlist: plex.tv svarer ikke (%s)", e.__class__.__name__)
         return JSONResponse({"detail": "Plex svarer ikke lige nu. Prøv igen om lidt."}, status_code=503)
@@ -1965,7 +1965,7 @@ async def api_watchlist(req: Request):
         return JSONResponse({"detail": "Plex kender ikke titlen endnu, så den kan ikke lægges i din watchlist."}, status_code=404)
     if code != 200:
         return JSONResponse({"detail": "Plex tog ikke imod det lige nu. Prøv igen om lidt."}, status_code=502)
-    log.info("Watchlist: Plex-kontoen %s tilføjede en titel", s[1] or s[0])
+    log.info("Watchlist: Plex-kontoen %s %s en titel", s[1] or s[0], "fjernede" if b.get("fjern") else "tilføjede")
     return JSONResponse({"ok": True}, headers={"Cache-Control": "no-store"})
 
 
