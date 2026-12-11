@@ -85,7 +85,13 @@ def setup(**deps):
     D.update(deps)
 
 
+WL_SQL = ("CREATE TABLE IF NOT EXISTS g_wl (uid INTEGER, pid INTEGER, kind TEXT, tmdb INTEGER, title TEXT, year TEXT, poster TEXT, at TEXT, "
+          "PRIMARY KEY (uid, pid, kind, tmdb))")
+WL_MAX = 300                     # højst så mange titler på en profils egen liste
+
+
 def init():
+    kunder.run(WL_SQL)
     kunder.run("CREATE TABLE IF NOT EXISTS f_avail (key TEXT PRIMARY KEY, found INTEGER, data TEXT, checked TEXT, next_check TEXT, tries INTEGER DEFAULT 0)")
     kunder.run("CREATE TABLE IF NOT EXISTS f_wish (request_id INTEGER PRIMARY KEY, plex_user_id INTEGER, customer_id INTEGER, kind TEXT, tmdb INTEGER,"
                " seasons TEXT, created TEXT, est_seconds INTEGER, ready_at TEXT)")
@@ -1544,12 +1550,13 @@ def _wl_pid(uid, pid):
 async def r_wl(req: Request):
     kob._check(req)
     b = await req.json()
-    uid = int(b.get("uid") or 0)
+    try:
+        uid = int(b.get("uid") or 0)
+    except (TypeError, ValueError):
+        uid = 0
     hvad = b.get("hvad") or "liste"
     if not uid:
         raise HTTPException(400, "Ugyldig forespørgsel.")
-    kunder.run("CREATE TABLE IF NOT EXISTS g_wl (uid INTEGER, pid INTEGER, kind TEXT, tmdb INTEGER, title TEXT, year TEXT, poster TEXT, at TEXT, "
-               "PRIMARY KEY (uid, pid, kind, tmdb))")
     pid = _wl_pid(uid, b.get("pid"))
     if hvad == "master":
         return {"master": _wl_master(uid, b.get("pid"))}
@@ -1564,6 +1571,8 @@ async def r_wl(req: Request):
             raise HTTPException(400, "Ugyldig forespørgsel.")
         if hvad == "fjern":
             kunder.run("DELETE FROM g_wl WHERE uid=? AND pid=? AND kind=? AND tmdb=?", (uid, pid, kind, tmdb))
+        elif kunder.one("SELECT COUNT(*) n FROM g_wl WHERE uid=? AND pid=?", (uid, pid))["n"] >= WL_MAX:
+            raise HTTPException(409, f"Din liste er fuld (højst {WL_MAX} titler). Fjern nogle først.")
         else:
             d = {}
             try:
@@ -1576,8 +1585,16 @@ async def r_wl(req: Request):
             kunder.run("INSERT OR REPLACE INTO g_wl (uid, pid, kind, tmdb, title, year, poster, at) VALUES (?,?,?,?,?,?,?,?)",
                        (uid, pid, kind, tmdb, title, year, poster, datetime.datetime.now().isoformat(timespec="seconds")))
     rows = kunder.rows("SELECT kind, tmdb, title, year, poster FROM g_wl WHERE uid=? AND pid=? ORDER BY at DESC", (uid, pid))
-    return {"items": [{"type": r["kind"], "id": r["tmdb"], "title": r["title"], "year": r["year"], "poster": r["poster"]} for r in rows],
-            "master": _wl_master(uid, b.get("pid"))}
+    ud = {"items": [{"type": r["kind"], "id": r["tmdb"], "title": r["title"], "year": r["year"], "poster": r["poster"]} for r in rows],
+          "master": _wl_master(uid, b.get("pid"))}
+    if hvad in ("andre", "fjern"):
+        # review 11. dec.: Plex har én watchlist pr. konto – har en anden profil i hjemmet også lagt titlen på, må den ikke fjernes i Plex
+        try:
+            k2, t2 = b.get("type"), int(b.get("id"))
+            ud["andre"] = bool(kunder.one("SELECT 1 x FROM g_wl WHERE uid=? AND pid<>? AND kind=? AND tmdb=?", (uid, pid, k2, t2)))
+        except (TypeError, ValueError):
+            ud["andre"] = False
+    return ud
 
 
 @router.post("/season")

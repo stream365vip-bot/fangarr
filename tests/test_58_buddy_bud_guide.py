@@ -181,7 +181,11 @@ def test_har_set_den_paa_et_gammelt_bud_gemmes_alligevel(p):  # noqa: F811
     se = _kort(j, "se")
     ider = {x["id"] for x in j["bud"] if x.get("id")}
     anden = main.kunder.one("SELECT kind, tmdb, title FROM b_title WHERE i_plex=1 AND kind='movie' AND tmdb NOT IN (%s) ORDER BY tmdb LIMIT 1" % ",".join(str(i) for i in ider))
+    # titlen var et bud i går – i dag står der et andet
+    main.kunder.run("INSERT INTO b_bud (uid, pid, dag, rolle, nr, kind, tmdb, title, status) VALUES (?,?,?,?,?,?,?,?,'vist')",
+                    (JESPER, pid, "2000-01-01", "se", 1, anden["kind"], anden["tmdb"], anden["title"]))
     foer = main.kunder.rows("SELECT * FROM b_bud ORDER BY id")
+    assert bud.for_guiden(JESPER, pid, "set", "se", "movie", 987654, dag=DAG).get("sidst") is None      # aldrig vist for profilen: intet sker
     j2 = bud.for_guiden(JESPER, pid, "set", "se", anden["kind"], anden["tmdb"], dag=DAG)
     assert j2["sidst"]["uden_fortryd"] and setreg.tilstande(JESPER, pid)[(anden["kind"], anden["tmdb"])]["t"] == "mig"
     assert main.kunder.rows("SELECT * FROM b_bud ORDER BY id") == foer and _kort(j2, "se")["id"] == se["id"]

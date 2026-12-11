@@ -13,9 +13,14 @@ def test_hver_profil_har_sin_egen_liste(c, monkeypatch):
     main.kunder.run("DELETE FROM g_wl")
     jesper = _p(c, hvad="opret", navn="Jesper")["id"]
     sigi = _p(c, hvad="opret", navn="Sigi")["id"]
+    _wl(c, hvad="tilfoej", pid=jesper, type="movie", id=12)
     a = _wl(c, hvad="tilfoej", pid=sigi, type="movie", id=11)
     assert [x["id"] for x in a["items"]] == [11] and a["items"][0]["title"] == "Filmen" and a["master"] is False
-    assert _wl(c, pid=jesper)["items"] == [] and _wl(c, pid=jesper)["master"] is True                 # Jesper ser ikke Sigis
+    assert [x["id"] for x in _wl(c, pid=jesper)["items"]] == [12] and _wl(c, pid=jesper)["master"] is True   # Jesper ser ikke Sigis
+    _wl(c, hvad="tilfoej", pid=sigi, type="movie", id=12)
+    assert _wl(c, hvad="andre", pid=jesper, type="movie", id=12)["andre"] is True                      # Sigi har den også – må ikke fjernes i Plex
+    assert _wl(c, hvad="andre", pid=jesper, type="movie", id=13)["andre"] is False
+    _wl(c, hvad="fjern", pid=sigi, type="movie", id=12)
     assert _wl(c, hvad="master", pid=sigi) == {"master": False} and _wl(c, hvad="master", pid=jesper) == {"master": True}
     assert _wl(c, hvad="fjern", pid=sigi, type="movie", id=11)["items"] == []
     assert _wl(c, pid=99999)["items"] == []                                                          # en profil fra en anden konto
