@@ -21,6 +21,10 @@ function esc(v){return String(v==null?"":v).replace(/[&<>"']/g,function(c){retur
 var AKEY="s365adm",ADMM="";
 function admLaes(){try{return localStorage.getItem(AKEY)||ADMM||"";}catch(e){return ADMM||"";}}
 function admSkriv(v){ADMM=v||"";try{if(v)localStorage.setItem(AKEY,v);else localStorage.removeItem(AKEY);}catch(e){}}
+// 3.60.1: en almindelig profil kan også have en kode. Beviset huskes kun for den profil, der er valgt på enheden.
+var PKEY="s365pk",PKM=null;
+function pkLaes(pid){var v=PKM;try{v=JSON.parse(localStorage.getItem(PKEY)||"null")||PKM;}catch(e){}return v&&v.pid===pid&&v.t?v.t:"";}
+function pkSkriv(pid,t){PKM=pid&&t?{pid:pid,t:t}:null;try{if(PKM)localStorage.setItem(PKEY,JSON.stringify(PKM));else localStorage.removeItem(PKEY);}catch(e){}}
 function api(b){b=b||{};var ad=admLaes();if(ad&&b.adm===undefined)b.adm=ad;return fetch("/api/find/profil",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify(b)})
 .then(function(r){return r.json().catch(function(){return{};}).then(function(j){if(!r.ok)throw new Error(typeof j.detail==="string"?j.detail:"Det kan ikke lade sig gøre lige nu.");return j;});});}
 var MEM=null;
@@ -37,8 +41,11 @@ function find(pid){if(pid===0)return P.faelles;for(var i=0;i<P.profiler.length;i
 function gyldig(c){if(!c||typeof c.pid!=="number")return false;if(!find(c.pid))return false;
 if(Date.now()-(c.at||0)>(P.husk_dage||30)*864e5)return false;
 if(P.forfra){var f=Date.parse(P.forfra);if(f&&(c.valgt||0)<f)return false;}
-if(adminLaast()&&erAdminProfil(c.pid))return false;return true;}
-function saet(p){CUR={pid:p.id,navn:p.navn,valgt:Date.now(),at:Date.now()};skriv(CUR);meld();setTimeout(tjekSet,0);}
+if(adminLaast()&&erAdminProfil(c.pid))return false;
+var gp=c.pid?find(c.pid):null;if(gp&&gp.kode&&!gp.master&&!pkLaes(gp.id))return false;return true;}
+function glemAdm(){admSkriv("");if(P)P.er_admin=false;}
+function saet(p){if(!p.master)glemAdm();if(!pkLaes(p.id))pkSkriv(0);   // 3.60.1: skiftes der væk fra admin, glemmes beviset – så koden kræves, hver gang nogen skifter til admin
+CUR={pid:p.id,navn:p.navn,valgt:Date.now(),at:Date.now()};skriv(CUR);meld();setTimeout(tjekSet,0);}
 function meld(){var p=CUR&&find(CUR.pid);window.S365Profil.pid=p?p.id:null;window.S365Profil.navn=p?p.navn:"";tegnChips();if(!p||!p.id)fjernKort();
 try{document.dispatchEvent(new CustomEvent("s365profil",{detail:{pid:window.S365Profil.pid,navn:window.S365Profil.navn}}));}catch(e){}}
 
@@ -93,7 +100,7 @@ var CHIP_CSS=":host{all:initial;display:inline-flex}*{box-sizing:border-box}"+
 ".full{width:100%;max-width:none;min-height:44px;justify-content:flex-start}@media(max-width:520px){button:not(.full){padding:0 5px}button:not(.full) .n{display:none}}";
 
 function rk(p,sub){var on=CUR&&CUR.pid===p.id&&gyldig(CUR),ad=P.kode&&erAdminProfil(p.id);
-return "<button type='button' class='pr"+(on?" on":"")+"' data-a='vaelg' data-id='"+p.id+"'><span class='av' style='background:"+farve(p)+"'>"+bogstav(p.navn)+"</span><span class='nm'><b>"+esc(p.navn)+"</b>"+(sub?"<span>"+esc(sub)+"</span>":"")+(ad?"<span class='ad'>ADMIN · KRÆVER KODE</span>":"")+"</span></button>";}
+return "<button type='button' class='pr"+(on?" on":"")+"' data-a='vaelg' data-id='"+p.id+"'><span class='av' style='background:"+farve(p)+"'>"+bogstav(p.navn)+"</span><span class='nm'><b>"+esc(p.navn)+"</b>"+(sub?"<span>"+esc(sub)+"</span>":"")+(ad?"<span class='ad'>ADMIN · KRÆVER KODE</span>":p.kode&&!p.master?"<span class='ad'>KRÆVER KODE</span>":"")+"</span></button>";}
 function valgHtml(){var kan=gyldig(CUR),h="<div class='tp'><div><div class='ey'>BUDDY</div><h1>Hvem ser?</h1></div>"+(kan?"<button type='button' class='x' data-a='luk' aria-label='Luk'>×</button>":"")+"</div>"+
 "<p>Vælg din profil, så får du forslag, der passer til dig.</p><div class='li'>";
 P.profiler.forEach(function(p){h+=rk(p,CUR&&CUR.pid===p.id&&kan?"Valgt nu":"");});
@@ -110,17 +117,17 @@ function nyHtml(){var foerste=!P.profiler.length;return "<div class='ey'>BUDDY</
 (FEJL?"<div class='fj' role='alert'>"+esc(FEJL)+"</div>":"")+
 "<div class='no'>Lige nu kan der kun laves profiler til voksne. Børneprofiler kommer senere.</div>"+
 "<div class='rk'><button type='button' class='bt' data-a='opret'>Opret profil</button><button type='button' class='bt sek' data-a='tilbage'>Tilbage</button></div>";}
-function kodeHtml(){return "<div class='ey'>BUDDY</div><h1>Admin-kode</h1><p>Skriv koden på fire tal for at fortsætte.</p>"+
+function kodeHtml(){var kp=KODE.profil?find(KODE.id):null;return "<div class='ey'>BUDDY</div><h1>"+(kp?"Kode til "+esc(kp.navn):"Admin-kode")+"</h1><p>Skriv koden på fire tal for at fortsætte.</p>"+
 "<label for='pk'>Kode</label><input id='pk' type='password' inputmode='numeric' pattern='[0-9]*' maxlength='4' autocomplete='off' enterkeyhint='done'>"+
 (FEJL?"<div class='fj' role='alert'>"+esc(FEJL)+"</div>":"")+
 "<div class='rk'><button type='button' class='bt' data-a='kodeok'>Fortsæt</button><button type='button' class='bt sek' data-a='tilbage'>Tilbage</button></div>"+
-"<div class='no'>Koden huskes på denne enhed i 30 dage. Har du glemt den, så skriv til os – så nulstiller vi den.</div>";}
-function nykodeHtml(){return "<div class='ey'>BUDDY</div><h1>"+(P.kode?"Skift admin-kode":"Vælg en admin-kode")+"</h1><p>Koden beskytter admin-profilen og \"Hele familien\", så kun du kan ønske uden grænser, købe point og rette profiler.</p>"+
+"<div class='no'>"+(kp?"Har du glemt koden, kan admin vælge en ny under Ret profiler.":"Koden skal tastes, hver gang der skiftes til admin-profilen. Har du glemt den, så skriv til os – så nulstiller vi den.")+"</div>";}
+function nykodeHtml(){var np=KODE.efter==="pkode"?find(KODE.id):null;return "<div class='ey'>BUDDY</div><h1>"+(np?"Kode til "+esc(np.navn):P.kode?"Skift admin-kode":"Vælg en admin-kode")+"</h1><p>"+(np?"Med en kode kan kun "+esc(np.navn)+" vælge sin profil.":"Koden beskytter admin-profilen, så kun du kan ønske uden grænser, købe point og rette profiler.")+"</p>"+
 "<label for='k1'>Ny kode (fire tal)</label><input id='k1' type='password' inputmode='numeric' pattern='[0-9]*' maxlength='4' autocomplete='off'>"+
 "<label for='k2'>Gentag koden</label><input id='k2' type='password' inputmode='numeric' pattern='[0-9]*' maxlength='4' autocomplete='off' enterkeyhint='done'>"+
 (FEJL?"<div class='fj' role='alert'>"+esc(FEJL)+"</div>":"")+
 "<div class='rk'><button type='button' class='bt' data-a='nykodeok'>Gem koden</button><button type='button' class='bt sek' data-a='tilbage'>Tilbage</button></div>"+
-"<div class='no'>Vælg en kode, de andre i husstanden ikke kender. Den huskes på denne enhed i 30 dage.</div>";}
+"<div class='no'>"+(np?"Koden skal tastes, hver gang der skiftes til profilen.":"Vælg en kode, de andre i husstanden ikke kender. Den skal tastes, hver gang der skiftes til admin-profilen.")+"</div>";}
 function retDato(d){try{return new Date(d).toLocaleDateString("da-DK",{day:"numeric",month:"short"});}catch(e){return "";}}
 function retHtml(){var h="<div class='ey'>BUDDY</div><h1>Ret profiler</h1><p>Skift navn, vælg hvad en profil må, eller slet den. \"Hele familien\" findes altid.</p>"+(FEJL?"<div class='fj' role='alert'>"+esc(FEJL)+"</div>":"")+(OKTXT?"<div class='ok' role='status'>"+esc(OKTXT)+"</div>":"");
 if(GODK&&GODK.venter&&GODK.venter.length){h+="<div class='sk'>VENTER PÅ DIN GODKENDELSE</div>";GODK.venter.forEach(function(x){
@@ -129,9 +136,10 @@ P.profiler.forEach(function(p){h+="<div class='rd'>";
 if(SLET===p.id)h+="<b>Slet "+esc(p.navn)+"?</b><p>Profilen og det, jeg har lært om den, forsvinder. Det kan ikke fortrydes.</p><div class='rk'><button type='button' class='bt far' data-a='slet2' data-id='"+p.id+"'>Ja, slet</button><button type='button' class='bt sek' data-a='behold'>Behold</button></div>";
 else{h+="<label for='rn"+p.id+"'>Navn</label><input id='rn"+p.id+"' maxlength='"+(P.navn_max||20)+"' value='"+esc(p.navn)+"' autocomplete='off'><div class='rk'><button type='button' class='bt' data-a='gem' data-id='"+p.id+"'>Gem navn</button><button type='button' class='bt far' data-a='slet' data-id='"+p.id+"'>Slet</button></div>";
 if(p.master)h+="<div class='no'>Admin – må ønske, købe point og rette profiler.</div>";
-else{if(!REDIG[p.id])REDIG[p.id]={oensk:p.oensk,koeb:p.koeb,loft:p.loft==null?"":p.loft};h+=retBlok(REDIG[p.id],p.id)+"<div class='rk'><button type='button' class='bt sek' data-a='gemret' data-id='"+p.id+"'>Gem, hvad "+esc(p.navn)+" må</button></div>";}}
+else{if(!REDIG[p.id])REDIG[p.id]={oensk:p.oensk,koeb:p.koeb,loft:p.loft==null?"":p.loft};h+=retBlok(REDIG[p.id],p.id)+"<div class='rk'><button type='button' class='bt sek' data-a='gemret' data-id='"+p.id+"'>Gem, hvad "+esc(p.navn)+" må</button></div>"+
+"<div class='rb'><b>Kode til profilen</b><p>"+(p.kode?esc(p.navn)+" har en kode. Den skal tastes for at vælge profilen.":"Ingen kode. Alle i husstanden kan vælge profilen.")+"</p><div class='rk'><button type='button' class='bt sek' data-a='pkode' data-id='"+p.id+"'>"+(p.kode?"Skift kode":"Vælg kode")+"</button>"+(p.kode?"<button type='button' class='bt far' data-a='pkodefjern' data-id='"+p.id+"'>Fjern kode</button>":"")+"</div></div>";}}
 h+="</div>";});
-if(P.profiler.length)h+="<div class='rd'><b>Admin-kode</b><p>"+(P.kode?"Kontoen har en kode. Den skal tastes for at bruge admin-profilen og \"Hele familien\" på en ny enhed.":"Der er ikke valgt en kode. Uden en kode kan alle i husstanden vælge admin-profilen.")+"</p><div class='rk'><button type='button' class='bt sek' data-a='skiftkode'>"+(P.kode?"Skift kode":"Vælg kode")+"</button></div></div>";
+if(P.profiler.length)h+="<div class='rd'><b>Admin-kode</b><p>"+(P.kode?"Kontoen har en kode. Den skal tastes, hver gang der skiftes til admin-profilen.":"Der er ikke valgt en kode. Uden en kode kan alle i husstanden vælge admin-profilen.")+"</p><div class='rk'><button type='button' class='bt sek' data-a='skiftkode'>"+(P.kode?"Skift kode":"Vælg kode")+"</button></div></div>";
 if(GODK&&GODK.seneste&&GODK.seneste.length){h+="<div class='sk'>SENESTE FRA PROFILERNE</div><div>";GODK.seneste.forEach(function(x){
 h+="<div class='sn'><span><b>"+esc(x.navn)+"</b> "+esc(x.hvad)+" · "+esc(x.tekst)+"</span><span>"+(x.hvad==="ønskede"?x.points+" point":"+"+x.points+" point")+" · "+esc(retDato(x.at))+"</span></div>";});h+="</div>";}
 return h+"<div class='rk'><button type='button' class='bt sek' data-a='tilbage'>Færdig</button></div>";}
@@ -225,7 +233,8 @@ if(e.key==="Enter"&&e.target&&e.target.id==="pk"){e.preventDefault();handl("kode
 if(e.key==="Escape"&&MODE==="gen"){genLuk();return;}
 if(e.key==="Escape"&&MODE==="set"){if(S&&S.ret){S=null;luk();MODE="valg";return;}setLuk(S&&S.i>=S.t.length&&!S.spm);return;}if(e.key==="Escape"&&gyldig(CUR))luk();});document.body.appendChild(host);}
 host.style.display="";BK.on(bkBuddy);try{document.documentElement.style.overflow="hidden";}catch(e){}tegn();}
-function luk(){if(host)host.style.display="none";BK.off(bkBuddy);try{document.documentElement.style.overflow="";}catch(e){}
+function luk(){var lp=CUR&&P&&CUR.pid?find(CUR.pid):null;if(!(lp&&lp.master))glemAdm();   // 3.60.1: kun admin-profilen beholder beviset
+if(host)host.style.display="none";BK.off(bkBuddy);try{document.documentElement.style.overflow="";}catch(e){}
 try{document.dispatchEvent(new CustomEvent("s365buddy"));}catch(e){}}
 function tag(j){if(j&&j.on){P=j;FEJL=j.fejl||"";if(j.adm)admSkriv(j.adm);if(j.adm)P.er_admin=true;try{window.S365Profil.venter=j.venter||0;}catch(e){}}return j;}
 function kald(b){return api(b).then(tag).catch(function(e){FEJL=e.message;return null;});}
@@ -248,18 +257,23 @@ if(a==="setslut"){setLuk(true);return;}
 if(a==="fs"&&S&&S.forslag){bh(S.forslag.liste,"aaben",v,id);setLuk(true);try{if(window.S365Find)window.S365Find.title(v,id);}catch(e){}return;}
 if(a==="setflere"){var pid=S.pid,ja=S.ja;apiS({pid:pid,hvad:"slut",on:true}).then(function(){return apiS({pid:pid,hvad:"flere"});}).then(function(j){if(j&&j.on&&j.titler&&j.titler.length){S={t:j.titler,i:0,ja:ja,pid:pid,faerdig:true,rest:j.rest||0,spm:false,valg:[],fv:{},q:0,laert:""};tegn();}else setLuk(true);});return;}
 if(a==="setsenere"){setLuk(false);return;}
-if(a==="vaelg"){var p=find(id);if(!p)return;if(adminLaast()&&erAdminProfil(id)){kraevKode("vaelg",id);return;}saet(p);luk();return;}
+if(a==="vaelg"){var p=find(id);if(!p)return;if(adminLaast()&&erAdminProfil(id)){kraevKode("vaelg",id);return;}
+if(p.kode&&!p.master&&!pkLaes(p.id)){KODE={efter:"vaelg",id:id,profil:true};MODE="kode";FEJL="";tegn();return;}saet(p);luk();return;}
 if(a==="luk"){luk();return;}
 if(a==="ny"){NY={navn:"",oensk:0,koeb:false,loft:""};if(adminLaast()){kraevKode("ny");return;}MODE="ny";FEJL="";tegn();return;}
 if(a==="ret"){if(adminLaast()){kraevKode("ret");return;}aabnRet();return;}
-if(a==="tilbage"){var fra=MODE;MODE=(fra==="nykode"&&KODE.efter==="opret")?"ny":(fra==="nykode"&&(KODE.efter==="gemret"||KODE.efter==="skift"))?"ret":"valg";KODE={efter:"",id:0};FEJL="";OKTXT="";SLET=0;if(CUR&&!find(CUR.pid)){CUR=null;skriv(null);meld();}tegn();return;}
+if(a==="tilbage"){var fra=MODE;MODE=(fra==="nykode"&&KODE.efter==="opret")?"ny":(fra==="nykode"&&(KODE.efter==="gemret"||KODE.efter==="skift"||KODE.efter==="pkode"))?"ret":"valg";KODE={efter:"",id:0};FEJL="";OKTXT="";SLET=0;if(CUR&&!find(CUR.pid)){CUR=null;skriv(null);meld();}tegn();return;}
 if(a==="ro"||a==="rkb"){huskFelter();var rr=id?REDIG[id]:NY;if(!rr)return;if(a==="ro"){rr.oensk=+t0(v);if(!rr.oensk)rr.koeb=false;}else rr.koeb=v==="1";FEJL="";OKTXT="";tegn();return;}
 if(a==="kodeok"){var ki=root.getElementById("pk"),kv=ki?ki.value:"";if(!/^[0-9]{4}$/.test(kv)){FEJL="Koden er fire tal.";tegn();return;}
+if(KODE.profil){kald({hvad:"plaas",pid:KODE.id,kode:kv}).then(function(j){if(j&&j.pbevis&&!j.fejl){pkSkriv(KODE.id,j.pbevis);efterKode();return;}tegn();});return;}
 kald({hvad:"laas",kode:kv}).then(function(j){if(j&&j.adm&&!j.fejl){efterKode();return;}tegn();});return;}
 if(a==="nykodeok"){var k1=root.getElementById("k1"),k2=root.getElementById("k2"),n1=k1?k1.value:"",n2=k2?k2.value:"";
 if(!/^[0-9]{4}$/.test(n1)){FEJL="Koden skal være fire tal.";tegn();return;}if(n1!==n2){FEJL="De to koder er ikke ens.";tegn();return;}
+if(KODE.efter==="pkode"){var pk=KODE.id;kald({hvad:"pkode",pid:pk,ny:n1}).then(function(j){if(j&&j.laast){KODE={efter:"ret",id:0};MODE="kode";tegn();return;}if(j&&!j.fejl){KODE={efter:"",id:0};aabnRet();OKTXT="Koden er gemt.";tegn();return;}tegn();});return;}
 kald({hvad:"kode",ny:n1}).then(function(j){if(j&&j.adm&&!j.fejl){if(KODE.efter==="skift"){KODE={efter:"",id:0};aabnRet();OKTXT="Koden er gemt.";tegn();return;}efterKode();return;}tegn();});return;}
 if(a==="skiftkode"){KODE={efter:"skift",id:0};MODE="nykode";FEJL="";tegn();return;}
+if(a==="pkode"){if(!P.kode){FEJL="Vælg først en admin-kode nederst på siden. Ellers kan alle fjerne profilens kode igen.";tegn();return;}KODE={efter:"pkode",id:id};MODE="nykode";FEJL="";tegn();return;}
+if(a==="pkodefjern"){kald({hvad:"pkode",pid:id,ny:""}).then(function(j){if(j&&j.laast){kraevKode("ret");return;}if(j&&!j.fejl)OKTXT="Koden er fjernet.";tegn();});return;}
 if(a==="gemret"){huskFelter();var rv=REDIG[id];if(!rv)return;var lo=String(rv.loft||"").trim();if(lo&&!/^[0-9]{1,6}$/.test(lo)){FEJL="Loftet skal være et tal.";tegn();return;}
 if((rv.oensk!==1||!rv.koeb||lo)&&!P.kode){kraevKode("gemret",id);return;}
 kald({hvad:"ret",pid:id,oensk:rv.oensk,koeb:!!rv.koeb,loft:lo?+lo:null}).then(function(j){if(j&&j.laast){kraevKode("gemret",id);return;}if(j&&!j.fejl){delete REDIG[id];OKTXT="Gemt.";}tegn();});return;}
@@ -305,11 +319,11 @@ function widget(){if(!P)return null;var h=document.createElement("div");h.setAtt
 r.innerHTML="<style>"+WID_CSS+"</style><div class='w'></div>";r.addEventListener("click",function(e){var t=e.target;while(t&&t!==r&&t.tagName!=="BUTTON")t=t.parentNode;if(t&&t.tagName==="BUTTON"){if(t.getAttribute("data-w")==="ret")retSvar();else aaben("valg");}});
 widgets.push(r);setTimeout(tegnWidgets,0);return h;}
 function start(){api({}).then(function(j){if(!j||!j.on)return;P=j;CUR=laes();monter();
-if(gyldig(CUR)){var p=find(CUR.pid);CUR.navn=p.navn;CUR.at=Date.now();skriv(CUR);meld();tjekSet();}
+if(gyldig(CUR)){var p=find(CUR.pid);if(!p.master)glemAdm();CUR.navn=p.navn;CUR.at=Date.now();skriv(CUR);meld();tjekSet();}
 else{CUR=null;meld();aaben("valg");}
 window.S365Profil.skift=function(){aaben("valg");};window.S365Profil.gennemgang=genAaben;window.S365Profil.widget=widget;
 // 3.60.0: resten af guiden spørger her, hvad den valgte profil må, og får beviset på admin-koden med til ønsker og køb
-window.S365Profil.adm=function(){return admLaes()||undefined;};window.S365Profil.venter=j.venter||0;
+window.S365Profil.adm=function(){var p=CUR&&P&&CUR.pid?find(CUR.pid):null;return (p&&!p.master&&p.kode?pkLaes(p.id):admLaes())||undefined;};window.S365Profil.venter=j.venter||0;
 window.S365Profil.maa=function(){var p=CUR&&P&&find(CUR.pid);if((!p||!p.id)&&adminLaast())return{oensk:0,koeb:false,loft:null,admin:false,kode:true};if(!p||!p.id||p.master)return{oensk:1,koeb:true,loft:null,admin:true};return{oensk:p.oensk,koeb:!!p.koeb,loft:p.loft,admin:false};};
 window.S365Profil.godk=function(){aaben("valg");handl("ret");};}).catch(function(){});}
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",start);else start();

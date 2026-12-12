@@ -71,7 +71,7 @@ def liste(uid):
     from . import ret
     ud = []
     for r in ret._profiler(uid):
-        ud.append({"id": r["id"], "navn": r["navn"], "master": bool(r["master"]), "farve": r["farve"] or "", **ret.for_profil(r)})
+        ud.append({"id": r["id"], "navn": r["navn"], "master": bool(r["master"]), "farve": r["farve"] or "", **ret.for_profil(r), "kode": bool(r["pin_hash"])})
     return ud
 
 
@@ -176,15 +176,20 @@ def for_guiden(uid, hvad="", navn=None, pid=None, b=None):
     b = b if isinstance(b, dict) else {}
     adm = b.get("adm")
     ud = {}
-    if hvad in ("opret", "omdoeb", "slet", "ret", "kode", "laas"):
-        if not _rate_ok(_uid(uid), n=40 if hvad == "laas" else 30):
+    if hvad in ("opret", "omdoeb", "slet", "ret", "kode", "laas", "pkode", "plaas"):
+        if not _rate_ok(_uid(uid), n=40 if hvad in ("laas", "plaas") else 30):
             ud = _fejl("Vent lidt, og prøv igen.")
         elif hvad == "laas":
             ud = ret.tjek_kode(uid, b.get("kode"))
+        elif hvad == "plaas":                                    # 3.60.1: tast koden til en almindelig profil
+            ud = ret.tjek_profilkode(uid, pid, b.get("kode"))
         elif hvad == "kode":
             ud = ret.saet_kode(uid, b.get("ny"), adm)
         elif liste(uid) and not ret.er_admin(uid, adm):          # den allerførste profil kan altid oprettes
             ud = {"fejl": "Skriv admin-koden for at rette profiler.", "laast": True}
+        elif hvad == "pkode":                                    # 3.60.1: admin vælger, skifter eller fjerner en profils kode
+            ud = (ret.saet_profilkode(uid, pid, b.get("ny")) if ret.har_kode(uid) or not b.get("ny")
+                  else {"fejl": "Vælg først en admin-kode. Ellers kan alle fjerne profilens kode igen.", "kraever_kode": True})
         elif hvad == "ret":
             try:
                 ud = ret.saet(uid, int(pid), b.get("oensk"), b.get("koeb") is True, b.get("loft"), b.get("farve"))
