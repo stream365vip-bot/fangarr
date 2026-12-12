@@ -10,10 +10,14 @@ if(window.S365Profil)return;
 // Hvert åbent vindue lægger ét trin i browserens historik; fælles for søgevinduet og Buddys vindue, så det øverste lukker først.
 var BK=window.__s365bk||(window.__s365bk=(function(){var st=[],skip=0;
 function trin(){try{history.pushState({s365:1},"");}catch(e){}}
-window.addEventListener("popstate",function(){if(skip>0){skip--;return;}var f=st.pop();if(!f)return;var aaben=false;try{aaben=f();}catch(e){}if(aaben){st.push(f);trin();}});
-return{on:function(f){if(st.indexOf(f)>=0)return;st.push(f);trin();},off:function(f){var i=st.indexOf(f);if(i<0)return;st.splice(i,1);skip++;try{history.back();}catch(e){skip--;}}};})());
+// 3.61.1: et vindue med flere trin (søgning → titelkort) lægger nu ét trin i historikken for hvert skridt, mens kunden trykker.
+// Før blev trinnet lagt på igen, mens kunden gik tilbage – det springer browseren over, så det næste "tilbage" lukkede hele appen (Jespers video 12. dec.).
+window.addEventListener("popstate",function(){if(skip>0){skip--;return;}var f=st.pop();if(!f)return;var r=false;try{r=f();}catch(e){}if(r==="bliv"){st.push(f);trin();}});
+function antal(f){var n=0;for(var i=0;i<st.length;i++)if(st[i]===f)n++;return n;}
+return{on:function(f){if(st.indexOf(f)>=0)return;st.push(f);trin();},dyb:function(f){st.push(f);trin();},har:antal,
+off:function(f){var n=antal(f);if(!n)return;st=st.filter(function(x){return x!==f;});skip++;try{history.go(-n);}catch(e){skip--;}}};})());
 // Tilbage gør det samme som Escape: lukker gennemgangen eller vinduet – men ikke "Hvem ser?", når der endnu ikke er valgt en profil.
-function bkBuddy(){if(!host||host.style.display==="none")return false;try{root.dispatchEvent(new KeyboardEvent("keydown",{key:"Escape"}));}catch(e){}return host.style.display!=="none";}
+function bkBuddy(){if(!host||host.style.display==="none")return false;try{root.dispatchEvent(new KeyboardEvent("keydown",{key:"Escape"}));}catch(e){}return host.style.display!=="none"?"bliv":false;}
 window.S365Profil={pid:null,navn:""};
 var FT="Outfit,'DM Sans',system-ui,sans-serif",FB="'DM Sans',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif",KEY="s365profil";
 function esc(v){return String(v==null?"":v).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}

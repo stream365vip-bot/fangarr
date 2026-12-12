@@ -14,6 +14,13 @@ def test_opstarten_maerker_bundtrinnet_og_bevarer_det_ved_genindlaesning():
 def test_bekraeftelsen():
     for x in ('id="gud" hidden role="dialog" aria-modal="true"', "Vil du lukke Stream365?", "Tryk tilbage én gang til for at lukke appen.", "Bliv i appen",
               "if (!window.__s365app && !telefon) return;", "history.pushState({s365top: 1}, '', location.href)",
-              "if (fra && fra.s365top) vis();", "document.addEventListener('pointerdown', foerste, true)"):
+              "if (fra && fra.s365top) vis();", "document.addEventListener('click', tryk, true)", "else vent();"):
         assert x in G, x
     assert "confirm(" not in G.split('id="gud"')[1].split("3.57.0 (valg 3C)")[0]         # ingen browser-dialog – den blokerer guiden
+
+
+def test_der_spaendes_kun_ved_et_rigtigt_tryk():
+    # 3.61.1: pointerdown tæller ikke som et tryk på en berøringsskærm, og et trin lagt uden tryk springes over af browseren
+    blok = G.split('id="gud"')[1].split("3.57.0 (valg 3C)")[0]
+    assert "pointerdown" not in blok.replace("ikke pointerdown", "")
+    assert blok.count("history.pushState") == 1 and "function spaend()" in blok
