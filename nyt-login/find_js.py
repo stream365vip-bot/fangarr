@@ -59,7 +59,10 @@ function bolge(s){s=s||16;return '<svg width="'+s+'" height="'+Math.round(s*.84)
 var I={back:'<path d="M19 12H5M11 18l-6-6 6-6"/>',cal:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',bell:'<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 20a2 2 0 0 0 4 0"/>',warn:'<path d="M12 4l9 16H3zM12 10v4M12 17h.01"/>',s:'<path d="M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-4-4"/>',x:'<path d="M6 6l12 12M18 6L6 18"/>',b:'<path d="M15 18l-6-6 6-6"/>',
 p:'<path d="M12 5v14M5 12h14"/>',ok:'<path d="M5 12l5 5 9-10"/>',play:'<path d="M8 5l11 7-11 7z"/>',clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'};
 function ic(n,s){return '<svg width="'+(s||18)+'" height="'+(s||18)+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+I[n]+'</svg>';}
-function api(p,b){return fetch("/api/find/"+p,{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify(b||{})})
+// 3.60.0: ønsker og pointkøb fortæller, hvilken profil der spørger, og tager beviset på admin-koden med – Fangarr afgør, hvad profilen må
+function bMaa(){var p=window.S365Profil;try{return p&&p.maa?p.maa():{oensk:1,koeb:true,loft:null,admin:true};}catch(e){return{oensk:1,koeb:true,loft:null,admin:true};}}
+function api(p,b){if(p==="wish"||p==="pointkoeb"){b=b||{};var pf=window.S365Profil;if(pf&&typeof pf.pid==="number"&&b.pid===undefined)b.pid=pf.pid;if(pf&&pf.adm)b.adm=pf.adm();}
+return fetch("/api/find/"+p,{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify(b||{})})
 .then(function(r){return r.json().catch(function(){return{};}).then(function(j){if(!r.ok){var e=new Error(typeof j.detail==="string"?j.detail:"Det kan ikke lade sig gøre lige nu.");e.status=r.status;e.data=j.detail;throw e;}return j;});});}
 function p2(n){return String(n).padStart(2,"0");}
 function clock(s){s=Math.max(0,Math.round(s));return p2(Math.floor(s/3600))+":"+p2(Math.floor(s%3600/60))+":"+p2(s%60);}
@@ -485,6 +488,10 @@ h+=(tv&&!n)?wb:wcf(esc(tv?n+" sæson"+(n===1?"":"er")+" af "+d.title:d.title),ne
 h+=(WCF?"":"<p class='mu' style='text-align:center'>"+esc(foot)+"</p>")+(need&&w.shop?"<div class='bts'><button type='button' class='bt' data-a='shop'>Se pakker – fra 1,40 kr. pr. ønske</button></div>":"")+"<div class='err' id='werr' role='alert'></div>"+followBtn(d,true)+"</div>";
 return h;}
 function wcf(what,cost,btn){   // 3.3.6: "Ønsk …?" med Ja / Annuller, så man kan nå at ombestemme sig
+var mm=bMaa();   // 3.60.0: profiler, der ikke må ønske, eller hvor admin skal godkende
+if(!mm.oensk)return "<p class='mu' style='margin-top:12px;padding:12px 14px;border-radius:14px;border:1px solid var(--line,#262A30)'>"+(mm.kode?"Ønsker fra \"Hele familien\" kræver admin-koden. Tryk på Skift profil, og vælg admin-profilen.":"Din profil må ikke ønske. Spørg den, der har admin-profilen.")+"</p>";
+if(mm.oensk===2){if(!WCF)return btn.replace("data-a='wish'","data-a='wcf'").replace("<b>Ønsk ","<b>Bed admin om ");
+return "<div class='ocf' style='margin-top:12px'><span>Send <b>"+what+"</b> til godkendelse? Admin skal sige ja, før den bliver ønsket"+(cost?" for "+cost:"")+".</span><div class='row' style='gap:8px;margin-top:10px'><button type='button' class='bt og' data-a='wish'>Ja, send</button><button type='button' class='bt' data-a='wcfno'>Annuller</button></div></div>";}
 if(!WCF)return btn.replace("data-a='wish'","data-a='wcf'");
 return "<div class='ocf' style='margin-top:12px'><span>Ønsk <b>"+what+"</b>"+(cost?" for "+cost:"")+"? Du kan fortryde, indtil vi begynder at hente.</span><div class='row' style='gap:8px;margin-top:10px'><button type='button' class='bt og' data-a='wish'>Ja, ønsk</button><button type='button' class='bt' data-a='wcfno'>Annuller</button></div></div>";}
 function ptPrice(d){var P=(d.wish||{}).points||{};if(d.type!=="tv")return {p:P.film||0,before:P.film||0,disc:0};
@@ -550,6 +557,7 @@ return f+" film eller "+ss+" sæson"+(ss===1?"":"er");}
 function buyHtml(){var P=PT||{},L=P.packages||[],base=P.point_kr||0.1,bal=P.balance||(LEFT&&LEFT.points)||0;
 var h="<div class='psb'>"+coin(52)+"<span><small>DU HAR</small><b>"+pn(bal)+" point</b><i>Rækker til ca. "+ptRaek(bal,P)+"</i></span></div>";
 if(PKDONE)h+="<div class='pok' role='status'>"+ic("ok",20)+"<span>"+esc(PKDONE)+"</span></div>";
+if(!bMaa().koeb)return h+"<p class='mu' style='margin-top:12px;padding:12px 14px;border-radius:14px;border:1px solid var(--line,#262A30)'>"+(bMaa().kode?"Køb af point kræver admin-koden. Tryk på Skift profil, og vælg admin-profilen.":"Din profil må ikke købe point. Spørg den, der har admin-profilen.")+"</p>";
 h+="<h2>Vælg en pakke</h2><div class='pkl'>";
 var pcs=L.map(function(x){var full=x.points*base;return full>x.price?Math.round((1-x.price/full)*100):0;}),mx=Math.max.apply(null,pcs.concat([0]));
 L.forEach(function(x,i){var pc=pcs[i],best=pc>0&&pc===mx;
@@ -636,6 +644,7 @@ var sc=VIEW==="t"?bd.scrollTop:0;bd.innerHTML=h;bd.scrollTop=sc;buddySynlig();}
 function wish(buy,pay,pk){var d=T,b=root.querySelector(pk?"[data-a=pkwish]":pay?"[data-a=single]":"[data-a=wish]"),er=root.getElementById("werr");if(!b||b.disabled)return;b.disabled=true;(b.querySelector("b")||b).textContent="Sender ønsket …";
 var w=d.wish||{},L=w.left||{},tv=d.type==="tv",n=tv?(d.sel||[]).length:1,need=L.family?0:Math.max(0,n-(L[tv?"tv":"film"]||0));
 api("wish",{type:d.type,id:d.id,seasons:tv?d.sel:undefined,buy:need>0||!!buy,pay:pay||undefined,pk:pk||undefined}).then(function(j){PCF=null;WCF=false;updateLeft(j.left);if(j.points!=null)loadPT();
+if(j.venter){show("godk","<div style='text-align:center;padding:26px 6px'>"+bfLev("tommel",96,"margin:0 auto 10px",BF.udtryk.jubel)+"<h2 style='margin:0 0 6px'>Sendt til godkendelse</h2><p class='mu'><b style='color:var(--fg,#F4F5F6)'>"+esc(j.title)+"</b> venter nu på, at admin siger ja"+(j.points!=null?" ("+pn(j.points)+" point)":"")+". Der er ikke trukket point endnu.</p><div class='bts' style='margin-top:16px'><button type='button' class='bt' data-a='home'>Find noget mere</button></div></div>",true);return;}
 if(j.request_id&&j.eta!=null)ENDS[j.request_id]=Date.now()+j.eta*1000;done(j);refreshMine().then(refreshLive).catch(function(){});})
 .catch(function(e){b.disabled=false;PCF=null;WCF=false;if(pk)loadPT();renderTitle();var x=root.getElementById("werr");if(x)x.textContent=e.status===402?(e.data&&e.data.points!=null?"Du mangler "+pn(e.data.need)+" point.":"Dine ønsker er brugt. Prøv igen – så køber du ønsket samtidig."):e.message;});}
 var DONE_ID=null,EXTRA={},FACT=0;
@@ -1147,7 +1156,7 @@ r.innerHTML="<style>button{all:unset;box-sizing:border-box;cursor:pointer;positi
 r.querySelector("button").addEventListener("click",function(){openBuddy();});document.body.appendChild(el);}
 bcFab();setInterval(bcFab,2000);
 try{new MutationObserver(bcFab).observe(document.documentElement,{attributes:true,attributeFilter:["style"]});}catch(e){}
-window.S365Find={open:open,buddy:openBuddy,title:function(k,id){open();title(k,+id);},buy:function(){var ny=!ov;open();setTimeout(function(){buyView();if(ny){hist=[{luk:1}];root.querySelector("[data-a=back]").hidden=false;}},60);},pt:function(){return PTon();}};
+window.S365Find={open:open,buddy:openBuddy,title:function(k,id){open();title(k,+id);},buy:function(){var ny=!ov;open();setTimeout(function(){buyView();if(ny){hist=[{luk:1}];root.querySelector("[data-a=back]").hidden=false;}},60);},pt:function(){return PTon()&&!!bMaa().koeb;}};
 })();"""
 
 import json as _json

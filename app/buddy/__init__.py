@@ -23,7 +23,7 @@ import time
 
 from fastapi import APIRouter, Body, HTTPException, Request
 
-from . import ai, bud, chat, chat_test, forside, gennemgang, guide, katalog, mere, motor, nylig, ordsort, profil, reality, selvset, setreg, smag, titler
+from . import ai, bud, chat, chat_test, forside, gennemgang, guide, katalog, mere, motor, nylig, ordsort, profil, reality, ret, selvset, setreg, smag, titler
 
 admin = APIRouter(prefix="/api/buddy")      # Fangarr (bag Authelia)
 find_router = APIRouter(prefix="/api/konto/find")     # samme vej som Find og ønsk i guiden: /api/find/buddy og /api/find/buddyh (3.24.0)
@@ -53,6 +53,7 @@ def setup(**deps):
     guide.D.update(deps)
     mere.D.update(deps)
     profil.D.update(deps)
+    ret.D.update(deps)
     selvset.D.update(deps)
 
 
@@ -102,13 +103,14 @@ def init():
     guide.init()
     mere.init()
     profil.init()
+    ret.init()
     selvset.init()
     setreg.init()
     bud.init()
     gennemgang.init()
     chat.init()
     chat_test.init()
-    profil.D.update(ryd_profil=(selvset.ryd_profil, bud.ryd_profil), ryd_konto=(selvset.ryd_konto, bud.ryd_konto), set_tal=selvset.tal)
+    profil.D.update(ryd_profil=(selvset.ryd_profil, bud.ryd_profil, ret.ryd_profil), ryd_konto=(selvset.ryd_konto, bud.ryd_konto, ret.ryd_konto), set_tal=selvset.tal)
     sync_katalog()
     if str(D["kv_get"]("buddy_katalog") or "") != str(katalog.KATALOG_VERSION):     # nyt katalog: regn TMDB-punkterne om med det samme
         n = regn_om()
@@ -977,7 +979,7 @@ def _guide_ud():
     return {**s, "plex_konti": guide.plex_konti(), "ukendte": sorted(valgt - {k["uid"] for k in guide.plex_konti()}),
             "steder": guide.STEDER, "typer": guide.TYPER, "mere": {**mere.indst(), "min_lighed": mere.MIN_LIGHED, "min_antal": mere.MIN_ANTAL, "straf_point": mere.STRAF,
                                                                    "straf_bed": mere.STRAF_BED, "straf_stemmer": mere.STRAF_STEMMER, "miljoe": mere.miljoe_uden_sprog()},
-            "profiler": profil.oversigt(), "profil_max": profil.MAX, "fravalg": selvset.fravalg_tal(), "reality": a_reality()}
+            "profiler": profil.oversigt(), "profil_max": profil.MAX, "koder": ret.konti_med_kode(), "godk_venter": ret.venter_alle(), "fravalg": selvset.fravalg_tal(), "reality": a_reality()}
 
 
 @admin.get("/guide")
@@ -1000,6 +1002,15 @@ def a_guide_forfra(body: dict = Body(default={})):
         raise HTTPException(400, "Start forfra kan kun bruges på en konto med testværktøjer.")
     n = profil.start_forfra(body.get("uid"))
     return {**_guide_ud(), "slettet": n}
+
+
+@admin.post("/guide/kode")
+def a_guide_kode(body: dict = Body(default={})):
+    """3.60.0: kunden har glemt admin-koden. Koden fjernes; profilerne og deres rettigheder bliver, og kunden vælger en ny kode under Ret profiler."""
+    if not ret.har_kode(body.get("uid")):
+        raise HTTPException(400, "Kontoen har ingen admin-kode.")
+    ret.nulstil_kode(body.get("uid"))
+    return _guide_ud()
 
 
 @admin.get("/maaling")
@@ -1047,7 +1058,7 @@ def f_buddy(req: Request, body: dict = Body(default={})):
 def f_profil(req: Request, body: dict = Body(default={})):
     """Hvem ser? – kontoens profiler, og opret/omdøb/slet. Kontoen er altid den, guiden har logget ind (uid kommer fra guidens session)."""
     _nyt(req)
-    return profil.for_guiden(body.get("uid"), str(body.get("hvad") or ""), body.get("navn"), body.get("pid"))
+    return profil.for_guiden(body.get("uid"), str(body.get("hvad") or ""), body.get("navn"), body.get("pid"), body)
 
 
 @find_router.post("/selvset")

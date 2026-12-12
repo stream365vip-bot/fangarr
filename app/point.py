@@ -548,7 +548,14 @@ async def r_pointkoeb(req: Request):
         raise HTTPException(409, "Dit abonnement er ikke aktivt. Skriv til os.")
     if not kob._rate_ok(f"pk:{acc['plex_user_id']}", n=6, secs=3600):
         raise HTTPException(429, "Du har købt mange gange på kort tid. Skriv til os, hvis du vil købe mere.")
+    from .buddy import ret as bret      # 3.60.0: må profilen købe point?
+    m = bret.maa(acc["plex_user_id"], b.get("pid"), b.get("adm"))
+    if m["laast"]:
+        raise HTTPException(409, "Det kræver admin-koden. Tryk på Skift profil, og vælg admin-profilen.")
+    if not m["koeb"]:
+        raise HTTPException(409, "Din profil må ikke købe point. Spørg den, der har admin-profilen.")
     out = buy_package(c, acc, b.get("n"), source="guiden")
+    bret.maerk_koeb(c["id"], m["pid"])
     out["info"] = guide_info(c)
     return out
 

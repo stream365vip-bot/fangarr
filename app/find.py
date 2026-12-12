@@ -1002,9 +1002,20 @@ async def r_check(req: Request):
 @router.post("/wish")
 async def r_wish(req: Request):
     kob._check(req)
-    b = await req.json()
+    return await _wish(await req.json())
+
+
+async def _wish(b, godkendt=None):
+    """Selve ønsket. godkendt = rækken fra b_godk, når admin har godkendt en profils ønske (så er rettighederne allerede tjekket)."""
+    from .buddy import ret as bret
     c, acc = _cust(b)
     pid = acc["plex_user_id"]
+    # 3.60.0: hvad må profilen? Admin-profilen og "Hele familien" kræver, at admin-koden er tastet på enheden, når kontoen har en kode.
+    m = dict(bret.FULD, pid=godkendt["pid"]) if godkendt else bret.maa(pid, b.get("pid"), b.get("adm"))
+    if m["laast"]:
+        raise HTTPException(409, "Det kræver admin-koden. Tryk på Skift profil, og vælg admin-profilen.")
+    if not m["oensk"]:
+        raise HTTPException(409, "Din profil må ikke ønske. Spørg den, der har admin-profilen.")
     if not settings()["open"]:
         raise HTTPException(409, "Find og ønsk er lukket lige nu.")
     if c["status"] != "aktiv":
@@ -1036,9 +1047,26 @@ async def r_wish(req: Request):
     bought = False
     pq = None
     single = b.get("pay") == "single"
-    if point.on() and c["kind"] != "egen":      # 3.0.0: Stream-point – betal med point eller som enkeltkøb
+    what0 = d["title"] + (f" ({d['year']})" if d.get("year") else "") + (" – sæson " + ", ".join(map(str, seasons)) if seasons else "")
+    med_point = point.on() and c["kind"] != "egen"
+    if m["oensk"] == 2:                         # 3.60.0: profilens ønske skal godkendes af admin – intet sendes, og ingen point trækkes endnu
+        if b.get("pk") or single or b.get("buy"):
+            raise HTTPException(409, "Din profil kan ikke købe sammen med ønsket. Bed admin om at købe point.")
+        if bret.venter_paa(pid, d["type"], d["id"]):
+            raise HTTPException(409, "Den venter allerede på, at admin godkender.")
+        pts = point.price(d, seasons)["points"] if med_point else None
+        if pts is not None and m["loft"] is not None and m["brugt"] + pts > m["loft"]:
+            raise HTTPException(409, f"Det går over din profils loft på {m['loft']} point pr. måned (brugt {m['brugt']}).")
+        gid = bret.anmod(pid, m["pid"], d["type"], d["id"], seasons, what0, pts)
+        beskeder.event(c["id"], "guide", f"Profilen {m.get('navn') or ''} bad om godkendelse af {what0} i guiden")
+        return {"ok": True, "venter": True, "godk_id": gid, "title": what0, "points": pts, "left": _left(c, acc)}
+    if med_point:      # 3.0.0: Stream-point – betal med point eller som enkeltkøb
         pq = point.price(d, seasons)
         pk = b.get("pk")
+        if (pk or single) and not m["koeb"]:
+            raise HTTPException(409, "Din profil må ikke købe point. Spørg den, der har admin-profilen.")
+        if not single and m["loft"] is not None and m["brugt"] + pq["points"] > m["loft"]:
+            raise HTTPException(409, f"Det går over din profils loft på {m['loft']} point pr. måned (brugt {m['brugt']}).")
         if pk and not single:      # 3.1.0: "Køb og ønsk" – de billigste pakker købes først, så ønskes der
             try:
                 pk = [int(x) for x in pk][:12]
@@ -1051,12 +1079,15 @@ async def r_wish(req: Request):
                 raise HTTPException(409, "Pakkerne dækker ikke prisen. Prøv igen.")
             for i in pk:
                 point.buy_package(c, acc, i, source="guiden – køb og ønsk")
+            bret.maerk_koeb(c["id"], m["pid"], len(pk))
         point.can_pay(c, pq, single)
         left = {kind: units}
     else:
         left = _left(c, acc)
     if left[kind] < units:
         need = units - left[kind]
+        if b.get("buy") and not m["koeb"]:
+            raise HTTPException(409, "Din profil må ikke købe ønsker. Spørg den, der har admin-profilen.")
         if not b.get("buy"):
             raise HTTPException(402, {"need": need, "kind": kind, "price": oensker.settings()["price_film" if kind == "film" else "price_tv"] * need})
         if not kob.is_open():
@@ -1075,10 +1106,10 @@ async def r_wish(req: Request):
             D["log"].warning("Find og ønsk: Seerr afviste ønsket fra %s (%s %s)", acc["name"], e.response.status_code, txt)
         raise HTTPException(409, "Ønsket blev ikke modtaget – måske er dine ønsker brugt op. Prøv igen om lidt.") from None
     rid = r.get("id")
-    what0 = d["title"] + (f" ({d['year']})" if d.get("year") else "") + (" – sæson " + ", ".join(map(str, seasons)) if seasons else "")
     if pq is not None:
         try:
             point.charge(c, acc, pq, rid, what0, single)
+            bret.maerk_oenske(rid, m["pid"])
             bought = single
         except Exception as e:      # ønsket er modtaget – pointene skal rettes i hånden
             if D.get("log"):
@@ -1102,6 +1133,53 @@ async def r_wish(req: Request):
     oensker.kick()
     return {"ok": True, "request_id": rid, "title": what, "eta": eta, "bought": bought, "left": _left(c, acc),
             "points": pq["points"] if pq else None, "single": bool(pq and single)}
+
+
+@router.post("/godk")
+async def r_godk(req: Request):
+    """3.60.0: ønsker, der venter på admins godkendelse. hvad: "" (listen), "ja"/"nej" (admin afgør, id = ønskets nummer) eller "fortryd" (profilen selv)."""
+    from .buddy import guide as bguide, profil as bprofil, ret as bret
+    kob._check(req)
+    b = await req.json()
+    c, acc = _cust(b)
+    uid = acc["plex_user_id"]
+    if not bguide.er_til(uid):
+        return {"on": False}
+    hvad = str(b.get("hvad") or "")
+    profiler = bprofil.liste(uid)
+    try:
+        pid = int(b.get("pid"))
+    except (TypeError, ValueError):
+        pid = None
+    egen = next((p for p in profiler if p["id"] == pid), None)
+    admin = (egen is None or egen["master"]) and (not bret.har_kode(uid) or bret.bevis_ok(uid, b.get("adm")))
+    ud = {}
+    if hvad in ("ja", "nej", "fortryd"):
+        try:
+            row = bret.hent(uid, int(b.get("id")))
+        except (TypeError, ValueError):
+            row = None
+        if not row or row["status"] != "venter":
+            ud = {"fejl": "Ønsket venter ikke længere."}
+        elif hvad == "fortryd":
+            if admin or row["pid"] == pid:
+                bret.afgoer(row["id"], "fortrudt")
+            else:
+                ud = {"fejl": "Det er ikke dit ønske."}
+        elif not admin:
+            ud = {"fejl": "Kun admin kan godkende ønsker.", "laast": True}
+        elif hvad == "nej":
+            bret.afgoer(row["id"], "afvist")
+        else:
+            try:
+                svar = await _wish({"uid": b.get("uid"), "type": row["type"], "id": row["tmdb"], "seasons": row["seasons"]}, godkendt=row)
+                bret.afgoer(row["id"], "godkendt", svar.get("request_id"))
+                ud = {"oensket": svar.get("title"), "left": svar.get("left"), "points": svar.get("points")}
+            except HTTPException as e:
+                d = e.detail
+                ud = {"fejl": (f"Der mangler {d.get('need')} point. Køb point, og godkend igen." if e.status_code == 402 and isinstance(d, dict) and d.get("points") is not None
+                               else d if isinstance(d, str) else "Ønsket kunne ikke sendes. Prøv igen om lidt.")}
+    return {"on": True, "admin": admin, **bret.liste(uid, pid, admin), **ud}
 
 
 @router.post("/mine")
