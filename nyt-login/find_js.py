@@ -194,6 +194,12 @@ var CSS=":host{all:initial}*{box-sizing:border-box}"+
 ".obadge{display:inline-block;font-size:11px;font-weight:800;padding:2px 9px;border-radius:999px;background:#58D9AE;color:#062219;margin-bottom:6px}"+
 ".oh{display:flex;justify-content:space-between;align-items:baseline;gap:10px}.oh b{font:800 15.5px/1.2 "+FT+"}.os{color:var(--muted,#A3ABA8);font-size:12.5px;margin-top:3px}"+
 ".og{background:#58D9AE!important;color:#062219!important;border-color:#58D9AE!important}.ocf{margin-top:10px;font-size:13.5px}"+
+"/* 3.59.0: pointshoppen som egen side i vinduet (Jesper 12. dec.) */.sh.pm .q{display:none}.pth{display:none;flex:1;min-width:0;padding-left:4px;font:700 19px/1.2 "+FT+";color:var(--fg,#F4F5F6)}.sh.pm .pth{display:block}"+
+".psb{display:flex;align-items:center;gap:14px;margin-top:4px;padding:14px;border-radius:18px;border:1px solid #3A3320;background:#17150F}.psb>span{min-width:0}.psb small{display:block;font:800 12px/1.2 "+FB+";letter-spacing:.06em;color:#D4A242}.psb b{display:block;font:700 28px/1.1 "+FT+";margin:3px 0}.psb i{display:block;font-style:normal;font-size:13px;color:var(--muted,#A3ABA8)}"+
+".pk{min-height:76px}.pkp{flex-direction:column;align-items:flex-start;gap:4px;min-width:0}.pkp>span{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.pkp em{font-style:normal;font-size:13px;color:var(--muted,#A3ABA8)}.pkb{font:800 11px/1 "+FB+";padding:4px 8px;border-radius:10px;background:#D4A242;color:#0B0C0E}.pk.best{border-color:#5A4A20}.pk.on,.pk.best.on{border-color:#D4A242;background:#211C10}.pkr{flex:none}.pkr u{text-decoration:none}"+
+".pok{display:flex;align-items:center;gap:10px;margin:12px 0 0;padding:12px 14px;border-radius:14px;background:rgba(88,217,174,.14);border:1px solid #58D9AE;font-size:14px;line-height:1.4}"+
+".pcs{position:sticky;bottom:0;z-index:2;margin:14px -6px 0;padding:16px 14px;border-radius:18px;background:#17191D;border:1px solid #3A3F47;box-shadow:0 -12px 28px rgba(0,0,0,.6)}.pcs h3{margin:0 0 6px;font:700 19px/1.2 "+FT+"}.pcs .saf{display:flex;justify-content:space-between;gap:10px;margin:10px 0 4px;padding:10px 12px;border-radius:12px;background:var(--bg,#0B0C0E);border:1px solid var(--line,#262A30);font-size:14.5px}.pcs .bt{display:block;width:100%;box-sizing:border-box;text-align:center;min-height:48px;margin-top:8px}.pcs .bt.ja{background:#D4A242;color:#0B0C0E;border-color:#D4A242;font:700 17px/1 "+FT+";min-height:54px}"+
+".pru{margin:14px 0 8px;padding:12px 14px;border-radius:14px;background:#121418;border:1px solid var(--line,#262A30);font-size:13.5px;line-height:1.45}.pru div+div{margin-top:6px}"+
 ".pu{margin:14px 0 8px;padding-left:18px;font-size:13.5px;line-height:1.5;color:var(--muted,#A3ABA8)}.pu li{margin:2px 0}"+
 ".cmp div.me{color:var(--fg,#F4F5F6);font-weight:700}.cmp div.best{color:#58D9AE;font-weight:700}"+
 ".bts{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px}.ov p{margin:8px 0}.err{color:#FF8A80;font-weight:600;font-size:14px;margin-top:8px}"+
@@ -248,7 +254,7 @@ function open(q){if(ov){if(q!=null){qi.value=q;doSearch();}return;}
 var h=document.createElement("div");h.setAttribute("data-s365-find","");document.body.appendChild(h);root=h.attachShadow({mode:"open"});
 root.innerHTML="<style>"+CSS+BC_CSS+BF_CSS+"</style><div class='ov' role='dialog' aria-modal='true' aria-label='Find og ønsk'><div class='sh'><div class='hd'>"+
 "<button type='button' class='ib' data-a='back' aria-label='Tilbage' hidden>"+ic("b",20)+"</button>"+
-"<label class='q'>"+ic("s",20)+"<input type='search' placeholder='Søg efter film eller serie …' aria-label='Søg efter film eller serie' autocomplete='off' enterkeyhint='search'></label>"+
+"<label class='q'>"+ic("s",20)+"<input type='search' placeholder='Søg efter film eller serie …' aria-label='Søg efter film eller serie' autocomplete='off' enterkeyhint='search'></label><div class='pth'>Stream-point</div>"+
 "<div class='bch'><span class='bcav'>"+bfAv(38)+"</span><div><b>Buddy</b><span>Din hjælper på Stream365</span></div><button type='button' class='bcny' data-a='bcn' hidden>Ny samtale</button></div>"+
 "<button type='button' class='ib' data-a='close' aria-label='Luk'>"+ic("x",20)+"</button></div><div class='bd' tabindex='-1'></div>"+
 "<form class='bci' novalidate><input class='bcin' type='text' maxlength='500' placeholder='Skriv til Buddy …' aria-label='Skriv til Buddy' autocomplete='off' enterkeyhint='send'><button type='submit' class='bcgo' aria-label='Send'>"+bcIc("op",20)+"</button></form></div></div>";
@@ -269,7 +275,7 @@ document.documentElement.style.overflow="";setTimeout(function(){h.remove();},20
 var VIEW="start";
 function show(v,html,push){if(push&&VIEW!==v)hist.push({v:VIEW,h:bd.innerHTML,s:bd.scrollTop});VIEW=v;bd.innerHTML=html;bd.scrollTop=0;
 root.querySelector("[data-a=back]").hidden=!hist.length;bcSync();}
-function back(){var x=hist.pop();if(!x)return;VIEW=x.v;bd.innerHTML=x.h;bd.scrollTop=x.s;root.querySelector("[data-a=back]").hidden=!hist.length;if(VIEW==="start")startView();else if(VIEW==="bc"){BC.keep=true;bcVis();bd.scrollTop=x.s;}bcSync();}
+function back(){var x=hist.pop();if(!x)return;if(x.luk){close();return;}VIEW=x.v;bd.innerHTML=x.h;bd.scrollTop=x.s;root.querySelector("[data-a=back]").hidden=!hist.length;if(VIEW==="start")startView();else if(VIEW==="bc"){BC.keep=true;bcVis();bd.scrollTop=x.s;}bcSync();}
 
 function phaseText(x){if(x.delayed)return "Forsinket";return{klar:"Ligger i Plex nu",finder:"Vi finder den bedste udgave",server:"Lægges på serveren",plex:"Lægges i Plex",hentes:x.noseed?"Venter på nogen at hente fra":"Hentes nu"+(x.percent!=null?" · "+x.percent+" %":""),importeres:"Hentet – lægges i Plex",tekster:"Får danske tekster",soeger:"Vi finder den bedste udgave"}[x.phase]||"På vej";}
 function foundTxt(t){return t==null?"":t<60?"Fundet på "+Math.max(1,Math.round(t))+" sek.":"Fundet på "+totDur(t);}
@@ -537,23 +543,30 @@ h+=PCF==="single"?"<div class='ocf'><span>Køb "+what+" for "+krs(one)+"? Beløb
 :"";
 h+="</div><p class='mu' style='text-align:center;font-size:12.5px'>Beløbet lægges på din næste betaling · <a href='#' data-a='buyp' style='color:var(--mint,#58D9AE)'>Se alle pakker</a></p>";}
 return h+"<div class='err' id='werr' role='alert'></div>"+followBtn(d,true)+"</div>";}
-var PKSEL=null;
-function buyHtml(){var P=PT||{},L=P.packages||[],base=P.point_kr||0.1;
-var h="<h2 style='display:flex;align-items:center;gap:8px'>"+coin(26)+" Køb Stream-point</h2><p class='mu'>Ønsker koster point efter spilletid. Du har <b>"+pn(P.balance||(LEFT&&LEFT.points)||0)+" point</b>.</p><div class='pkl'>";
-L.forEach(function(x,i){var full=x.points*base,pc=full>x.price?Math.round((1-x.price/full)*100):0;
-h+="<button type='button' class='pk"+(PKSEL===i?" on":"")+"' data-a='pk' data-n='"+i+"'><span class='pkp'>"+coin(22)+"<b>"+pn(x.points)+"</b> point</span><span class='pkr'>"+(pc?"<s>"+krs(full)+"</s> <i>−"+pc+" %</i>":"")+"<b>"+krs(x.price)+"</b></span></button>";});
-h+="</div>";
-if(PKSEL!=null&&L[PKSEL]){var x=L[PKSEL];h+="<div class='cxl' style='background:rgba(242,184,75,.08);border-color:rgba(242,184,75,.45)'><b>Køb "+pn(x.points)+" point for "+krs(x.price)+"?</b><br><span class='mu'>Beløbet lægges på din næste betaling. Pointene virker med det samme.</span><div class='row' style='margin-top:10px;gap:8px'><button type='button' class='bt' data-a='pkgo' style='background:#58D9AE;color:#062219;border-color:#58D9AE'>Ja, køb</button><button type='button' class='bt' data-a='pkno'>Annuller</button></div><div class='err' id='perr' role='alert'></div></div>";}
-var ty=P.typical||{film:55,ep:12.4};
-h+="<ul class='pu'><li>En film koster typisk ca. "+pn(ty.film)+" point, et serieafsnit ca. "+String(Math.round(ty.ep))+" point</li><li>Højst "+pn(P.season_cap||250)+" point pr. sæson – rabat ved flere sæsoner</li><li>Pointene udløber aldrig</li></ul>";
-h+="<p class='mu' style='font-size:12.5px'>Købte point kan ikke returneres eller veksles til penge. Fortryder du et ønske, før vi begynder at hente, får du pointene tilbage.</p>";
-if(P.history&&P.history.length){h+="<h2>Dine point</h2><div class='wl'>";P.history.slice(0,8).forEach(function(x){var dl=x.delta||(x.kind==="enkeltkoeb"?0:0);
+var PKSEL=null,PKDONE=null;
+// 3.59.0 (Jesper 12. dec.: "Point shoppen er godkendt"): saldoen stort øverst, pakkerne som kort med hvad de rækker til, bekræftelse med saldoen bagefter, kvittering
+function ptRaek(n,P){var ty=(P&&P.typical)||{film:55,ep:6.2},f=Math.floor(n/Math.max(1,ty.film)),ss=Math.floor(n/Math.max(1,Math.min((P&&P.season_cap)||250,Math.round(ty.ep*16))));
+return f+" film eller "+ss+" sæson"+(ss===1?"":"er");}
+function buyHtml(){var P=PT||{},L=P.packages||[],base=P.point_kr||0.1,bal=P.balance||(LEFT&&LEFT.points)||0;
+var h="<div class='psb'>"+coin(52)+"<span><small>DU HAR</small><b>"+pn(bal)+" point</b><i>Rækker til ca. "+ptRaek(bal,P)+"</i></span></div>";
+if(PKDONE)h+="<div class='pok' role='status'>"+ic("ok",20)+"<span>"+esc(PKDONE)+"</span></div>";
+h+="<h2>Vælg en pakke</h2><div class='pkl'>";
+var pcs=L.map(function(x){var full=x.points*base;return full>x.price?Math.round((1-x.price/full)*100):0;}),mx=Math.max.apply(null,pcs.concat([0]));
+L.forEach(function(x,i){var pc=pcs[i],best=pc>0&&pc===mx;
+h+="<button type='button' class='pk"+(best?" best":"")+(PKSEL===i?" on":"")+"' data-a='pk' data-n='"+i+"' aria-pressed='"+(PKSEL===i)+"'><span class='pkp'><span><b>"+pn(x.points)+"</b> point"+(best?"<span class='pkb'>Bedste pris</span>":"")+"</span><em>Ca. "+ptRaek(x.points,P)+"</em></span><span class='pkr'><b>"+krs(x.price)+"</b>"+(pc?"<i>Spar "+pc+" %</i>":"<u>Uden rabat</u>")+"</span></button>";});
+h+="</div><p class='mu' style='font-size:13px'>Beløbet lægges på din næste betaling. Pointene virker med det samme.</p>";
+var ty=P.typical||{film:55,ep:6.2};
+h+="<div class='pru'><div>En film koster typisk ca. "+pn(ty.film)+" point, et serieafsnit ca. "+String(Math.round(ty.ep))+" point.</div><div>Højst "+pn(P.season_cap||250)+" point pr. sæson, og rabat ved flere sæsoner.</div><div>Pointene udløber aldrig. Købte point kan ikke returneres eller veksles til penge.</div><div>Fortryder du et ønske, før vi begynder at hente, får du pointene tilbage.</div></div>";
+if(P.history&&P.history.length){h+="<h2>Dine seneste bevægelser</h2><div class='wl'>";P.history.slice(0,8).forEach(function(x){var dl=x.delta||0;
 h+="<div class='wi'><span><b>"+esc(x.label)+"</b><span class='mu' style='font-size:12.5px;display:block'>"+esc(x.text)+"</span></span><span class='cl' style='font-size:16px'>"+(x.kind==="enkeltkoeb"?krs(x.amount):x.kind==="fortryd"?"+"+pn(x.points):(dl>0?"+":"")+pn(dl))+"</span></div>";});h+="</div>";}
+if(PKSEL!=null&&L[PKSEL]){var x=L[PKSEL];h+="<div class='pcs'><h3>Køb "+pn(x.points)+" point for "+krs(x.price)+"?</h3><span class='mu'>Beløbet lægges på din næste betaling. Pointene virker med det samme og kan ikke returneres.</span><div class='saf'><span class='mu'>Din saldo bagefter</span><b>"+pn(bal+x.points)+" point</b></div><button type='button' class='bt ja' data-a='pkgo'>Ja, køb</button><button type='button' class='bt' data-a='pkno'>Annuller</button><div class='err' id='perr' role='alert'></div></div>";}
 return h;}
-function buyView(){PKSEL=null;show("buy",buyHtml(),true);loadPT().then(function(){if(VIEW==="buy")bd.innerHTML=buyHtml();});}
+function buyView(){PKSEL=null;PKDONE=null;show("buy",buyHtml(),true);loadPT().then(function(){if(VIEW==="buy")bd.innerHTML=buyHtml();});}
 function buyNow(b){var x=(PT.packages||[])[PKSEL];if(!x)return;b.disabled=true;b.textContent="Køber …";
 api("pointkoeb",{n:PKSEL}).then(function(j){PT=j.info||PT;updateLeft({points:j.balance,film:0,tv:0});PKSEL=null;
-if(hist.length&&T){back();if(T){T.wish=T.wish||{};if(T.wish.points)T.wish.points.balance=j.balance;renderTitle();}}else startView();})
+var fra=hist.length?hist[hist.length-1]:null;
+if(fra&&fra.v==="t"&&T){back();if(T){T.wish=T.wish||{};if(T.wish.points)T.wish.points.balance=j.balance;renderTitle();}}
+else{PKDONE=pn(x.points)+" point er lagt på din konto. "+krs(x.price)+" kommer på din næste betaling.";if(VIEW==="buy"){bd.innerHTML=buyHtml();bd.scrollTop=0;}}})
 .catch(function(e){b.disabled=false;b.textContent="Ja, køb";var er=root.getElementById("perr");if(er)er.textContent=e.message;});}
 function singleHtml(){var d=T,P=(d.wish||{}).points||{},q=ptPrice(d),one=singleKr(q.p,P),L=P.packages||[],base=P.point_kr||0.1;
 var what=esc(d.title)+(d.type==="tv"?" – sæson "+(d.sel||[]).join(", "):"");
@@ -673,6 +686,7 @@ function tick(){if(!ov)return;var now=Date.now();if(++TICKN%8===0)rotateFact();r
 el.textContent=s>0?clock(s):"00:00:00";if(s<=0)el.classList.add("zero");});}
 function onChange(e){var c=e.target;if(c.hasAttribute&&c.hasAttribute("data-sn")&&T){var n=+c.getAttribute("data-sn"),s=T.sel||[];s=s.filter(function(x){return x!==n;});if(c.checked)s.push(n);T.sel=s.sort(function(a,b){return a-b;});PCF=null;WCF=false;renderTitle();}}
 function onClick(e){if(e.target===ov){close();return;}if(e.target.closest&&e.target.closest("a.go"))buddyFra("plex");var b=e.target.closest&&e.target.closest("[data-a]");if(!b)return;var a=b.getAttribute("data-a");
+if(b.tagName==="A"&&b.getAttribute("href")==="#")e.preventDefault();   // 3.59.0: et link med "#" måtte skifte guidens adresse, så "Se alle pakker" ikke åbnede shoppen
 if(a.slice(0,2)==="bc"&&bcClick(a,b))return;
 if(a==="tr")playTrailer(b);else if(a==="trx")renderTitle();else if(a==="close")close();else if(a==="back")back();else if(a==="t"){buddyTryk(b);title(b.getAttribute("data-k"),+b.getAttribute("data-id"));}
 else if(a==="bhv")buddyHvorfor(b,false);else if(a==="bkop")buddyHvorfor(b,true);
@@ -696,7 +710,7 @@ else if(a==="wcf"&&T){WCF=true;PCF=null;renderTitle();var y=root.querySelector("
 else if(a==="wcfno"&&T){WCF=false;renderTitle();}
 else if(a==="shop"){if(PTon()){buyView();return;}close();setTimeout(function(){window.S365News&&window.S365News.shop&&window.S365News.shop({});},200);}
 else if(a==="buyp")buyView();
-else if(a==="pk"){PKSEL=+b.getAttribute("data-n");bd.innerHTML=buyHtml();var g=root.querySelector("[data-a=pkgo]");if(g)g.focus();}
+else if(a==="pk"){PKSEL=+b.getAttribute("data-n");PKDONE=null;bd.innerHTML=buyHtml();var g=root.querySelector("[data-a=pkgo]");if(g)g.focus();}
 else if(a==="pkno"){PKSEL=null;bd.innerHTML=buyHtml();}
 else if(a==="pkgo")buyNow(b);
 else if(a==="single"&&T)wish(false,"single");
@@ -1023,7 +1037,7 @@ var bi=null,BC_GEM=40*60*1000,BC_KAN=__BUDDY_KAN__,BC_BL=null;
 function bcKanBland(){if(BC_BL&&Date.now()-BC_BL.at<5000)return BC_BL.l;var r=function(a){return a[Math.floor(Math.random()*a.length)];},l=BC_KAN.map(function(k){var e=(k.eksempler&&k.eksempler.length)?k.eksempler:[k.eksempel];return {ikon:k.ikon,titel:k.titel,eks:r(e),f:k.forrest};});
 var f=l.filter(function(k){return k.f;}),o=l.filter(function(k){return !k.f;});for(var i=o.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1)),t=o[i];o[i]=o[j];o[j]=t;}BC_BL={at:Date.now(),l:f.concat(o)};return BC_BL.l;}
 /* 3.51.0: Buddy har sin egen skærm. Hovedet og skrivefeltet nederst vises kun, mens samtalen er fremme. */
-function bcSync(){if(!ov)return;var m=VIEW==="bc",sh=root.querySelector(".sh");if(!sh)return;sh.classList.toggle("bm",m);var ny=root.querySelector(".bcny");if(ny)ny.hidden=!BC.ture.length;}
+function bcSync(){if(!ov)return;var m=VIEW==="bc",sh=root.querySelector(".sh");if(!sh)return;sh.classList.toggle("bm",m);sh.classList.toggle("pm",VIEW==="buy");var ny=root.querySelector(".bcny");if(ny)ny.hidden=!BC.ture.length;}
 function bcLuk(){BC.nr++;BC.ture=BC.ture.filter(function(t){return t.st==="ok";});BC.fald="";}
 function openBuddy(q){if(!bcOn()){open(q);return;}var frisk=!ov;if(frisk)open();if(Date.now()-(BC.sidst||0)>BC_GEM)bcNulstil();
 if(frisk){hist=[];VIEW="bc";}bcVis();if(q)bcAsk(String(q));else setTimeout(function(){if(bi&&!TOUCH())bi.focus();},80);}
@@ -1133,7 +1147,7 @@ r.innerHTML="<style>button{all:unset;box-sizing:border-box;cursor:pointer;positi
 r.querySelector("button").addEventListener("click",function(){openBuddy();});document.body.appendChild(el);}
 bcFab();setInterval(bcFab,2000);
 try{new MutationObserver(bcFab).observe(document.documentElement,{attributes:true,attributeFilter:["style"]});}catch(e){}
-window.S365Find={open:open,buddy:openBuddy,title:function(k,id){open();title(k,+id);},buy:function(){open();setTimeout(buyView,60);}};
+window.S365Find={open:open,buddy:openBuddy,title:function(k,id){open();title(k,+id);},buy:function(){var ny=!ov;open();setTimeout(function(){buyView();if(ny){hist=[{luk:1}];root.querySelector("[data-a=back]").hidden=false;}},60);},pt:function(){return PTon();}};
 })();"""
 
 import json as _json
