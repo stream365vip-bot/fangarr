@@ -34,7 +34,16 @@ def test_guiden_bruger_figuren_og_ikke_gnisten_for_buddy():
     for u in ("BF.udtryk.leder", "BF.udtryk.undskyld", "BF.udtryk.nysgerrig", "BF.udtryk.jubel"):
         assert u in FIND_JS
     g = (ROD / "nyt-login" / "guide.html").read_text(encoding="utf-8")
-    assert 'data-bf-av' in g and 'data-bf-stor' in g
+    assert 'data-bf-av' in g and 'data-bf-lev="tale"' in g    # 3.58.0: afsnittet om Buddy viser den levende 'tale'
+
+
+def test_levende_buddy_findes_og_har_faste_billeder_som_reserve():
+    import buddy_figur
+    lev = buddy_figur.til_guiden_js()["lev"]
+    assert set(lev) == set(buddy_figur.LEVENDE)                # alle animationer ligger i nyt-login/buddy/
+    from find_js import FIND_JS
+    assert "prefers-reduced-motion: reduce" in FIND_JS and "function bfLev(" in FIND_JS
+    assert 'bfTost("hjerte"' in FIND_JS and "BF.lev.tommel" in FIND_JS
 
 
 def _nyt():

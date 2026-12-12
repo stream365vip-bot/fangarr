@@ -15,6 +15,9 @@ TIDER = [(6, "morgen"), (10, "dag"), (17, "aften"), (23, "nat")]
 JUL_MAANEDER = [12]
 JUL_ERSTATTER = ["dag"]
 UDTRYK = ["leder", "undskyld", "nysgerrig", "jubel"]
+# 3.58.0: levende Buddy – animerede WebP (looper) lavet ud fra Veo-klippene med scripts/lav_buddy_levende.py (Jesper 12. dec.)
+# hvile/vink/sover/jul: Buddys startskærm · tale: afsnittet om Buddy · taenk/undskyld/jubel/wow: udtrykkene · hjerte: Plex watchlist · tommel: "Buddy anbefaler"
+LEVENDE = ["hvile", "vink", "taenk", "tale", "undskyld", "jubel", "wow", "hjerte", "sover", "jul", "tommel"]
 
 
 def filer():
@@ -44,4 +47,5 @@ def til_guiden_js():
             "storblink": {n: ekstra("stor", n, "blink") for n in navne},
             "hoved": {n: url("hoved-" + n) for n in navne}, "hovedblink": {n: ekstra("hoved", n, "blink") for n in navne},
             "hovedtal": {n: ekstra("hoved", n, "tal") for n in navne},   # 3.53.1: knappen "Spørg Buddy"
-            "udtryk": {n: url("udtryk-" + n) for n in UDTRYK}}
+            "udtryk": {n: url("udtryk-" + n) for n in UDTRYK},
+            "lev": {n: url("lev-" + n) for n in LEVENDE if "lev-%s.webp" % n in fil}}
