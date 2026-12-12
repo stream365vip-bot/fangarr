@@ -271,6 +271,49 @@ def search(q, page=1):
             "pages": d.get("totalPages") or 1}
 
 
+_EMNE_ORD, _EMNE_RES = {}, {}
+
+
+def _emne_noegler(o):
+    """3.63.0: TMDB's nøgleord (id), der passer til et engelsk søgeord – præcist navn først, ellers navne, der indeholder ordet. Huskes et døgn."""
+    hit = _EMNE_ORD.get(o)
+    if hit and time.time() - hit[0] < 86400:
+        return hit[1]
+    res = (_sx("/search/keyword", query=o, page=1) or {}).get("results") or []
+    navn = lambda r: str(r.get("name") or "").strip().lower()
+    ids = [r["id"] for r in res if r.get("id") and navn(r) == o]
+    ids += [r["id"] for r in res if r.get("id") and r["id"] not in ids and re.search(r"(^|\W)" + re.escape(o) + r"(s|es)?($|\W)", navn(r))]
+    _EMNE_ORD[o] = (time.time(), ids[:3])
+    return ids[:3]
+
+
+def emne(ord_liste, kind=None, n=12):
+    """3.63.0: film og serier hos TMDB (via Seerr) med et af emnets nøgleord, mest populære først. Bruges af Buddy, når biblioteket har
+    for lidt om et emne. Returnerer korte resultater som søgningen (type, id, title, year, label, votes) plus genres. Huskes i 6 timer."""
+    ids = []
+    for o in [str(x).strip().lower() for x in (ord_liste or []) if str(x).strip()][:4]:
+        ids += [i for i in _emne_noegler(o) if i not in ids]
+    if not ids:
+        return []
+    noegle = ("|".join(map(str, ids[:8])), kind or "")
+    hit = _EMNE_RES.get(noegle)
+    if hit and time.time() - hit[0] < 6 * 3600:
+        return hit[1]
+    ud = []
+    for k, path in (("movie", "/discover/movies"), ("tv", "/discover/tv")):
+        if kind and k != kind:
+            continue
+        res = (_sx(path, page=1, language="da", keywords=noegle[0], sortBy="popularity.desc") or {}).get("results") or []
+        for r in res:
+            if r.get("id"):
+                b = _brief(dict(r, mediaType=k))
+                b["genres"] = r.get("genreIds") or []
+                ud.append(b)
+    ud.sort(key=lambda b: -b["votes"])
+    _EMNE_RES[noegle] = (time.time(), ud[:n])
+    return ud[:n]
+
+
 _PERSON = {}
 
 

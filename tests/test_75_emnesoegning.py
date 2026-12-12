@@ -94,3 +94,72 @@ def test_engelske_ord_kun_i_engelsk_tekst_og_kun_boejninger(k):
     r = chat.soeg_bibliotek(JESPER, pid, {"handler_om": ["dog", "cat"], "handler_om_navn": "hunde og katte", "antal": 6})
     assert sorted(x["tmdb"] for x in r["titler"]) == [104, 107]
     assert chat._emne_dansk("hunde og katte") == ["hunde", "katte"]
+
+
+# 3.63.0 (C): titler om emnet, der kan ønskes, når biblioteket har for lidt
+def _tmdb_emne(monkeypatch, liste):
+    kald = []
+    monkeypatch.setitem(chat.D["find"], "emne", lambda o, kind: kald.append((o, kind)) or liste)
+    return kald
+
+
+def test_kan_oenskes_efter_bibliotekets_titler(k, monkeypatch):
+    cl, pid = k
+    _skattejagt()
+    kald = _tmdb_emne(monkeypatch, [{"type": "movie", "id": 104, "year": "2015", "label": "", "genres": []},       # ligger i biblioteket
+                                    {"type": "movie", "id": 556, "year": "2004", "label": "På vej", "genres": []},  # er på vej
+                                    {"type": "movie", "id": 555, "year": "2004", "label": "", "genres": [12]}])
+    r = chat.soeg_bibliotek(JESPER, pid, dict(SKAT, antal=3))
+    assert [x["tmdb"] for x in r["titler"]] == [104, 106, 555]
+    assert r["titler"][-1]["tilstand"] == "kan" and r["titler"][-1]["fordi"] == "Handler om skattejagt · kan ønskes"
+    assert r["kan_oenskes_om_emnet"] == 1 and "IKKE på Stream365" in r["note"] and "Kun 2 titler" in r["note"]
+    assert kald and "treasure" in kald[0][0]
+
+
+def test_intet_i_biblioteket_men_kan_oenskes(k, monkeypatch):
+    cl, pid = k
+    _skattejagt()
+    _tmdb_emne(monkeypatch, [{"type": "movie", "id": 601, "year": "1985", "label": "", "genres": [878]},
+                             {"type": "tv", "id": 602, "year": "2010", "label": "", "genres": [10765]}])
+    r = chat.soeg_bibliotek(JESPER, pid, {"handler_om": ["time travel"], "handler_om_navn": "tidsrejser"})
+    assert [x["tmdb"] for x in r["titler"]] == [601, 602] and "Intet på Stream365 handler om tidsrejser" in r["note"]
+    r = chat.soeg_bibliotek(JESPER, pid, {"handler_om": ["time travel"], "handler_om_navn": "tidsrejser", "type": "serie"})
+    assert [x["tmdb"] for x in r["titler"]] == [602]
+
+
+def test_ingen_oenskes_naar_kravene_ikke_kan_tjekkes(k, monkeypatch):
+    cl, pid = k
+    _skattejagt()
+    _tmdb_emne(monkeypatch, [{"type": "movie", "id": 601, "year": "1985", "label": "", "genres": [878]}])
+    r = chat.soeg_bibliotek(JESPER, pid, {"handler_om": ["time travel"], "handler_om_navn": "tidsrejser", "undgaa": ["vold"]})
+    assert r["titler"] == [] and "ikke kan tjekkes" in r["note"]
+
+
+def test_boern_kun_familie_og_animation(k, monkeypatch):
+    cl, pid = k
+    _skattejagt()
+    _tmdb_emne(monkeypatch, [{"type": "movie", "id": 601, "year": "1985", "label": "", "genres": [878]},
+                             {"type": "movie", "id": 603, "year": "2001", "label": "", "genres": [16, 10751]}])
+    r = chat.soeg_bibliotek(JESPER, pid, {"handler_om": ["time travel"], "handler_om_navn": "tidsrejser", "boern": True})
+    assert [x["tmdb"] for x in r["titler"]] == [603]
+
+
+def test_tmdb_emne_opslag(monkeypatch):
+    from app import find
+    find._EMNE_ORD.clear()
+    find._EMNE_RES.clear()
+    kald = []
+
+    def sx(path, **p):
+        kald.append((path, p))
+        if path == "/search/keyword":
+            return {"results": [{"id": 9, "name": "treasure hunt"}, {"id": 8, "name": "treasure hunting"}, {"id": 7, "name": "hunt"}]}
+        return {"results": [{"id": 1, "title": "A", "releaseDate": "2001-01-01", "voteCount": 10, "genreIds": [12]},
+                            {"id": 2, "title": "B", "releaseDate": "2002-01-01", "voteCount": 90, "mediaInfo": {"status": 5}}]}
+    monkeypatch.setattr(find, "_sx", sx)
+    ud = find.emne(["treasure hunt"], "movie")
+    assert [x["id"] for x in ud] == [2, 1] and ud[0]["label"] == "På Plex" and ud[1]["genres"] == [12]
+    disc = [p for path, p in kald if path == "/discover/movies"][0]
+    assert disc["keywords"] == "9" and not [x for x in kald if x[0] == "/discover/tv"]
+    find.emne(["treasure hunt"], "movie")                       # huskes
+    assert len(kald) == 2
