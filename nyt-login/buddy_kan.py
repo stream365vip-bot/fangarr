@@ -11,11 +11,11 @@ import html
 
 BUDDY_KAN = [
     {"id": "find", "ikon": "heart", "titel": "Find noget at se", "eksempel": "noget hyggeligt på under to timer",
-     "tekst": "Skriv, hvad du har lyst til: stemning, længde, dansk tale eller noget til børnene. Buddy foreslår kun titler, der ligger på Stream365, og springer det over, husstanden allerede har set.",
+     "tekst": "Skriv, hvad du har lyst til: stemning, længde, dansk tale, noget til børnene eller hvad den skal handle om. Buddy foreslår kun titler, der ligger på Stream365, og springer det over, husstanden allerede har set.",
      "vaerktoejer": ["soeg_bibliotek"], "forrest": True,
      "eksempler": ["noget hyggeligt på under to timer", "en spændende dansk krimiserie", "en sjov film vi kan se med børnene", "noget feelgood til i aften",
                    "en kort serie vi kan nå i weekenden", "en nervepirrende thriller", "noget der ligner Breaking Bad", "en julefilm med dansk tale",
-                   "en film med god musik", "overrask mig"]},
+                   "en film med god musik", "en film om en skattejagt", "noget med tidsrejser", "overrask mig"]},
     {"id": "har", "ikon": "soeg", "titel": "Har I den?", "eksempel": "har I alle Harry Potter-filmene?",
      "tekst": "Spørg efter en titel, en filmserie eller en skuespiller. Ligger titlen ikke på Stream365, kan du ønske den direkte fra svaret.",
      "vaerktoejer": ["tjek_titel", "med_person"],
