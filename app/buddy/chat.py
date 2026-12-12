@@ -65,6 +65,8 @@ VAERKTOEJER = [
          "jul": {"type": "boolean", "description": "Kun titler om jul (julefilm, julekalendere). Sæt den, når kunden beder om jul. Ellers vises julekalendere ikke."},
          "fra_aar": {"type": "integer"}, "til_aar": {"type": "integer"},
          "ligner": {"type": "string", "description": "Titlen på noget, det skal ligne."},
+         "handler_om": {"type": "array", "items": {"type": "string"}, "description": "3.62.0: det, titlen SKAL handle om – et emne, et tema, et sted eller en hændelse (skattejagt, tidsrejser, heste, ubåde, en bryllupsfest). 2-6 søgeord: først på engelsk som TMDB's nøgleord (fx 'treasure hunt', 'treasure', 'pirate'), så det danske ord (fx 'skattejagt'). Ikke genrer, stemning eller titler."},
+         "handler_om_navn": {"type": "string", "description": "Emnet med kundens eget danske ord, kort (fx 'skattejagt'). Vises på kortene. Sæt den altid sammen med handler_om."},
          "titel": {"type": "string", "description": "Ord i titlen eller navnet på en filmserie, fx 'Olsen-banden' eller 'Harry Potter'. Brug det, når kunden vil se alle film eller serier med et bestemt navn. Giver alle, der passer – også dem, husstanden har set."},
          "overset": {"type": "boolean", "description": "Foretræk mindre kendte titler."},
          "kendte": {"type": "boolean", "description": "Foretræk kendte og højt bedømte titler. Sæt den, når kunden skriver \"god\", \"bedste\", \"populær\", \"kendt\" eller \"anbefal\"."},
@@ -105,6 +107,8 @@ Sådan arbejder du:
 - "Date night", "en film i aften til os to": type film med traek romantisk eller feelgood (eller genre komedie/romantik) og undgaa tung – aldrig lange, voldsomme film.
 - Beskriver kunden en titel uden at kende navnet ("den danske film med fire lærere der drikker" = Druk), så brug din viden og slå den ORIGINALE titel op med tjek_titel. "Vi elskede Broen" betyder titlen Broen – navnet er kun selve titlen, aldrig hele sætningen.
 - Siger du, at du har søgt, så skal du have kaldt soeg_bibliotek i samme svar.
+- Spørger kunden efter noget, en titel HANDLER OM (et emne, et tema, et sted, en hændelse: "film om skattejagt", "noget med tidsrejser", "serier om heste"), bruger du handler_om og handler_om_navn – aldrig titel eller ligner. Kundens andre krav (børn, film eller serie, årti, længde) sættes med i samme søgning.
+- Søger du med handler_om, har hvert kort feltet fordi. Brug det til en kort begrundelse, og påstå ikke mere om handlingen end det. Er fundet 0, så sig i første sætning, at der ikke ligger noget om emnet på Stream365 lige nu – gæt ikke, og vis ingen andre titler, som om de handlede om det. Er fundet lavere end antallet af kort, du ville vise, så sig, at der kun er så mange.
 - "I stil med X", "noget som X": brug ligner – vis aldrig X selv (eller de titler, kunden selv nævnte) som forslag.
 - "Kortere" om film: max_minutter. max_afsnit_minutter gælder kun serier.
 - "Mange sæsoner", "noget vi kan se længe": type serie og min_afsnit (fx 40).
@@ -271,6 +275,76 @@ def _jul_titler():
     return _JUL["d"]
 
 
+EMNE_VAEGT = {"ord": 3.0, "del": 2.0, "titel": 1.5, "tekst": 1.0}   # 3.62.0: et nøgleord, der passer præcist, tæller mest – en omtale, der nævner ordet, mindst
+EMNE_FAELLES = 0.15             # et søgeord, der rammer mere end 15 % af biblioteket ("love", "family"), kan ikke alene gøre en titel til et træf
+EMNE_MIN = 2.0                  # så meget skal en titel samle for at tælle som et træf
+EMNE_TRAEK = 1.0                # emnepoint ganges med dette og lægges til – emnet vejer tungere end bedømmelse og smag
+_EMNE = {"T": None, "d": {}}
+
+
+def _emne_tekster():
+    """3.62.0: {(kind, tmdb): (titler i små bogstaver, omtaler i små bogstaver)} – engelsk og dansk omtale fra TMDB samt AI'ens beskrivelse.
+    Læses ind igen, når kataloget ændrer sig (samme stempel som motor.titler)."""
+    T = motor.titler()
+    if _EMNE["T"] is T:
+        return _EMNE["d"]
+    d = {}
+    for r in _rows("SELECT kind, tmdb, title, beskrivelse, facts FROM b_title WHERE i_plex=1 AND facts IS NOT NULL"):
+        key = (r["kind"], r["tmdb"])
+        if key not in T:
+            continue
+        try:
+            f = json.loads(r["facts"]) or {}
+        except (ValueError, TypeError):
+            continue
+        navne = " | ".join(str(x) for x in (r["title"], f.get("titel"), f.get("original")) if x).lower()
+        tekst = " ".join(str(x) for x in (f.get("tekst_en"), f.get("tekst_da"), r["beskrivelse"]) if x).lower()
+        d[key] = (navne, tekst)
+    _EMNE.update(T=T, d=d)
+    return d
+
+
+def _emne_ord(liste):
+    """Søgeordene renset: små bogstaver, ingen tegn i enderne, mindst tre bogstaver, højst seks, ingen gentagelser."""
+    ud = []
+    for x in (liste if isinstance(liste, list) else [liste] if liste else []):
+        o = re.sub(r"\s+", " ", re.sub(r"[^\w\s'-]", " ", str(x or "").lower())).strip(" -'")
+        if len(o) >= 3 and o not in ud:
+            ud.append(o)
+    return ud[:6]
+
+
+def _emne_traef(ord_liste):
+    """3.62.0: {(kind, tmdb): (point, hvordan)} for de titler, der handler om emnet. hvordan er "ord" (TMDB's nøgleord) eller "tekst" (kun omtalen).
+    Sjældne søgeord tæller mest; et ord, der står på mere end EMNE_FAELLES af biblioteket, tæller næsten ikke."""
+    T, tekster = motor.titler(), _emne_tekster()
+    n = len(T) or 1
+    rx = {o: re.compile(r"(?<![a-zæøå0-9])" + re.escape(o) + r"[a-zæøå]{0,3}(?![a-zæøå0-9])") for o in ord_liste}
+    pr_ord = {}
+    for o in ord_liste:
+        hits = {}
+        for key, t in T.items():
+            if o in t["ord"]:
+                hits[key] = "ord"
+            elif any(rx[o].search(k) for k in t["ord"]):
+                hits[key] = "del"
+            else:
+                navne, tekst = tekster.get(key, ("", ""))
+                if rx[o].search(navne):
+                    hits[key] = "titel"
+                elif rx[o].search(tekst):
+                    hits[key] = "tekst"
+        andel = len(hits) / n
+        vaegt = 0.3 if andel > EMNE_FAELLES else math.log((n + 1) / (len(hits) + 1))
+        pr_ord[o] = (hits, vaegt)
+    ud = {}
+    for hits, vaegt in pr_ord.values():
+        for key, h in hits.items():
+            p, hv = ud.get(key, (0.0, "tekst"))
+            ud[key] = (p + EMNE_VAEGT[h] * vaegt, "ord" if h in ("ord", "del", "titel") or hv == "ord" else "tekst")
+    return {key: v for key, v in ud.items() if v[0] >= EMNE_MIN}
+
+
 BOERN_NEJ = {"R", "NC-17", "TV-MA", "TV-14", "PG-13", "15", "18", "16"}    # 3.55.0: amerikanske/danske aldersmærker, der ikke er til børn
 VOKSEN = {"R", "NC-17", "TV-MA", "18"}                                 # ... og som ikke passer til "uden vold/sex/groft sprog"
 
@@ -417,6 +491,9 @@ def soeg_bibliotek(uid, pid, k, _uden=False, skjul=None):
         ramt = {key for key, t in T.items() if navn in _flad(t["title"]) or any(navn in _flad(a) for a in t.get("nt_alt") or ())}
         saml = {T[key]["samling"] for key in ramt if T[key].get("samling")}
         i_serie = ramt | {key for key, t in T.items() if t.get("samling") in saml}
+    emne_ord = _emne_ord(k.get("handler_om"))
+    emne_navn = re.sub(r"\s+", " ", str(k.get("handler_om_navn") or "")).strip()[:40] or (emne_ord[-1] if emne_ord else "")
+    emne = _emne_traef(emne_ord) if emne_ord else None
     dansk, jul = bool(k.get("dansk_tale")), bool(k.get("jul"))
     juls = _jul_titler() if jul else {}
     lyd = _lyd() if dansk else {}
@@ -475,6 +552,8 @@ def soeg_bibliotek(uid, pid, k, _uden=False, skjul=None):
             continue
         if pers is not None and key not in pers:
             continue
+        if emne is not None and key not in emne:       # 3.62.0: handler_om er et krav
+            continue
         if mam and key[0] == "tv":                     # højst X minutter pr. afsnit – kun serier (film styres af max_minutter)
             s_ = ser.get(key)
             if not s_ or not s_[1] or s_[2] is None or s_[2] * 60.0 / s_[1] > mam:
@@ -520,6 +599,8 @@ def soeg_bibliotek(uid, pid, k, _uden=False, skjul=None):
         point += -min(t["stemmer"] or 0, 5000) / 2500.0 if k.get("overset") else min(t["stemmer"] or 0, 3000) / 3000.0
         if k.get("overset") and ((t["stemmer"] or 0) < OVERSET_MIN or float(t["bedoemmelse"] or 0) < OVERSET_BED):
             continue                                   # 3.55.0: en overset PERLE – godt bedømt og ikke helt ukendt
+        if emne is not None:                           # 3.62.0: det, der handler mest om emnet, kommer først
+            point += emne[key][0] * EMNE_TRAEK
         if k.get("kendte"):                            # 3.54.4: "en god dansk film" – kendte og højt bedømte først (Jagten og Druk før de obskure)
             point += (float(t["bedoemmelse"] or 6) - 6) * 0.8 + min(t["stemmer"] or 0, 3000) / 1000.0
         if sjov:                                       # 3.54.4/3.54.5: "noget sjovt" – komedien skal være det bærende (ikke Green Book, Pulp Fiction, Tulsa King)
@@ -549,11 +630,29 @@ def soeg_bibliotek(uid, pid, k, _uden=False, skjul=None):
         if len(forst) >= 3 and len({key[0] for key in forst}) == 1:
             nogler = _sikr(nogler, kand, antal, lambda key, a=forst[0][0]: key[0] != a)
     kort = _kort_plex(nogler)[:antal]
+    if emne is not None and emne_navn:                 # 3.62.0: en kort begrundelse på hvert kort – kun det, træffet faktisk viser
+        for x in kort:
+            hv = emne.get((x["type"], x["tmdb"]), (0, "tekst"))[1]
+            x["fordi"] = ("Handler om %s" if hv == "ord" else "Omtalen nævner %s") % emne_navn
     krav = {a: b for a, b in (("type", typ), ("genrer", genrer), ("traek", traek), ("undgaa", undgaa), ("max_minutter", mx), ("min_minutter", mn), ("max_timer_i_alt", mt), ("max_afsnit", ma), ("sprog", sprog),
                               ("boern", bool(k.get("boern")) or None), ("dansk_tale", dansk or None), ("jul", jul or None), ("fra_aar", fra), ("til_aar", til), ("ligner", T[kilde]["title"] if kilde else None), ("titel", str(k.get("titel"))[:60] if navn else None),
                               ("max_afsnit_minutter", mam), ("min_afsnit", ms), ("person", str(k.get("person"))[:60] if pers is not None else None), ("kendte", bool(k.get("kendte")) or None),
-                              ("overset", bool(k.get("overset")) or None), ("standup", kun_su or None), ("standup_ok", su_ok or None)) if b}
+                              ("overset", bool(k.get("overset")) or None), ("standup", kun_su or None), ("standup_ok", su_ok or None),
+                              ("handler_om", emne_ord or None), ("handler_om_navn", emne_navn if emne_ord else None)) if b}
     ud = {"titler": kort, "fundet": len(kand), "krav": krav, "det_sete": set_note, "sete_sprunget_over": len(sete)}
+    if emne is not None and not _uden:                 # 3.62.0: ærligt svar ved få eller ingen træf
+        if not emne:
+            ud["note"] = ("Intet på Stream365 handler om %s lige nu. Sig det ligeud i første sætning. Gæt ikke, og vis ingen andre titler, "
+                          "som om de handlede om det." % (emne_navn or "emnet"))
+            return ud
+        if not kand:
+            rest = {a: b for a, b in k.items() if a in ("handler_om", "handler_om_navn", "type", "boern")}
+            n = soeg_bibliotek(uid, pid, rest, _uden=True, skjul=skjul)["fundet"]
+            ud["note"] = ("Ingen titler om %s opfylder også de andre krav. %s Sig det, og vis ingen andre titler."
+                          % (emne_navn, "Uden de andre krav er der %d. Spørg, om kunden vil se dem." % n if n else "Resten er set af husstanden eller vist før i samtalen."))
+            return ud
+        if len(kand) < antal:
+            ud["note"] = "Kun %d %s på Stream365 handler om %s. Sig det." % (len(kand), "titel" if len(kand) == 1 else "titler", emne_navn)
     if not kand and not _uden:                         # 3.49.0: ingen fund – hvad giver det, hvis ét krav slippes? (det mest "bløde" først)
         for felt, navn in LOESN:
             if k.get(felt):
@@ -1297,7 +1396,7 @@ def til_guiden(r, tekst=""):
     for x in r.get("kort") or []:
         kort.append({"type": x["type"], "id": x["tmdb"], "titel": x["titel"], "aar": x.get("aar") or "", "minutter": x.get("minutter"), "afsnit": x.get("afsnit"),
                      "timer_i_alt": x.get("timer_i_alt"), "dansk_tale": bool(x.get("dansk_tale")), "linje": x.get("linje") or "", "tilstand": x.get("tilstand") or "",
-                     "kan_oenskes": bool(x.get("kan_oenskes")), "pris_point": x.get("pris_point"), "har_point": x.get("har_point"), "klar_om_min": x.get("klar_om_min"),
+                     "kan_oenskes": bool(x.get("kan_oenskes")), "pris_point": x.get("pris_point"), "har_point": x.get("har_point"), "klar_om_min": x.get("klar_om_min"), "fordi": x.get("fordi") or "",
                      "plakat": plak.get((x["type"], x["tmdb"])) or x.get("plakat") or ""})
     forslag = []
     soegt = [o for o in r.get("opslag") or [] if o.get("navn") == "soeg_bibliotek"]
