@@ -742,9 +742,12 @@ html.s365-pg .gmain [id], html.s365-pg #oensk-trin, html.s365-pg .gmain section[
 try{(function(){var L=location,q=L.search,h=L.hash.replace('#',''),nav=((performance.getEntriesByType&&performance.getEntriesByType('navigation')[0])||{}).type||'navigate';
 var app=/[?&]app=1/.test(q)||navigator.standalone||(window.matchMedia&&matchMedia('(display-mode: standalone), (display-mode: minimal-ui), (display-mode: fullscreen)').matches);
 var ren=L.pathname+q.replace(/([?&])app=1(&|$)/,function(m,a,b){return b?a:'';}).replace(/^\?$/,'');
-if(app&&nav!=='reload'&&nav!=='back_forward'){history.replaceState(null,'',ren+'#top');}
-else{if(ren!==L.pathname+q)history.replaceState(null,'',ren+L.hash);
- if(h&&h!=='top'&&nav==='navigate'){var u=L.href;history.replaceState(null,'',ren+'#top');history.pushState(null,'',u);}}})();}catch(e){}
+var B={s365base:1};   /* 3.61.0: guidens nederste side mærkes, så et "tilbage" derfra kan give en bekræftelse i stedet for at lukke appen */
+window.__s365app=!!app;
+if(app&&nav!=='reload'&&nav!=='back_forward'){history.replaceState(B,'',ren+'#top');}
+else{if(ren!==L.pathname+q)history.replaceState(nav==='navigate'?B:history.state,'',ren+L.hash);
+ if(h&&h!=='top'&&nav==='navigate'){var u=L.href;history.replaceState(B,'',ren+'#top');history.pushState(null,'',u);}
+ else if(nav==='navigate'&&!history.state)history.replaceState(B,'',L.href);}})();}catch(e){}
 try{document.documentElement.classList.add(location.hash&&location.hash!=='#top'&&location.hash!=='#'?'s365-pg':'s365-fr');}catch(e){}</script></head>
 <body>
 <div class="gbar"><button type="button" data-menu aria-label="Åbn menuen"><svg class="gi " viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span class="mt">Menu</span></button><a class="brand" href="#top" aria-label="Stream365 – til forsiden"><img class="lm" src="/logo-boelger.svg?v=3540" alt="" width="30" height="24"><span>Stream<b>365</b></span></a></div>
@@ -1759,6 +1762,45 @@ try{document.documentElement.classList.add(location.hash&&location.hash!=='#top'
   .gpd svg { width: 18px; height: 18px; stroke: currentColor; stroke-width: 2; fill: none; stroke-linecap: round; stroke-linejoin: round; color: var(--muted); flex: none; }
   .gpd .gpl { border-top: 1px solid var(--line); margin-top: 4px; padding-top: 4px; } }
 @media (max-width: 600px) { .gbar { gap: 6px; padding: 10px 12px; } .gbar #s365-tools { gap: 6px; } }</style>
+<style>/* 3.61.0: bekræftelse, før appen lukkes med "tilbage" (Jesper 12. dec.) */
+.gud { position: fixed; inset: 0; z-index: 2147483600; display: flex; align-items: flex-end; justify-content: center; background: rgba(5,6,8,.72); }
+.gud[hidden] { display: none; }
+.gud .gus { width: 100%; max-width: 460px; box-sizing: border-box; padding: 20px 18px calc(18px + env(safe-area-inset-bottom, 0px)); border-radius: 24px 24px 0 0; background: var(--surface, #15171B); border: 1px solid var(--line, #262A30); border-bottom: 0; color: var(--fg, #F4F5F6); font: 16px/1.5 'DM Sans', system-ui, sans-serif; animation: gudop .22s ease-out; }
+.gud h2 { margin: 0 0 6px; font: 700 22px/1.2 Outfit, 'DM Sans', system-ui, sans-serif; }
+.gud p { margin: 0 0 16px; color: var(--muted, #A3ABA8); font-size: 15px; }
+.gud button { all: unset; box-sizing: border-box; cursor: pointer; display: flex; align-items: center; justify-content: center; width: 100%; min-height: 52px; border-radius: 16px; background: var(--mint, #58D9AE); color: var(--mint-ink, #062219); font: 700 17px/1 'DM Sans', system-ui, sans-serif; }
+.gud button:focus-visible { outline: 2px solid #F2B84B; outline-offset: 3px; }
+@keyframes gudop { from { transform: translateY(40px); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .gud .gus { animation: none; } }</style>
+<div class="gud" id="gud" hidden role="dialog" aria-modal="true" aria-labelledby="gudt"><div class="gus"><h2 id="gudt">Vil du lukke Stream365?</h2><p>Tryk tilbage én gang til for at lukke appen.</p><button type="button" id="gudb">Bliv i appen</button></div></div>
+<script>
+(function () {   // 3.61.0: man kan komme til at lukke appen ved at gå tilbage fra forsiden. Første "tilbage" viser en bekræftelse; det næste lukker.
+  try {
+    var mm = window.matchMedia, telefon = mm && matchMedia('(pointer: coarse)').matches;
+    if (!window.__s365app && !telefon) return;                      // på en computer med mus er "tilbage" et bevidst valg
+    var d = document.getElementById('gud'), b = document.getElementById('gudb'), her = history.state;
+    function base(s) { return !!(s && s.s365base); }
+    // Forsiden får et ekstra trin i historikken, så det første "tilbage" lander på det mærkede bundtrin i stedet for at forlade appen.
+    function spaend() { if (base(history.state)) { try { history.pushState({s365top: 1}, '', location.href); } catch (e) {} her = history.state; } }
+    function skjul() { if (!d.hidden) d.hidden = true; }
+    function vis() { d.hidden = false; try { b.focus(); } catch (e) {} }
+    function bliv() { skjul(); spaend(); }
+    // Browsere springer trin over, der er lagt uden at kunden har rørt siden – derfor spændes der først ved det første tryk.
+    function foerste() { document.removeEventListener('pointerdown', foerste, true); document.removeEventListener('keydown', foerste, true); if (d.hidden) spaend(); }
+    document.addEventListener('pointerdown', foerste, true); document.addEventListener('keydown', foerste, true);
+    window.addEventListener('popstate', function () {
+      var fra = her; her = history.state;
+      if (!base(her)) { skjul(); return; }
+      if (fra && fra.s365top) vis();            // kom fra forsiden: spørg
+      else spaend();                             // kom fra en underside eller et direkte link: vis forsiden, og spænd igen
+    });
+    window.addEventListener('hashchange', function () { her = history.state; if (!base(her)) skjul(); });
+    b.addEventListener('click', bliv);
+    d.addEventListener('click', function (e) { if (e.target === d) bliv(); });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !d.hidden) bliv(); });
+  } catch (e) {}
+})();
+</script>
 <script>
 (function () {   // 3.57.0 (valg 3C): menuen i profilknappen øverst til højre på telefon og tablet
   var bar = document.querySelector('.gbar'); if (!bar) return;
