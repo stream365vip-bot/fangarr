@@ -108,6 +108,7 @@ Sådan arbejder du:
 - Beskriver kunden en titel uden at kende navnet ("den danske film med fire lærere der drikker" = Druk), så brug din viden og slå den ORIGINALE titel op med tjek_titel. "Vi elskede Broen" betyder titlen Broen – navnet er kun selve titlen, aldrig hele sætningen.
 - Siger du, at du har søgt, så skal du have kaldt soeg_bibliotek i samme svar.
 - Spørger kunden efter noget, en titel HANDLER OM (et emne, et tema, et sted, en hændelse: "film om skattejagt", "noget med tidsrejser", "serier om heste"), bruger du handler_om og handler_om_navn – aldrig titel eller ligner. Kundens andre krav (børn, film eller serie, årti, længde) sættes med i samme søgning.
+- Ved en emnesøgning kan de sidste kort være titler, der IKKE ligger på Stream365, men kan ønskes (tilstand "kan"). Sig det tydeligt om dem, og læg dem efter titlerne på Stream365 i KORT-linjen.
 - Søger du med handler_om, har hvert kort feltet fordi. Brug det til en kort begrundelse, og påstå ikke mere om handlingen end det. Er fundet 0, så sig i første sætning, at der ikke ligger noget om emnet på Stream365 lige nu – gæt ikke, og vis ingen andre titler, som om de handlede om det. Er fundet lavere end antallet af kort, du ville vise, så sig, at der kun er så mange. Nævn ellers ikke tallet fundet ved en emnesøgning.
 - "I stil med X", "noget som X": brug ligner – vis aldrig X selv (eller de titler, kunden selv nævnte) som forslag.
 - "Kortere" om film: max_minutter. max_afsnit_minutter gælder kun serier.
@@ -354,6 +355,46 @@ def _emne_traef(ord_liste, dansk=()):
             p, hv = ud.get(key, (0.0, "tekst"))
             ud[key] = (p + EMNE_VAEGT[h] * vaegt, "ord" if h in ("ord", "del", "titel") or hv == "ord" else "tekst")
     return {key: v for key, v in ud.items() if v[0] >= EMNE_MIN}
+
+
+EMNE_C_KRAV = {"handler_om", "handler_om_navn", "type", "antal", "fra_aar", "til_aar", "boern", "ogsaa_sete", "kendte", "overset"}   # 3.63.0: krav, der kan tjekkes på titler uden for biblioteket
+EMNE_C_MAX = 3                  # højst så mange titler, der kan ønskes, pr. svar
+BOERN_GENRER = {10751, 16}      # TMDB's Familie og Animation – en titel, der kan ønskes til børn, skal have en af dem
+
+
+def _emne_oenskes(uid, k, emne_ord, emne_navn, typ, skjul, plads):
+    """3.63.0 (C): titler om emnet, der IKKE ligger på Stream365, men kan ønskes. ([kort], note eller None). Kun når de andre krav kan tjekkes."""
+    find = D.get("find") or {}
+    if not find.get("emne") or plads <= 0:
+        return [], None
+    andre = [a for a, v in k.items() if v and a not in EMNE_C_KRAV]
+    if andre:
+        return [], "Titler, der kan ønskes, er ikke vist, fordi de ikke kan tjekkes for de andre krav."
+    try:
+        res = find["emne"](emne_ord, {"film": "movie", "serie": "tv"}.get(typ))
+    except Exception:
+        return [], None
+    T, fra, til = motor.titler(), _tal(k.get("fra_aar")), _tal(k.get("til_aar"))
+    kort = []
+    for x in res:
+        if len(kort) >= min(plads, EMNE_C_MAX):
+            break
+        key = (x.get("type"), _tal(x.get("id")))
+        if key in T or x.get("label") or (skjul and "%s:%s" % key in skjul) or (typ and (key[0] == "movie") != (typ == "film")):
+            continue
+        aar = _tal(x.get("year"))
+        if (fra and (aar or 0) < fra) or (til and (aar or 9999) > til):
+            continue
+        if k.get("boern") and not BOERN_GENRER & set(x.get("genres") or []):
+            continue
+        try:
+            d = find["status"](uid, key[0], key[1])
+        except Exception:
+            d = None
+        if d and d.get("tilstand") == "kan":
+            d["fordi"] = "Handler om %s · kan ønskes" % emne_navn
+            kort.append(d)
+    return kort, None
 
 
 BOERN_NEJ = {"R", "NC-17", "TV-MA", "TV-14", "PG-13", "15", "18", "16"}    # 3.55.0: amerikanske/danske aldersmærker, der ikke er til børn
@@ -652,10 +693,20 @@ def soeg_bibliotek(uid, pid, k, _uden=False, skjul=None):
                               ("handler_om", emne_ord or None), ("handler_om_navn", emne_navn if emne_ord else None)) if b}
     ud = {"titler": kort, "fundet": len(kand), "krav": krav, "det_sete": set_note, "sete_sprunget_over": len(sete)}
     if emne is not None and not _uden:                 # 3.62.0: ærligt svar ved få eller ingen træf
+        oensk, c_note = _emne_oenskes(uid, k, emne_ord, emne_navn, typ, skjul, antal - len(kort)) if len(kort) < antal else ([], None)
+        if oensk:                                      # 3.63.0 (C): titler om emnet, der kan ønskes, efter dem på Stream365
+            ud["titler"] = kort + oensk
+            ud["kan_oenskes_om_emnet"] = len(oensk)
+            ud["note"] = (("Kun %d %s på Stream365 handler om %s. " % (len(kand), "titel" if len(kand) == 1 else "titler", emne_navn) if kand else
+                           "Intet på Stream365 handler om %s lige nu. " % emne_navn) +
+                          "De sidste %d kort ligger IKKE på Stream365, men kan ønskes for point. Sig begge dele tydeligt, og vis alle kortene." % len(oensk))
+            return ud
         if not emne:
             ud["note"] = ("Intet på Stream365 handler om %s lige nu. Sig det ligeud i første sætning. Gæt ikke, og vis ingen andre titler, "
-                          "som om de handlede om det." % (emne_navn or "emnet"))
+                          "som om de handlede om det." % (emne_navn or "emnet")) + (" " + c_note if c_note else "")
             return ud
+        if c_note:
+            ud["note_oenskes"] = c_note
         if not kand:
             rest = {a: b for a, b in k.items() if a in ("handler_om", "handler_om_navn", "type", "boern")}
             n = soeg_bibliotek(uid, pid, rest, _uden=True, skjul=skjul)["fundet"]
