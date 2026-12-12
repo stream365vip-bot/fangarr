@@ -1785,14 +1785,17 @@ try{document.documentElement.classList.add(location.hash&&location.hash!=='#top'
     function skjul() { if (!d.hidden) d.hidden = true; }
     function vis() { d.hidden = false; try { b.focus(); } catch (e) {} }
     function bliv() { skjul(); spaend(); }
-    // Browsere springer trin over, der er lagt uden at kunden har rørt siden – derfor spændes der først ved det første tryk.
-    function foerste() { document.removeEventListener('pointerdown', foerste, true); document.removeEventListener('keydown', foerste, true); if (d.hidden) spaend(); }
-    document.addEventListener('pointerdown', foerste, true); document.addEventListener('keydown', foerste, true);
+    // Browsere springer trin over, der er lagt, uden at kunden har trykket på siden – og et "tilbage" tæller ikke som et tryk.
+    // Derfor spændes der kun ved et rigtigt tryk (click – ikke pointerdown, som ikke tæller på en berøringsskærm) eller et tastetryk.
+    var lytter = false;
+    function tryk() { lytter = false; document.removeEventListener('click', tryk, true); document.removeEventListener('keydown', tryk, true); if (d.hidden) spaend(); }
+    function vent() { if (lytter) return; lytter = true; document.addEventListener('click', tryk, true); document.addEventListener('keydown', tryk, true); }
+    vent();
     window.addEventListener('popstate', function () {
       var fra = her; her = history.state;
       if (!base(her)) { skjul(); return; }
       if (fra && fra.s365top) vis();            // kom fra forsiden: spørg
-      else spaend();                             // kom fra en underside eller et direkte link: vis forsiden, og spænd igen
+      else vent();                               // kom fra en underside eller et direkte link: vis forsiden, og spænd ved næste tryk
     });
     window.addEventListener('hashchange', function () { her = history.state; if (!base(her)) skjul(); });
     b.addEventListener('click', bliv);
