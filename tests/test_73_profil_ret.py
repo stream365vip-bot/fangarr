@@ -188,3 +188,49 @@ def test_guiden_har_skaermene():
     assert '"godk": 200' in app and '("adm", "kode", "ny", "oensk", "koeb", "loft", "farve")' in app
     g = (nyt / "guide.html").read_text(encoding="utf-8")
     assert "ønsker venter på godkendelse" in g and "S365Profil.godk()" in g
+
+
+def test_kode_paa_en_almindelig_profil(client, buddy):
+    """3.60.1: admin kan sætte en kode på hver profil. Uden den kan profilen hverken vælges, ønske eller købe."""
+    a = _p(client, hvad="opret", navn="Ida")["id"]
+    e = _p(client, hvad="opret", navn="Emma")["id"]                                      # må det hele, ingen admin-kode endnu
+    assert _p(client, hvad="pkode", pid=e, ny="2468")["kraever_kode"] is True            # en profilkode kræver en admin-kode
+    adm = _p(client, hvad="kode", ny="4729")["adm"]
+    assert _p(client, hvad="pkode", pid=e, ny="2468")["laast"] is True                   # kun admin kan sætte den
+    assert _p(client, hvad="pkode", pid=a, ny="2468", adm=adm)["fejl"] == "Admin-profilen bruger admin-koden."
+    d = _p(client, hvad="pkode", pid=e, ny="2468", adm=adm)
+    assert "fejl" not in d and [p["kode"] for p in d["profiler"]] == [False, True]
+    r = kunder.rows("SELECT pin_hash FROM b_profile WHERE id=?", (e,))[0]
+    assert "2468" not in r["pin_hash"] and len(r["pin_hash"]) == 64
+    point.give(buddy, PID, 200, "Test")
+    post(client, "check", {"type": "movie", "id": 701})
+    r = post(client, "wish", {"type": "movie", "id": 701, "pid": e})
+    assert r.status_code == 409 and "profilens kode" in r.json()["detail"]
+    assert post(client, "wish", {"type": "movie", "id": 701, "pid": e, "adm": adm}).status_code == 409     # admins bevis gælder ikke for Emmas profil
+    assert _p(client, hvad="plaas", pid=e, kode="0000")["fejl"] == "Koden passer ikke. Prøv igen."
+    pb = _p(client, hvad="plaas", pid=e, kode="2468")["pbevis"]
+    assert ret.pbevis_ok(PID, e, pb) and not ret.pbevis_ok(PID, a, pb) and not ret.bevis_ok(PID, pb)
+    assert post(client, "wish", {"type": "movie", "id": 701, "pid": e, "adm": pb}).status_code == 200
+    _p(client, hvad="pkode", pid=e, ny="1357", adm=adm)                                  # skiftes koden, gælder det gamle bevis ikke
+    assert not ret.pbevis_ok(PID, e, pb)
+    d = _p(client, hvad="pkode", pid=e, ny="", adm=adm)                                  # admin fjerner koden
+    assert [p["kode"] for p in d["profiler"]] == [False, False] and ret.maa(PID, e)["laast"] is False
+    _p(client, hvad="pkode", pid=e, ny="1357", adm=adm)
+    for _ in range(ret.FORSOEG):
+        d = _p(client, hvad="plaas", pid=e, kode="9999")
+    assert "kvarter" in d["fejl"] and "kvarter" in _p(client, hvad="plaas", pid=e, kode="1357")["fejl"]
+
+
+def test_guiden_glemmer_admin_beviset_ved_profilskift():
+    import pathlib
+    import sys
+    nyt = pathlib.Path(__file__).resolve().parent.parent / "nyt-login"
+    if str(nyt) not in sys.path:
+        sys.path.append(str(nyt))
+    import buddy_js
+    b = buddy_js.BUDDY_JS
+    assert "function saet(p){if(!p.master)glemAdm();" in b                              # Jesper 12. dec.: koden skal kræves, hver gang der skiftes til admin
+    assert "if(!(lp&&lp.master))glemAdm();" in b and "if(!p.master)glemAdm();CUR.navn=p.navn" in b
+    for x in ("Kode til profilen", "data-a='pkodefjern'", 'hvad:"plaas"', 'hvad:"pkode"', "KRÆVER KODE", "hver gang der skiftes til admin-profilen"):
+        assert x in b, x
+    assert "huskes på denne enhed i 30 dage" not in b

@@ -1013,7 +1013,7 @@ async def _wish(b, godkendt=None):
     # 3.60.0: hvad må profilen? Admin-profilen og "Hele familien" kræver, at admin-koden er tastet på enheden, når kontoen har en kode.
     m = dict(bret.FULD, pid=godkendt["pid"]) if godkendt else bret.maa(pid, b.get("pid"), b.get("adm"))
     if m["laast"]:
-        raise HTTPException(409, "Det kræver admin-koden. Tryk på Skift profil, og vælg admin-profilen.")
+        raise HTTPException(409, "Det kræver profilens kode. Tryk på Skift profil, og vælg din profil igen." if m.get("pkode") else "Det kræver admin-koden. Tryk på Skift profil, og vælg admin-profilen.")
     if not m["oensk"]:
         raise HTTPException(409, "Din profil må ikke ønske. Spørg den, der har admin-profilen.")
     if not settings()["open"]:

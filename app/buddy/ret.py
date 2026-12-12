@@ -5,8 +5,11 @@ Regler:
   `maa_bruge` (0 = må ikke ønske, 1 = må ønske, 2 = må ønske, når admin har godkendt), `maa_koebe` (må købe point) og `loft` (point pr. måned).
 - Admin-koden er fire cifre og gælder hele kontoen. Den gemmes kun som hash (PBKDF2 med salt). Fem forkerte forsøg låser i 15 minutter.
 - Når koden er sat, kræver alt, der hører admin til, et bevis på, at koden er tastet: admin-profilen selv, "Hele familien",
-  et kald uden profil, og at oprette, rette eller slette profiler. Beviset er en underskrevet tekst, som guiden husker i 30 dage på den enhed,
-  hvor koden blev tastet. Skiftes koden, gælder gamle beviser ikke mere.
+  et kald uden profil, og at oprette, rette eller slette profiler. Beviset er en underskrevet tekst, som guiden husker på den enhed,
+  hvor koden blev tastet – men kun så længe admin-profilen er valgt dér (3.60.1: guiden glemmer beviset, når der skiftes til en anden profil,
+  så koden kræves, hver gang nogen skifter til admin). Skiftes koden, gælder gamle beviser ikke mere.
+- 3.60.1: admin kan også sætte en kode på hver af de andre profiler. Den virker på samme måde: profilen kan kun vælges – og kun ønske og købe –
+  når dens kode er tastet på enheden. Glemmes den, vælger admin en ny under Ret profiler.
 - En profil kan kun få begrænsninger, når kontoen har en kode – ellers kunne enhver bare vælge admin-profilen.
 - Uden Buddy på kontoen, eller uden profiler, gælder ingen af reglerne: kontoen må det samme som før.
 - Hvilken profil der er valgt, huskes i kundens browser. Derfor håndhæves alt her, ved hvert ønske og hvert køb.
@@ -68,6 +71,9 @@ def init():
     cols = {r["name"] for r in _rows("PRAGMA table_info(b_profile)")}
     if cols and "farve" not in cols:
         _run("ALTER TABLE b_profile ADD COLUMN farve TEXT")
+    for col in ("pin_salt TEXT", "pin_hash TEXT", "pin_fejl INTEGER DEFAULT 0", "pin_laast TEXT"):      # 3.60.1: kode på en almindelig profil
+        if cols and col.split()[0] not in cols:
+            _run(f"ALTER TABLE b_profile ADD COLUMN {col}")
     if cols and "ret_v" not in cols:
         # profiler fra før 3.60.0 kunne det hele – det skal de blive ved med, til admin vælger noget andet
         _run("ALTER TABLE b_profile ADD COLUMN ret_v INTEGER DEFAULT 1")
@@ -165,6 +171,70 @@ def tjek_kode(uid, kode):
     return {"fejl": "Koden passer ikke. Prøv igen.", "laast": True}
 
 
+# ---------------------------------------------------------------- 3.60.1: kode på en almindelig profil
+
+def _prof(uid, pid):
+    try:
+        r = _rows("SELECT id, master, pin_salt, pin_hash, pin_fejl, pin_laast FROM b_profile WHERE id=? AND plex_user_id=? AND status='aktiv'", (int(pid), _uid(uid)))
+    except (TypeError, ValueError):
+        return None
+    return r[0] if r else None
+
+
+def _p_underskrift(uid, pid, udloeb, salt):
+    return hmac.new(_hemmelighed().encode(), f"p:{_uid(uid)}:{int(pid)}:{udloeb}:{salt}".encode(), hashlib.sha256).hexdigest()[:40]
+
+
+def pbevis(uid, pid):
+    p = _prof(uid, pid)
+    if not p or not p["pin_hash"]:
+        return ""
+    udloeb = int(time.time()) + BEVIS_DAGE * 86400
+    return f"{udloeb}.{_p_underskrift(uid, pid, udloeb, p['pin_salt'])}"
+
+
+def pbevis_ok(uid, pid, tekst):
+    p = _prof(uid, pid)
+    if not p or not p["pin_hash"] or not isinstance(tekst, str) or "." not in tekst or len(tekst) > 80:
+        return False
+    udloeb, _, sig = tekst.partition(".")
+    if not udloeb.isdigit() or int(udloeb) < time.time():
+        return False
+    return hmac.compare_digest(sig, _p_underskrift(uid, pid, int(udloeb), p["pin_salt"]))
+
+
+def saet_profilkode(uid, pid, ny):
+    """Admin vælger, skifter eller fjerner (ny = "") koden på en profil. Kaldes kun, når er_admin() er sand."""
+    p = _prof(uid, pid)
+    if not p or p["master"]:
+        return {"fejl": "Profilen findes ikke." if not p else "Admin-profilen bruger admin-koden."}
+    if ny in (None, ""):
+        _run("UPDATE b_profile SET pin_salt=NULL, pin_hash=NULL, pin_fejl=0, pin_laast=NULL WHERE id=?", (p["id"],))
+        return {"id": p["id"]}
+    if not _gyldig_kode(ny):
+        return {"fejl": "Koden skal være fire tal."}
+    salt = secrets.token_hex(16)
+    _run("UPDATE b_profile SET pin_salt=?, pin_hash=?, pin_fejl=0, pin_laast=NULL WHERE id=?", (salt, _hash(ny, salt), p["id"]))
+    return {"id": p["id"]}
+
+
+def tjek_profilkode(uid, pid, kode):
+    p = _prof(uid, pid)
+    if not p or not p["pin_hash"]:
+        return {"fejl": "Profilen har ingen kode."}
+    if p["pin_laast"] and p["pin_laast"] > _iso():
+        return {"fejl": "For mange forkerte forsøg. Prøv igen om et kvarter.", "laast": True}
+    if _gyldig_kode(kode) and hmac.compare_digest(_hash(kode, p["pin_salt"]), p["pin_hash"]):
+        _run("UPDATE b_profile SET pin_fejl=0, pin_laast=NULL WHERE id=?", (p["id"],))
+        return {"pbevis": pbevis(uid, pid), "pid": p["id"]}
+    fejl = (p["pin_fejl"] or 0) + 1
+    if fejl >= FORSOEG:
+        _run("UPDATE b_profile SET pin_fejl=0, pin_laast=? WHERE id=?", ((_now() + datetime.timedelta(minutes=LAAS_MIN)).isoformat(timespec="seconds"), p["id"]))
+        return {"fejl": "For mange forkerte forsøg. Prøv igen om et kvarter.", "laast": True}
+    _run("UPDATE b_profile SET pin_fejl=? WHERE id=?", (fejl, p["id"]))
+    return {"fejl": "Koden passer ikke. Prøv igen.", "laast": True}
+
+
 def nulstil_kode(uid):
     """Fangarr (bag Authelia): kunden har glemt koden. Alle beviser bliver ugyldige; rettighederne bliver stående."""
     _run("DELETE FROM b_pin WHERE uid=?", (_uid(uid),))
@@ -191,7 +261,7 @@ def ryd_profil(pid):
 # ---------------------------------------------------------------- hvad profilen må
 
 def _profiler(uid):
-    return _rows("SELECT id, navn, master, maa_bruge, maa_koebe, loft, farve FROM b_profile WHERE plex_user_id=? AND status='aktiv' ORDER BY id", (_uid(uid),))
+    return _rows("SELECT id, navn, master, maa_bruge, maa_koebe, loft, farve, pin_hash FROM b_profile WHERE plex_user_id=? AND status='aktiv' ORDER BY id", (_uid(uid),))
 
 
 def brugt(pid):
@@ -229,6 +299,8 @@ def maa(uid, pid, tekst=None):
         if har_kode(uid) and not bevis_ok(uid, tekst):
             return {"master": False, "oensk": 0, "koeb": False, "loft": None, "brugt": 0, "pid": pid, "laast": True}
         return dict(FULD, pid=p["id"] if p else None)
+    if p["pin_hash"] and not pbevis_ok(uid, p["id"], tekst):          # 3.60.1: profilen har sin egen kode, og den er ikke tastet på enheden
+        return {"master": False, "oensk": 0, "koeb": False, "loft": None, "brugt": 0, "pid": p["id"], "laast": True, "pkode": True}
     return {"master": False, "oensk": int(p["maa_bruge"] or 0), "koeb": bool(p["maa_koebe"]), "loft": p["loft"], "brugt": brugt(p["id"]),
             "pid": p["id"], "navn": p["navn"], "laast": False}
 
