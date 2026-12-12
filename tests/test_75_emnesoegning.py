@@ -81,3 +81,16 @@ def test_vaerktoej_regler_og_kort():
 def test_stream_point_i_sidemenuen_har_samme_udseende():
     g = (ROD / "nyt-login" / "guide.html").read_text(encoding="utf-8")
     assert ".gnav a[data-nav], .gnav a[data-nav-point] {" in g
+
+
+# 3.62.1: "film om hunde og katte" gav 580 titler – "dog" er også et dansk ord, og "cat" ramte "catch"
+def test_engelske_ord_kun_i_engelsk_tekst_og_kun_boejninger(k):
+    cl, pid = k
+    _fakta(104, tekst_en="A lazy cat must get used to a new dog in the house.")
+    _fakta(105, tekst_da="En mand, der dog aldrig giver op.")                      # "dog" = alligevel
+    _fakta(106, tekst_en="A thief tries to catch a train.")                        # "catch" er ikke "cat"
+    _fakta(107, tekst_da="To hunde finder vej hjem.")                              # kun dansk omtale – findes via kundens danske ord
+    motor._C["stempel"] = None
+    r = chat.soeg_bibliotek(JESPER, pid, {"handler_om": ["dog", "cat"], "handler_om_navn": "hunde og katte", "antal": 6})
+    assert sorted(x["tmdb"] for x in r["titler"]) == [104, 107]
+    assert chat._emne_dansk("hunde og katte") == ["hunde", "katte"]

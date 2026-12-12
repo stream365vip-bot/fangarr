@@ -65,8 +65,8 @@ VAERKTOEJER = [
          "jul": {"type": "boolean", "description": "Kun titler om jul (julefilm, julekalendere). Sæt den, når kunden beder om jul. Ellers vises julekalendere ikke."},
          "fra_aar": {"type": "integer"}, "til_aar": {"type": "integer"},
          "ligner": {"type": "string", "description": "Titlen på noget, det skal ligne."},
-         "handler_om": {"type": "array", "items": {"type": "string"}, "description": "3.62.0: det, titlen SKAL handle om – et emne, et tema, et sted eller en hændelse (skattejagt, tidsrejser, heste, ubåde, en bryllupsfest). 2-6 søgeord: først på engelsk som TMDB's nøgleord (fx 'treasure hunt', 'treasure', 'pirate'), så det danske ord (fx 'skattejagt'). Ikke genrer, stemning eller titler."},
-         "handler_om_navn": {"type": "string", "description": "Emnet med kundens eget danske ord, kort (fx 'skattejagt'). Vises på kortene. Sæt den altid sammen med handler_om."},
+         "handler_om": {"type": "array", "items": {"type": "string"}, "description": "3.62.0: det, titlen SKAL handle om – et emne, et tema, et sted eller en hændelse (skattejagt, tidsrejser, heste, ubåde, en bryllupsfest). 2-6 søgeord på ENGELSK som TMDB's nøgleord (fx 'treasure hunt', 'treasure', 'pirate'). Ikke danske ord her, og ikke genrer, stemning eller titler."},
+         "handler_om_navn": {"type": "string", "description": "Emnet med kundens egne danske ord, kort (fx 'skattejagt' eller 'hunde og katte'). Søges i de danske omtaler og vises på kortene. Sæt den altid sammen med handler_om."},
          "titel": {"type": "string", "description": "Ord i titlen eller navnet på en filmserie, fx 'Olsen-banden' eller 'Harry Potter'. Brug det, når kunden vil se alle film eller serier med et bestemt navn. Giver alle, der passer – også dem, husstanden har set."},
          "overset": {"type": "boolean", "description": "Foretræk mindre kendte titler."},
          "kendte": {"type": "boolean", "description": "Foretræk kendte og højt bedømte titler. Sæt den, når kunden skriver \"god\", \"bedste\", \"populær\", \"kendt\" eller \"anbefal\"."},
@@ -108,7 +108,7 @@ Sådan arbejder du:
 - Beskriver kunden en titel uden at kende navnet ("den danske film med fire lærere der drikker" = Druk), så brug din viden og slå den ORIGINALE titel op med tjek_titel. "Vi elskede Broen" betyder titlen Broen – navnet er kun selve titlen, aldrig hele sætningen.
 - Siger du, at du har søgt, så skal du have kaldt soeg_bibliotek i samme svar.
 - Spørger kunden efter noget, en titel HANDLER OM (et emne, et tema, et sted, en hændelse: "film om skattejagt", "noget med tidsrejser", "serier om heste"), bruger du handler_om og handler_om_navn – aldrig titel eller ligner. Kundens andre krav (børn, film eller serie, årti, længde) sættes med i samme søgning.
-- Søger du med handler_om, har hvert kort feltet fordi. Brug det til en kort begrundelse, og påstå ikke mere om handlingen end det. Er fundet 0, så sig i første sætning, at der ikke ligger noget om emnet på Stream365 lige nu – gæt ikke, og vis ingen andre titler, som om de handlede om det. Er fundet lavere end antallet af kort, du ville vise, så sig, at der kun er så mange.
+- Søger du med handler_om, har hvert kort feltet fordi. Brug det til en kort begrundelse, og påstå ikke mere om handlingen end det. Er fundet 0, så sig i første sætning, at der ikke ligger noget om emnet på Stream365 lige nu – gæt ikke, og vis ingen andre titler, som om de handlede om det. Er fundet lavere end antallet af kort, du ville vise, så sig, at der kun er så mange. Nævn ellers ikke tallet fundet ved en emnesøgning.
 - "I stil med X", "noget som X": brug ligner – vis aldrig X selv (eller de titler, kunden selv nævnte) som forslag.
 - "Kortere" om film: max_minutter. max_afsnit_minutter gælder kun serier.
 - "Mange sæsoner", "noget vi kan se længe": type serie og min_afsnit (fx 40).
@@ -298,8 +298,9 @@ def _emne_tekster():
         except (ValueError, TypeError):
             continue
         navne = " | ".join(str(x) for x in (r["title"], f.get("titel"), f.get("original")) if x).lower()
-        tekst = " ".join(str(x) for x in (f.get("tekst_en"), f.get("tekst_da"), r["beskrivelse"]) if x).lower()
-        d[key] = (navne, tekst)
+        en = str(f.get("tekst_en") or "").lower()
+        da = " ".join(str(x) for x in (f.get("tekst_da"), r["beskrivelse"]) if x).lower()
+        d[key] = (navne, en, da)       # 3.62.1: engelske søgeord kun i engelsk tekst ("dog" er også et dansk ord)
     _EMNE.update(T=T, d=d)
     return d
 
@@ -307,38 +308,48 @@ def _emne_tekster():
 def _emne_ord(liste):
     """Søgeordene renset: små bogstaver, ingen tegn i enderne, mindst tre bogstaver, højst seks, ingen gentagelser."""
     ud = []
-    for x in (liste if isinstance(liste, list) else [liste] if liste else []):
+    for x in (liste if isinstance(liste, list) else [liste] if liste else []):          # (navnet søges for sig i de danske tekster)
         o = re.sub(r"\s+", " ", re.sub(r"[^\w\s'-]", " ", str(x or "").lower())).strip(" -'")
         if len(o) >= 3 and o not in ud:
             ud.append(o)
     return ud[:6]
 
 
-def _emne_traef(ord_liste):
+EMNE_STOP = {"og", "eller", "med", "om", "en", "et", "der", "som", "på", "til", "for", "af", "den", "det", "de", "noget", "film", "serie", "serier", "filmen"}
+ENDELSER_EN = r"(?:s|es|'s)?"                             # 3.62.1: kun bøjninger – "cat" rammer ikke længere "catch"
+ENDELSER_DA = r"(?:e|n|r|s|en|er|et|ne|ens|ene|ers|erne|ernes|ets)?"
+
+
+def _emne_dansk(navn):
+    """Kundens danske ord (handler_om_navn) som søgeord: små bogstaver, uden småord, mindst tre bogstaver."""
+    return [o for o in re.findall(r"[a-zæøå]+", str(navn or "").lower()) if len(o) >= 3 and o not in EMNE_STOP][:4]
+
+
+def _emne_traef(ord_liste, dansk=()):
     """3.62.0: {(kind, tmdb): (point, hvordan)} for de titler, der handler om emnet. hvordan er "ord" (TMDB's nøgleord) eller "tekst" (kun omtalen).
     Sjældne søgeord tæller mest; et ord, der står på mere end EMNE_FAELLES af biblioteket, tæller næsten ikke."""
     T, tekster = motor.titler(), _emne_tekster()
     n = len(T) or 1
-    rx = {o: re.compile(r"(?<![a-zæøå0-9])" + re.escape(o) + r"[a-zæøå]{0,3}(?![a-zæøå0-9])") for o in ord_liste}
+    alle = [(o, False) for o in ord_liste] + [(o, True) for o in dansk if o not in ord_liste]
+    rx = {(o, da): re.compile(r"(?<![a-zæøå0-9])" + re.escape(o) + (ENDELSER_DA if da else ENDELSER_EN) + r"(?![a-zæøå0-9])") for o, da in alle}
     pr_ord = {}
-    for o in ord_liste:
-        hits = {}
+    for o, da in alle:
+        hits, x = {}, rx[(o, da)]
         for key, t in T.items():
-            if o in t["ord"]:
+            navne, en, dk = tekster.get(key, ("", "", ""))
+            if not da and o in t["ord"]:
                 hits[key] = "ord"
-            elif any(rx[o].search(k) for k in t["ord"]):
+            elif not da and any(x.search(k) for k in t["ord"]):
                 hits[key] = "del"
-            else:
-                navne, tekst = tekster.get(key, ("", ""))
-                if rx[o].search(navne):
-                    hits[key] = "titel"
-                elif rx[o].search(tekst):
-                    hits[key] = "tekst"
+            elif x.search(navne):
+                hits[key] = "titel"
+            elif x.search(dk if da else en):
+                hits[key] = "tekst"
         andel = len(hits) / n
         vaegt = 0.3 if andel > EMNE_FAELLES else math.log((n + 1) / (len(hits) + 1))
-        pr_ord[o] = (hits, vaegt)
+        pr_ord[(o, da)] = (hits, vaegt)
     ud = {}
-    for hits, vaegt in pr_ord.values():
+    for hits, vaegt in pr_ord.values():       # (et engelsk og et dansk ord for det samme tæller begge – det er meningen: begge sprog siger det)
         for key, h in hits.items():
             p, hv = ud.get(key, (0.0, "tekst"))
             ud[key] = (p + EMNE_VAEGT[h] * vaegt, "ord" if h in ("ord", "del", "titel") or hv == "ord" else "tekst")
@@ -493,7 +504,7 @@ def soeg_bibliotek(uid, pid, k, _uden=False, skjul=None):
         i_serie = ramt | {key for key, t in T.items() if t.get("samling") in saml}
     emne_ord = _emne_ord(k.get("handler_om"))
     emne_navn = re.sub(r"\s+", " ", str(k.get("handler_om_navn") or "")).strip()[:40] or (emne_ord[-1] if emne_ord else "")
-    emne = _emne_traef(emne_ord) if emne_ord else None
+    emne = _emne_traef(emne_ord, _emne_dansk(k.get("handler_om_navn"))) if emne_ord else None
     dansk, jul = bool(k.get("dansk_tale")), bool(k.get("jul"))
     juls = _jul_titler() if jul else {}
     lyd = _lyd() if dansk else {}
