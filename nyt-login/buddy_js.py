@@ -17,19 +17,27 @@ function bkBuddy(){if(!host||host.style.display==="none")return false;try{root.d
 window.S365Profil={pid:null,navn:""};
 var FT="Outfit,'DM Sans',system-ui,sans-serif",FB="'DM Sans',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif",KEY="s365profil";
 function esc(v){return String(v==null?"":v).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
-function api(b){return fetch("/api/find/profil",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify(b||{})})
+// 3.60.0: admin-koden. Når koden er tastet, husker enheden et bevis i 30 dage – det følger med hvert kald, der hører admin til.
+var AKEY="s365adm",ADMM="";
+function admLaes(){try{return localStorage.getItem(AKEY)||ADMM||"";}catch(e){return ADMM||"";}}
+function admSkriv(v){ADMM=v||"";try{if(v)localStorage.setItem(AKEY,v);else localStorage.removeItem(AKEY);}catch(e){}}
+function api(b){b=b||{};var ad=admLaes();if(ad&&b.adm===undefined)b.adm=ad;return fetch("/api/find/profil",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify(b)})
 .then(function(r){return r.json().catch(function(){return{};}).then(function(j){if(!r.ok)throw new Error(typeof j.detail==="string"?j.detail:"Det kan ikke lade sig gøre lige nu.");return j;});});}
 var MEM=null;
 function laes(){try{var v=JSON.parse(localStorage.getItem(KEY)||"null");return v&&typeof v==="object"?v:MEM;}catch(e){return MEM;}}
 function skriv(v){MEM=v;try{if(v)localStorage.setItem(KEY,JSON.stringify(v));else localStorage.removeItem(KEY);}catch(e){}}
 var P=null,CUR=null,MODE="valg",FEJL="",SLET=0,host=null,root=null,chips=[];
+var KODE={efter:"",id:0},NY={navn:"",oensk:0,koeb:false,loft:""},REDIG={},GODK=null,OKTXT="";
 var COL=["#58D9AE","#F2B84B","#F7D58A","#F7C35F","#6FB7FF"];
-function farve(p){return p.id?COL[(p.id-1)%COL.length]:"#A3ABA8";}
+function farve(p){return p.farve||(p.id?COL[(p.id-1)%COL.length]:"#A3ABA8");}
+function adminLaast(){return !!(P&&P.kode&&!P.er_admin);}                                  // kontoen har en kode, og den er ikke tastet på denne enhed
+function erAdminProfil(pid){var p=pid?find(pid):null;return !!(p&&p.master);}            // "Hele familien" kan vælges af alle – men ønsker og køb derfra kræver koden (afgøres i Fangarr)
 function bogstav(n){return esc((String(n||"?").trim().charAt(0)||"?").toUpperCase());}
 function find(pid){if(pid===0)return P.faelles;for(var i=0;i<P.profiler.length;i++)if(P.profiler[i].id===pid)return P.profiler[i];return null;}
 function gyldig(c){if(!c||typeof c.pid!=="number")return false;if(!find(c.pid))return false;
 if(Date.now()-(c.at||0)>(P.husk_dage||30)*864e5)return false;
-if(P.forfra){var f=Date.parse(P.forfra);if(f&&(c.valgt||0)<f)return false;}return true;}
+if(P.forfra){var f=Date.parse(P.forfra);if(f&&(c.valgt||0)<f)return false;}
+if(adminLaast()&&erAdminProfil(c.pid))return false;return true;}
 function saet(p){CUR={pid:p.id,navn:p.navn,valgt:Date.now(),at:Date.now()};skriv(CUR);meld();setTimeout(tjekSet,0);}
 function meld(){var p=CUR&&find(CUR.pid);window.S365Profil.pid=p?p.id:null;window.S365Profil.navn=p?p.navn:"";tegnChips();if(!p||!p.id)fjernKort();
 try{document.dispatchEvent(new CustomEvent("s365profil",{detail:{pid:window.S365Profil.pid,navn:window.S365Profil.navn}}));}catch(e){}}
@@ -64,6 +72,13 @@ var CSS=":host{all:initial}*{box-sizing:border-box}"+
 ".ffv{margin:0;font-size:14px;color:var(--muted,#A3ABA8)}"+
 ".ffc{all:unset;cursor:pointer;display:block;min-width:0}.ffc:focus-visible{outline:2px solid #58D9AE;outline-offset:3px;border-radius:12px}.ffp{display:block;aspect-ratio:2/3;border-radius:12px;background:var(--surface-2,#1C1F24) center/cover no-repeat}"+
 ".fft{display:block;font:700 13px/1.3 "+FB+";margin-top:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ffm{display:block;font-size:12px;color:var(--muted,#A3ABA8);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}"+
+".rb{display:flex;flex-direction:column;gap:8px}.rb>b{font:700 15px/1.3 "+FB+";margin-top:4px}.sg{display:flex;flex-direction:column;gap:6px}"+
+".sgb{all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;gap:10px;min-height:46px;padding:0 14px;border-radius:14px;border:1px solid var(--line,#262A30);font:500 15px/1.3 "+FB+";color:var(--fg,#F4F5F6)}"+
+".sgb:before{content:'';flex:none;width:18px;height:18px;border-radius:50%;border:2px solid var(--muted,#A3ABA8)}.sgb.on{border-color:var(--mint,#58D9AE);background:rgba(88,217,174,.1)}.sgb.on:before{border-color:var(--mint,#58D9AE);background:radial-gradient(var(--mint,#58D9AE) 45%,transparent 50%)}"+
+".sgb:focus-visible{outline:2px solid var(--mint,#58D9AE);outline-offset:2px}.sg.to{flex-direction:row}.sg.to .sgb{flex:1}"+
+".gk{display:flex;flex-direction:column;gap:8px;padding:14px;border-radius:16px;background:#17150F;border:1px solid #3A3320}.gk b{font:700 16px/1.3 "+FT+"}.gk span{font-size:14px;color:var(--muted,#A3ABA8)}"+
+".ok{font-size:15px;color:var(--mint,#58D9AE)}.sn{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid var(--line,#262A30);font-size:14px}.sn span:last-child{flex:none;color:var(--muted,#A3ABA8)}"+
+".pr .ad{font-size:12px;font-weight:700;letter-spacing:.06em;color:#D4A242}"+
 ".rd{display:flex;flex-direction:column;gap:10px;padding:14px;border-radius:16px;background:var(--surface,#15171B);border:1px solid var(--line,#262A30)}"+
 ".tc{display:flex;gap:14px;align-items:center;padding:12px;border-radius:18px;background:var(--surface,#15171B);border:1px solid var(--line,#262A30)}.po{flex:none;width:80px;height:120px;border-radius:10px;background:var(--surface-2,#1C1F24) center/cover no-repeat}"+
 ".tn{display:flex;flex-direction:column;gap:4px;min-width:0}.tn b{font:700 21px/1.2 "+FT+"}.tn span{font-size:15px;color:var(--muted,#A3ABA8)}.sv{display:flex;flex-direction:column;gap:8px}.sv .bt{width:100%;min-height:50px;font-size:17px}"+
@@ -77,24 +92,61 @@ var CHIP_CSS=":host{all:initial;display:inline-flex}*{box-sizing:border-box}"+
 ".av{flex:none;display:grid;place-items:center;width:30px;height:30px;border-radius:50%;font:700 14px/1 "+FT+";color:#0B0C0E}.n{overflow:hidden;text-overflow:ellipsis}"+
 ".full{width:100%;max-width:none;min-height:44px;justify-content:flex-start}@media(max-width:520px){button:not(.full){padding:0 5px}button:not(.full) .n{display:none}}";
 
-function rk(p,sub){var on=CUR&&CUR.pid===p.id&&gyldig(CUR);
-return "<button type='button' class='pr"+(on?" on":"")+"' data-a='vaelg' data-id='"+p.id+"'><span class='av' style='background:"+farve(p)+"'>"+bogstav(p.navn)+"</span><span class='nm'><b>"+esc(p.navn)+"</b>"+(sub?"<span>"+esc(sub)+"</span>":"")+"</span></button>";}
+function rk(p,sub){var on=CUR&&CUR.pid===p.id&&gyldig(CUR),ad=P.kode&&erAdminProfil(p.id);
+return "<button type='button' class='pr"+(on?" on":"")+"' data-a='vaelg' data-id='"+p.id+"'><span class='av' style='background:"+farve(p)+"'>"+bogstav(p.navn)+"</span><span class='nm'><b>"+esc(p.navn)+"</b>"+(sub?"<span>"+esc(sub)+"</span>":"")+(ad?"<span class='ad'>ADMIN · KRÆVER KODE</span>":"")+"</span></button>";}
 function valgHtml(){var kan=gyldig(CUR),h="<div class='tp'><div><div class='ey'>BUDDY</div><h1>Hvem ser?</h1></div>"+(kan?"<button type='button' class='x' data-a='luk' aria-label='Luk'>×</button>":"")+"</div>"+
 "<p>Vælg din profil, så får du forslag, der passer til dig.</p><div class='li'>";
 P.profiler.forEach(function(p){h+=rk(p,CUR&&CUR.pid===p.id&&kan?"Valgt nu":"");});
 if(P.profiler.length<P.max)h+="<button type='button' class='pr ny"+(P.profiler.length?"":" foer")+"' data-a='ny'><span class='av'>+</span><span class='nm'><b>Ny profil</b><span>"+(P.profiler.length?"Til en mere i husstanden":"Lav din egen – det tager ti sekunder")+"</span></span></button>";
-h+="</div><div class='sk'>NÅR I SER SAMMEN</div><div class='li' style='margin-top:0'>"+rk(P.faelles,CUR&&CUR.pid===0&&kan?"Valgt nu":"Fælles forslag til alle")+"</div><div>"+(FEJL?"<div class='fj' role='alert'>"+esc(FEJL)+"</div>":"")+(P.profiler.length?"<button type='button' class='lk' data-a='ret'>Ret profiler</button>":"");return h;}
-function nyHtml(){return "<div class='ey'>BUDDY</div><h1>Ny profil</h1><p>Hvad skal jeg kalde dig? Et navn eller kælenavn er nok.</p>"+
-"<label for='pn'>Navn</label><input id='pn' maxlength='"+(P.navn_max||20)+"' autocomplete='off' autocapitalize='words' enterkeyhint='done'>"+
+h+="</div><div class='sk'>NÅR I SER SAMMEN</div><div class='li' style='margin-top:0'>"+rk(P.faelles,CUR&&CUR.pid===0&&kan?"Valgt nu":"Fælles forslag til alle")+"</div><div>"+(FEJL?"<div class='fj' role='alert'>"+esc(FEJL)+"</div>":"")+(P.venter?"<button type='button' class='bt sek' data-a='ret'>"+(P.venter===1?"1 ønske venter":P.venter+" ønsker venter")+" på godkendelse</button>":"")+(P.profiler.length?"<button type='button' class='lk' data-a='ret'>Ret profiler</button>":"");return h;}
+function retBlok(v,pre){var h="<div class='rb'><b>Må ønske film og serier</b><div class='sg'>"+[[1,"Ja"],[2,"Ja, når admin har godkendt"],[0,"Nej"]].map(function(o){
+return "<button type='button' class='sgb"+(v.oensk===o[0]?" on":"")+"' data-a='ro' data-id='"+pre+"' data-v='"+o[0]+"' aria-pressed='"+(v.oensk===o[0])+"'>"+o[1]+"</button>";}).join("")+"</div>";
+if(v.oensk)h+="<b>Må købe point</b><div class='sg to'>"+[[1,"Ja"],[0,"Nej"]].map(function(o){return "<button type='button' class='sgb"+((v.koeb?1:0)===o[0]?" on":"")+"' data-a='rkb' data-id='"+pre+"' data-v='"+o[0]+"' aria-pressed='"+((v.koeb?1:0)===o[0])+"'>"+o[1]+"</button>";}).join("")+"</div>"+
+"<label for='lf"+pre+"'>Loft for point pr. måned</label><input id='lf"+pre+"' inputmode='numeric' maxlength='6' placeholder='Intet loft' value='"+esc(v.loft==null?"":v.loft)+"' autocomplete='off'>";
+return h+"</div>";}
+function nyHtml(){var foerste=!P.profiler.length;return "<div class='ey'>BUDDY</div><h1>Ny profil</h1><p>"+(foerste?"Hvad skal jeg kalde dig? Et navn eller kælenavn er nok.":"Hvad skal profilen hedde, og hvad må den?")+"</p>"+
+"<label for='pn'>Navn</label><input id='pn' maxlength='"+(P.navn_max||20)+"' autocomplete='off' autocapitalize='words' enterkeyhint='done' value='"+esc(NY.navn)+"'>"+
+(foerste?"<div class='no'>Den første profil bliver admin. Admin må ønske, købe point og oprette profiler til resten af husstanden.</div>":retBlok(NY,0))+
 (FEJL?"<div class='fj' role='alert'>"+esc(FEJL)+"</div>":"")+
 "<div class='no'>Lige nu kan der kun laves profiler til voksne. Børneprofiler kommer senere.</div>"+
 "<div class='rk'><button type='button' class='bt' data-a='opret'>Opret profil</button><button type='button' class='bt sek' data-a='tilbage'>Tilbage</button></div>";}
-function retHtml(){var h="<div class='ey'>BUDDY</div><h1>Ret profiler</h1><p>Skift navn eller slet en profil. \"Hele familien\" findes altid.</p>"+(FEJL?"<div class='fj' role='alert'>"+esc(FEJL)+"</div>":"");
+function kodeHtml(){return "<div class='ey'>BUDDY</div><h1>Admin-kode</h1><p>Skriv koden på fire tal for at fortsætte.</p>"+
+"<label for='pk'>Kode</label><input id='pk' type='password' inputmode='numeric' pattern='[0-9]*' maxlength='4' autocomplete='off' enterkeyhint='done'>"+
+(FEJL?"<div class='fj' role='alert'>"+esc(FEJL)+"</div>":"")+
+"<div class='rk'><button type='button' class='bt' data-a='kodeok'>Fortsæt</button><button type='button' class='bt sek' data-a='tilbage'>Tilbage</button></div>"+
+"<div class='no'>Koden huskes på denne enhed i 30 dage. Har du glemt den, så skriv til os – så nulstiller vi den.</div>";}
+function nykodeHtml(){return "<div class='ey'>BUDDY</div><h1>"+(P.kode?"Skift admin-kode":"Vælg en admin-kode")+"</h1><p>Koden beskytter admin-profilen og \"Hele familien\", så kun du kan ønske uden grænser, købe point og rette profiler.</p>"+
+"<label for='k1'>Ny kode (fire tal)</label><input id='k1' type='password' inputmode='numeric' pattern='[0-9]*' maxlength='4' autocomplete='off'>"+
+"<label for='k2'>Gentag koden</label><input id='k2' type='password' inputmode='numeric' pattern='[0-9]*' maxlength='4' autocomplete='off' enterkeyhint='done'>"+
+(FEJL?"<div class='fj' role='alert'>"+esc(FEJL)+"</div>":"")+
+"<div class='rk'><button type='button' class='bt' data-a='nykodeok'>Gem koden</button><button type='button' class='bt sek' data-a='tilbage'>Tilbage</button></div>"+
+"<div class='no'>Vælg en kode, de andre i husstanden ikke kender. Den huskes på denne enhed i 30 dage.</div>";}
+function retDato(d){try{return new Date(d).toLocaleDateString("da-DK",{day:"numeric",month:"short"});}catch(e){return "";}}
+function retHtml(){var h="<div class='ey'>BUDDY</div><h1>Ret profiler</h1><p>Skift navn, vælg hvad en profil må, eller slet den. \"Hele familien\" findes altid.</p>"+(FEJL?"<div class='fj' role='alert'>"+esc(FEJL)+"</div>":"")+(OKTXT?"<div class='ok' role='status'>"+esc(OKTXT)+"</div>":"");
+if(GODK&&GODK.venter&&GODK.venter.length){h+="<div class='sk'>VENTER PÅ DIN GODKENDELSE</div>";GODK.venter.forEach(function(x){
+h+="<div class='gk'><b>"+esc(x.title)+"</b><span>"+esc(x.navn)+" vil gerne ønske den"+(x.points!=null?" · "+x.points+" point":"")+" · "+esc(retDato(x.at))+"</span><div class='rk'><button type='button' class='bt' data-a='gja' data-id='"+x.id+"'>Godkend</button><button type='button' class='bt sek' data-a='gnej' data-id='"+x.id+"'>Afvis</button></div></div>";});}
 P.profiler.forEach(function(p){h+="<div class='rd'>";
 if(SLET===p.id)h+="<b>Slet "+esc(p.navn)+"?</b><p>Profilen og det, jeg har lært om den, forsvinder. Det kan ikke fortrydes.</p><div class='rk'><button type='button' class='bt far' data-a='slet2' data-id='"+p.id+"'>Ja, slet</button><button type='button' class='bt sek' data-a='behold'>Behold</button></div>";
-else h+="<label for='rn"+p.id+"'>Navn</label><input id='rn"+p.id+"' maxlength='"+(P.navn_max||20)+"' value='"+esc(p.navn)+"' autocomplete='off'><div class='rk'><button type='button' class='bt' data-a='gem' data-id='"+p.id+"'>Gem navn</button><button type='button' class='bt far' data-a='slet' data-id='"+p.id+"'>Slet</button></div>";
+else{h+="<label for='rn"+p.id+"'>Navn</label><input id='rn"+p.id+"' maxlength='"+(P.navn_max||20)+"' value='"+esc(p.navn)+"' autocomplete='off'><div class='rk'><button type='button' class='bt' data-a='gem' data-id='"+p.id+"'>Gem navn</button><button type='button' class='bt far' data-a='slet' data-id='"+p.id+"'>Slet</button></div>";
+if(p.master)h+="<div class='no'>Admin – må ønske, købe point og rette profiler.</div>";
+else{if(!REDIG[p.id])REDIG[p.id]={oensk:p.oensk,koeb:p.koeb,loft:p.loft==null?"":p.loft};h+=retBlok(REDIG[p.id],p.id)+"<div class='rk'><button type='button' class='bt sek' data-a='gemret' data-id='"+p.id+"'>Gem, hvad "+esc(p.navn)+" må</button></div>";}}
 h+="</div>";});
+if(P.profiler.length)h+="<div class='rd'><b>Admin-kode</b><p>"+(P.kode?"Kontoen har en kode. Den skal tastes for at bruge admin-profilen og \"Hele familien\" på en ny enhed.":"Der er ikke valgt en kode. Uden en kode kan alle i husstanden vælge admin-profilen.")+"</p><div class='rk'><button type='button' class='bt sek' data-a='skiftkode'>"+(P.kode?"Skift kode":"Vælg kode")+"</button></div></div>";
+if(GODK&&GODK.seneste&&GODK.seneste.length){h+="<div class='sk'>SENESTE FRA PROFILERNE</div><div>";GODK.seneste.forEach(function(x){
+h+="<div class='sn'><span><b>"+esc(x.navn)+"</b> "+esc(x.hvad)+" · "+esc(x.tekst)+"</span><span>"+(x.hvad==="ønskede"?x.points+" point":"+"+x.points+" point")+" · "+esc(retDato(x.at))+"</span></div>";});h+="</div>";}
 return h+"<div class='rk'><button type='button' class='bt sek' data-a='tilbage'>Færdig</button></div>";}
+function apiK(b){b=b||{};var ad=admLaes();if(ad)b.adm=ad;var m=null;if(P)P.profiler.forEach(function(p){if(p.master)m=p.id;});if(b.pid===undefined&&m)b.pid=m;
+return fetch("/api/find/godk",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify(b)}).then(function(r){return r.ok?r.json():null;}).catch(function(){return null;});}
+function aabnRet(){MODE="ret";FEJL="";OKTXT="";SLET=0;REDIG={};tegn();apiK({}).then(function(j){if(j&&j.on){GODK=j;if(MODE==="ret")tegn();}});}
+function huskFelter(){var i=root&&root.getElementById("pn");if(i)NY.navn=i.value;var l=root&&root.getElementById("lf0");if(l)NY.loft=l.value;
+Object.keys(REDIG).forEach(function(k){var x=root&&root.getElementById("lf"+k);if(x)REDIG[k].loft=x.value;});}
+function kraevKode(efter,id){KODE={efter:efter,id:id||0};MODE=P.kode?"kode":"nykode";FEJL="";tegn();}
+function efterKode(){var e=KODE.efter,id=KODE.id;KODE={efter:"",id:0};FEJL="";
+if(e==="vaelg"){var p=find(id);if(p){saet(p);luk();return;}MODE="valg";tegn();return;}
+if(e==="ny"){MODE="ny";tegn();return;}
+if(e==="opret"){MODE="ny";tegn();handl("opret");return;}
+if(e==="gemret"){MODE="ret";tegn();handl("gemret",id);return;}
+aabnRet();}
 // ---- 3.26.0: Hvad har du selv set? Tautulli kender kun kontoen – profilen siger selv, hvad der er dens.
 var S=null,KORT=null;
 // 3.34.0: de tre første forslag på slutskærmen – måles som en af Buddys lister
@@ -163,20 +215,22 @@ return h+"<div class='gft'><button type='button' class='bt' data-a='gg'"+(G.vent
 "<button type='button' class='bt sek' data-a='gs'"+(G.venter?" disabled":"")+">Spring over</button><p class='gfn'>"+(v?v+" valgt. ":"")+"Spring over ændrer ingenting. Du kan fortryde lige efter, du har gemt.</p></div>";}
 function genLuk(){G=null;luk();MODE="valg";}
 function tegn(){if(!root)return;var bx=root.querySelector(".bx");bx.className=MODE==="gen"?"bx bred":"bx";try{root.querySelector(".ov").setAttribute("aria-label",MODE==="gen"?"Hvad har du selv set?":"Hvem ser?");}catch(e){}if(MODE==="gen"&&G){bx.innerHTML=genHtml();return;}
-bx.innerHTML=MODE==="set"?setHtml():MODE==="ny"?nyHtml():MODE==="ret"?retHtml():valgHtml();
-var i=root.getElementById("pn");if(i){try{i.focus();}catch(e){}}}
+bx.innerHTML=MODE==="set"?setHtml():MODE==="ny"?nyHtml():MODE==="ret"?retHtml():MODE==="kode"?kodeHtml():MODE==="nykode"?nykodeHtml():valgHtml();
+var i=MODE==="kode"?root.getElementById("pk"):MODE==="nykode"?root.getElementById("k1"):MODE==="ny"&&!NY.navn?root.getElementById("pn"):null;if(i){try{i.focus();}catch(e){}}}
 function aaben(mode){MODE=mode||"valg";FEJL="";SLET=0;
 if(!host){host=document.createElement("div");host.setAttribute("data-s365-profil","");root=host.attachShadow?host.attachShadow({mode:"open"}):host;
 root.innerHTML="<style>"+CSS+"</style><div class='ov' role='dialog' aria-modal='true' aria-label='Hvem ser?'><div class='bx'></div></div>";
 root.addEventListener("click",klik);root.addEventListener("keydown",function(e){if(e.key==="Enter"&&e.target&&e.target.id==="pn"){e.preventDefault();handl("opret");}
+if(e.key==="Enter"&&e.target&&e.target.id==="pk"){e.preventDefault();handl("kodeok");}if(e.key==="Enter"&&e.target&&e.target.id==="k2"){e.preventDefault();handl("nykodeok");}
 if(e.key==="Escape"&&MODE==="gen"){genLuk();return;}
 if(e.key==="Escape"&&MODE==="set"){if(S&&S.ret){S=null;luk();MODE="valg";return;}setLuk(S&&S.i>=S.t.length&&!S.spm);return;}if(e.key==="Escape"&&gyldig(CUR))luk();});document.body.appendChild(host);}
 host.style.display="";BK.on(bkBuddy);try{document.documentElement.style.overflow="hidden";}catch(e){}tegn();}
 function luk(){if(host)host.style.display="none";BK.off(bkBuddy);try{document.documentElement.style.overflow="";}catch(e){}
 try{document.dispatchEvent(new CustomEvent("s365buddy"));}catch(e){}}
-function tag(j){if(j&&j.on){P=j;FEJL=j.fejl||"";}return j;}
+function tag(j){if(j&&j.on){P=j;FEJL=j.fejl||"";if(j.adm)admSkriv(j.adm);if(j.adm)P.er_admin=true;try{window.S365Profil.venter=j.venter||0;}catch(e){}}return j;}
 function kald(b){return api(b).then(tag).catch(function(e){FEJL=e.message;return null;});}
 function klik(e){var t=e.target;while(t&&t!==root&&!(t.getAttribute&&t.getAttribute("data-a")))t=t.parentNode;if(!t||t===root)return;handl(t.getAttribute("data-a"),+t.getAttribute("data-id"),t.getAttribute("data-v"));}
+function t0(v){return v==null?"0":v;}
 function handl(a,id,v){
 if(MODE==="gen"&&G){if(a==="gl"){genLuk();return;}if(G.venter)return;
 if(a==="gp"){G.valgt[v]=!G.valgt[v];var b=root.querySelector(".gp[data-v='"+v+"']");tegn();b=root.querySelector(".gp[data-v='"+v+"']");if(b)try{b.focus({preventScroll:true});}catch(e){}return;}
@@ -194,15 +248,33 @@ if(a==="setslut"){setLuk(true);return;}
 if(a==="fs"&&S&&S.forslag){bh(S.forslag.liste,"aaben",v,id);setLuk(true);try{if(window.S365Find)window.S365Find.title(v,id);}catch(e){}return;}
 if(a==="setflere"){var pid=S.pid,ja=S.ja;apiS({pid:pid,hvad:"slut",on:true}).then(function(){return apiS({pid:pid,hvad:"flere"});}).then(function(j){if(j&&j.on&&j.titler&&j.titler.length){S={t:j.titler,i:0,ja:ja,pid:pid,faerdig:true,rest:j.rest||0,spm:false,valg:[],fv:{},q:0,laert:""};tegn();}else setLuk(true);});return;}
 if(a==="setsenere"){setLuk(false);return;}
-if(a==="vaelg"){var p=find(id);if(p){saet(p);luk();}return;}
+if(a==="vaelg"){var p=find(id);if(!p)return;if(adminLaast()&&erAdminProfil(id)){kraevKode("vaelg",id);return;}saet(p);luk();return;}
 if(a==="luk"){luk();return;}
-if(a==="ny"){MODE="ny";FEJL="";tegn();return;}
-if(a==="ret"){MODE="ret";FEJL="";SLET=0;tegn();return;}
-if(a==="tilbage"){MODE="valg";FEJL="";SLET=0;if(CUR&&!find(CUR.pid)){CUR=null;skriv(null);meld();}tegn();return;}
+if(a==="ny"){NY={navn:"",oensk:0,koeb:false,loft:""};if(adminLaast()){kraevKode("ny");return;}MODE="ny";FEJL="";tegn();return;}
+if(a==="ret"){if(adminLaast()){kraevKode("ret");return;}aabnRet();return;}
+if(a==="tilbage"){var fra=MODE;MODE=(fra==="nykode"&&KODE.efter==="opret")?"ny":(fra==="nykode"&&(KODE.efter==="gemret"||KODE.efter==="skift"))?"ret":"valg";KODE={efter:"",id:0};FEJL="";OKTXT="";SLET=0;if(CUR&&!find(CUR.pid)){CUR=null;skriv(null);meld();}tegn();return;}
+if(a==="ro"||a==="rkb"){huskFelter();var rr=id?REDIG[id]:NY;if(!rr)return;if(a==="ro"){rr.oensk=+t0(v);if(!rr.oensk)rr.koeb=false;}else rr.koeb=v==="1";FEJL="";OKTXT="";tegn();return;}
+if(a==="kodeok"){var ki=root.getElementById("pk"),kv=ki?ki.value:"";if(!/^[0-9]{4}$/.test(kv)){FEJL="Koden er fire tal.";tegn();return;}
+kald({hvad:"laas",kode:kv}).then(function(j){if(j&&j.adm&&!j.fejl){efterKode();return;}tegn();});return;}
+if(a==="nykodeok"){var k1=root.getElementById("k1"),k2=root.getElementById("k2"),n1=k1?k1.value:"",n2=k2?k2.value:"";
+if(!/^[0-9]{4}$/.test(n1)){FEJL="Koden skal være fire tal.";tegn();return;}if(n1!==n2){FEJL="De to koder er ikke ens.";tegn();return;}
+kald({hvad:"kode",ny:n1}).then(function(j){if(j&&j.adm&&!j.fejl){if(KODE.efter==="skift"){KODE={efter:"",id:0};aabnRet();OKTXT="Koden er gemt.";tegn();return;}efterKode();return;}tegn();});return;}
+if(a==="skiftkode"){KODE={efter:"skift",id:0};MODE="nykode";FEJL="";tegn();return;}
+if(a==="gemret"){huskFelter();var rv=REDIG[id];if(!rv)return;var lo=String(rv.loft||"").trim();if(lo&&!/^[0-9]{1,6}$/.test(lo)){FEJL="Loftet skal være et tal.";tegn();return;}
+if((rv.oensk!==1||!rv.koeb||lo)&&!P.kode){kraevKode("gemret",id);return;}
+kald({hvad:"ret",pid:id,oensk:rv.oensk,koeb:!!rv.koeb,loft:lo?+lo:null}).then(function(j){if(j&&j.laast){kraevKode("gemret",id);return;}if(j&&!j.fejl){delete REDIG[id];OKTXT="Gemt.";}tegn();});return;}
+if(a==="gja"||a==="gnej"){apiK({hvad:a==="gja"?"ja":"nej",id:id}).then(function(j){if(!j){FEJL="Det kan ikke lade sig gøre lige nu. Prøv igen om lidt.";tegn();return;}
+GODK=j;FEJL=j.fejl||"";OKTXT=j.fejl?"":(a==="gja"?"Ønsket er sendt"+(j.oensket?": "+j.oensket:"")+".":"Ønsket er afvist.");P.venter=(j.venter||[]).length;try{window.S365Profil.venter=P.venter;}catch(e){}tegn();});return;}
 if(a==="slet"){SLET=id;tegn();return;}
 if(a==="behold"){SLET=0;tegn();return;}
-if(a==="opret"){var i=root.getElementById("pn"),n=i?i.value:"";if(!String(n).trim()){FEJL="Skriv et navn.";tegn();return;}
-kald({hvad:"opret",navn:n}).then(function(j){if(j&&j.id&&!j.fejl){var p=find(j.id);if(p){saet(p);luk();return;}}tegn();var k=root.getElementById("pn");if(k)k.value=n;});return;}
+if(a==="opret"){huskFelter();var n=NY.navn;if(!String(n).trim()){FEJL="Skriv et navn.";tegn();return;}
+var foerste=!P.profiler.length,lo=String(NY.loft||"").trim();if(lo&&!/^[0-9]{1,6}$/.test(lo)){FEJL="Loftet skal være et tal.";tegn();return;}
+if(!foerste&&(NY.oensk!==1||!NY.koeb||lo)&&!P.kode){kraevKode("opret");return;}      // begrænsninger kræver en admin-kode
+var krop=foerste?{hvad:"opret",navn:n}:{hvad:"opret",navn:n,oensk:NY.oensk,koeb:!!NY.koeb,loft:lo?+lo:null};
+kald(krop).then(function(j){if(j&&j.laast){kraevKode("opret");return;}
+if(j&&j.id&&!j.fejl){var p=find(j.id);NY={navn:"",oensk:0,koeb:false,loft:""};
+if(p&&(foerste||!P.kode)){saet(p);luk();return;}                                       // admin, der opretter til en anden, bliver på sin egen profil
+MODE="valg";tegn();return;}tegn();});return;}
 if(a==="gem"){var r=root.getElementById("rn"+id);kald({hvad:"omdoeb",pid:id,navn:r?r.value:""}).then(function(j){if(j&&!j.fejl&&CUR&&CUR.pid===id){var p=find(id);if(p){CUR.navn=p.navn;skriv(CUR);meld();}}tegn();});return;}
 if(a==="slet2"){kald({hvad:"slet",pid:id}).then(function(j){SLET=0;if(CUR&&CUR.pid===id){CUR=null;skriv(null);meld();}if(P&&!P.profiler.length)MODE="valg";tegn();});return;}
 }
@@ -235,7 +307,11 @@ widgets.push(r);setTimeout(tegnWidgets,0);return h;}
 function start(){api({}).then(function(j){if(!j||!j.on)return;P=j;CUR=laes();monter();
 if(gyldig(CUR)){var p=find(CUR.pid);CUR.navn=p.navn;CUR.at=Date.now();skriv(CUR);meld();tjekSet();}
 else{CUR=null;meld();aaben("valg");}
-window.S365Profil.skift=function(){aaben("valg");};window.S365Profil.gennemgang=genAaben;window.S365Profil.widget=widget;}).catch(function(){});}
+window.S365Profil.skift=function(){aaben("valg");};window.S365Profil.gennemgang=genAaben;window.S365Profil.widget=widget;
+// 3.60.0: resten af guiden spørger her, hvad den valgte profil må, og får beviset på admin-koden med til ønsker og køb
+window.S365Profil.adm=function(){return admLaes()||undefined;};window.S365Profil.venter=j.venter||0;
+window.S365Profil.maa=function(){var p=CUR&&P&&find(CUR.pid);if((!p||!p.id)&&adminLaast())return{oensk:0,koeb:false,loft:null,admin:false,kode:true};if(!p||!p.id||p.master)return{oensk:1,koeb:true,loft:null,admin:true};return{oensk:p.oensk,koeb:!!p.koeb,loft:p.loft,admin:false};};
+window.S365Profil.godk=function(){aaben("valg");handl("ret");};}).catch(function(){});}
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",start);else start();
 })();
 """

@@ -41,7 +41,7 @@ def test_shoppen_har_egen_overskrift_og_tilbage_lukker():
     assert "<div class='pth'>Stream-point</div>" in js and ".sh.pm .q{display:none}" in js
     assert 'sh.classList.toggle("pm",VIEW==="buy")' in js
     assert "if(x.luk){close();return;}" in js and "hist=[{luk:1}]" in js
-    assert "pt:function(){return PTon();}" in js
+    assert "pt:function(){return PTon()&&!!bMaa().koeb;}" in js      # 3.60.0: kun profiler, der må købe point, ser menupunktet
 
 
 def test_stream_point_i_menuen_kun_for_konti_med_point():

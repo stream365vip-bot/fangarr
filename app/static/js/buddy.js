@@ -458,6 +458,11 @@ async function buGuideForfra(uid) {
   if (!confirm(`Start forfra for denne konto?\n\n${n} profil${n === 1 ? "" : "er"} og deres svar slettes helt, og guiden spørger "Hvem ser?" igen. Det kan ikke fortrydes.`)) return;
   try { BU_GUIDE = await api("/api/buddy/guide/forfra", {method: "POST", body: JSON.stringify({uid: Number(uid)})}); toast(`Startet forfra – ${BU_GUIDE.slettet} profil${BU_GUIDE.slettet === 1 ? "" : "er"} slettet`); buRender(); } catch (e) { toast(e.message, true); }
 }
+// 3.60.0: kunden har glemt admin-koden – koden fjernes, og kunden vælger en ny under Ret profiler i guiden
+async function buGuideKode(uid) {
+  if (!confirm("Nulstil admin-koden for denne konto?\n\nProfilerne og det, de må, bliver stående. Indtil kunden har valgt en ny kode under Ret profiler, kan alle i husstanden vælge admin-profilen.")) return;
+  try { BU_GUIDE = await api("/api/buddy/guide/kode", {method: "POST", body: JSON.stringify({uid: Number(uid)})}); toast("Admin-koden er nulstillet"); buRender(); } catch (e) { toast(e.message, true); }
+}
 function buGuideKonto(uid, felt, til) {
   const k = JSON.parse(JSON.stringify(BU_GUIDE.konti)), navn = (BU_GUIDE.plex_konti.find(x => String(x.uid) === String(uid)) || {}).navn || (k[uid] || {}).navn || "";
   k[uid] = Object.assign({on: false, test: false, navn}, k[uid] || {});
@@ -488,7 +493,8 @@ function buGuiden() {
       ${valgte.length ? valgte.map(uid => `<tr><td><b>${esc(navn(uid))}</b>${g.ukendte.includes(Number(uid)) ? ' <span class="small" style="color:var(--warn)">· findes ikke længere i Tautulli</span>' : ""}</td>
         <td><label><input type="checkbox" ${g.konti[uid].on ? "checked" : ""} onchange="buGuideKonto('${uid}','on',this.checked)"> Slået til</label></td>
         <td><label><input type="checkbox" ${g.konti[uid].test ? "checked" : ""} onchange="buGuideKonto('${uid}','test',this.checked)"> Vis</label></td>
-        <td>${(g.profiler[uid] || []).length ? (g.profiler[uid] || []).map(p => esc(p.navn) + (p.master ? " (master)" : "") + ` – ${p.smag.set} bekræftet set (${p.smag.elsker} elsker · ${p.smag.kan_lide} kan lide · ${p.smag.ikke_for_mig} ikke for mig)` + (p.smag.laert ? `<div class="small">Lært: ${esc(p.smag.laert)}</div>` : "") + (p.smag.form ? `<div class="small">Ser mest: ${esc(p.smag.form)}${p.smag.fravalg.length ? " · Vil aldrig se: " + p.smag.fravalg.map(esc).join(", ") : ""}</div>` : "")).join("<br>") : '<span class="small">Ingen endnu</span>'}
+        <td>${(g.profiler[uid] || []).length ? (g.profiler[uid] || []).map(p => esc(p.navn) + (p.master ? " (admin)" : ` · ${["må ikke ønske", "må ønske", "ønsker skal godkendes"][p.oensk] || ""}${p.oensk ? (p.koeb ? " · må købe point" : " · må ikke købe point") : ""}${p.loft != null ? ` · loft ${p.loft} point/md. (brugt ${p.brugt})` : ""}`) + ` – ${p.smag.set} bekræftet set (${p.smag.elsker} elsker · ${p.smag.kan_lide} kan lide · ${p.smag.ikke_for_mig} ikke for mig)` + (p.smag.laert ? `<div class="small">Lært: ${esc(p.smag.laert)}</div>` : "") + (p.smag.form ? `<div class="small">Ser mest: ${esc(p.smag.form)}${p.smag.fravalg.length ? " · Vil aldrig se: " + p.smag.fravalg.map(esc).join(", ") : ""}</div>` : "")).join("<br>") : '<span class="small">Ingen endnu</span>'}
+          ${(g.koder || []).includes(Number(uid)) ? `<div class="small" style="margin-top:6px">Admin-kode: valgt${(g.godk_venter || {})[uid] ? ` · ${(g.godk_venter || {})[uid]} ønske(r) venter på godkendelse` : ""} <button class="b" style="margin-left:6px" onclick="buGuideKode('${uid}')">Nulstil admin-koden</button></div>` : ""}
           ${g.konti[uid].test ? `<div><button class="b" style="margin-top:6px" onclick="buGuideForfra('${uid}')">Start forfra</button></div>` : ""}</td></tr>`).join("") : '<tr><td colspan="4" class="empty">Ingen konti har Buddy endnu.</td></tr>'}
     </tbody></table></div>
     <div class="row" style="gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px"><select id="buGuideNy"><option value="">Vælg en Plex-konto …</option>${ledige.map(x => `<option value="${x.uid}">${esc(x.navn)}</option>`).join("")}</select>

@@ -47,7 +47,7 @@ def test_hvem_ser_foerste_gang_og_opret_profil(c):
     assert d["on"] is True and d["test"] is True and d["profiler"] == [] and d["max"] == 5 and d["husk_dage"] == 30
     assert d["faelles"] == {"id": 0, "navn": "Hele familien", "faelles": True} and "fejl" not in d
     d = _p(c, hvad="opret", navn="  Jesper  ")
-    assert d["profiler"] == [{"id": d["id"], "navn": "Jesper", "master": True}] and "fejl" not in d       # den første er master
+    assert d["profiler"] == [{"id": d["id"], "navn": "Jesper", "master": True, "farve": "", "oensk": 1, "koeb": True, "loft": None}] and "fejl" not in d       # den første er master
     d2 = _p(c, hvad="opret", navn="Sigi")
     assert [(p["navn"], p["master"]) for p in d2["profiler"]] == [("Jesper", True), ("Sigi", False)]
     r = main.kunder.rows("SELECT type, status, plex_user_id FROM b_profile WHERE id=?", (d2["id"],))[0]
@@ -78,7 +78,7 @@ def test_omdoeb_og_slet_og_ny_master(c):
     assert _p(c, hvad="omdoeb", pid=0, navn="Os")["fejl"] == "Profilen findes ikke."                    # Hele familien kan ikke omdøbes eller slettes
     assert _p(c, hvad="slet", pid=0)["fejl"] == "Profilen findes ikke."
     d = _p(c, hvad="slet", pid=a)
-    assert d["profiler"] == [{"id": b, "navn": "Sigrid", "master": True}]                                # den tilbageværende bliver master
+    assert d["profiler"] == [{"id": b, "navn": "Sigrid", "master": True, "farve": "", "oensk": 1, "koeb": True, "loft": None}]                                # den tilbageværende bliver master
     assert _p(c, hvad="slet", pid=a)["fejl"] == "Profilen findes ikke."
     assert "fejl" not in _p(c, hvad="opret", navn="Jesper")                                               # navnet er frit igen
 
@@ -88,7 +88,7 @@ def test_en_konto_kan_aldrig_roere_en_anden_kontos_profil(c):
     assert _p(c, NABO)["profiler"] == []                                                                 # naboen ser ikke min profil
     assert _p(c, NABO, hvad="omdoeb", pid=mit, navn="Hacket")["fejl"] == "Profilen findes ikke."
     assert _p(c, NABO, hvad="slet", pid=mit)["fejl"] == "Profilen findes ikke."
-    assert _p(c)["profiler"] == [{"id": mit, "navn": "Jesper", "master": True}]
+    assert _p(c)["profiler"] == [{"id": mit, "navn": "Jesper", "master": True, "farve": "", "oensk": 1, "koeb": True, "loft": None}]
     assert profil.findes(JESPER, mit) and not profil.findes(NABO, mit) and profil.findes(NABO, 0) and not profil.findes(KUNDE, 0)
     assert profil.gyldig_pid(NABO, mit) is None and profil.gyldig_pid(JESPER, str(mit)) == mit and profil.gyldig_pid(JESPER, "x") is None
     assert profil.gyldig_pid(JESPER, None) is None and profil.gyldig_pid(JESPER, 0) == 0
@@ -141,7 +141,7 @@ def test_guiden_har_hvem_ser(tmp_path):
         assert x in s, x
     assert "konto-deling" not in s.lower() and "Seerr" not in s and "helt i orden" not in s          # Jesper 5. dec.: vi giver ikke lov – kunden ved det godt
     app = (p / "app.py").read_text(encoding="utf-8")
-    assert "from buddy_js import BUDDY_JS" in app and '"profil": 200' in app and '/api/buddy.js?v=%s" defer' in app and '"pid", "navn", "svar", "fravalg", "form", "rolle", "sete", "ikke", "spring", "at", "tekst", "chat", "hele")' in app
+    assert "from buddy_js import BUDDY_JS" in app and '"profil": 420' in app and '/api/buddy.js?v=%s" defer' in app and '"pid", "navn", "svar", "fravalg", "form", "rolle", "sete", "ikke", "spring", "at", "tekst", "chat", "hele") + ("adm", "kode", "ny", "oensk", "koeb", "loft", "farve")' in app
     assert "buddy_js.py" in (p / "Dockerfile").read_text(encoding="utf-8")                               # ellers mangler filen i guidens container
     assert "pid:bPid()" in find_js.FIND_JS
     for x in ("data-s365-konto", "Du ser som", "Skift profil", "window.S365Profil.widget=widget"):          # 3.25.1: profilen og Min konto er én knap
